@@ -1,1 +1,0 @@
-{"root":["./src/App.tsx","./src/main.tsx","./src/components/ExerciseDrawer.tsx","./src/components/GuidedPanel.tsx","./src/components/LadderEditor.tsx","./src/components/SimPanel.tsx","./src/components/StEditor.tsx","./src/components/TutorDrawer.tsx","./src/types/plc.ts","./src/worker/plcClient.ts","./src/worker/plcWorker.ts"],"version":"5.9.3"}

@@ -27,7 +27,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: dofliu/PLC_ST_Auto
-          ref: 705d277
+          ref: 705d27768801f1ba51a8d1bc0ec3e0d3e5c3a636
           path: PLC_ST_Auto
 
       - name: Setup Python 3.12
