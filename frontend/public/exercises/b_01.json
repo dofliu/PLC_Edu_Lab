@@ -137,7 +137,7 @@
       "id": "s1",
       "title": "第 1 步：完成馬達自保持",
       "concept": "按一下啟動按鈕後放開，輸出 motor 要靠自己並聯維持導通。",
-      "instruction_ld": "在 Rung 1 對 start 建立並聯分支，放入 motor 常開接點（NO）。",
+      "instruction_ld": "點擊 Rung 1 的 `start` 接點後按「＋與「start」並聯」（或點接點右上角的 `∥`），將新接點改選為 `motor`（NO）。",
       "instruction_st": "寫成 `motor := start OR motor;`。",
       "check_scenario": {
         "scan_ms": 100,
@@ -168,7 +168,7 @@
       "id": "s2",
       "title": "第 2 步：加入停止優先",
       "concept": "停止常閉接點必須串聯在自保持群組外側，同時按啟動與停止時才會立即停止。",
-      "instruction_ld": "在並聯群組右側串聯 stop 常閉接點（NC）。",
+      "instruction_ld": "先確認目標是「整條迴路」（點擊 Rung 1 空白處），按「＋串聯 NC」，將新接點改選為 `stop`。",
       "instruction_st": "寫成 `motor := (start OR motor) AND NOT stop;`。",
       "check_scenario": {
         "scan_ms": 100,

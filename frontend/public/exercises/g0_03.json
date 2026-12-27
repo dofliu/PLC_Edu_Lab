@@ -105,7 +105,7 @@
       "id": "s1",
       "title": "第 1 步：合併雙線圈成並聯分支",
       "concept": "同一個輸出變數只應由一個一般線圈驅動！多個觸發條件請並聯在同一個 Rung。",
-      "instruction_ld": "刪除 Rung 2，並在 Rung 1 對 btn_a 加入並聯分支放入 btn_b（NO）。",
+      "instruction_ld": "刪除 Rung 2，回到 Rung 1 點擊 `btn_a` 後按「＋與「btn_a」並聯」（或直接按「＋並聯整條 (OR)」），將新接點選為 `btn_b`（NO）。",
       "instruction_st": "合併成 `motor := btn_a OR btn_b;`。",
       "check_scenario": {
         "scan_ms": 100,

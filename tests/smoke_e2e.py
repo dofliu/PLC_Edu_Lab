@@ -79,6 +79,31 @@ def main() -> None:
             page.click("button:has-text('Stage 1 提示')")
             page.wait_for_selector(".chat-msg.bot:has-text('Stage 1')", timeout=10000)
             print("Offline Socratic coach responded cleanly!")
+            page.click(".drawer-right button:has-text('關閉')")
+
+            # Test G0-01 exact user flow: sw1 AND sw2, then ＋並聯整條 (OR) -> override!
+            page.set_viewport_size({"width": 1280, "height": 800})
+            page.click("button:has-text('B-01')")
+            page.click(".ex-card:has-text('G0-01')")
+            page.wait_for_selector(".ld-rung-head:has-text('R01')", timeout=10000)
+            time.sleep(0.4)
+            # Step 1: ＋串聯 NO (smart var picks sw2 automatically!)
+            page.click(".ld-rung-tools button:has-text('＋串聯 NO')")
+            time.sleep(0.4)
+            page.click(".step-card:nth-of-type(2) button:has-text('驗證此步驟')")
+            page.wait_for_selector(".step-card.done:has-text('第 1 步')", timeout=10000)
+            print("G0-01 Step 1 PASSED (sw1 AND sw2)!")
+
+            # Click rung header to target whole rung -> click ＋並聯整條 (OR) (smart var picks override!)
+            page.click(".ld-rung-head")
+            page.click(".ld-rung-tools button:has-text('＋並聯整條 (OR)')")
+            time.sleep(0.5)
+            st_text = page.locator(".cm-content").inner_text()
+            assert "(sw1 AND sw2) OR override" in st_text, f"Unexpected ST: {st_text}"
+            page.click(".step-card:nth-of-type(3) button:has-text('驗證此步驟')")
+            page.wait_for_selector(".step-card.done:has-text('第 2 步')", timeout=10000)
+            page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_g001.png"))
+            print("G0-01 Step 2 PASSED ((sw1 AND sw2) OR override) at 1280x800!")
 
             browser.close()
         httpd.shutdown()

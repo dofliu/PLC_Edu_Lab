@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { Diagnostic, LdIr, LogicNode, OutputNode, PlcVariable, Rung, SimFbState } from '../types/plc';
 
 interface Props {
@@ -10,6 +10,11 @@ interface Props {
   highlightedRungId?: string | null;
   onHighlightRung?: (rungId: string | null) => void;
   onChange?: (next: LdIr) => void;
+}
+
+interface Selection {
+  rungId: string;
+  nodeId: string; // 'ROOT' or specific LogicNode.id
 }
 
 let seq = 100;
@@ -58,6 +63,84 @@ function getPf(pf: Record<string, boolean>, rungId: string, nodeId?: string): bo
   return Boolean(pf[k]);
 }
 
+function collectUsedVars(node: LogicNode, out = new Set<string>()): Set<string> {
+  if (node.kind === 'contact') out.add(node.var);
+  else if (node.kind === 'series') node.items.forEach((it) => collectUsedVars(it, out));
+  else if (node.kind === 'parallel') node.branches.forEach((br) => collectUsedVars(br, out));
+  return out;
+}
+
+function findNodeLabel(node: LogicNode, targetId: string): string | null {
+  if (node.id === targetId) {
+    if (node.kind === 'contact') return node.var;
+    if (node.kind === 'parallel') return '並聯群組';
+    if (node.kind === 'series') return '串聯群組';
+    if (node.kind === 'compare') return `${node.left}${CMP_SYM[node.op] || node.op}${node.right}`;
+    return '節點';
+  }
+  if (node.kind === 'series') {
+    for (const it of node.items) {
+      const hit = findNodeLabel(it, targetId);
+      if (hit) return hit;
+    }
+  } else if (node.kind === 'parallel') {
+    for (const br of node.branches) {
+      const hit = findNodeLabel(br, targetId);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+function insertSeriesAfter(root: LogicNode, targetId: string, newNode: LogicNode): LogicNode {
+  if (targetId === 'ROOT' || root.kind === 'true') {
+    if (root.kind === 'true') return newNode;
+    if (root.kind === 'series') return { ...root, items: [...root.items, newNode] };
+    return { kind: 'series', id: uid('s'), items: [root, newNode] };
+  }
+  if (root.id === targetId) {
+    if (root.kind === 'series') return { ...root, items: [...root.items, newNode] };
+    return { kind: 'series', id: uid('s'), items: [root, newNode] };
+  }
+  if (root.kind === 'series') {
+    const idx = root.items.findIndex((it) => it.id === targetId);
+    if (idx !== -1) {
+      const next = [...root.items];
+      next.splice(idx + 1, 0, newNode);
+      return { ...root, items: next };
+    }
+    return { ...root, items: root.items.map((it) => insertSeriesAfter(it, targetId, newNode)) };
+  }
+  if (root.kind === 'parallel') {
+    return { ...root, branches: root.branches.map((br) => insertSeriesAfter(br, targetId, newNode)) };
+  }
+  return root;
+}
+
+function insertParallelAt(root: LogicNode, targetId: string, newNode: LogicNode): LogicNode {
+  if (targetId === 'ROOT' || root.kind === 'true') {
+    if (root.kind === 'true') return newNode;
+    if (root.kind === 'parallel') return { ...root, branches: [...root.branches, newNode] };
+    return { kind: 'parallel', id: uid('p'), branches: [root, newNode] };
+  }
+  if (root.id === targetId) {
+    if (root.kind === 'parallel') return { ...root, branches: [...root.branches, newNode] };
+    return { kind: 'parallel', id: uid('p'), branches: [root, newNode] };
+  }
+  if (root.kind === 'parallel') {
+    // Clicking a direct branch inside a parallel block adds a sibling branch right inside it
+    const directHit = root.branches.some((br) => br.id === targetId);
+    if (directHit) {
+      return { ...root, branches: [...root.branches, newNode] };
+    }
+    return { ...root, branches: root.branches.map((br) => insertParallelAt(br, targetId, newNode)) };
+  }
+  if (root.kind === 'series') {
+    return { ...root, items: root.items.map((it) => insertParallelAt(it, targetId, newNode)) };
+  }
+  return root;
+}
+
 export const LadderEditor: React.FC<Props> = ({
   ldIr,
   readOnly = false,
@@ -68,7 +151,10 @@ export const LadderEditor: React.FC<Props> = ({
   onHighlightRung,
   onChange,
 }) => {
+  const [selected, setSelected] = useState<Selection | null>(null);
+
   const boolVars = ldIr.variables.filter((v) => v.type.toUpperCase() === 'BOOL');
+  const inputBoolVars = boolVars.filter((v) => v.dir === 'VAR_INPUT');
   const writableBoolVars = boolVars.filter((v) => v.dir !== 'VAR_INPUT' && v.dir !== 'VAR_CONSTANT');
   const fbVars = ldIr.variables.filter((v) => ['TON', 'TOF', 'TP', 'CTU', 'CTD', 'CTUD', 'RS', 'SR'].includes(v.type.toUpperCase()));
 
@@ -98,48 +184,41 @@ export const LadderEditor: React.FC<Props> = ({
     return fn(node) ?? { kind: 'true' };
   };
 
-  const addSeriesContact = (rid: string, op: 'NO' | 'NC' | 'P' | 'N') => {
-    const vname = boolVars[0]?.name || 'start';
-    const newNode: LogicNode = { kind: 'contact', id: uid('n'), op, var: vname };
-    updateRung(rid, (r) => {
-      if (r.logic.kind === 'true') return { ...r, logic: newNode };
-      if (r.logic.kind === 'series') return { ...r, logic: { ...r.logic, items: [...r.logic.items, newNode] } };
-      return { ...r, logic: { kind: 'series', id: uid('s'), items: [r.logic, newNode] } };
-    });
+  const pickSmartVar = (rung: Rung, preferOutput = false): string => {
+    const used = collectUsedVars(rung.logic);
+    if (preferOutput) {
+      const unusedOut = writableBoolVars.find((v) => !used.has(v.name));
+      if (unusedOut) return unusedOut.name;
+    }
+    const unusedIn = inputBoolVars.find((v) => !used.has(v.name));
+    if (unusedIn) return unusedIn.name;
+    const unusedAny = boolVars.find((v) => !used.has(v.name));
+    if (unusedAny) return unusedAny.name;
+    return writableBoolVars[0]?.name || boolVars[0]?.name || 'start';
   };
 
-  const addParallelBranch = (rid: string) => {
-    const vname = writableBoolVars[0]?.name || boolVars[0]?.name || 'motor';
+  const getActiveTarget = (rung: Rung): { nodeId: string; label: string } => {
+    if (selected && selected.rungId === rung.id && selected.nodeId !== 'ROOT') {
+      const label = findNodeLabel(rung.logic, selected.nodeId);
+      if (label) return { nodeId: selected.nodeId, label };
+    }
+    return { nodeId: 'ROOT', label: '整條迴路' };
+  };
+
+  const addSeriesContact = (rung: Rung, op: 'NO' | 'NC' | 'P' | 'N', targetId?: string) => {
+    const tid = targetId ?? getActiveTarget(rung).nodeId;
+    const vname = pickSmartVar(rung, false);
+    const newNode: LogicNode = { kind: 'contact', id: uid('n'), op, var: vname };
+    updateRung(rung.id, (r) => ({ ...r, logic: insertSeriesAfter(r.logic, tid, newNode) }));
+    setSelected({ rungId: rung.id, nodeId: newNode.id });
+  };
+
+  const addParallelBranch = (rung: Rung, targetId: string) => {
+    // When wrapping a specific contact on a latch rung (like 'start'), prefer unused input or output
+    const vname = pickSmartVar(rung, targetId !== 'ROOT');
     const newBranch: LogicNode = { kind: 'contact', id: uid('n'), op: 'NO', var: vname };
-    updateRung(rid, (r) => {
-      if (r.logic.kind === 'parallel') {
-        return { ...r, logic: { ...r.logic, branches: [...r.logic.branches, newBranch] } };
-      }
-      if (r.logic.kind === 'series' && r.logic.items[0]?.kind === 'parallel') {
-        const first = r.logic.items[0];
-        return {
-          ...r,
-          logic: {
-            ...r.logic,
-            items: [{ ...first, branches: [...first.branches, newBranch] }, ...r.logic.items.slice(1)],
-          },
-        };
-      }
-      if (r.logic.kind === 'series') {
-        const head = r.logic.items[0];
-        return {
-          ...r,
-          logic: {
-            ...r.logic,
-            items: [{ kind: 'parallel', id: uid('p'), branches: [head, newBranch] }, ...r.logic.items.slice(1)],
-          },
-        };
-      }
-      return {
-        ...r,
-        logic: { kind: 'parallel', id: uid('p'), branches: [r.logic, newBranch] },
-      };
-    });
+    updateRung(rung.id, (r) => ({ ...r, logic: insertParallelAt(r.logic, targetId, newBranch) }));
+    setSelected({ rungId: rung.id, nodeId: newBranch.id });
   };
 
   const addTimerOutput = (rid: string, ftype: 'TON' | 'CTU') => {
@@ -178,9 +257,13 @@ export const LadderEditor: React.FC<Props> = ({
         },
       ],
     });
+    setSelected({ rungId: rid, nodeId: 'ROOT' });
   };
 
-  const renderLogic = (node: LogicNode, rid: string, incomingOn: boolean): React.ReactNode => {
+  const renderLogic = (node: LogicNode, rung: Rung, incomingOn: boolean): React.ReactNode => {
+    const rid = rung.id;
+    const isSel = !readOnly && selected?.rungId === rid && selected?.nodeId === node.id;
+
     if (node.kind === 'true') {
       return <div className={`ld-wire ld-wire-grow ${incomingOn ? 'on' : ''}`} />;
     }
@@ -190,7 +273,7 @@ export const LadderEditor: React.FC<Props> = ({
           {node.items.map((it, i) => (
             <React.Fragment key={it.id || i}>
               {i > 0 && <div className={`ld-wire ${getPf(pf, rid, node.items[i - 1].id) ? 'on' : ''}`} />}
-              {renderLogic(it, rid, i === 0 ? incomingOn : getPf(pf, rid, node.items[i - 1].id))}
+              {renderLogic(it, rung, i === 0 ? incomingOn : getPf(pf, rid, node.items[i - 1].id))}
             </React.Fragment>
           ))}
         </div>
@@ -199,11 +282,18 @@ export const LadderEditor: React.FC<Props> = ({
     if (node.kind === 'parallel') {
       const anyOn = node.branches.some((b) => getPf(pf, rid, b.id));
       return (
-        <div className={`ld-parallel ${anyOn ? 'on' : ''}`}>
+        <div
+          className={`ld-parallel ${anyOn ? 'on' : ''} ${isSel ? 'selected' : ''}`}
+          onClick={(e) => {
+            if (readOnly || !node.id) return;
+            e.stopPropagation();
+            setSelected({ rungId: rid, nodeId: node.id });
+          }}
+        >
           {node.branches.map((br, i) => (
             <div key={br.id || i} className={`ld-branch-row ${getPf(pf, rid, br.id) ? 'on' : ''}`}>
               <div className="ld-wire-pad" />
-              {renderLogic(br, rid, incomingOn)}
+              {renderLogic(br, rung, incomingOn)}
               <div className="ld-wire-pad" />
             </div>
           ))}
@@ -213,15 +303,39 @@ export const LadderEditor: React.FC<Props> = ({
     if (node.kind === 'contact') {
       const isOn = getPf(pf, rid, node.id);
       return (
-        <div className="ld-node">
+        <div
+          className={`ld-node ${isSel ? 'selected' : ''}`}
+          onClick={(e) => {
+            if (readOnly) return;
+            e.stopPropagation();
+            setSelected({ rungId: rid, nodeId: node.id });
+          }}
+          title={readOnly ? node.var : '點擊選取此接點，可指定串聯或並聯位置'}
+        >
           {!readOnly && (
-            <button
-              className="ld-mini-del"
-              title="刪除此接點"
-              onClick={() => updateRung(rid, (r) => ({ ...r, logic: mapLogic(r.logic, (n) => (n.id === node.id ? null : n)) }))}
-            >
-              ×
-            </button>
+            <div className="ld-mini-actions">
+              <button
+                className="ld-mini-act"
+                title={`與「${node.var}」並聯 (OR)`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  addParallelBranch(rung, node.id);
+                }}
+              >
+                ∥
+              </button>
+              <button
+                className="ld-mini-act del"
+                title="刪除此接點"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  updateRung(rid, (r) => ({ ...r, logic: mapLogic(r.logic, (n) => (n.id === node.id ? null : n)) }));
+                  if (selected?.nodeId === node.id) setSelected({ rungId: rid, nodeId: 'ROOT' });
+                }}
+              >
+                ×
+              </button>
+            </div>
           )}
           {readOnly ? (
             <span className="ld-node-label">{node.var}</span>
@@ -230,6 +344,7 @@ export const LadderEditor: React.FC<Props> = ({
               className="ld-node-sel"
               value={node.var}
               aria-label="接點變數"
+              onClick={(e) => e.stopPropagation()}
               onChange={(e) =>
                 updateRung(rid, (r) => ({
                   ...r,
@@ -249,14 +364,16 @@ export const LadderEditor: React.FC<Props> = ({
             className="ld-sym-btn"
             disabled={readOnly}
             title={readOnly ? node.op : '點擊切換 NO / NC / P / N'}
-            onClick={() =>
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelected({ rungId: rid, nodeId: node.id });
               updateRung(rid, (r) => ({
                 ...r,
                 logic: mapLogic(r.logic, (n) =>
                   n.id === node.id && n.kind === 'contact' ? { ...n, op: NEXT_CONTACT_OP[n.op] } : n
                 ),
-              }))
-            }
+              }));
+            }}
           >
             <div className={`ld-sym-contact ${isOn ? 'on' : ''}`}>{CONTACT_SYMBOL[node.op]}</div>
           </button>
@@ -266,7 +383,14 @@ export const LadderEditor: React.FC<Props> = ({
     if (node.kind === 'compare') {
       const isOn = getPf(pf, rid, node.id);
       return (
-        <div className={`ld-fb-box ${isOn ? 'on' : ''}`}>
+        <div
+          className={`ld-fb-box ${isOn ? 'on' : ''} ${isSel ? 'selected' : ''}`}
+          onClick={(e) => {
+            if (readOnly) return;
+            e.stopPropagation();
+            setSelected({ rungId: rid, nodeId: node.id });
+          }}
+        >
           <div className="ld-fb-title">CMP {CMP_SYM[node.op] || node.op}</div>
           <div className="ld-fb-row">
             <span>{node.left}</span>
@@ -284,15 +408,17 @@ export const LadderEditor: React.FC<Props> = ({
       return (
         <div key={out.id} className="ld-node">
           {!readOnly && (
-            <button
-              className="ld-mini-del"
-              title="刪除此輸出"
-              onClick={() =>
-                updateRung(rid, (r) => ({ ...r, outputs: r.outputs.filter((o) => o.id !== out.id) }))
-              }
-            >
-              ×
-            </button>
+            <div className="ld-mini-actions">
+              <button
+                className="ld-mini-act del"
+                title="刪除此輸出"
+                onClick={() =>
+                  updateRung(rid, (r) => ({ ...r, outputs: r.outputs.filter((o) => o.id !== out.id) }))
+                }
+              >
+                ×
+              </button>
+            </div>
           )}
           {readOnly ? (
             <span className="ld-node-label">{out.var}</span>
@@ -413,16 +539,22 @@ export const LadderEditor: React.FC<Props> = ({
   };
 
   return (
-    <div className="ld-scroll">
+    <div className="ld-scroll" onClick={() => setSelected(null)}>
       {ldIr.rungs.map((rung, idx) => {
         const rungPwr = getPf(pf, rung.id, 'pwr');
         const hasWarn = warnRungs.has(rung.id);
+        const active = getActiveTarget(rung);
+        const isNodeTarget = active.nodeId !== 'ROOT';
         return (
           <div
             key={rung.id}
             className={`ld-rung ${highlightedRungId === rung.id ? 'highlighted' : ''} ${hasWarn ? 'has-warn' : ''}`}
             onMouseEnter={() => onHighlightRung?.(rung.id)}
             onMouseLeave={() => onHighlightRung?.(null)}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!readOnly) setSelected({ rungId: rung.id, nodeId: 'ROOT' });
+            }}
           >
             <div className="ld-rung-head">
               <span className="ld-rung-num">R{String(idx + 1).padStart(2, '0')}</span>
@@ -433,6 +565,7 @@ export const LadderEditor: React.FC<Props> = ({
                   className="ld-rung-comment"
                   value={rung.comment || ''}
                   placeholder="輸入這個 Rung 的說明註解..."
+                  onClick={(e) => e.stopPropagation()}
                   onChange={(e) => updateRung(rung.id, (r) => ({ ...r, comment: e.target.value }))}
                 />
               )}
@@ -441,7 +574,10 @@ export const LadderEditor: React.FC<Props> = ({
               {!readOnly && ldIr.rungs.length > 1 && (
                 <button
                   className="btn btn-sm btn-ghost btn-danger"
-                  onClick={() => onChange?.({ ...ldIr, rungs: ldIr.rungs.filter((r) => r.id !== rung.id) })}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onChange?.({ ...ldIr, rungs: ldIr.rungs.filter((r) => r.id !== rung.id) });
+                  }}
                 >
                   刪除
                 </button>
@@ -451,7 +587,7 @@ export const LadderEditor: React.FC<Props> = ({
               <div className="ld-rail-l" title="電源軌 L" />
               <div className="ld-logic-area">
                 <div className="ld-wire on" />
-                {renderLogic(rung.logic, rung.id, true)}
+                {renderLogic(rung.logic, rung, true)}
                 <div className={`ld-wire ld-wire-grow ${rungPwr ? 'on' : ''}`} />
               </div>
               <div className="ld-outputs-area">
@@ -465,11 +601,44 @@ export const LadderEditor: React.FC<Props> = ({
               <div className="ld-rail-r" title="中性軌 N" />
             </div>
             {!readOnly && (
-              <div className="ld-rung-tools">
-                <button className="btn btn-sm" onClick={() => addSeriesContact(rung.id, 'NO')}>＋串聯 NO</button>
-                <button className="btn btn-sm" onClick={() => addSeriesContact(rung.id, 'NC')}>＋串聯 NC</button>
-                <button className="btn btn-sm" onClick={() => addSeriesContact(rung.id, 'P')}>＋正緣 P</button>
-                <button className="btn btn-sm" onClick={() => addParallelBranch(rung.id)}>＋並聯分支</button>
+              <div className="ld-rung-tools" onClick={(e) => e.stopPropagation()}>
+                <span className="pill ac" style={{ fontSize: 10.5 }}>
+                  目標：{active.label}
+                  {isNodeTarget && (
+                    <button
+                      onClick={() => setSelected({ rungId: rung.id, nodeId: 'ROOT' })}
+                      style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: '0 0 0 3px', color: 'inherit', fontWeight: 700 }}
+                      title="切換回整條迴路"
+                    >
+                      ×
+                    </button>
+                  )}
+                </span>
+                <button className="btn btn-sm" onClick={() => addSeriesContact(rung, 'NO')}>
+                  {isNodeTarget ? '＋後方串聯 NO' : '＋串聯 NO'}
+                </button>
+                <button className="btn btn-sm" onClick={() => addSeriesContact(rung, 'NC')}>
+                  {isNodeTarget ? '＋後方串聯 NC' : '＋串聯 NC'}
+                </button>
+                <button className="btn btn-sm" onClick={() => addSeriesContact(rung, 'P')}>
+                  ＋正緣 P
+                </button>
+                {isNodeTarget && (
+                  <button
+                    className="btn btn-sm btn-primary"
+                    onClick={() => addParallelBranch(rung, active.nodeId)}
+                    title={`只針對「${active.label}」建立並聯分支`}
+                  >
+                    ＋與「{active.label}」並聯
+                  </button>
+                )}
+                <button
+                  className={`btn btn-sm ${isNodeTarget ? '' : 'btn-primary'}`}
+                  onClick={() => addParallelBranch(rung, 'ROOT')}
+                  title="對這整條 Rung 的所有串並聯條件外層加上 OR 並聯分支"
+                >
+                  ＋並聯整條 (OR)
+                </button>
                 <button className="btn btn-sm" onClick={() => addTimerOutput(rung.id, 'TON')}>＋TON</button>
                 <button className="btn btn-sm" onClick={() => addTimerOutput(rung.id, 'CTU')}>＋CTU</button>
                 <button

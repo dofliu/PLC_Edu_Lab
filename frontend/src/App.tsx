@@ -580,7 +580,7 @@ export default function App() {
             {viewMode !== 'LD' && (
               <div className="editor-card">
                 <div className="editor-header">
-                  <span>Structured Text (IEC ST)</span>
+                  <span style={{ whiteSpace: 'nowrap' }}>IEC ST 程式碼</span>
                   <span className={`pill ${authorMode === 'ST' ? 'ac' : ''}`}>
                     {authorMode === 'ST' ? '編輯主檔' : '即時同步預覽（唯讀）'}
                   </span>

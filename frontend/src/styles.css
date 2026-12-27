@@ -145,10 +145,12 @@ button, select, input, textarea {
   border-bottom: 1px solid var(--bd);
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 14px;
+  gap: 8px;
+  padding: 0 10px;
   flex-shrink: 0;
   z-index: 20;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .brand {
@@ -465,14 +467,14 @@ button, select, input, textarea {
   display: flex;
   flex-direction: column;
   position: relative;
-  padding: 6px 0;
-  gap: 10px;
+  padding: 10px 0;
+  gap: 16px;
 }
 .ld-parallel::before, .ld-parallel::after {
   content: '';
   position: absolute;
-  top: 26px;
-  bottom: 26px;
+  top: 30px;
+  bottom: 30px;
   width: 2.5px;
   background: var(--wire);
   border-radius: 2px;
@@ -634,25 +636,54 @@ button, select, input, textarea {
   gap: 4px;
 }
 
-.ld-mini-del {
+.ld-mini-actions {
   position: absolute;
-  top: -7px;
-  right: -7px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 1px solid var(--bd);
-  background: var(--surface);
-  color: var(--er);
-  font-size: 10px;
-  line-height: 1;
+  top: -10px;
+  right: -8px;
   display: none;
+  align-items: center;
+  gap: 2px;
+  z-index: 5;
+}
+.ld-node:hover .ld-mini-actions,
+.ld-node.selected .ld-mini-actions {
+  display: flex;
+}
+.ld-mini-act {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1px solid var(--bd-strong);
+  background: var(--surface);
+  color: var(--ac);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   padding: 0;
+  box-shadow: var(--shadow-1);
 }
-.ld-node:hover .ld-mini-del { display: flex; }
+.ld-mini-act:hover { background: var(--ac-bg); border-color: var(--ac); }
+.ld-mini-act.del { color: var(--er); }
+.ld-mini-act.del:hover { background: var(--er-bg); border-color: var(--er); }
+
+.ld-node.selected {
+  border-color: var(--ac);
+  background: var(--ac-bg);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ac) 25%, transparent);
+}
+.ld-parallel.selected {
+  outline: 2px dashed var(--ac);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.ld-fb-box.selected {
+  border-color: var(--ac);
+  box-shadow: 0 0 0 2px var(--ac-bg);
+}
 
 .ld-rung-tools {
   display: flex;
@@ -919,6 +950,9 @@ button, select, input, textarea {
   flex-shrink: 0;
 }
 
+@media (max-width: 1380px) {
+  .workspace { grid-template-columns: 270px minmax(0, 1fr) 295px; }
+}
 @media (max-width: 1120px) {
-  .workspace { grid-template-columns: 260px minmax(0, 1fr) 290px; }
+  .workspace { grid-template-columns: 240px minmax(0, 1fr) 265px; }
 }

@@ -107,7 +107,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     "id": "s2",
                     "title": "第 2 步：加入並聯（OR）強制點燈",
                     "concept": "並聯分支提供另一條通電路徑，只要任一分支導通，右側線圈就會激磁。",
-                    "instruction_ld": "點選 Rung 1 條件區按「＋並聯分支」，加入 override 常開接點。",
+                    "instruction_ld": "先確認目標是「整條迴路」，按下 Rung 1 下方藍色按鈕「＋並聯整條 (OR)」，再將新出現的接點選為 `override`（NO）。",
                     "instruction_st": "改成 `lamp := (sw1 AND sw2) OR override;`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -284,7 +284,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     "id": "s1",
                     "title": "第 1 步：合併雙線圈成並聯分支",
                     "concept": "同一個輸出變數只應由一個一般線圈驅動！多個觸發條件請並聯在同一個 Rung。",
-                    "instruction_ld": "刪除 Rung 2，並在 Rung 1 對 btn_a 加入並聯分支放入 btn_b（NO）。",
+                    "instruction_ld": "刪除 Rung 2，回到 Rung 1 點擊 `btn_a` 後按「＋與「btn_a」並聯」（或直接按「＋並聯整條 (OR)」），將新接點選為 `btn_b`（NO）。",
                     "instruction_st": "合併成 `motor := btn_a OR btn_b;`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -348,7 +348,7 @@ def _bm_overrides() -> dict[str, dict[str, Any]]:
                     "id": "s1",
                     "title": "第 1 步：完成馬達自保持",
                     "concept": "按一下啟動按鈕後放開，輸出 motor 要靠自己並聯維持導通。",
-                    "instruction_ld": "在 Rung 1 對 start 建立並聯分支，放入 motor 常開接點（NO）。",
+                    "instruction_ld": "點擊 Rung 1 的 `start` 接點後按「＋與「start」並聯」（或點接點右上角的 `∥`），將新接點改選為 `motor`（NO）。",
                     "instruction_st": "寫成 `motor := start OR motor;`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -362,7 +362,7 @@ def _bm_overrides() -> dict[str, dict[str, Any]]:
                     "id": "s2",
                     "title": "第 2 步：加入停止優先",
                     "concept": "停止常閉接點必須串聯在自保持群組外側，同時按啟動與停止時才會立即停止。",
-                    "instruction_ld": "在並聯群組右側串聯 stop 常閉接點（NC）。",
+                    "instruction_ld": "先確認目標是「整條迴路」（點擊 Rung 1 空白處），按「＋串聯 NC」，將新接點改選為 `stop`。",
                     "instruction_st": "寫成 `motor := (start OR motor) AND NOT stop;`。",
                     "check_scenario": {
                         "scan_ms": 100,
