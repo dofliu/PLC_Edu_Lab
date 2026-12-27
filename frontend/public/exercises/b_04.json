@@ -1,0 +1,246 @@
+{
+  "exercise_id": "B-04",
+  "source_task": "BM-03",
+  "tier": "basic",
+  "tier_label": "基礎核心",
+  "difficulty": 2,
+  "title": "星-三角降壓啟動",
+  "tags": [
+    "TON",
+    "順序控制",
+    "互鎖"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "motor_panel",
+  "description": "大型馬達的星-三角(Y-Δ)降壓啟動(PROGRAM)。\n\n- 按 `start` 開始啟動:主接觸器 `km_main` 與星形接觸器 `km_star` 同時吸合。\n- 星形運轉 5 秒後,`km_star` 斷開;再經過 0.3 秒切換空檔後 `km_delta` 吸合進入三角形運轉(`km_main` 持續吸合)。\n- 星形與三角形接觸器**絕對不得同時吸合**;`km_delta` 只能在 `km_main` 吸合時吸合。\n- 按 `stop` 或過載 `overload`(TRUE=跳脫)時三個接觸器全部立即斷開;下次啟動要從星形重新開始。\n- `stop` 或 `overload` 存在時按 `start` 無效。\n- 輸出 `running` 表示三角形運轉中(啟動完成)。",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "啟動按鈕"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "停止按鈕"
+    },
+    {
+      "name": "overload",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "過載熱繼電器(跳脫 TRUE)"
+    },
+    {
+      "name": "km_main",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "主接觸器"
+    },
+    {
+      "name": "km_star",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "星形接觸器"
+    },
+    {
+      "name": "km_delta",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "三角形接觸器"
+    },
+    {
+      "name": "running",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "三角形運轉中"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_B_04\nVAR_INPUT\n  start : BOOL;  (* 啟動按鈕 *)\n  stop : BOOL;  (* 停止按鈕 *)\n  overload : BOOL;  (* 過載熱繼電器(跳脫 TRUE) *)\nEND_VAR\nVAR_OUTPUT\n  km_main : BOOL;  (* 主接觸器 *)\n  km_star : BOOL;  (* 星形接觸器 *)\n  km_delta : BOOL;  (* 三角形接觸器 *)\n  running : BOOL;  (* 三角形運轉中 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM StarDelta\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\n  overload : BOOL;\nEND_VAR\nVAR_OUTPUT\n  km_main : BOOL;\n  km_star : BOOL;\n  km_delta : BOOL;\n  running : BOOL;\nEND_VAR\nVAR\n  t_star : TON;   (* 星形運轉時間 *)\n  t_gap : TON;    (* Y→Δ 切換空檔 *)\nEND_VAR\n\nIF stop OR overload THEN\n  km_main := FALSE;\nELSIF start THEN\n  km_main := TRUE;\nEND_IF;\n\nt_star(IN := km_main, PT := T#5s);\nt_gap(IN := t_star.Q, PT := T#300ms);\n\nkm_star := km_main AND NOT t_star.Q;\nkm_delta := km_main AND t_gap.Q AND NOT km_star;\nrunning := km_delta;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "星形三角形互鎖",
+        "expr": "NOT (km_star AND km_delta)"
+      },
+      {
+        "name": "三角形需主接觸器",
+        "expr": "NOT km_delta OR km_main"
+      },
+      {
+        "name": "星形需主接觸器",
+        "expr": "NOT km_star OR km_main"
+      },
+      {
+        "name": "停止/過載時全部斷開",
+        "expr": "NOT ((stop OR overload) AND (km_main OR km_star OR km_delta))"
+      }
+    ],
+    "steps": [
+      {
+        "name": "待機",
+        "cycles": 2,
+        "expect": {
+          "km_main": false,
+          "km_star": false,
+          "km_delta": false
+        }
+      },
+      {
+        "name": "按啟動",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "km_main": true,
+          "km_star": true,
+          "km_delta": false
+        }
+      },
+      {
+        "name": "放開,星形運轉中",
+        "set": {
+          "start": false
+        },
+        "ms": 4000,
+        "expect": {
+          "km_main": true,
+          "km_star": true,
+          "km_delta": false,
+          "running": false
+        }
+      },
+      {
+        "name": "5 秒後星形斷開(切換空檔)",
+        "ms": 1100,
+        "expect": {
+          "km_main": true,
+          "km_star": false,
+          "km_delta": false
+        }
+      },
+      {
+        "name": "空檔後三角形",
+        "ms": 500,
+        "expect": {
+          "km_main": true,
+          "km_star": false,
+          "km_delta": true,
+          "running": true
+        }
+      },
+      {
+        "name": "三角形持續",
+        "ms": 3000,
+        "expect": {
+          "km_delta": true,
+          "running": true
+        }
+      },
+      {
+        "name": "停止",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "km_main": false,
+          "km_star": false,
+          "km_delta": false,
+          "running": false
+        }
+      },
+      {
+        "name": "停止中按啟動無效",
+        "set": {
+          "start": true
+        },
+        "cycles": 3,
+        "expect": {
+          "km_main": false
+        }
+      },
+      {
+        "name": "放開停止後重新從星形開始",
+        "set": {
+          "stop": false
+        },
+        "expect": {
+          "km_main": true,
+          "km_star": true,
+          "km_delta": false
+        }
+      },
+      {
+        "name": "星形中",
+        "set": {
+          "start": false
+        },
+        "ms": 2000,
+        "expect": {
+          "km_star": true
+        }
+      },
+      {
+        "name": "星形中過載",
+        "set": {
+          "overload": true
+        },
+        "expect": {
+          "km_main": false,
+          "km_star": false,
+          "km_delta": false
+        }
+      },
+      {
+        "name": "過載中按啟動無效",
+        "set": {
+          "start": true
+        },
+        "cycles": 3,
+        "expect": {
+          "km_main": false
+        }
+      },
+      {
+        "name": "解除過載與啟動",
+        "set": {
+          "overload": false,
+          "start": false
+        },
+        "ms": 6000,
+        "expect": {
+          "km_main": false,
+          "km_delta": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：TON、順序控制、互鎖。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

@@ -1,0 +1,369 @@
+{
+  "exercise_id": "B-03",
+  "source_task": "BM-10",
+  "tier": "basic",
+  "tier_label": "基礎核心",
+  "difficulty": 2,
+  "title": "緊急停止、安全門與復歸",
+  "tags": [
+    "安全",
+    "緊急停止",
+    "R_TRIG",
+    "常閉接點"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "motor_panel",
+  "description": "加工機的緊急停止與安全復歸(PROGRAM)。\n\n- `estop_ok` 為緊急停止按鈕的**常閉接點**(TRUE = 正常、FALSE = 緊急停止被按下或斷線)。\n- `door_closed` 為安全門開關(TRUE = 門已關)。\n- 安全狀態 `safety_ok`:上電時為 FALSE;緊急停止觸發時立即變 FALSE 並栓鎖。\n  只有在 `estop_ok` 為 TRUE 時按下 `reset`(**上升緣**)才會變回 TRUE;\n  在緊急停止期間就一直按住 `reset`,放開急停後**不得**自動復歸(必須重新按一次)。\n- 馬達 `motor`:`safety_ok` 且 `door_closed` 時按 `start` 啟動並自保持,按 `stop` 停止。\n  緊急停止或開門時馬達立即停止,復歸/關門後**不得自動重新啟動**,需再按 `start`。\n- 緊急停止指示燈 `estop_lamp`:`safety_ok` 為 FALSE 時亮;其中 `estop_ok` 仍為 FALSE 時恆亮,\n  `estop_ok` 已恢復但尚未復歸時以 1 Hz 閃爍(亮 0.5 秒、滅 0.5 秒),提示操作員按復歸。",
+  "variables": [
+    {
+      "name": "estop_ok",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "緊急停止常閉接點(TRUE=正常)"
+    },
+    {
+      "name": "door_closed",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "安全門已關"
+    },
+    {
+      "name": "reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "安全復歸按鈕"
+    },
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "啟動按鈕"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "停止按鈕"
+    },
+    {
+      "name": "safety_ok",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "安全迴路正常"
+    },
+    {
+      "name": "motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "主軸馬達"
+    },
+    {
+      "name": "estop_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "緊急停止指示燈"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_B_03\nVAR_INPUT\n  estop_ok : BOOL;  (* 緊急停止常閉接點(TRUE=正常) *)\n  door_closed : BOOL;  (* 安全門已關 *)\n  reset : BOOL;  (* 安全復歸按鈕 *)\n  start : BOOL;  (* 啟動按鈕 *)\n  stop : BOOL;  (* 停止按鈕 *)\nEND_VAR\nVAR_OUTPUT\n  safety_ok : BOOL;  (* 安全迴路正常 *)\n  motor : BOOL;  (* 主軸馬達 *)\n  estop_lamp : BOOL;  (* 緊急停止指示燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM EstopReset\nVAR_INPUT\n  estop_ok : BOOL;     (* 常閉:TRUE = 正常 *)\n  door_closed : BOOL;\n  reset : BOOL;\n  start : BOOL;\n  stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  safety_ok : BOOL;\n  motor : BOOL;\n  estop_lamp : BOOL;\nEND_VAR\nVAR\n  reset_edge : R_TRIG;\n  half : TON;\n  flash : BOOL;\nEND_VAR\n\nreset_edge(CLK := reset);\nIF NOT estop_ok THEN\n  safety_ok := FALSE;\nELSIF reset_edge.Q THEN\n  safety_ok := TRUE;\nEND_IF;\n\nIF NOT safety_ok OR NOT door_closed OR stop THEN\n  motor := FALSE;\nELSIF start THEN\n  motor := TRUE;\nEND_IF;\n\nhalf(IN := NOT half.Q, PT := T#500ms);\nIF half.Q THEN\n  flash := NOT flash;\n  half(IN := FALSE);\nEND_IF;\n\nIF safety_ok THEN\n  estop_lamp := FALSE;\nELSIF NOT estop_ok THEN\n  estop_lamp := TRUE;\nELSE\n  estop_lamp := flash;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "急停時馬達不得運轉",
+        "expr": "NOT (motor AND NOT estop_ok)"
+      },
+      {
+        "name": "開門時馬達不得運轉",
+        "expr": "NOT (motor AND NOT door_closed)"
+      },
+      {
+        "name": "安全未復歸時馬達不得運轉",
+        "expr": "NOT (motor AND NOT safety_ok)"
+      },
+      {
+        "name": "急停時安全狀態為 FALSE",
+        "expr": "estop_ok OR NOT safety_ok"
+      },
+      {
+        "name": "急停時指示燈恆亮",
+        "expr": "estop_ok OR estop_lamp"
+      },
+      {
+        "name": "安全正常時指示燈熄",
+        "expr": "NOT (safety_ok AND estop_lamp)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "上電(安全未復歸)",
+        "set": {
+          "estop_ok": true,
+          "door_closed": true
+        },
+        "cycles": 2,
+        "expect": {
+          "safety_ok": false,
+          "motor": false
+        }
+      },
+      {
+        "name": "未復歸按啟動無效",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "放開;未復歸指示燈閃爍",
+        "set": {
+          "start": false
+        },
+        "ms": 2000,
+        "expect": {
+          "safety_ok": false
+        },
+        "observe": {
+          "estop_lamp": [
+            true,
+            false
+          ]
+        }
+      },
+      {
+        "name": "復歸",
+        "set": {
+          "reset": true
+        },
+        "expect": {
+          "safety_ok": true,
+          "motor": false,
+          "estop_lamp": false
+        }
+      },
+      {
+        "name": "放開復歸不會啟動",
+        "set": {
+          "reset": false
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "啟動",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "放開自保持",
+        "set": {
+          "start": false
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "緊急停止",
+        "set": {
+          "estop_ok": false
+        },
+        "expect": {
+          "motor": false,
+          "safety_ok": false,
+          "estop_lamp": true
+        }
+      },
+      {
+        "name": "急停中按住復歸",
+        "set": {
+          "reset": true
+        },
+        "cycles": 3,
+        "expect": {
+          "safety_ok": false
+        }
+      },
+      {
+        "name": "放開急停但復歸仍按住:不得自動復歸",
+        "set": {
+          "estop_ok": true
+        },
+        "ms": 1500,
+        "expect": {
+          "safety_ok": false,
+          "motor": false
+        },
+        "observe": {
+          "estop_lamp": [
+            true,
+            false
+          ]
+        }
+      },
+      {
+        "name": "放開復歸",
+        "set": {
+          "reset": false
+        },
+        "cycles": 1,
+        "expect": {
+          "safety_ok": false
+        }
+      },
+      {
+        "name": "重新按復歸",
+        "set": {
+          "reset": true
+        },
+        "expect": {
+          "safety_ok": true,
+          "motor": false
+        }
+      },
+      {
+        "name": "放開;不自動啟動",
+        "set": {
+          "reset": false
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "急停時按啟動也不行(先急停)",
+        "set": {
+          "estop_ok": false,
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "恢復並復歸",
+        "set": {
+          "estop_ok": true,
+          "start": false,
+          "reset": true
+        },
+        "cycles": 1,
+        "expect": {
+          "safety_ok": true
+        }
+      },
+      {
+        "name": "放開復歸、啟動",
+        "set": {
+          "reset": false,
+          "start": true
+        },
+        "cycles": 1,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "放開啟動",
+        "set": {
+          "start": false
+        },
+        "cycles": 1,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "開安全門",
+        "set": {
+          "door_closed": false
+        },
+        "expect": {
+          "motor": false,
+          "safety_ok": true
+        }
+      },
+      {
+        "name": "開門時按啟動無效",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "關門(啟動已放開)不自動啟動",
+        "set": {
+          "start": false,
+          "door_closed": true
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "再啟動",
+        "set": {
+          "start": true
+        },
+        "cycles": 1,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "停止",
+        "set": {
+          "start": false,
+          "stop": true
+        },
+        "cycles": 1,
+        "expect": {
+          "motor": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：安全、緊急停止、R_TRIG、常閉接點。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

@@ -1,0 +1,118 @@
+import React, { useMemo, useState } from 'react';
+import type { ExerciseCatalogItem } from '../types/plc';
+
+interface Props {
+  open: boolean;
+  catalog: ExerciseCatalogItem[];
+  currentId: string | null;
+  onClose: () => void;
+  onSelectExercise: (item: ExerciseCatalogItem) => void;
+  onOpenSandbox: () => void;
+}
+
+const TIERS = [
+  { key: 'all', label: '全部' },
+  { key: 'warmup', label: '入門暖身' },
+  { key: 'basic', label: '基礎核心' },
+  { key: 'intermediate', label: '進階控制' },
+  { key: 'advanced', label: '實戰挑戰' },
+];
+
+export const ExerciseDrawer: React.FC<Props> = ({
+  open,
+  catalog,
+  currentId,
+  onClose,
+  onSelectExercise,
+  onOpenSandbox,
+}) => {
+  const [tier, setTier] = useState('all');
+  const [q, setQ] = useState('');
+
+  const filtered = useMemo(() => {
+    const ql = q.trim().toLowerCase();
+    return catalog.filter((item) => {
+      if (tier !== 'all' && item.tier !== tier) return false;
+      if (!ql) return true;
+      return (
+        item.title.toLowerCase().includes(ql) ||
+        item.exercise_id.toLowerCase().includes(ql) ||
+        item.tags.some((t) => t.toLowerCase().includes(ql))
+      );
+    });
+  }, [catalog, tier, q]);
+
+  if (!open) return null;
+
+  return (
+    <div className="backdrop" onClick={onClose}>
+      <div className="drawer-left" onClick={(e) => e.stopPropagation()}>
+        <div className="drawer-head">
+          <span>練習題庫與自由沙盒（共 {catalog.length} 題）</span>
+          <button className="btn btn-sm" onClick={onClose}>關閉</button>
+        </div>
+        <div className="drawer-body">
+          <div
+            className={`ex-card ${currentId === null ? 'current' : ''}`}
+            style={{ background: 'var(--ac-bg)', borderColor: 'var(--ac)' }}
+            onClick={() => {
+              onOpenSandbox();
+              onClose();
+            }}
+          >
+            <div style={{ fontWeight: 700, color: 'var(--ac)' }}>🧪 開啟自由沙盒（Sandbox）</div>
+            <div style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>
+              不限題目，自由新增變數、撰寫 LD/ST 並即時雙向轉換與模擬測試。
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 6, margin: '12px 0 8px', flexWrap: 'wrap' }}>
+            {TIERS.map((t) => (
+              <button
+                key={t.key}
+                className={`btn btn-sm ${tier === t.key ? 'btn-primary' : ''}`}
+                onClick={() => setTier(t.key)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="搜尋題號、標題或標籤（例：自保持、TON、狀態機）..."
+            style={{ width: '100%', padding: '7px 10px', borderRadius: 6, border: '1px solid var(--bd)', background: 'var(--surface)', marginBottom: 10 }}
+          />
+
+          {filtered.map((item) => (
+            <div
+              key={item.exercise_id}
+              className={`ex-card ${currentId === item.exercise_id ? 'current' : ''}`}
+              onClick={() => {
+                onSelectExercise(item);
+                onClose();
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <strong className="mono">{item.exercise_id}</strong>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  {item.guided_count > 0 && <span className="pill ok">分步導引 {item.guided_count} 步</span>}
+                  <span className="pill">{item.tier_label}</span>
+                  <span className="pill ac">{item.default_mode}</span>
+                </div>
+              </div>
+              <div style={{ fontWeight: 600, marginTop: 4 }}>{item.title}</div>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 5 }}>
+                {item.tags.map((tg) => (
+                  <span key={tg} style={{ fontSize: 10.5, color: 'var(--fg-muted)', background: 'var(--surface-2)', padding: '1px 6px', borderRadius: 4 }}>
+                    {tg}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};

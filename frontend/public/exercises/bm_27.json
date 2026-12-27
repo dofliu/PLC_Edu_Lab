@@ -1,0 +1,364 @@
+{
+  "exercise_id": "BM-27",
+  "source_task": "BM-27",
+  "tier": "advanced",
+  "tier_label": "實戰挑戰",
+  "difficulty": 4,
+  "title": "CIP 原位清洗順序(溫度不足暫停計時 + 中止排液)",
+  "tags": [
+    "順序控制",
+    "CASE",
+    "TON",
+    "累計計時",
+    "R_TRIG",
+    "安全連鎖"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "食品管線的 CIP 原位清洗順序控制(PROGRAM),每 100 ms 掃描一次。`phase` 輸出目前階段。\n\n| phase | 階段 | 開啟的閥 | 時間 |\n|---|---|---|---|\n| 0 | 待機 | 無 | — |\n| 1 | 預沖洗 | `v_water` | 3 s |\n| 2 | 鹼洗 | `v_caustic` | 有效時間累計 5 s(見下) |\n| 3 | 中間沖洗 | `v_water` | 3 s |\n| 4 | 酸洗 | `v_acid` | 4 s |\n| 5 | 最終沖洗 | `v_water` | 3 s |\n| 6 | 完成 | 無,`done` = TRUE | — |\n| 9 | 中止排液 | `v_drain` | 2 s 後回到 0 |\n\n- 待機或完成時按 `start`(上升緣)開始(從 phase 1);循環泵 `pump` 在 phase 1–5 運轉。\n- **鹼洗溫度**:只有 `temp` ≥ 70(°C)的期間才累計鹼洗時間;溫度低於 70 時**暫停**計時(不歸零),回溫後接續累計,累計滿 5 s 才進入 phase 3。\n  鹼洗期間 `temp` < 75 時加熱器 `heater` 開啟。\n- phase 1–5 中按 `abort`:立即關閉所有清洗閥與泵,進入 phase 9 開 `v_drain` 排液 2 s,然後回到 phase 0。\n- 安全:鹼閥與酸閥不得同時開;鹼/酸閥開啟時泵必須運轉、清水閥必須關閉;排液閥開啟時泵不得運轉;加熱器只能在鹼閥開啟時動作。",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "開始清洗"
+    },
+    {
+      "name": "abort",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "中止"
+    },
+    {
+      "name": "temp",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "回流溫度 °C"
+    },
+    {
+      "name": "pump",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "循環泵"
+    },
+    {
+      "name": "v_water",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "清水閥"
+    },
+    {
+      "name": "v_caustic",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "鹼液閥"
+    },
+    {
+      "name": "v_acid",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "酸液閥"
+    },
+    {
+      "name": "v_drain",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "排液閥"
+    },
+    {
+      "name": "heater",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "加熱器"
+    },
+    {
+      "name": "phase",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "目前階段"
+    },
+    {
+      "name": "done",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "清洗完成"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_27\nVAR_INPUT\n  start : BOOL;  (* 開始清洗 *)\n  abort : BOOL;  (* 中止 *)\n  temp : INT;  (* 回流溫度 °C *)\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;  (* 循環泵 *)\n  v_water : BOOL;  (* 清水閥 *)\n  v_caustic : BOOL;  (* 鹼液閥 *)\n  v_acid : BOOL;  (* 酸液閥 *)\n  v_drain : BOOL;  (* 排液閥 *)\n  heater : BOOL;  (* 加熱器 *)\n  phase : INT;  (* 目前階段 *)\n  done : BOOL;  (* 清洗完成 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM CipSequence\nVAR_INPUT\n  start : BOOL;\n  abort : BOOL;\n  temp : INT;\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;\n  v_water : BOOL;\n  v_caustic : BOOL;\n  v_acid : BOOL;\n  v_drain : BOOL;\n  heater : BOOL;\n  phase : INT;\n  done : BOOL;\nEND_VAR\nVAR\n  start_edge : R_TRIG;\n  t1 : TON;\n  t3 : TON;\n  t4 : TON;\n  t5 : TON;\n  t9 : TON;\n  c_t : TON;          (* 鹼洗有效時間(溫度足夠的連續區段) *)\n  c_in : BOOL;\n  c_acc : TIME;       (* 先前區段累計 *)\n  c_total : TIME;     (* 鹼洗有效時間總計 *)\nEND_VAR\n\nstart_edge(CLK := start);\nt1(IN := phase = 1, PT := T#3s);\nt3(IN := phase = 3, PT := T#3s);\nt4(IN := phase = 4, PT := T#4s);\nt5(IN := phase = 5, PT := T#3s);\nt9(IN := phase = 9, PT := T#2s);\n\n(* 鹼洗計時:溫度不足時暫停,不歸零 *)\nc_in := phase = 2 AND temp >= 70;\nc_t(IN := c_in, PT := T#1h);\nIF c_in THEN\n  c_total := c_acc + c_t.ET;\nELSE\n  c_acc := c_total;\nEND_IF;\n\nIF abort AND phase >= 1 AND phase <= 5 THEN\n  phase := 9;\nEND_IF;\n\nCASE phase OF\n  0, 6:\n    IF start_edge.Q THEN\n      phase := 1;\n    END_IF;\n  1:\n    IF t1.Q THEN\n      phase := 2;\n      c_acc := T#0s;\n      c_total := T#0s;\n    END_IF;\n  2:\n    IF c_total >= T#5s THEN\n      phase := 3;\n    END_IF;\n  3:\n    IF t3.Q THEN\n      phase := 4;\n    END_IF;\n  4:\n    IF t4.Q THEN\n      phase := 5;\n    END_IF;\n  5:\n    IF t5.Q THEN\n      phase := 6;\n    END_IF;\n  9:\n    IF t9.Q THEN\n      phase := 0;\n    END_IF;\nEND_CASE;\n\npump := phase >= 1 AND phase <= 5;\nv_water := phase = 1 OR phase = 3 OR phase = 5;\nv_caustic := phase = 2;\nv_acid := phase = 4;\nv_drain := phase = 9;\nheater := phase = 2 AND temp < 75;\ndone := phase = 6;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "酸鹼不同時",
+        "expr": "NOT (v_caustic AND v_acid)"
+      },
+      {
+        "name": "化學品須循環",
+        "expr": "NOT (v_caustic OR v_acid) OR pump"
+      },
+      {
+        "name": "化學品不混清水",
+        "expr": "NOT ((v_caustic OR v_acid) AND v_water)"
+      },
+      {
+        "name": "排液時泵停",
+        "expr": "NOT (v_drain AND pump)"
+      },
+      {
+        "name": "加熱只在鹼洗",
+        "expr": "NOT heater OR v_caustic"
+      }
+    ],
+    "steps": [
+      {
+        "name": "待機",
+        "set": {
+          "temp": 40
+        },
+        "cycles": 2,
+        "expect": {
+          "phase": 0,
+          "pump": false,
+          "done": false
+        }
+      },
+      {
+        "name": "開始 → 預沖洗",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "phase": 1,
+          "pump": true,
+          "v_water": true
+        }
+      },
+      {
+        "name": "預沖洗中",
+        "set": {
+          "start": false
+        },
+        "ms": 2500,
+        "expect": {
+          "phase": 1
+        }
+      },
+      {
+        "name": "3 秒 → 鹼洗、低溫加熱",
+        "ms": 700,
+        "expect": {
+          "phase": 2,
+          "v_caustic": true,
+          "v_water": false,
+          "heater": true
+        }
+      },
+      {
+        "name": "溫度不足 3 秒:不計時",
+        "ms": 3000,
+        "expect": {
+          "phase": 2
+        }
+      },
+      {
+        "name": "回溫 72 °C 累計 3 秒(仍加熱)",
+        "set": {
+          "temp": 72
+        },
+        "ms": 3000,
+        "expect": {
+          "phase": 2,
+          "heater": true
+        }
+      },
+      {
+        "name": "降溫 65 °C 暫停 2 秒",
+        "set": {
+          "temp": 65
+        },
+        "ms": 2000,
+        "expect": {
+          "phase": 2,
+          "heater": true
+        }
+      },
+      {
+        "name": "回溫 80 °C 再 1.5 秒(累計 4.5 秒)",
+        "set": {
+          "temp": 80
+        },
+        "ms": 1500,
+        "expect": {
+          "phase": 2,
+          "heater": false
+        }
+      },
+      {
+        "name": "累計滿 5 秒 → 中間沖洗",
+        "ms": 800,
+        "expect": {
+          "phase": 3,
+          "v_caustic": false,
+          "v_water": true,
+          "heater": false
+        }
+      },
+      {
+        "name": "中間沖洗 3 秒 → 酸洗",
+        "ms": 3200,
+        "expect": {
+          "phase": 4,
+          "v_acid": true,
+          "v_water": false
+        }
+      },
+      {
+        "name": "酸洗 4 秒 → 最終沖洗",
+        "ms": 4200,
+        "expect": {
+          "phase": 5,
+          "v_acid": false,
+          "v_water": true
+        }
+      },
+      {
+        "name": "最終沖洗 3 秒 → 完成",
+        "ms": 3200,
+        "expect": {
+          "phase": 6,
+          "done": true,
+          "pump": false,
+          "v_water": false
+        }
+      },
+      {
+        "name": "完成後再開始",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "phase": 1,
+          "done": false,
+          "pump": true
+        }
+      },
+      {
+        "name": "進入鹼洗",
+        "set": {
+          "start": false,
+          "temp": 80
+        },
+        "ms": 3500,
+        "expect": {
+          "phase": 2
+        }
+      },
+      {
+        "name": "鹼洗中中止 → 排液",
+        "set": {
+          "abort": true
+        },
+        "expect": {
+          "phase": 9,
+          "v_drain": true,
+          "pump": false,
+          "v_caustic": false,
+          "heater": false
+        }
+      },
+      {
+        "name": "排液中",
+        "set": {
+          "abort": false
+        },
+        "ms": 1500,
+        "expect": {
+          "phase": 9,
+          "v_drain": true
+        }
+      },
+      {
+        "name": "排液 2 秒 → 待機",
+        "ms": 700,
+        "expect": {
+          "phase": 0,
+          "v_drain": false
+        }
+      },
+      {
+        "name": "待機時中止無作用",
+        "set": {
+          "abort": true
+        },
+        "cycles": 2,
+        "expect": {
+          "phase": 0,
+          "v_drain": false
+        }
+      },
+      {
+        "name": "新一輪:鹼洗計時從 0 開始",
+        "set": {
+          "abort": false,
+          "start": true
+        },
+        "cycles": 1,
+        "expect": {
+          "phase": 1
+        }
+      },
+      {
+        "name": "新一輪鹼洗 4 秒未完成",
+        "set": {
+          "start": false,
+          "temp": 80
+        },
+        "ms": 7200,
+        "expect": {
+          "phase": 2
+        }
+      },
+      {
+        "name": "新一輪鹼洗滿 5 秒",
+        "ms": 1200,
+        "expect": {
+          "phase": 3
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：順序控制、CASE、TON、累計計時、R_TRIG、安全連鎖。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

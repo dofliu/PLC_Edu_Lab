@@ -1,0 +1,281 @@
+{
+  "exercise_id": "BM-14",
+  "source_task": "BM-14",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "加熱爐溫控(回差 + 超溫栓鎖保護)",
+  "tags": [
+    "回差",
+    "類比比較",
+    "栓鎖",
+    "ABS",
+    "安全"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "water_tank",
+  "description": "電熱爐溫度 ON/OFF 控制(PROGRAM)。\n\n- `temp` 為實際溫度、`sp` 為設定溫度,單位皆為 0.1 °C。\n- `enable` 為 TRUE 時控制:`temp` ≤ `sp` − 10 時 `heater` 開;`temp` ≥ `sp` + 10 時關;兩者之間保持原狀態(回差 ±1.0 °C)。\n- 超溫保護:`temp` ≥ `sp` + 50 或 `temp` ≥ `max_temp` 時 `over_temp` 立即為 TRUE 並**栓鎖**,加熱器立即關閉;\n  溫度下降後仍保持,只有在 `temp` < `sp` 時按 `reset` 才能解除。\n- `enable` 為 FALSE 或 `over_temp` 時加熱器一律關閉。\n- `ready`:`enable` 且未超溫且 |`temp` − `sp`| ≤ 10 時為 TRUE。",
+  "variables": [
+    {
+      "name": "enable",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "控制致能"
+    },
+    {
+      "name": "temp",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "實際溫度 0.1 °C"
+    },
+    {
+      "name": "sp",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "設定溫度 0.1 °C"
+    },
+    {
+      "name": "reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "超溫復歸"
+    },
+    {
+      "name": "heater",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "加熱器"
+    },
+    {
+      "name": "over_temp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "超溫警報(栓鎖)"
+    },
+    {
+      "name": "ready",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "溫度到達"
+    },
+    {
+      "name": "max_temp",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "2000",
+      "comment": "絕對上限 200.0 °C"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_14\nVAR_INPUT\n  enable : BOOL;  (* 控制致能 *)\n  temp : INT;  (* 實際溫度 0.1 °C *)\n  sp : INT;  (* 設定溫度 0.1 °C *)\n  reset : BOOL;  (* 超溫復歸 *)\nEND_VAR\nVAR_OUTPUT\n  heater : BOOL;  (* 加熱器 *)\n  over_temp : BOOL;  (* 超溫警報(栓鎖) *)\n  ready : BOOL;  (* 溫度到達 *)\nEND_VAR\nVAR_CONSTANT\n  max_temp : INT := 2000;  (* 絕對上限 200.0 °C *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM FurnaceTemp\nVAR_INPUT\n  enable : BOOL;\n  temp : INT;\n  sp : INT;\n  reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  heater : BOOL;\n  over_temp : BOOL;\n  ready : BOOL;\nEND_VAR\nVAR CONSTANT\n  max_temp : INT := 2000;\nEND_VAR\n\nIF temp >= sp + 50 OR temp >= max_temp THEN\n  over_temp := TRUE;\nELSIF reset AND temp < sp THEN\n  over_temp := FALSE;\nEND_IF;\n\nIF NOT enable OR over_temp THEN\n  heater := FALSE;\nELSIF temp <= sp - 10 THEN\n  heater := TRUE;\nELSIF temp >= sp + 10 THEN\n  heater := FALSE;\nEND_IF;\n\nready := enable AND NOT over_temp AND ABS(temp - sp) <= 10;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "未致能不加熱",
+        "expr": "NOT (heater AND NOT enable)"
+      },
+      {
+        "name": "超溫不加熱",
+        "expr": "NOT (heater AND over_temp)"
+      },
+      {
+        "name": "上限回差",
+        "expr": "NOT (heater AND temp >= sp + 10)"
+      },
+      {
+        "name": "絕對上限",
+        "expr": "NOT (heater AND temp >= 2000)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "上電未致能",
+        "set": {
+          "sp": 800,
+          "temp": 200
+        },
+        "cycles": 2,
+        "expect": {
+          "heater": false,
+          "ready": false,
+          "over_temp": false
+        }
+      },
+      {
+        "name": "致能 → 加熱",
+        "set": {
+          "enable": true
+        },
+        "expect": {
+          "heater": true
+        }
+      },
+      {
+        "name": "升溫進入回差帶仍加熱",
+        "set": {
+          "temp": 795
+        },
+        "cycles": 2,
+        "expect": {
+          "heater": true,
+          "ready": true
+        }
+      },
+      {
+        "name": "上限前一點",
+        "set": {
+          "temp": 809
+        },
+        "expect": {
+          "heater": true
+        }
+      },
+      {
+        "name": "到達上限 → 關閉",
+        "set": {
+          "temp": 810
+        },
+        "expect": {
+          "heater": false
+        }
+      },
+      {
+        "name": "降溫在帶內不啟動",
+        "set": {
+          "temp": 791
+        },
+        "cycles": 3,
+        "expect": {
+          "heater": false,
+          "ready": true
+        }
+      },
+      {
+        "name": "到達下限 → 開啟",
+        "set": {
+          "temp": 790
+        },
+        "expect": {
+          "heater": true
+        }
+      },
+      {
+        "name": "降低設定值",
+        "set": {
+          "sp": 700,
+          "temp": 715
+        },
+        "expect": {
+          "heater": false,
+          "ready": false
+        }
+      },
+      {
+        "name": "超溫",
+        "set": {
+          "temp": 750
+        },
+        "expect": {
+          "over_temp": true,
+          "heater": false
+        }
+      },
+      {
+        "name": "降溫後仍栓鎖",
+        "set": {
+          "temp": 600
+        },
+        "cycles": 3,
+        "expect": {
+          "over_temp": true,
+          "heater": false
+        }
+      },
+      {
+        "name": "溫度未低於設定時復歸無效",
+        "set": {
+          "temp": 720,
+          "reset": true
+        },
+        "cycles": 2,
+        "expect": {
+          "over_temp": true,
+          "heater": false
+        }
+      },
+      {
+        "name": "溫度低於設定時復歸",
+        "set": {
+          "temp": 650
+        },
+        "expect": {
+          "over_temp": false,
+          "heater": true
+        }
+      },
+      {
+        "name": "高設定值加熱",
+        "set": {
+          "reset": false,
+          "sp": 1980,
+          "temp": 1900
+        },
+        "expect": {
+          "heater": true
+        }
+      },
+      {
+        "name": "達絕對上限",
+        "set": {
+          "temp": 2000
+        },
+        "expect": {
+          "over_temp": true,
+          "heater": false
+        }
+      },
+      {
+        "name": "關閉致能並復歸",
+        "set": {
+          "enable": false,
+          "sp": 800,
+          "temp": 300,
+          "reset": true
+        },
+        "cycles": 2,
+        "expect": {
+          "over_temp": false,
+          "heater": false,
+          "ready": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：回差、類比比較、栓鎖、ABS、安全。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

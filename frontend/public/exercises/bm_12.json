@@ -1,0 +1,381 @@
+{
+  "exercise_id": "BM-12",
+  "source_task": "BM-12",
+  "tier": "advanced",
+  "tier_label": "實戰挑戰",
+  "difficulty": 4,
+  "title": "混合槽加熱攪拌(多批次)",
+  "tags": [
+    "順序控制",
+    "液位開關",
+    "TON",
+    "批次計數",
+    "安全連鎖"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "water_tank",
+  "description": "混合槽自動控制(PROGRAM),每 100 ms 掃描一次。\n\n- 液位開關:`ls_low` 為 TRUE 表示液面高於低液位、`ls_high` 為 TRUE 表示到達高液位;`temp` 為溫度(0.1 °C)。\n- 按 `start`(**上升緣**)且未運轉時開始,`batch_count` 歸零,`busy` 亮,依序:\n  1. 進液:開 `inlet`,到達 `ls_high` 時關閉(到達高液位的同一掃描週期就不得再進液)。\n  2. 加熱攪拌:`agitator` 運轉;`temp` < 600(60.0 °C)時 `heater` 開、≥ 600 時關。\n     **加熱器只能在液面高於低液位(`ls_low`)時通電**,而且加熱時攪拌機必須運轉。\n     攪拌滿 5 秒**且** `temp` ≥ 600 時進入排液。\n  3. 排液:開 `drain`(攪拌與加熱停止),`ls_low` 變 FALSE 後再延遲 2 秒才算排空;排空時 `batch_count` 加 1。\n- 完成 `batches`(2)批後停止(`busy` 熄滅);未滿則自動進行下一批進液。\n- `stop` 優先:立即停止所有輸出並回待機,`batch_count` 保留到下次啟動;放開後不得自行啟動。\n- 進液與排液不得同時。",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "啟動按鈕"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "停止按鈕"
+    },
+    {
+      "name": "ls_low",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "低液位開關(液面高於低液位為 TRUE)"
+    },
+    {
+      "name": "ls_high",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "高液位開關"
+    },
+    {
+      "name": "temp",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "溫度 0.1 °C"
+    },
+    {
+      "name": "inlet",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "進液閥"
+    },
+    {
+      "name": "agitator",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "攪拌機"
+    },
+    {
+      "name": "heater",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "加熱器"
+    },
+    {
+      "name": "drain",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "排液閥"
+    },
+    {
+      "name": "busy",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "運轉中"
+    },
+    {
+      "name": "batch_count",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "已完成批數"
+    },
+    {
+      "name": "batches",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "2",
+      "comment": "每次啟動的批數"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_12\nVAR_INPUT\n  start : BOOL;  (* 啟動按鈕 *)\n  stop : BOOL;  (* 停止按鈕 *)\n  ls_low : BOOL;  (* 低液位開關(液面高於低液位為 TRUE) *)\n  ls_high : BOOL;  (* 高液位開關 *)\n  temp : INT;  (* 溫度 0.1 °C *)\nEND_VAR\nVAR_OUTPUT\n  inlet : BOOL;  (* 進液閥 *)\n  agitator : BOOL;  (* 攪拌機 *)\n  heater : BOOL;  (* 加熱器 *)\n  drain : BOOL;  (* 排液閥 *)\n  busy : BOOL;  (* 運轉中 *)\n  batch_count : INT;  (* 已完成批數 *)\nEND_VAR\nVAR_CONSTANT\n  batches : INT := 2;  (* 每次啟動的批數 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM MixingTank\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\n  ls_low : BOOL;\n  ls_high : BOOL;\n  temp : INT;\nEND_VAR\nVAR_OUTPUT\n  inlet : BOOL;\n  agitator : BOOL;\n  heater : BOOL;\n  drain : BOOL;\n  busy : BOOL;\n  batch_count : INT;\nEND_VAR\nVAR CONSTANT\n  batches : INT := 2;\nEND_VAR\nVAR\n  seq_step : INT;          (* 0 待機 1 進液 2 加熱攪拌 3 排液 *)\n  start_edge : R_TRIG;\n  mix_t : TON;\n  drain_t : TON;\nEND_VAR\n\nstart_edge(CLK := start);\nmix_t(IN := seq_step = 2, PT := T#5s);\ndrain_t(IN := seq_step = 3 AND NOT ls_low, PT := T#2s);\n\nIF stop THEN\n  seq_step := 0;\nELSE\n  CASE seq_step OF\n    0:\n      IF start_edge.Q THEN\n        batch_count := 0;\n        seq_step := 1;\n      END_IF;\n    1:\n      IF ls_high THEN\n        seq_step := 2;\n      END_IF;\n    2:\n      IF mix_t.Q AND temp >= 600 THEN\n        seq_step := 3;\n      END_IF;\n    3:\n      IF drain_t.Q THEN\n        batch_count := batch_count + 1;\n        IF batch_count >= batches THEN\n          seq_step := 0;\n        ELSE\n          seq_step := 1;\n        END_IF;\n      END_IF;\n  END_CASE;\nEND_IF;\n\ninlet := seq_step = 1 AND NOT ls_high;\nagitator := seq_step = 2;\nheater := seq_step = 2 AND temp < 600 AND ls_low;\ndrain := seq_step = 3;\nbusy := seq_step <> 0;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "進排液不同時",
+        "expr": "NOT (inlet AND drain)"
+      },
+      {
+        "name": "高液位不進液",
+        "expr": "NOT (inlet AND ls_high)"
+      },
+      {
+        "name": "加熱器須浸液",
+        "expr": "NOT heater OR ls_low"
+      },
+      {
+        "name": "加熱須攪拌",
+        "expr": "NOT heater OR agitator"
+      },
+      {
+        "name": "停止時全部關閉",
+        "expr": "NOT (stop AND (inlet OR agitator OR heater OR drain))"
+      }
+    ],
+    "steps": [
+      {
+        "name": "上電待機",
+        "cycles": 2,
+        "expect": {
+          "busy": false,
+          "inlet": false,
+          "batch_count": 0
+        }
+      },
+      {
+        "name": "啟動 → 進液",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "busy": true,
+          "inlet": true
+        }
+      },
+      {
+        "name": "進液中",
+        "set": {
+          "start": false,
+          "ls_low": true
+        },
+        "cycles": 3,
+        "expect": {
+          "inlet": true,
+          "heater": false
+        }
+      },
+      {
+        "name": "高液位 → 加熱攪拌",
+        "set": {
+          "ls_high": true,
+          "temp": 250
+        },
+        "expect": {
+          "inlet": false,
+          "agitator": true,
+          "heater": true
+        }
+      },
+      {
+        "name": "加熱中",
+        "ms": 3000,
+        "expect": {
+          "heater": true,
+          "drain": false
+        }
+      },
+      {
+        "name": "溫度到達但攪拌未滿 5 秒",
+        "set": {
+          "temp": 610
+        },
+        "ms": 1000,
+        "expect": {
+          "heater": false,
+          "agitator": true,
+          "drain": false
+        }
+      },
+      {
+        "name": "溫度回落再加熱",
+        "set": {
+          "temp": 595
+        },
+        "cycles": 1,
+        "expect": {
+          "heater": true
+        }
+      },
+      {
+        "name": "溫度到達且攪拌滿 5 秒 → 排液",
+        "set": {
+          "temp": 605
+        },
+        "ms": 1500,
+        "expect": {
+          "drain": true,
+          "agitator": false,
+          "heater": false
+        }
+      },
+      {
+        "name": "排液中液位下降",
+        "set": {
+          "ls_high": false
+        },
+        "cycles": 3,
+        "expect": {
+          "drain": true,
+          "inlet": false
+        }
+      },
+      {
+        "name": "低液位消失,延遲排空中",
+        "set": {
+          "ls_low": false
+        },
+        "ms": 1000,
+        "expect": {
+          "drain": true,
+          "batch_count": 0
+        }
+      },
+      {
+        "name": "排空 → 第 2 批進液",
+        "ms": 1500,
+        "expect": {
+          "drain": false,
+          "inlet": true,
+          "batch_count": 1
+        }
+      },
+      {
+        "name": "第 2 批進液",
+        "set": {
+          "ls_low": true,
+          "temp": 300
+        },
+        "cycles": 2,
+        "expect": {
+          "inlet": true
+        }
+      },
+      {
+        "name": "第 2 批高液位",
+        "set": {
+          "ls_high": true
+        },
+        "expect": {
+          "heater": true,
+          "agitator": true
+        }
+      },
+      {
+        "name": "加熱中液位異常下降 → 停止加熱",
+        "set": {
+          "ls_high": false,
+          "ls_low": false
+        },
+        "cycles": 2,
+        "expect": {
+          "heater": false,
+          "agitator": true
+        }
+      },
+      {
+        "name": "液位恢復",
+        "set": {
+          "ls_high": true,
+          "ls_low": true
+        },
+        "cycles": 1,
+        "expect": {
+          "heater": true
+        }
+      },
+      {
+        "name": "升溫並攪拌滿 5 秒 → 排液",
+        "set": {
+          "temp": 650
+        },
+        "ms": 5500,
+        "expect": {
+          "drain": true
+        }
+      },
+      {
+        "name": "排空 2 批完成 → 停止",
+        "set": {
+          "ls_high": false,
+          "ls_low": false
+        },
+        "ms": 2500,
+        "expect": {
+          "drain": false,
+          "inlet": false,
+          "busy": false,
+          "batch_count": 2
+        }
+      },
+      {
+        "name": "完成後保持待機",
+        "cycles": 3,
+        "expect": {
+          "busy": false,
+          "inlet": false
+        }
+      },
+      {
+        "name": "再次啟動,批數歸零",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "inlet": true,
+          "batch_count": 0,
+          "busy": true
+        }
+      },
+      {
+        "name": "停止",
+        "set": {
+          "start": false,
+          "stop": true
+        },
+        "expect": {
+          "inlet": false,
+          "busy": false
+        }
+      },
+      {
+        "name": "放開停止不得自行啟動",
+        "set": {
+          "stop": false
+        },
+        "cycles": 3,
+        "expect": {
+          "busy": false,
+          "inlet": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：順序控制、液位開關、TON、批次計數、安全連鎖。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

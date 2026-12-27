@@ -1,0 +1,631 @@
+{
+  "exercise_id": "BM-06",
+  "source_task": "BM-06",
+  "tier": "advanced",
+  "tier_label": "實戰挑戰",
+  "difficulty": 4,
+  "title": "輸送帶金屬件分揀(FIFO 追蹤)",
+  "tags": [
+    "R_TRIG",
+    "ARRAY",
+    "FIFO",
+    "TP"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "輸送帶分揀站(PROGRAM)。\n\n- `run` 為 TRUE 時輸送帶馬達 `conveyor` 運轉,FALSE 時停止。\n- 入口光電 `pe_entry` 偵測到工件(上升緣)時,同時讀取金屬感測器 `metal`,記錄這個工件是否為金屬件。\n- 工件到達分揀口光電 `pe_divert`(上升緣)時,依**先進先出**順序取出最早登錄的工件:\n  若為金屬件,推桿 `pusher` 動作 0.5 秒並將 `metal_count` 加 1;否則放行並將 `plain_count` 加 1。\n- 入口與分揀口之間最多同時有 8 個工件;已滿時新的入口工件不登錄,並使 `overflow` 為 TRUE(栓鎖,`reset` 清除)。\n- 分揀口偵測到工件但佇列是空的(未登錄工件)時也使 `overflow` 為 TRUE,不動作推桿。\n- `run` 為 FALSE 時推桿立即收回,且不處理感測器訊號。\n- `reset` 清除佇列、兩個計數與 `overflow`。",
+  "variables": [
+    {
+      "name": "run",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "運轉"
+    },
+    {
+      "name": "pe_entry",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "入口光電"
+    },
+    {
+      "name": "metal",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "金屬感測器(入口)"
+    },
+    {
+      "name": "pe_divert",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "分揀口光電"
+    },
+    {
+      "name": "reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "復歸"
+    },
+    {
+      "name": "conveyor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "輸送帶馬達"
+    },
+    {
+      "name": "pusher",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "分揀推桿"
+    },
+    {
+      "name": "metal_count",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "金屬件數"
+    },
+    {
+      "name": "plain_count",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "一般件數"
+    },
+    {
+      "name": "overflow",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "追蹤異常"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_06\nVAR_INPUT\n  run : BOOL;  (* 運轉 *)\n  pe_entry : BOOL;  (* 入口光電 *)\n  metal : BOOL;  (* 金屬感測器(入口) *)\n  pe_divert : BOOL;  (* 分揀口光電 *)\n  reset : BOOL;  (* 復歸 *)\nEND_VAR\nVAR_OUTPUT\n  conveyor : BOOL;  (* 輸送帶馬達 *)\n  pusher : BOOL;  (* 分揀推桿 *)\n  metal_count : INT;  (* 金屬件數 *)\n  plain_count : INT;  (* 一般件數 *)\n  overflow : BOOL;  (* 追蹤異常 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM ConveyorSort\nVAR_INPUT\n  run : BOOL;\n  pe_entry : BOOL;\n  metal : BOOL;\n  pe_divert : BOOL;\n  reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  conveyor : BOOL;\n  pusher : BOOL;\n  metal_count : INT;\n  plain_count : INT;\n  overflow : BOOL;\nEND_VAR\nVAR\n  queue : ARRAY[0..7] OF BOOL;   (* 環狀佇列:TRUE = 金屬件 *)\n  head : INT;                    (* 最早的工件 *)\n  n : INT;                       (* 佇列中工件數 *)\n  entry_edge : R_TRIG;\n  divert_edge : R_TRIG;\n  push_pulse : TP;\n  push_req : BOOL;\nEND_VAR\n\nconveyor := run;\nentry_edge(CLK := pe_entry AND run);\ndivert_edge(CLK := pe_divert AND run);\npush_req := FALSE;\n\nIF reset THEN\n  head := 0;\n  n := 0;\n  metal_count := 0;\n  plain_count := 0;\n  overflow := FALSE;\nELSIF run THEN\n  IF entry_edge.Q THEN\n    IF n < 8 THEN\n      queue[(head + n) MOD 8] := metal;\n      n := n + 1;\n    ELSE\n      overflow := TRUE;\n    END_IF;\n  END_IF;\n  IF divert_edge.Q THEN\n    IF n > 0 THEN\n      IF queue[head] THEN\n        push_req := TRUE;\n        metal_count := metal_count + 1;\n      ELSE\n        plain_count := plain_count + 1;\n      END_IF;\n      head := (head + 1) MOD 8;\n      n := n - 1;\n    ELSE\n      overflow := TRUE;\n    END_IF;\n  END_IF;\nEND_IF;\n\npush_pulse(IN := push_req, PT := T#500ms);\npusher := push_pulse.Q AND run;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "停機時推桿不得動作",
+        "expr": "NOT (pusher AND NOT run)"
+      },
+      {
+        "name": "輸送帶跟隨 run",
+        "expr": "conveyor = run"
+      },
+      {
+        "name": "計數不為負",
+        "expr": "metal_count >= 0 AND plain_count >= 0"
+      }
+    ],
+    "steps": [
+      {
+        "name": "停止中感測器不處理",
+        "set": {
+          "pe_entry": true,
+          "metal": true
+        },
+        "cycles": 2,
+        "expect": {
+          "conveyor": false,
+          "metal_count": 0
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "運轉",
+        "set": {
+          "run": true
+        },
+        "cycles": 2,
+        "expect": {
+          "conveyor": true,
+          "pusher": false
+        }
+      },
+      {
+        "name": "入口工件 1(金屬)",
+        "set": {
+          "pe_entry": true,
+          "metal": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "入口離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 2
+      },
+      {
+        "name": "入口工件 2(一般)",
+        "set": {
+          "pe_entry": true,
+          "metal": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "入口離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 2
+      },
+      {
+        "name": "入口工件 3(一般)",
+        "set": {
+          "pe_entry": true,
+          "metal": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "入口離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 2
+      },
+      {
+        "name": "入口工件 4(金屬)",
+        "set": {
+          "pe_entry": true,
+          "metal": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "入口離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 2
+      },
+      {
+        "name": "入口工件 5(金屬)",
+        "set": {
+          "pe_entry": true,
+          "metal": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "入口離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 2
+      },
+      {
+        "name": "分揀口工件 1",
+        "set": {
+          "pe_divert": true
+        },
+        "cycles": 1,
+        "expect": {
+          "pusher": true,
+          "metal_count": 1,
+          "plain_count": 0
+        }
+      },
+      {
+        "name": "分揀口離開(推桿保持 0.5 秒內)",
+        "set": {
+          "pe_divert": false
+        },
+        "cycles": 2,
+        "expect": {
+          "pusher": true
+        }
+      },
+      {
+        "name": "等推桿收回",
+        "ms": 600,
+        "expect": {
+          "pusher": false
+        }
+      },
+      {
+        "name": "分揀口工件 2",
+        "set": {
+          "pe_divert": true
+        },
+        "cycles": 1,
+        "expect": {
+          "pusher": false,
+          "metal_count": 1,
+          "plain_count": 1
+        }
+      },
+      {
+        "name": "分揀口離開",
+        "set": {
+          "pe_divert": false
+        },
+        "cycles": 2,
+        "expect": {
+          "pusher": false
+        }
+      },
+      {
+        "name": "等推桿收回",
+        "ms": 600,
+        "expect": {
+          "pusher": false
+        }
+      },
+      {
+        "name": "分揀口工件 3",
+        "set": {
+          "pe_divert": true
+        },
+        "cycles": 1,
+        "expect": {
+          "pusher": false,
+          "metal_count": 1,
+          "plain_count": 2
+        }
+      },
+      {
+        "name": "分揀口離開",
+        "set": {
+          "pe_divert": false
+        },
+        "cycles": 2,
+        "expect": {
+          "pusher": false
+        }
+      },
+      {
+        "name": "等推桿收回",
+        "ms": 600,
+        "expect": {
+          "pusher": false
+        }
+      },
+      {
+        "name": "分揀口工件 4",
+        "set": {
+          "pe_divert": true
+        },
+        "cycles": 1,
+        "expect": {
+          "pusher": true,
+          "metal_count": 2,
+          "plain_count": 2
+        }
+      },
+      {
+        "name": "分揀口離開(推桿保持 0.5 秒內)",
+        "set": {
+          "pe_divert": false
+        },
+        "cycles": 2,
+        "expect": {
+          "pusher": true
+        }
+      },
+      {
+        "name": "等推桿收回",
+        "ms": 600,
+        "expect": {
+          "pusher": false
+        }
+      },
+      {
+        "name": "分揀口工件 5",
+        "set": {
+          "pe_divert": true
+        },
+        "cycles": 1,
+        "expect": {
+          "pusher": true,
+          "metal_count": 3,
+          "plain_count": 2
+        }
+      },
+      {
+        "name": "分揀口離開(推桿保持 0.5 秒內)",
+        "set": {
+          "pe_divert": false
+        },
+        "cycles": 2,
+        "expect": {
+          "pusher": true
+        }
+      },
+      {
+        "name": "等推桿收回",
+        "ms": 600,
+        "expect": {
+          "pusher": false
+        }
+      },
+      {
+        "name": "空佇列分揀口觸發→異常",
+        "set": {
+          "pe_divert": true
+        },
+        "cycles": 1,
+        "expect": {
+          "overflow": true,
+          "pusher": false,
+          "plain_count": 2,
+          "metal_count": 3
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "pe_divert": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "復歸",
+        "set": {
+          "reset": true
+        },
+        "cycles": 1,
+        "expect": {
+          "overflow": false,
+          "metal_count": 0,
+          "plain_count": 0
+        }
+      },
+      {
+        "name": "放開復歸",
+        "set": {
+          "reset": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "連續入口 1",
+        "set": {
+          "pe_entry": true,
+          "metal": true
+        },
+        "cycles": 1,
+        "expect": {
+          "overflow": false
+        }
+      },
+      {
+        "name": "離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "連續入口 2",
+        "set": {
+          "pe_entry": true,
+          "metal": true
+        },
+        "cycles": 1,
+        "expect": {
+          "overflow": false
+        }
+      },
+      {
+        "name": "離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "連續入口 3",
+        "set": {
+          "pe_entry": true,
+          "metal": true
+        },
+        "cycles": 1,
+        "expect": {
+          "overflow": false
+        }
+      },
+      {
+        "name": "離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "連續入口 4",
+        "set": {
+          "pe_entry": true,
+          "metal": true
+        },
+        "cycles": 1,
+        "expect": {
+          "overflow": false
+        }
+      },
+      {
+        "name": "離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "連續入口 5",
+        "set": {
+          "pe_entry": true,
+          "metal": true
+        },
+        "cycles": 1,
+        "expect": {
+          "overflow": false
+        }
+      },
+      {
+        "name": "離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "連續入口 6",
+        "set": {
+          "pe_entry": true,
+          "metal": true
+        },
+        "cycles": 1,
+        "expect": {
+          "overflow": false
+        }
+      },
+      {
+        "name": "離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "連續入口 7",
+        "set": {
+          "pe_entry": true,
+          "metal": true
+        },
+        "cycles": 1,
+        "expect": {
+          "overflow": false
+        }
+      },
+      {
+        "name": "離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "連續入口 8",
+        "set": {
+          "pe_entry": true,
+          "metal": true
+        },
+        "cycles": 1,
+        "expect": {
+          "overflow": false
+        }
+      },
+      {
+        "name": "離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "連續入口 9",
+        "set": {
+          "pe_entry": true,
+          "metal": true
+        },
+        "cycles": 1,
+        "expect": {
+          "overflow": true
+        }
+      },
+      {
+        "name": "離開",
+        "set": {
+          "pe_entry": false,
+          "metal": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "金屬件到分揀口",
+        "set": {
+          "pe_divert": true
+        },
+        "cycles": 1,
+        "expect": {
+          "pusher": true,
+          "metal_count": 1
+        }
+      },
+      {
+        "name": "推桿動作中停機→推桿立即收回",
+        "set": {
+          "run": false,
+          "pe_divert": false
+        },
+        "cycles": 1,
+        "expect": {
+          "pusher": false,
+          "conveyor": false
+        }
+      },
+      {
+        "name": "停機中分揀口訊號不處理",
+        "set": {
+          "pe_divert": true
+        },
+        "cycles": 2,
+        "expect": {
+          "metal_count": 1,
+          "pusher": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：R_TRIG、ARRAY、FIFO、TP。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

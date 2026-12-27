@@ -1,0 +1,240 @@
+{
+  "exercise_id": "B-02",
+  "source_task": "BM-02",
+  "tier": "basic",
+  "tier_label": "基礎核心",
+  "difficulty": 2,
+  "title": "馬達正逆轉互鎖 + 換向停頓時間",
+  "tags": [
+    "互鎖",
+    "TOF",
+    "停止優先"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "motor_panel",
+  "description": "輸送捲揚馬達的正逆轉控制(PROGRAM)。\n\n- 按 `fwd_btn` 正轉(輸出 `fwd`),按 `rev_btn` 逆轉(輸出 `rev`),放開按鈕後自保持。\n- 正轉與逆轉接觸器**任何時候都不得同時吸合**(電氣互鎖)。\n- 運轉中按另一方向的按鈕無效,必須先按 `stop` 停止。\n- 馬達停止後需等待 2 秒(慣性減速)才允許再次啟動任一方向;等待期間輸出 `wait_lamp` 為 TRUE。上電時不需等待。\n- 兩個方向按鈕同時按下時都不啟動。\n- `stop` 優先於任何啟動指令。",
+  "variables": [
+    {
+      "name": "fwd_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "正轉按鈕"
+    },
+    {
+      "name": "rev_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "逆轉按鈕"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "停止按鈕"
+    },
+    {
+      "name": "fwd",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "正轉接觸器"
+    },
+    {
+      "name": "rev",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "逆轉接觸器"
+    },
+    {
+      "name": "wait_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "換向等待指示"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_B_02\nVAR_INPUT\n  fwd_btn : BOOL;  (* 正轉按鈕 *)\n  rev_btn : BOOL;  (* 逆轉按鈕 *)\n  stop : BOOL;  (* 停止按鈕 *)\nEND_VAR\nVAR_OUTPUT\n  fwd : BOOL;  (* 正轉接觸器 *)\n  rev : BOOL;  (* 逆轉接觸器 *)\n  wait_lamp : BOOL;  (* 換向等待指示 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM FwdRevInterlock\nVAR_INPUT\n  fwd_btn : BOOL;\n  rev_btn : BOOL;\n  stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fwd : BOOL;\n  rev : BOOL;\n  wait_lamp : BOOL;\nEND_VAR\nVAR\n  coast : TOF;   (* 停止後 2 s 減速等待 *)\nEND_VAR\n\ncoast(IN := fwd OR rev, PT := T#2s);\nwait_lamp := coast.Q AND NOT fwd AND NOT rev;\n\nIF stop THEN\n  fwd := FALSE;\n  rev := FALSE;\nELSIF NOT fwd AND NOT rev AND NOT wait_lamp THEN\n  (* 靜止且已過等待時間:只接受單一方向指令 *)\n  IF fwd_btn AND NOT rev_btn THEN\n    fwd := TRUE;\n  ELSIF rev_btn AND NOT fwd_btn THEN\n    rev := TRUE;\n  END_IF;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "正逆轉互鎖",
+        "expr": "NOT (fwd AND rev)"
+      },
+      {
+        "name": "停止優先",
+        "expr": "NOT (stop AND (fwd OR rev))"
+      }
+    ],
+    "steps": [
+      {
+        "name": "上電待機",
+        "cycles": 2,
+        "expect": {
+          "fwd": false,
+          "rev": false,
+          "wait_lamp": false
+        }
+      },
+      {
+        "name": "上電即可正轉",
+        "set": {
+          "fwd_btn": true
+        },
+        "expect": {
+          "fwd": true,
+          "rev": false
+        }
+      },
+      {
+        "name": "放開自保持",
+        "set": {
+          "fwd_btn": false
+        },
+        "cycles": 5,
+        "expect": {
+          "fwd": true
+        }
+      },
+      {
+        "name": "正轉中按逆轉無效",
+        "set": {
+          "rev_btn": true
+        },
+        "cycles": 3,
+        "expect": {
+          "fwd": true,
+          "rev": false
+        }
+      },
+      {
+        "name": "放開逆轉",
+        "set": {
+          "rev_btn": false
+        },
+        "cycles": 1,
+        "expect": {
+          "fwd": true
+        }
+      },
+      {
+        "name": "停止",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "fwd": false,
+          "rev": false
+        }
+      },
+      {
+        "name": "放開停止,等待中",
+        "set": {
+          "stop": false
+        },
+        "cycles": 2,
+        "expect": {
+          "wait_lamp": true
+        }
+      },
+      {
+        "name": "等待中按逆轉無效",
+        "set": {
+          "rev_btn": true
+        },
+        "ms": 1000,
+        "expect": {
+          "rev": false,
+          "fwd": false,
+          "wait_lamp": true
+        }
+      },
+      {
+        "name": "持續按住,2 秒後才啟動逆轉",
+        "ms": 1500,
+        "expect": {
+          "rev": true,
+          "fwd": false,
+          "wait_lamp": false
+        }
+      },
+      {
+        "name": "放開逆轉自保持",
+        "set": {
+          "rev_btn": false
+        },
+        "cycles": 3,
+        "expect": {
+          "rev": true
+        }
+      },
+      {
+        "name": "停止與正轉同時按",
+        "set": {
+          "stop": true,
+          "fwd_btn": true
+        },
+        "cycles": 3,
+        "expect": {
+          "fwd": false,
+          "rev": false
+        }
+      },
+      {
+        "name": "放開全部,等 2.5 秒",
+        "set": {
+          "stop": false,
+          "fwd_btn": false
+        },
+        "ms": 2500,
+        "expect": {
+          "wait_lamp": false
+        }
+      },
+      {
+        "name": "兩方向同時按都不啟動",
+        "set": {
+          "fwd_btn": true,
+          "rev_btn": true
+        },
+        "cycles": 3,
+        "expect": {
+          "fwd": false,
+          "rev": false
+        }
+      },
+      {
+        "name": "只剩正轉按鈕",
+        "set": {
+          "rev_btn": false
+        },
+        "expect": {
+          "fwd": true,
+          "rev": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：互鎖、TOF、停止優先。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

@@ -1,0 +1,81 @@
+name: Test & Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PLC_Edu_Lab
+        uses: actions/checkout@v4
+        with:
+          path: PLC_Edu_Lab
+
+      - name: Checkout PLC_ST_Auto (pinned read-only core)
+        uses: actions/checkout@v4
+        with:
+          repository: dofliu/PLC_ST_Auto
+          ref: 705d277
+          path: PLC_ST_Auto
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: PLC_Edu_Lab/frontend/package-lock.json
+
+      - name: Run Python runtime unit tests
+        working-directory: PLC_Edu_Lab
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Pack pure-Python runtime zip
+        working-directory: PLC_Edu_Lab
+        run: python3 tools/pack_core.py --plc-st-root ../PLC_ST_Auto
+
+      - name: Build and verify all exercises
+        working-directory: PLC_Edu_Lab
+        run: python3 tools/build_exercises.py --plc-st-root ../PLC_ST_Auto --verify
+
+      - name: Install frontend dependencies
+        working-directory: PLC_Edu_Lab/frontend
+        run: npm ci
+
+      - name: Typecheck and build Vite static site
+        working-directory: PLC_Edu_Lab/frontend
+        run: |
+          npm run typecheck
+          npm run build
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: PLC_Edu_Lab/frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

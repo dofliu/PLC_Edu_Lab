@@ -1,0 +1,357 @@
+{
+  "exercise_id": "BM-30",
+  "source_task": "BM-30",
+  "tier": "advanced",
+  "tier_label": "實戰挑戰",
+  "difficulty": 4,
+  "title": "設備運轉時數累計(不遺失未滿 1 秒 + 保養提醒 + 斷電保持)",
+  "tags": [
+    "RETAIN",
+    "TIME 運算",
+    "TON",
+    "R_TRIG",
+    "WHILE",
+    "保養"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "設備運轉時數表與保養提醒(PROGRAM),每 100 ms 掃描一次。\n\n- `running` 為設備運轉回授。運轉期間以秒為單位累計:`total_s`(總運轉秒數)與 `svc_s`(距上次保養的運轉秒數)都加 1。\n- **不得遺失未滿 1 秒的運轉時間**:設備短暫運轉後停止,未滿 1 秒的部分要保留,下次運轉時接續累計\n  (例如運轉 0.6 s、停、再運轉 0.6 s → 合計 1.2 s,秒數加 1)。只要求以掃描週期取樣的精度;斷電時允許遺失未滿 1 秒的部分。\n  連續運轉很長時間(數小時以上)也必須持續正確累計(注意計時器的 PT 上限)。\n- `starts`:啟動次數(`running` 上升緣)加 1。\n- `total_s`、`svc_s`、`starts` 斷電保持(RETAIN)。\n- `run_h` = `total_s` 換算的整數小時(無條件捨去)。\n- 保養:`svc_interval`(秒,由 HMI 設定)大於 0 且 `svc_s` ≥ `svc_interval` 時 `svc_due` = TRUE;\n  `svc_left` = 距離保養的剩餘秒數(不小於 0)。按 `svc_ack`(上升緣)時 `svc_s` 歸零,`total_s` 不變。\n- 安全/一致性:`svc_s` 不得大於 `total_s`;`svc_due` 必須與 `svc_s`、`svc_interval` 一致。",
+  "variables": [
+    {
+      "name": "running",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "設備運轉回授"
+    },
+    {
+      "name": "svc_ack",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "保養完成確認"
+    },
+    {
+      "name": "svc_interval",
+      "type": "DINT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "保養間隔 秒(HMI 設定)"
+    },
+    {
+      "name": "run_h",
+      "type": "DINT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "總運轉小時(捨去)"
+    },
+    {
+      "name": "svc_due",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "保養到期"
+    },
+    {
+      "name": "svc_left",
+      "type": "DINT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "距保養剩餘秒數"
+    },
+    {
+      "name": "total_s",
+      "type": "DINT",
+      "dir": "VAR",
+      "retain": true,
+      "init": "0",
+      "comment": "總運轉秒數(斷電保持)"
+    },
+    {
+      "name": "svc_s",
+      "type": "DINT",
+      "dir": "VAR",
+      "retain": true,
+      "init": "0",
+      "comment": "保養後運轉秒數(斷電保持)"
+    },
+    {
+      "name": "starts",
+      "type": "DINT",
+      "dir": "VAR",
+      "retain": true,
+      "init": "0",
+      "comment": "啟動次數(斷電保持)"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_30\nVAR_INPUT\n  running : BOOL;  (* 設備運轉回授 *)\n  svc_ack : BOOL;  (* 保養完成確認 *)\n  svc_interval : DINT;  (* 保養間隔 秒(HMI 設定) *)\nEND_VAR\nVAR_OUTPUT\n  run_h : DINT;  (* 總運轉小時(捨去) *)\n  svc_due : BOOL;  (* 保養到期 *)\n  svc_left : DINT;  (* 距保養剩餘秒數 *)\nEND_VAR\nVAR RETAIN\n  total_s : DINT := 0;  (* 總運轉秒數(斷電保持) *)\n  svc_s : DINT := 0;  (* 保養後運轉秒數(斷電保持) *)\n  starts : DINT := 0;  (* 啟動次數(斷電保持) *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM RuntimeMeter\nVAR_INPUT\n  running : BOOL;\n  svc_ack : BOOL;\n  svc_interval : DINT;\nEND_VAR\nVAR_OUTPUT\n  run_h : DINT;\n  svc_due : BOOL;\n  svc_left : DINT;\nEND_VAR\nVAR RETAIN\n  total_s : DINT := 0;\n  svc_s : DINT := 0;\n  starts : DINT := 0;\nEND_VAR\nVAR\n  run_t : TON;        (* 只用 ET 量測運轉時間 *)\n  last_et : TIME;     (* 上一週期的 ET *)\n  frac : TIME;        (* 未滿 1 秒的累計 *)\n  run_edge : R_TRIG;\n  ack_edge : R_TRIG;\nEND_VAR\n\nrun_edge(CLK := running);\nIF run_edge.Q THEN\n  starts := starts + 1;\nEND_IF;\n\nrun_t(IN := running, PT := T#1m);\nIF running THEN\n  frac := frac + (run_t.ET - last_et);\n  last_et := run_t.ET;\n  IF run_t.Q THEN\n    (* ET 到 PT 會停住:同一週期重新起算,避免長時間運轉漏算 *)\n    run_t(IN := FALSE);\n    run_t(IN := TRUE, PT := T#1m);\n    last_et := T#0s;\n  END_IF;\nELSE\n  last_et := T#0s;   (* frac 保留,下次運轉接續 *)\nEND_IF;\nWHILE frac >= T#1s DO\n  frac := frac - T#1s;\n  total_s := total_s + 1;\n  svc_s := svc_s + 1;\nEND_WHILE;\n\nack_edge(CLK := svc_ack);\nIF ack_edge.Q THEN\n  svc_s := 0;\nEND_IF;\n\nrun_h := total_s / 3600;\nsvc_due := svc_interval > 0 AND svc_s >= svc_interval;\nsvc_left := MAX(svc_interval - svc_s, 0);\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "保養秒數不超過總秒數",
+        "expr": "svc_s <= total_s"
+      },
+      {
+        "name": "保養到期一致",
+        "expr": "svc_due = (svc_interval > 0 AND svc_s >= svc_interval)"
+      },
+      {
+        "name": "剩餘秒數非負",
+        "expr": "svc_left >= 0"
+      }
+    ],
+    "steps": [
+      {
+        "name": "上電",
+        "set": {
+          "svc_interval": 20
+        },
+        "cycles": 2,
+        "expect": {
+          "total_s": 0,
+          "starts": 0,
+          "svc_due": false,
+          "svc_left": 20,
+          "run_h": 0
+        }
+      },
+      {
+        "name": "運轉 5.2 秒",
+        "set": {
+          "running": true
+        },
+        "cycles": 52,
+        "expect": {
+          "total_s": 5,
+          "svc_s": 5,
+          "starts": 1,
+          "svc_left": 15
+        }
+      },
+      {
+        "name": "停機 3 秒",
+        "set": {
+          "running": false
+        },
+        "ms": 3000,
+        "expect": {
+          "total_s": 5
+        }
+      },
+      {
+        "name": "短運轉 1(1.5 秒)",
+        "set": {
+          "running": true
+        },
+        "cycles": 15
+      },
+      {
+        "name": "短運轉 1 停",
+        "set": {
+          "running": false
+        },
+        "cycles": 10
+      },
+      {
+        "name": "短運轉 2(1.5 秒)",
+        "set": {
+          "running": true
+        },
+        "cycles": 15
+      },
+      {
+        "name": "短運轉 2 停",
+        "set": {
+          "running": false
+        },
+        "cycles": 10
+      },
+      {
+        "name": "短運轉 3(1.5 秒)",
+        "set": {
+          "running": true
+        },
+        "cycles": 15
+      },
+      {
+        "name": "短運轉 3 停",
+        "set": {
+          "running": false
+        },
+        "cycles": 10
+      },
+      {
+        "name": "短運轉 4(1.5 秒)",
+        "set": {
+          "running": true
+        },
+        "cycles": 15
+      },
+      {
+        "name": "短運轉 4 停",
+        "set": {
+          "running": false
+        },
+        "cycles": 10
+      },
+      {
+        "name": "短運轉 5(1.5 秒)",
+        "set": {
+          "running": true
+        },
+        "cycles": 15
+      },
+      {
+        "name": "短運轉 5 停",
+        "set": {
+          "running": false
+        },
+        "cycles": 10,
+        "expect": {
+          "total_s": 12,
+          "svc_s": 12,
+          "starts": 6
+        }
+      },
+      {
+        "name": "運轉到保養間隔",
+        "set": {
+          "running": true
+        },
+        "cycles": 90,
+        "expect": {
+          "total_s": 21,
+          "svc_due": true,
+          "svc_left": 0,
+          "starts": 7
+        }
+      },
+      {
+        "name": "停機",
+        "set": {
+          "running": false
+        },
+        "cycles": 2,
+        "expect": {
+          "svc_due": true
+        }
+      },
+      {
+        "name": "保養確認",
+        "set": {
+          "svc_ack": true
+        },
+        "expect": {
+          "svc_s": 0,
+          "total_s": 21,
+          "svc_due": false,
+          "svc_left": 20
+        }
+      },
+      {
+        "name": "放開確認",
+        "set": {
+          "svc_ack": false
+        },
+        "cycles": 2,
+        "expect": {
+          "svc_s": 0
+        }
+      },
+      {
+        "name": "斷電再上電(暖):累計保持",
+        "restart": "warm",
+        "set": {
+          "svc_interval": 20
+        },
+        "cycles": 2,
+        "expect": {
+          "total_s": 21,
+          "starts": 7,
+          "svc_s": 0,
+          "svc_left": 20
+        }
+      },
+      {
+        "name": "預設歷史值 1 小時 59 分 55 秒",
+        "set": {
+          "total_s": 7195
+        },
+        "expect": {
+          "run_h": 1
+        }
+      },
+      {
+        "name": "再運轉 5.5 秒 → 2 小時",
+        "set": {
+          "running": true
+        },
+        "cycles": 55,
+        "expect": {
+          "total_s": 7200,
+          "run_h": 2,
+          "starts": 8,
+          "svc_s": 5
+        }
+      },
+      {
+        "name": "連續運轉 70 秒(超過計時器 PT)",
+        "cycles": 700,
+        "expect": {
+          "total_s": 7270,
+          "svc_s": 75
+        },
+        "invariants": [
+          {
+            "name": "長時間運轉持續累計",
+            "expr": "total_s >= 7200"
+          }
+        ]
+      },
+      {
+        "name": "保養間隔 0 → 不提醒",
+        "set": {
+          "svc_interval": 0,
+          "running": false
+        },
+        "cycles": 2,
+        "expect": {
+          "svc_due": false,
+          "svc_left": 0
+        }
+      },
+      {
+        "name": "冷啟動:全部歸零",
+        "restart": "cold",
+        "set": {
+          "svc_interval": 20
+        },
+        "cycles": 1,
+        "expect": {
+          "total_s": 0,
+          "svc_s": 0,
+          "starts": 0
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：RETAIN、TIME 運算、TON、R_TRIG、WHILE、保養。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

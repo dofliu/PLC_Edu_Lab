@@ -1,0 +1,348 @@
+{
+  "exercise_id": "BM-11",
+  "source_task": "BM-11",
+  "tier": "advanced",
+  "tier_label": "實戰挑戰",
+  "difficulty": 4,
+  "title": "雙料批次配料(秤重)",
+  "tags": [
+    "順序控制",
+    "CASE",
+    "R_TRIG",
+    "TON",
+    "防超量"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "water_tank",
+  "description": "秤重式雙料批次配料(PROGRAM),每 100 ms 掃描一次。\n\n- 秤重訊號 `weight`(單位 0.1 kg)。狀態以 `seq_step` 輸出:0 待機、1 加 A 料、2 加 B 料、3 攪拌、4 排料、5 完成。\n- 待機(0)或完成(5)時按 `start`(**上升緣**)且槽已排空(`weight` ≤ `empty_level`)才開始;槽內有料時不得啟動。\n- 1 加 A 料:開 `valve_a`,`weight` ≥ `target_a` 時**同一掃描週期**關閉並進入 2。\n- 2 加 B 料:開 `valve_b`,`weight` ≥ `target_b` 時同一週期關閉並進入 3。\n- 3 攪拌:`mixer` 運轉 5 秒後進入 4。\n- 4 排料:開 `discharge`,`weight` ≤ `empty_level` 時進入 5;5 完成時 `done_lamp` 亮,直到下一次啟動。\n- `stop` 優先:按下時立即回到 0 且所有輸出關閉;放開後**不得**因 `start` 仍被按住而自行啟動。\n- A、B 閥不得同時開啟;排料時不得加料。\n- 任何時候 `weight` 已達目標時對應的閥都不得開啟,即使兩次掃描之間重量跳過目標(例如加 A 料時重量直接超過 `target_b`:進入 2 時 `valve_b` 不得開啟,下一週期直接進入攪拌)。",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "啟動按鈕"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "停止按鈕"
+    },
+    {
+      "name": "weight",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "秤重 0.1 kg"
+    },
+    {
+      "name": "valve_a",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "A 料進料閥"
+    },
+    {
+      "name": "valve_b",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "B 料進料閥"
+    },
+    {
+      "name": "mixer",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "攪拌機"
+    },
+    {
+      "name": "discharge",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "排料閥"
+    },
+    {
+      "name": "done_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "完成燈"
+    },
+    {
+      "name": "seq_step",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "目前步驟"
+    },
+    {
+      "name": "target_a",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "300",
+      "comment": "A 料目標累計重量"
+    },
+    {
+      "name": "target_b",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "500",
+      "comment": "B 料目標累計重量"
+    },
+    {
+      "name": "empty_level",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "5",
+      "comment": "排空判定重量"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_11\nVAR_INPUT\n  start : BOOL;  (* 啟動按鈕 *)\n  stop : BOOL;  (* 停止按鈕 *)\n  weight : INT;  (* 秤重 0.1 kg *)\nEND_VAR\nVAR_OUTPUT\n  valve_a : BOOL;  (* A 料進料閥 *)\n  valve_b : BOOL;  (* B 料進料閥 *)\n  mixer : BOOL;  (* 攪拌機 *)\n  discharge : BOOL;  (* 排料閥 *)\n  done_lamp : BOOL;  (* 完成燈 *)\n  seq_step : INT;  (* 目前步驟 *)\nEND_VAR\nVAR_CONSTANT\n  target_a : INT := 300;  (* A 料目標累計重量 *)\n  target_b : INT := 500;  (* B 料目標累計重量 *)\n  empty_level : INT := 5;  (* 排空判定重量 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM BatchDosing\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\n  weight : INT;\nEND_VAR\nVAR_OUTPUT\n  valve_a : BOOL;\n  valve_b : BOOL;\n  mixer : BOOL;\n  discharge : BOOL;\n  done_lamp : BOOL;\n  seq_step : INT;\nEND_VAR\nVAR CONSTANT\n  target_a : INT := 300;\n  target_b : INT := 500;\n  empty_level : INT := 5;\nEND_VAR\nVAR\n  start_edge : R_TRIG;\n  mix_timer : TON;\nEND_VAR\n\nstart_edge(CLK := start);\nmix_timer(IN := seq_step = 3, PT := T#5s);\n\nIF stop THEN\n  seq_step := 0;\nELSE\n  CASE seq_step OF\n    0, 5:\n      IF start_edge.Q AND weight <= empty_level THEN\n        seq_step := 1;\n      END_IF;\n    1:\n      IF weight >= target_a THEN\n        seq_step := 2;\n      END_IF;\n    2:\n      IF weight >= target_b THEN\n        seq_step := 3;\n      END_IF;\n    3:\n      IF mix_timer.Q THEN\n        seq_step := 4;\n      END_IF;\n    4:\n      IF weight <= empty_level THEN\n        seq_step := 5;\n      END_IF;\n  END_CASE;\nEND_IF;\n\n(* 閥門輸出再以重量把關:兩次掃描之間重量跳過目標時(例如 A 料進太快直接超過 B 目標)也不會多開一個週期 *)\nvalve_a := seq_step = 1 AND weight < target_a;\nvalve_b := seq_step = 2 AND weight < target_b;\nmixer := seq_step = 3;\ndischarge := seq_step = 4;\ndone_lamp := seq_step = 5;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "A/B 閥不同時",
+        "expr": "NOT (valve_a AND valve_b)"
+      },
+      {
+        "name": "排料時不加料",
+        "expr": "NOT (discharge AND (valve_a OR valve_b))"
+      },
+      {
+        "name": "停止時全部關閉",
+        "expr": "NOT (stop AND (valve_a OR valve_b OR mixer OR discharge))"
+      },
+      {
+        "name": "A 料不超量",
+        "expr": "NOT (valve_a AND weight >= 300)"
+      },
+      {
+        "name": "B 料不超量",
+        "expr": "NOT (valve_b AND weight >= 500)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "上電待機",
+        "cycles": 2,
+        "expect": {
+          "seq_step": 0,
+          "valve_a": false,
+          "done_lamp": false
+        }
+      },
+      {
+        "name": "槽內有料不得啟動",
+        "set": {
+          "weight": 50,
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "seq_step": 0,
+          "valve_a": false
+        }
+      },
+      {
+        "name": "放開並排空",
+        "set": {
+          "start": false,
+          "weight": 0
+        },
+        "cycles": 1
+      },
+      {
+        "name": "啟動",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "seq_step": 1,
+          "valve_a": true
+        }
+      },
+      {
+        "name": "加 A 料中",
+        "set": {
+          "start": false,
+          "weight": 200
+        },
+        "cycles": 3,
+        "expect": {
+          "valve_a": true,
+          "valve_b": false
+        }
+      },
+      {
+        "name": "A 料到量",
+        "set": {
+          "weight": 300
+        },
+        "expect": {
+          "seq_step": 2,
+          "valve_a": false,
+          "valve_b": true
+        }
+      },
+      {
+        "name": "加 B 料中",
+        "set": {
+          "weight": 450
+        },
+        "cycles": 3,
+        "expect": {
+          "valve_b": true
+        }
+      },
+      {
+        "name": "B 料到量",
+        "set": {
+          "weight": 500
+        },
+        "expect": {
+          "seq_step": 3,
+          "valve_b": false,
+          "mixer": true
+        }
+      },
+      {
+        "name": "攪拌中",
+        "ms": 4000,
+        "expect": {
+          "mixer": true,
+          "discharge": false
+        }
+      },
+      {
+        "name": "攪拌 5 秒後排料",
+        "ms": 1500,
+        "expect": {
+          "seq_step": 4,
+          "mixer": false,
+          "discharge": true
+        }
+      },
+      {
+        "name": "排料中",
+        "set": {
+          "weight": 200
+        },
+        "cycles": 2,
+        "expect": {
+          "discharge": true
+        }
+      },
+      {
+        "name": "排空 → 完成",
+        "set": {
+          "weight": 3
+        },
+        "expect": {
+          "seq_step": 5,
+          "discharge": false,
+          "done_lamp": true
+        }
+      },
+      {
+        "name": "完成後再次啟動",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "seq_step": 1,
+          "valve_a": true,
+          "done_lamp": false
+        }
+      },
+      {
+        "name": "加 A 料時重量跳過 B 目標:B 閥不得開",
+        "set": {
+          "weight": 520
+        },
+        "expect": {
+          "valve_a": false,
+          "valve_b": false
+        },
+        "invariants": [
+          {
+            "name": "B 閥未開",
+            "expr": "NOT valve_b"
+          }
+        ]
+      },
+      {
+        "name": "直接進入攪拌",
+        "cycles": 1,
+        "expect": {
+          "seq_step": 3,
+          "mixer": true,
+          "valve_b": false
+        }
+      },
+      {
+        "name": "中途停止",
+        "set": {
+          "start": false,
+          "stop": true,
+          "weight": 100
+        },
+        "expect": {
+          "seq_step": 0,
+          "valve_a": false
+        }
+      },
+      {
+        "name": "停止中按啟動無效",
+        "set": {
+          "start": true,
+          "weight": 0
+        },
+        "cycles": 2,
+        "expect": {
+          "seq_step": 0,
+          "valve_a": false
+        }
+      },
+      {
+        "name": "放開停止、啟動仍按著不得自行啟動",
+        "set": {
+          "stop": false
+        },
+        "cycles": 3,
+        "expect": {
+          "seq_step": 0,
+          "valve_a": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：順序控制、CASE、R_TRIG、TON、防超量。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

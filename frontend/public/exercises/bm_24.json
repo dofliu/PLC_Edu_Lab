@@ -1,0 +1,311 @@
+{
+  "exercise_id": "BM-24",
+  "source_task": "BM-24",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "二段速輸送帶(低速起動、換速空檔時間、接觸器互鎖)",
+  "tags": [
+    "狀態機",
+    "CASE",
+    "TON",
+    "互鎖",
+    "停止優先"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "雙速馬達(兩組繞組)驅動的輸送帶(PROGRAM),每 100 ms 掃描一次。\n\n- `k_low` 為低速接觸器、`k_high` 為高速接觸器,`running` 表示輸送帶在運轉程序中(含換速空檔)。\n- 按 `start` 起動:**一律先以低速起動**。\n- 低速已連續運轉滿 2 秒且選擇開關 `high_sel` 為 TRUE 時,切換為高速;`high_sel` 在運轉中變 FALSE 時切回低速。\n- **換速空檔**:任何換速(低→高、高→低)都必須先斷開目前的接觸器,兩個接觸器都斷開 300 ms 後才接通另一個。\n  空檔結束時若 `high_sel` 已不是 TRUE(低→高途中放開),改回低速。\n- 由高速切回低速後,要再切高速必須重新在低速連續運轉滿 2 秒。\n- `stop` 或過載 `ol` 為 TRUE 時立即全停(停止優先);全停後須再按 `start` 才重新起動(仍從低速開始)。\n- 安全:`k_low` 與 `k_high` 不得同時接通;`stop` 或 `ol` 為 TRUE 時兩個接觸器都不得接通。",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "起動按鈕"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "停止按鈕"
+    },
+    {
+      "name": "high_sel",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "高速選擇開關"
+    },
+    {
+      "name": "ol",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "過載"
+    },
+    {
+      "name": "k_low",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "低速接觸器"
+    },
+    {
+      "name": "k_high",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "高速接觸器"
+    },
+    {
+      "name": "running",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "運轉中(含換速空檔)"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_24\nVAR_INPUT\n  start : BOOL;  (* 起動按鈕 *)\n  stop : BOOL;  (* 停止按鈕 *)\n  high_sel : BOOL;  (* 高速選擇開關 *)\n  ol : BOOL;  (* 過載 *)\nEND_VAR\nVAR_OUTPUT\n  k_low : BOOL;  (* 低速接觸器 *)\n  k_high : BOOL;  (* 高速接觸器 *)\n  running : BOOL;  (* 運轉中(含換速空檔) *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM TwoSpeedConveyor\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\n  high_sel : BOOL;\n  ol : BOOL;\nEND_VAR\nVAR_OUTPUT\n  k_low : BOOL;\n  k_high : BOOL;\n  running : BOOL;\nEND_VAR\nVAR\n  state : INT;      (* 0 停止 1 低速 2 換高空檔 3 高速 4 換低空檔 *)\n  low_t : TON;      (* 低速連續運轉 2 s *)\n  gap_t : TON;      (* 換速空檔 300 ms *)\n  start_e : R_TRIG; (* 全停後須重新按 start:放開停止時仍按著不會自行起動 *)\nEND_VAR\n\nlow_t(IN := state = 1, PT := T#2s);\ngap_t(IN := state = 2 OR state = 4, PT := T#300ms);\nstart_e(CLK := start);\n\nIF stop OR ol THEN\n  state := 0;\nELSE\n  CASE state OF\n    0:\n      IF start_e.Q THEN\n        state := 1;\n      END_IF;\n    1:\n      IF high_sel AND low_t.Q THEN\n        state := 2;\n      END_IF;\n    2:\n      IF gap_t.Q THEN\n        IF high_sel THEN\n          state := 3;\n        ELSE\n          state := 1;\n        END_IF;\n      END_IF;\n    3:\n      IF NOT high_sel THEN\n        state := 4;\n      END_IF;\n    4:\n      IF gap_t.Q THEN\n        state := 1;\n      END_IF;\n  END_CASE;\nEND_IF;\n\nk_low := state = 1;\nk_high := state = 3;\nrunning := state <> 0;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "高低速互鎖",
+        "expr": "NOT (k_low AND k_high)"
+      },
+      {
+        "name": "停止/過載全斷",
+        "expr": "NOT ((k_low OR k_high) AND (stop OR ol))"
+      },
+      {
+        "name": "接觸器接通必在運轉程序中",
+        "expr": "NOT (k_low OR k_high) OR running"
+      }
+    ],
+    "steps": [
+      {
+        "name": "上電停止",
+        "cycles": 2,
+        "expect": {
+          "k_low": false,
+          "k_high": false,
+          "running": false
+        }
+      },
+      {
+        "name": "已選高速時起動 → 仍先低速",
+        "set": {
+          "high_sel": true,
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "k_low": true,
+          "k_high": false,
+          "running": true
+        }
+      },
+      {
+        "name": "放開起動,低速未滿 2 秒",
+        "set": {
+          "start": false
+        },
+        "ms": 1500,
+        "expect": {
+          "k_low": true,
+          "k_high": false
+        },
+        "invariants": [
+          {
+            "name": "未滿 2 秒不得高速",
+            "expr": "NOT k_high"
+          }
+        ]
+      },
+      {
+        "name": "低速滿 2 秒 → 換速空檔",
+        "ms": 600,
+        "expect": {
+          "k_low": false,
+          "k_high": false,
+          "running": true
+        }
+      },
+      {
+        "name": "空檔 300 ms 後接通高速",
+        "ms": 400,
+        "expect": {
+          "k_high": true,
+          "k_low": false
+        }
+      },
+      {
+        "name": "高速運轉",
+        "ms": 2000,
+        "expect": {
+          "k_high": true
+        }
+      },
+      {
+        "name": "放開高速選擇 → 空檔(兩者皆斷)",
+        "set": {
+          "high_sel": false
+        },
+        "cycles": 2,
+        "expect": {
+          "k_low": false,
+          "k_high": false,
+          "running": true
+        }
+      },
+      {
+        "name": "空檔後切回低速",
+        "ms": 400,
+        "expect": {
+          "k_low": true,
+          "k_high": false
+        }
+      },
+      {
+        "name": "再選高速:須重新低速滿 2 秒",
+        "set": {
+          "high_sel": true
+        },
+        "ms": 1500,
+        "expect": {
+          "k_low": true,
+          "k_high": false
+        }
+      },
+      {
+        "name": "低→高空檔中放開高速選擇",
+        "set": {
+          "high_sel": true
+        },
+        "ms": 700,
+        "expect": {
+          "k_low": false,
+          "k_high": false
+        }
+      },
+      {
+        "name": "空檔中放開 → 空檔結束改回低速",
+        "set": {
+          "high_sel": false
+        },
+        "ms": 500,
+        "expect": {
+          "k_low": true,
+          "k_high": false
+        }
+      },
+      {
+        "name": "過載 → 立即全停",
+        "set": {
+          "ol": true
+        },
+        "expect": {
+          "k_low": false,
+          "k_high": false,
+          "running": false
+        }
+      },
+      {
+        "name": "過載排除不自行起動",
+        "set": {
+          "ol": false
+        },
+        "cycles": 3,
+        "expect": {
+          "running": false,
+          "k_low": false
+        }
+      },
+      {
+        "name": "再起動 → 低速",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "k_low": true
+        }
+      },
+      {
+        "name": "低速 → 高速",
+        "set": {
+          "start": false,
+          "high_sel": true
+        },
+        "ms": 3000,
+        "expect": {
+          "k_high": true
+        }
+      },
+      {
+        "name": "高速中按停止 → 全停",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "k_high": false,
+          "k_low": false,
+          "running": false
+        }
+      },
+      {
+        "name": "停止按住時按起動無效",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "running": false
+        }
+      },
+      {
+        "name": "放開停止與起動 → 不自行起動",
+        "set": {
+          "stop": false,
+          "start": false
+        },
+        "cycles": 3,
+        "expect": {
+          "running": false,
+          "k_low": false,
+          "k_high": false
+        }
+      },
+      {
+        "name": "重新按起動 → 低速起動",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "k_low": true,
+          "k_high": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：狀態機、CASE、TON、互鎖、停止優先。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

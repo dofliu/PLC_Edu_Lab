@@ -1,0 +1,218 @@
+export type VarDir = 'VAR_INPUT' | 'VAR_OUTPUT' | 'VAR_IN_OUT' | 'VAR' | 'VAR_CONSTANT';
+
+export interface PlcVariable {
+  name: string;
+  type: string;
+  dir: VarDir;
+  init?: string | number | boolean | null;
+  retain?: boolean;
+  comment?: string;
+}
+
+export type LogicNode =
+  | { kind: 'true'; id?: string }
+  | { kind: 'series'; id?: string; items: LogicNode[] }
+  | { kind: 'parallel'; id?: string; branches: LogicNode[] }
+  | { kind: 'contact'; id: string; op: 'NO' | 'NC' | 'P' | 'N'; var: string }
+  | {
+      kind: 'compare';
+      id: string;
+      op: 'EQ' | 'NE' | 'GT' | 'GE' | 'LT' | 'LE';
+      left: string;
+      right: string;
+    };
+
+export type OutputNode =
+  | { kind: 'coil'; id: string; op: 'NORMAL' | 'NEG' | 'SET' | 'RESET'; var: string }
+  | {
+      kind: 'fb';
+      id: string;
+      fb_type: 'TON' | 'TOF' | 'TP' | 'CTU' | 'CTD' | 'CTUD' | 'RS' | 'SR';
+      instance: string;
+      params: Record<string, string>;
+      eno_outputs?: OutputNode[];
+      et_bind?: string;
+    }
+  | {
+      kind: 'box';
+      id: string;
+      op: 'MOVE' | 'ADD' | 'SUB' | 'MUL' | 'DIV' | 'LIMIT';
+      inputs: Record<string, string>;
+      output: string;
+      eno_outputs?: OutputNode[];
+    }
+  | {
+      kind: 'st_block';
+      id: string;
+      title: string;
+      code: string;
+    };
+
+export interface Rung {
+  id: string;
+  comment?: string;
+  sourceLines?: [number, number];
+  logic: LogicNode;
+  outputs: OutputNode[];
+}
+
+export interface LdIr {
+  schema_version: 1;
+  program: string;
+  variables: PlcVariable[];
+  rungs: Rung[];
+}
+
+export interface Diagnostic {
+  code?: string;
+  severity: 'error' | 'warning' | 'info' | string;
+  line?: number;
+  rung_id?: string;
+  node_id?: string;
+  msg: string;
+  zh_msg?: string;
+  zh_hint?: string;
+}
+
+export interface CompileLdResult {
+  ok: boolean;
+  displaySt: string;
+  instrumentedSt: string;
+  pfIds: string[];
+  rungToStLines: Record<string, [number, number]>;
+  stLineToRung: Record<string, { rungId: string; nodeId?: string }>;
+  diagnostics: Diagnostic[];
+  issues: Diagnostic[];
+  mode: 'native' | 'hybrid';
+  error?: string;
+}
+
+export interface CompileStResult {
+  ok: boolean;
+  issues: Diagnostic[];
+  variables: string[];
+  ldResult: {
+    ok: boolean;
+    error?: string;
+    ldIr: LdIr | null;
+    stLineToRung: Record<string, { rungId: string; nodeId?: string }>;
+    mode: 'native' | 'hybrid';
+  } | null;
+}
+
+export interface SimFbState {
+  type: string;
+  Q?: boolean;
+  Q1?: boolean;
+  ET?: number;
+  CV?: number;
+  IN?: boolean;
+}
+
+export interface SimState {
+  cycle: number;
+  timeMs: number;
+  scanMs: number;
+  vars: Record<string, boolean | number | string>;
+  inputImage: Record<string, boolean | number | string>;
+  outputImage: Record<string, boolean | number | string>;
+  fbs: Record<string, SimFbState>;
+  pf: Record<string, boolean>;
+}
+
+export interface SimSchemaVar {
+  name: string;
+  type: string;
+  section: string;
+  retain: boolean;
+  const: boolean;
+}
+
+export interface ScenarioCheck {
+  var: string;
+  expected: unknown;
+  actual: unknown;
+  pass: boolean;
+  cycle?: number;
+  expr?: string;
+}
+
+export interface ScenarioStepResult {
+  index: number;
+  step: string;
+  cycles: number;
+  t_ms: number;
+  set: Record<string, unknown>;
+  checks: ScenarioCheck[];
+  passed: boolean;
+}
+
+export interface TestRunResult {
+  ok: boolean;
+  passed: boolean;
+  issues: Diagnostic[];
+  steps: ScenarioStepResult[];
+  coverage?: { total: number; covered: number; percent: number | null; cases: unknown[] };
+  fastForward?: Record<string, unknown>;
+  error?: string;
+}
+
+export interface GuidedStep {
+  id: string;
+  title: string;
+  concept: string;
+  instruction_ld: string;
+  instruction_st: string;
+  check_scenario: Record<string, unknown>;
+}
+
+export interface ExerciseCatalogItem {
+  exercise_id: string;
+  file: string;
+  tier: 'warmup' | 'basic' | 'intermediate' | 'advanced';
+  tier_label: string;
+  difficulty: number;
+  title: string;
+  tags: string[];
+  default_mode: 'LD' | 'ST';
+  guided_count: number;
+  widget: string;
+  source_task?: string | null;
+}
+
+export interface ExercisePack {
+  exercise_id: string;
+  source_task?: string | null;
+  tier: 'warmup' | 'basic' | 'intermediate' | 'advanced';
+  tier_label: string;
+  difficulty: number;
+  title: string;
+  tags: string[];
+  allowed_modes: ('LD' | 'ST')[];
+  default_mode: 'LD' | 'ST';
+  scan_ms: number;
+  widget: string;
+  description: string;
+  variables: PlcVariable[];
+  starter_ld?: LdIr | null;
+  starter_st?: string;
+  reference_st: string;
+  guided_steps: GuidedStep[];
+  scenario: Record<string, unknown>;
+  hints: string[];
+}
+
+export interface CoachHint {
+  stage: number;
+  source: string;
+  message: string;
+  question: string;
+}
+
+export type ViewMode = 'LD' | 'SPLIT' | 'ST';
+
+export interface WaveSample {
+  cycle: number;
+  timeMs: number;
+  vals: Record<string, number | boolean>;
+}

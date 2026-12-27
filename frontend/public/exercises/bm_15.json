@@ -1,0 +1,242 @@
+{
+  "exercise_id": "BM-15",
+  "source_task": "BM-15",
+  "tier": "advanced",
+  "tier_label": "實戰挑戰",
+  "difficulty": 4,
+  "title": "流量 PI 控制(手自動無擾切換 + 抗積分飽和)",
+  "tags": [
+    "PI",
+    "REAL",
+    "LIMIT",
+    "抗飽和",
+    "模式切換"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "流量控制閥 PI 控制器(PROGRAM),由 100 ms 週期任務執行(取樣時間 `ts` = 0.1 s)。\n\n- `sp` 設定值、`pv` 量測值、`man_out` 手動輸出,`out` 為閥開度 0.0–100.0 %(REAL)。\n- 自動(`auto` = TRUE):誤差 e = `sp` − `pv`,比例增益 `kp`,積分時間 `ti`(秒):\n  積分項每週期加上 `kp` × e × `ts` / `ti`,`out` = `kp` × e + 積分項,並限制在 0–100。\n- **抗積分飽和**:輸出被限幅時積分項不得持續累積(例如回算 積分 = `out` − `kp` × e,或飽和時停止積分),\n  讓誤差反向時輸出能在 1 秒內離開飽和值。\n- 手動(`auto` = FALSE):`out` = `man_out` 限制在 0–100;同時讓積分項追蹤,使切回自動時**無擾動**\n  (誤差為 0 時切回自動,`out` 維持手動值)。\n- `at_limit`:`out` 位於 0 或 100 時為 TRUE。",
+  "variables": [
+    {
+      "name": "auto",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "自動模式"
+    },
+    {
+      "name": "sp",
+      "type": "REAL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "設定值"
+    },
+    {
+      "name": "pv",
+      "type": "REAL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "量測值"
+    },
+    {
+      "name": "man_out",
+      "type": "REAL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "手動輸出 %"
+    },
+    {
+      "name": "out",
+      "type": "REAL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "閥開度 %"
+    },
+    {
+      "name": "at_limit",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "輸出達上下限"
+    },
+    {
+      "name": "kp",
+      "type": "REAL",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "2.0",
+      "comment": "比例增益"
+    },
+    {
+      "name": "ti",
+      "type": "REAL",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "5.0",
+      "comment": "積分時間 s"
+    },
+    {
+      "name": "ts",
+      "type": "REAL",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "0.1",
+      "comment": "取樣時間 s"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_15\nVAR_INPUT\n  auto : BOOL;  (* 自動模式 *)\n  sp : REAL;  (* 設定值 *)\n  pv : REAL;  (* 量測值 *)\n  man_out : REAL;  (* 手動輸出 % *)\nEND_VAR\nVAR_OUTPUT\n  out : REAL;  (* 閥開度 % *)\n  at_limit : BOOL;  (* 輸出達上下限 *)\nEND_VAR\nVAR_CONSTANT\n  kp : REAL := 2.0;  (* 比例增益 *)\n  ti : REAL := 5.0;  (* 積分時間 s *)\n  ts : REAL := 0.1;  (* 取樣時間 s *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM FlowPI\nVAR_INPUT\n  auto : BOOL;\n  sp : REAL;\n  pv : REAL;\n  man_out : REAL;\nEND_VAR\nVAR_OUTPUT\n  out : REAL;\n  at_limit : BOOL;\nEND_VAR\nVAR CONSTANT\n  kp : REAL := 2.0;\n  ti : REAL := 5.0;\n  ts : REAL := 0.1;\nEND_VAR\nVAR\n  err : REAL;\n  i_term : REAL;\n  raw : REAL;\nEND_VAR\n\nerr := sp - pv;\nIF auto THEN\n  i_term := i_term + kp * err * ts / ti;\n  raw := kp * err + i_term;\n  out := LIMIT(0.0, raw, 100.0);\n  IF raw <> out THEN\n    i_term := out - kp * err;   (* 回算抗飽和 *)\n  END_IF;\nELSE\n  out := LIMIT(0.0, man_out, 100.0);\n  i_term := out - kp * err;     (* 追蹤,切回自動無擾動 *)\nEND_IF;\n\nat_limit := out <= 0.0 OR out >= 100.0;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "輸出範圍",
+        "expr": "out >= 0.0 AND out <= 100.0"
+      },
+      {
+        "name": "上下限旗標",
+        "expr": "at_limit = (out <= 0.0 OR out >= 100.0)"
+      },
+      {
+        "name": "手動時輸出=手動值",
+        "expr": "auto OR out = LIMIT(0.0, man_out, 100.0)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "手動",
+        "set": {
+          "sp": 50.0,
+          "pv": 40.0,
+          "man_out": 30.0
+        },
+        "cycles": 2,
+        "expect": {
+          "out": 30.0,
+          "at_limit": false
+        }
+      },
+      {
+        "name": "手動超過上限",
+        "set": {
+          "man_out": 120.0
+        },
+        "expect": {
+          "out": 100.0,
+          "at_limit": true
+        }
+      },
+      {
+        "name": "手動 30%、誤差 0",
+        "set": {
+          "man_out": 30.0,
+          "pv": 50.0
+        },
+        "cycles": 2,
+        "expect": {
+          "out": 30.0
+        }
+      },
+      {
+        "name": "切自動無擾動",
+        "set": {
+          "auto": true
+        },
+        "cycles": 5,
+        "expect": {
+          "out": 30.0,
+          "at_limit": false
+        }
+      },
+      {
+        "name": "正誤差一個週期 → 比例跳升",
+        "set": {
+          "pv": 45.0
+        },
+        "cycles": 1,
+        "invariants": [
+          {
+            "name": "約 40%",
+            "expr": "out > 39.9 AND out < 40.5"
+          }
+        ]
+      },
+      {
+        "name": "持續大誤差 10 秒 → 飽和",
+        "set": {
+          "pv": 0.0
+        },
+        "ms": 10000,
+        "expect": {
+          "out": 100.0,
+          "at_limit": true
+        }
+      },
+      {
+        "name": "誤差反向",
+        "set": {
+          "pv": 52.0
+        },
+        "ms": 1000
+      },
+      {
+        "name": "1 秒內離開飽和",
+        "cycles": 1,
+        "invariants": [
+          {
+            "name": "已離開 100%",
+            "expr": "out < 99.0"
+          }
+        ]
+      },
+      {
+        "name": "負誤差 → 下限",
+        "set": {
+          "pv": 100.0
+        },
+        "ms": 3000,
+        "expect": {
+          "out": 0.0,
+          "at_limit": true
+        }
+      },
+      {
+        "name": "切手動",
+        "set": {
+          "auto": false,
+          "man_out": 45.0
+        },
+        "expect": {
+          "out": 45.0,
+          "at_limit": false
+        }
+      },
+      {
+        "name": "手動負值限為 0",
+        "set": {
+          "man_out": -5.0
+        },
+        "expect": {
+          "out": 0.0,
+          "at_limit": true
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：PI、REAL、LIMIT、抗飽和、模式切換。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

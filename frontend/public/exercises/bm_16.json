@@ -1,0 +1,334 @@
+{
+  "exercise_id": "BM-16",
+  "source_task": "BM-16",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "SFC 風格步進:氣壓缸 A+ B+ B- A-(單次/連續 + 逾時故障)",
+  "tags": [
+    "SFC",
+    "步進",
+    "CASE",
+    "TON",
+    "逾時監視",
+    "R_TRIG"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "兩支氣壓缸的步進順序控制(PROGRAM,SFC 風格),每 100 ms 掃描一次。\n\n- 極限開關:`a0`/`a1` 為 A 缸縮回/伸出到位,`b0`/`b1` 為 B 缸縮回/伸出到位。電磁閥 `ya`、`yb` 為單邊電磁閥(TRUE 伸出、FALSE 縮回)。\n- 步驟以 `seq_step` 輸出:0 初始、1 A 伸出、2 B 伸出、3 B 縮回、4 A 縮回。\n  - 0 → 1:`start` **上升緣**,且兩缸都在原點(`a0` 與 `b0`)。\n  - 1(`ya`)→ 2:`a1`;2(`ya`、`yb`)→ 3:`b1`;3(`ya`)→ 4:`b0`;4(兩者皆關)→ `a0` 到位。\n  - 4 完成時,若 `cont`(連續)為 TRUE 回到 1 繼續下一循環,否則回到 0。\n- 逾時監視:任一步驟(1–4)停留超過 3 秒(到位開關未動作)→ `fault` 為 TRUE,順序停在該步驟並**保持目前輸出**,`start` 無效。\n- `reset`:清除 `fault`,回到步驟 0,兩個電磁閥關閉。\n- 安全:B 缸只能在 A 缸電磁閥動作(`ya`)時伸出。",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "啟動"
+    },
+    {
+      "name": "cont",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "連續運轉選擇"
+    },
+    {
+      "name": "reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "故障復歸"
+    },
+    {
+      "name": "a0",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "A 缸縮回到位"
+    },
+    {
+      "name": "a1",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "A 缸伸出到位"
+    },
+    {
+      "name": "b0",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "B 缸縮回到位"
+    },
+    {
+      "name": "b1",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "B 缸伸出到位"
+    },
+    {
+      "name": "ya",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "A 缸電磁閥"
+    },
+    {
+      "name": "yb",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "B 缸電磁閥"
+    },
+    {
+      "name": "seq_step",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "目前步驟"
+    },
+    {
+      "name": "fault",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "步驟逾時故障"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_16\nVAR_INPUT\n  start : BOOL;  (* 啟動 *)\n  cont : BOOL;  (* 連續運轉選擇 *)\n  reset : BOOL;  (* 故障復歸 *)\n  a0 : BOOL;  (* A 缸縮回到位 *)\n  a1 : BOOL;  (* A 缸伸出到位 *)\n  b0 : BOOL;  (* B 缸縮回到位 *)\n  b1 : BOOL;  (* B 缸伸出到位 *)\nEND_VAR\nVAR_OUTPUT\n  ya : BOOL;  (* A 缸電磁閥 *)\n  yb : BOOL;  (* B 缸電磁閥 *)\n  seq_step : INT;  (* 目前步驟 *)\n  fault : BOOL;  (* 步驟逾時故障 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM CylinderSequence\nVAR_INPUT\n  start : BOOL;\n  cont : BOOL;\n  reset : BOOL;\n  a0 : BOOL;\n  a1 : BOOL;\n  b0 : BOOL;\n  b1 : BOOL;\nEND_VAR\nVAR_OUTPUT\n  ya : BOOL;\n  yb : BOOL;\n  seq_step : INT;\n  fault : BOOL;\nEND_VAR\nVAR\n  start_edge : R_TRIG;\n  step_t : TON;\n  last_step : INT;\nEND_VAR\n\nstart_edge(CLK := start);\n\n(* 每換一步就重新計時 *)\nIF seq_step <> last_step THEN\n  step_t(IN := FALSE);\n  last_step := seq_step;\nEND_IF;\nstep_t(IN := seq_step <> 0 AND NOT fault, PT := T#3s);\nIF step_t.Q THEN\n  fault := TRUE;\nEND_IF;\n\nIF reset THEN\n  fault := FALSE;\n  seq_step := 0;\nELSIF NOT fault THEN\n  CASE seq_step OF\n    0:\n      IF start_edge.Q AND a0 AND b0 THEN\n        seq_step := 1;\n      END_IF;\n    1:\n      IF a1 THEN\n        seq_step := 2;\n      END_IF;\n    2:\n      IF b1 THEN\n        seq_step := 3;\n      END_IF;\n    3:\n      IF b0 THEN\n        seq_step := 4;\n      END_IF;\n    4:\n      IF a0 THEN\n        IF cont THEN\n          seq_step := 1;\n        ELSE\n          seq_step := 0;\n        END_IF;\n      END_IF;\n  END_CASE;\nEND_IF;\n\nya := seq_step = 1 OR seq_step = 2 OR seq_step = 3;\nyb := seq_step = 2;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "B 伸出時 A 必須動作",
+        "expr": "NOT (yb AND NOT ya)"
+      },
+      {
+        "name": "步驟範圍",
+        "expr": "seq_step >= 0 AND seq_step <= 4"
+      }
+    ],
+    "steps": [
+      {
+        "name": "上電在原點",
+        "set": {
+          "a0": true,
+          "b0": true
+        },
+        "cycles": 2,
+        "expect": {
+          "seq_step": 0,
+          "ya": false,
+          "yb": false,
+          "fault": false
+        }
+      },
+      {
+        "name": "啟動 → A 伸出",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "seq_step": 1,
+          "ya": true,
+          "yb": false
+        }
+      },
+      {
+        "name": "A 伸出到位 → B 伸出",
+        "set": {
+          "start": false,
+          "a0": false,
+          "a1": true
+        },
+        "expect": {
+          "seq_step": 2,
+          "ya": true,
+          "yb": true
+        }
+      },
+      {
+        "name": "B 伸出到位 → B 縮回",
+        "set": {
+          "b0": false,
+          "b1": true
+        },
+        "expect": {
+          "seq_step": 3,
+          "ya": true,
+          "yb": false
+        }
+      },
+      {
+        "name": "B 縮回到位 → A 縮回",
+        "set": {
+          "b1": false,
+          "b0": true
+        },
+        "expect": {
+          "seq_step": 4,
+          "ya": false,
+          "yb": false
+        }
+      },
+      {
+        "name": "A 縮回到位 → 單次結束",
+        "set": {
+          "a1": false,
+          "a0": true
+        },
+        "cycles": 2,
+        "expect": {
+          "seq_step": 0,
+          "ya": false
+        }
+      },
+      {
+        "name": "連續模式啟動",
+        "set": {
+          "cont": true,
+          "start": true
+        },
+        "expect": {
+          "seq_step": 1,
+          "ya": true
+        }
+      },
+      {
+        "name": "連續:A 伸出到位",
+        "set": {
+          "start": false,
+          "a0": false,
+          "a1": true
+        },
+        "expect": {
+          "seq_step": 2
+        }
+      },
+      {
+        "name": "連續:B 伸出到位",
+        "set": {
+          "b0": false,
+          "b1": true
+        },
+        "expect": {
+          "seq_step": 3
+        }
+      },
+      {
+        "name": "連續:B 縮回到位",
+        "set": {
+          "b1": false,
+          "b0": true
+        },
+        "expect": {
+          "seq_step": 4
+        }
+      },
+      {
+        "name": "連續:A 縮回到位 → 自動下一循環",
+        "set": {
+          "a1": false,
+          "a0": true
+        },
+        "expect": {
+          "seq_step": 1,
+          "ya": true
+        }
+      },
+      {
+        "name": "關閉連續,A 缸卡住逾時",
+        "set": {
+          "cont": false,
+          "a0": false
+        },
+        "ms": 3500,
+        "expect": {
+          "fault": true,
+          "seq_step": 1,
+          "ya": true
+        }
+      },
+      {
+        "name": "故障中按啟動無效",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "fault": true,
+          "seq_step": 1
+        }
+      },
+      {
+        "name": "復歸",
+        "set": {
+          "start": false,
+          "reset": true
+        },
+        "expect": {
+          "fault": false,
+          "seq_step": 0,
+          "ya": false,
+          "yb": false
+        }
+      },
+      {
+        "name": "放開復歸,不在原點按啟動無效",
+        "set": {
+          "reset": false,
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "seq_step": 0,
+          "ya": false
+        }
+      },
+      {
+        "name": "回原點後再按啟動",
+        "set": {
+          "start": false,
+          "a0": true
+        },
+        "cycles": 1,
+        "expect": {
+          "seq_step": 0
+        }
+      },
+      {
+        "name": "重新啟動",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "seq_step": 1,
+          "fault": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：SFC、步進、CASE、TON、逾時監視、R_TRIG。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

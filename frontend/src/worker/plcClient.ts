@@ -1,0 +1,129 @@
+import type {
+  CoachHint,
+  CompileLdResult,
+  CompileStResult,
+  Diagnostic,
+  SimSchemaVar,
+  SimState,
+  TestRunResult,
+  LdIr,
+} from '../types/plc';
+
+type StatusListener = (phase: string, message: string) => void;
+
+export class PlcWorkerClient {
+  private worker: Worker | null = null;
+  private nextId = 1;
+  private pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; timer: number }>();
+  private onStatus: StatusListener;
+  private runtimeUrl: string;
+  private ready = false;
+
+  constructor(onStatus: StatusListener) {
+    this.onStatus = onStatus;
+    this.runtimeUrl = new URL('./py_runtime/plc_edu_runtime.zip', window.location.href).href;
+  }
+
+  private spawn(): Worker {
+    if (this.worker) {
+      this.worker.terminate();
+    }
+    const w = new Worker(new URL('./plcWorker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (ev: MessageEvent) => {
+      const msg = ev.data;
+      if (msg?.event === 'status') {
+        if (msg.phase === 'ready') this.ready = true;
+        this.onStatus(msg.phase, msg.message);
+        return;
+      }
+      const p = this.pending.get(msg?.id);
+      if (!p) return;
+      window.clearTimeout(p.timer);
+      this.pending.delete(msg.id);
+      if (msg.ok) {
+        p.resolve(msg.data);
+      } else {
+        p.reject(new Error(msg.error || 'Worker RPC failed'));
+      }
+    };
+    w.onerror = (ev) => {
+      this.onStatus('error', `Worker 錯誤：${ev.message || '未知錯誤'}`);
+    };
+    this.worker = w;
+    return w;
+  }
+
+  private call<T = any>(type: string, params: Record<string, unknown> = {}, timeoutMs = 8000): Promise<T> {
+    if (!this.worker) this.spawn();
+    const id = this.nextId++;
+    return new Promise<T>((resolve, reject) => {
+      const timer = window.setTimeout(() => {
+        this.pending.delete(id);
+        this.ready = false;
+        this.spawn();
+        this.onStatus('error', '程式執行逾時（可能陷入無窮迴圈），已安全重啟模擬引擎。');
+        reject(new Error('執行逾時：已安全終止並重啟模擬引擎'));
+      }, timeoutMs);
+
+      this.pending.set(id, { resolve, reject, timer });
+      this.worker!.postMessage({ id, type, params });
+    });
+  }
+
+  init() {
+    // Allow generous timeout on first Pyodide WASM download
+    return this.call<{ ready: boolean; plcStVersion: string; pythonVersion: string }>(
+      'init',
+      { runtimeUrl: this.runtimeUrl },
+      90000
+    );
+  }
+
+  isReady() {
+    return this.ready;
+  }
+
+  compileSt(source: string, wantLd = true) {
+    return this.call<CompileStResult>('compile.st', { source, profile: 'iec', wantLd }, 15000);
+  }
+
+  compileLd(ldIr: LdIr) {
+    return this.call<CompileLdResult>('compile.ld', { ldIr, profile: 'iec' }, 15000);
+  }
+
+  simLoad(source: string, scanMs: number, pfIds: string[] = []) {
+    return this.call<{ ok: boolean; issues: Diagnostic[]; schema?: SimSchemaVar[]; state?: SimState; error?: string }>(
+      'sim.load',
+      { source, scanMs, pfIds },
+      15000
+    );
+  }
+
+  simStep(cycles: number, setInputs: Record<string, unknown> = {}) {
+    return this.call<{ ok: boolean; state?: SimState; error?: string }>('sim.step', { cycles, setInputs }, 5000);
+  }
+
+  simReset(restart: 'cold' | 'warm' = 'cold') {
+    return this.call<{ ok: boolean; state?: SimState; error?: string }>('sim.reset', { restart }, 5000);
+  }
+
+  runTest(source: string, scenario: Record<string, unknown>) {
+    return this.call<TestRunResult>('test.run', { source, scenario, fast: true, budgetS: 3.0 }, 8000);
+  }
+
+  getCoachHint(params: Record<string, unknown>) {
+    return this.call<{ ok: boolean; hint: CoachHint }>('coach.hint', params, 5000);
+  }
+
+  dispose() {
+    this.pending.forEach((p) => {
+      window.clearTimeout(p.timer);
+      p.reject(new Error('Disposed'));
+    });
+    this.pending.clear();
+    if (this.worker) {
+      this.worker.terminate();
+      this.worker = null;
+    }
+  }
+}

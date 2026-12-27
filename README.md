@@ -19,7 +19,18 @@
 
 ## 目前狀態
 
-**Phase 0 規劃定案** — 已完成雙 Repo 既有資產盤點（`PLC_ST_Auto` 編譯執行核心 ＋ `PLC_Virtual_Factory` 雙向轉換器與 12 套虛擬工廠案例），準備進入 Pyodide POC 與 MVP 開發。
+**Phase 0 + Phase 1 MVP 已完成並通過端對端驗證（2026-12-27）** — 已實作純網頁 Pyodide 執行核心（`236.9 KB`）、統一雙向 `LD ⇄ ST` 編譯與反編譯引擎（含 `__pf_*` 能流插樁、雙線圈警告 `LD-W01`、`st_block` 保底）、33 題練習庫（3 題入門暖身 + 30 題 `PLC_ST_Auto` 實務題，含 `G0-01`–`G0-03` 與 `B-01` 分步導引）、2D 馬達/IO 互動面板、離線蘇格拉底引導助教與 BYOK 護欄介面，並附 GitHub Pages 自動部署工作流程。
+
+- 單元測試：`python3 -m unittest discover -s tests -v`（7/7 通過，含全部 30 題 `ST → LD` 轉換與 `B-01` 往返模擬驗證）
+- 題庫驗證：`python3 tools/build_exercises.py --verify`（33/33 參考解全數通過）
+- 瀏覽器端對端測試：`python3 tests/smoke_e2e.py`（真實 Pyodide Web Worker + LD/ST 雙向轉換 + 互動馬達 + 分步檢核 + `B-01` 18 步全過 + 離線助教）
+
+### 本機快速啟動
+```bash
+python3 tools/pack_core.py --plc-st-root ../PLC_ST_Auto
+python3 tools/build_exercises.py --plc-st-root ../PLC_ST_Auto --verify
+cd frontend && npm install && npm run dev
+```
 
 ## 核心設計決策
 

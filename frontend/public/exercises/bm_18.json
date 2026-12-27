@@ -1,0 +1,294 @@
+{
+  "exercise_id": "BM-18",
+  "source_task": "BM-18",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "自動門(保持開啟計時 + 防夾反向 + 夜間上鎖)",
+  "tags": [
+    "狀態機",
+    "TON",
+    "防夾",
+    "安全優先",
+    "極限開關"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "商店自動滑門(PROGRAM),每 100 ms 掃描一次。\n\n- 輸入:人體感測器 `sensor`、全開極限 `open_lim`、全關極限 `closed_lim`、夜間上鎖 `lock`。\n- 輸出:開門馬達 `open_motor`、關門馬達 `close_motor`(到達對應極限的同一掃描週期就要停止)。\n- 門關著時偵測到人 → 開門至全開;全開後保持,人離開(`sensor` FALSE)滿 3 秒才關門;保持期間再偵測到人則重新計時。\n- 關門途中偵測到人 → **立即停止關門並重新開門**(防夾,任何情況下都優先,包括上鎖時)。\n- 上電時若門不在全關位置 → 關門。\n- `lock` 為 TRUE 時:門關著不再因感測器開門;門若是開著,人離開後**立即**關門(不等 3 秒)。\n- 安全:開關門馬達不得同時;偵測到人時不得關門;全開時不得再開、全關時不得再關。",
+  "variables": [
+    {
+      "name": "sensor",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "人體感測器"
+    },
+    {
+      "name": "open_lim",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "全開極限"
+    },
+    {
+      "name": "closed_lim",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "全關極限"
+    },
+    {
+      "name": "lock",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "夜間上鎖"
+    },
+    {
+      "name": "open_motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "開門馬達"
+    },
+    {
+      "name": "close_motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "關門馬達"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_18\nVAR_INPUT\n  sensor : BOOL;  (* 人體感測器 *)\n  open_lim : BOOL;  (* 全開極限 *)\n  closed_lim : BOOL;  (* 全關極限 *)\n  lock : BOOL;  (* 夜間上鎖 *)\nEND_VAR\nVAR_OUTPUT\n  open_motor : BOOL;  (* 開門馬達 *)\n  close_motor : BOOL;  (* 關門馬達 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM AutoDoor\nVAR_INPUT\n  sensor : BOOL;\n  open_lim : BOOL;\n  closed_lim : BOOL;\n  lock : BOOL;\nEND_VAR\nVAR_OUTPUT\n  open_motor : BOOL;\n  close_motor : BOOL;\nEND_VAR\nVAR\n  state : INT;    (* 0 關閉 1 開門中 2 全開保持 3 關門中 *)\n  hold_t : TON;\nEND_VAR\n\nhold_t(IN := state = 2 AND NOT sensor, PT := T#3s);\n\nCASE state OF\n  0:\n    IF sensor AND NOT lock THEN\n      state := 1;\n    ELSIF NOT closed_lim THEN\n      state := 3;\n    END_IF;\n  1:\n    IF open_lim THEN\n      state := 2;\n    END_IF;\n  2:\n    IF hold_t.Q OR (lock AND NOT sensor) THEN\n      state := 3;\n    END_IF;\n  3:\n    IF sensor THEN\n      state := 1;\n    ELSIF closed_lim THEN\n      state := 0;\n    END_IF;\nEND_CASE;\n\nopen_motor := state = 1 AND NOT open_lim;\nclose_motor := state = 3 AND NOT closed_lim AND NOT sensor;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "開關門不同時",
+        "expr": "NOT (open_motor AND close_motor)"
+      },
+      {
+        "name": "有人不得關門",
+        "expr": "NOT (close_motor AND sensor)"
+      },
+      {
+        "name": "全開不再開",
+        "expr": "NOT (open_motor AND open_lim)"
+      },
+      {
+        "name": "全關不再關",
+        "expr": "NOT (close_motor AND closed_lim)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "上電門關",
+        "set": {
+          "closed_lim": true
+        },
+        "cycles": 2,
+        "expect": {
+          "open_motor": false,
+          "close_motor": false
+        }
+      },
+      {
+        "name": "有人 → 開門",
+        "set": {
+          "sensor": true
+        },
+        "expect": {
+          "open_motor": true,
+          "close_motor": false
+        }
+      },
+      {
+        "name": "開門中",
+        "set": {
+          "closed_lim": false
+        },
+        "cycles": 5,
+        "expect": {
+          "open_motor": true
+        }
+      },
+      {
+        "name": "全開停止",
+        "set": {
+          "open_lim": true
+        },
+        "expect": {
+          "open_motor": false,
+          "close_motor": false
+        }
+      },
+      {
+        "name": "人離開 2 秒仍保持",
+        "set": {
+          "sensor": false
+        },
+        "ms": 2000,
+        "expect": {
+          "close_motor": false
+        }
+      },
+      {
+        "name": "人又出現",
+        "set": {
+          "sensor": true
+        },
+        "cycles": 2,
+        "expect": {
+          "close_motor": false
+        }
+      },
+      {
+        "name": "人離開重新計時 2.5 秒仍保持",
+        "set": {
+          "sensor": false
+        },
+        "ms": 2500,
+        "expect": {
+          "close_motor": false
+        }
+      },
+      {
+        "name": "滿 3 秒關門",
+        "ms": 1000,
+        "expect": {
+          "close_motor": true,
+          "open_motor": false
+        }
+      },
+      {
+        "name": "關門中",
+        "set": {
+          "open_lim": false
+        },
+        "cycles": 5,
+        "expect": {
+          "close_motor": true
+        }
+      },
+      {
+        "name": "關門中有人 → 反向開門",
+        "set": {
+          "sensor": true
+        },
+        "expect": {
+          "close_motor": false,
+          "open_motor": true
+        }
+      },
+      {
+        "name": "再度全開",
+        "set": {
+          "open_lim": true
+        },
+        "expect": {
+          "open_motor": false
+        }
+      },
+      {
+        "name": "人離開 3 秒後關門",
+        "set": {
+          "sensor": false
+        },
+        "ms": 3500,
+        "expect": {
+          "close_motor": true
+        }
+      },
+      {
+        "name": "關門中",
+        "set": {
+          "open_lim": false
+        },
+        "cycles": 3,
+        "expect": {
+          "close_motor": true
+        }
+      },
+      {
+        "name": "全關停止",
+        "set": {
+          "closed_lim": true
+        },
+        "expect": {
+          "close_motor": false,
+          "open_motor": false
+        }
+      },
+      {
+        "name": "上鎖時有人不開門",
+        "set": {
+          "lock": true,
+          "sensor": true
+        },
+        "cycles": 3,
+        "expect": {
+          "open_motor": false,
+          "close_motor": false
+        }
+      },
+      {
+        "name": "上鎖中門被推開 → 自動關門",
+        "set": {
+          "sensor": false,
+          "closed_lim": false
+        },
+        "cycles": 2,
+        "expect": {
+          "close_motor": true
+        }
+      },
+      {
+        "name": "上鎖關門中有人 → 仍須反向開門",
+        "set": {
+          "sensor": true
+        },
+        "expect": {
+          "close_motor": false,
+          "open_motor": true
+        }
+      },
+      {
+        "name": "全開",
+        "set": {
+          "open_lim": true
+        },
+        "expect": {
+          "open_motor": false
+        }
+      },
+      {
+        "name": "上鎖時人離開立即關門",
+        "set": {
+          "sensor": false
+        },
+        "cycles": 2,
+        "expect": {
+          "close_motor": true
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：狀態機、TON、防夾、安全優先、極限開關。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

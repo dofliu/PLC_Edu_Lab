@@ -1,0 +1,196 @@
+{
+  "exercise_id": "G0-03",
+  "tier": "warmup",
+  "tier_label": "入門暖身",
+  "difficulty": 1,
+  "title": "除錯體驗：修復「雙線圈覆蓋」Bug",
+  "tags": [
+    "雙線圈",
+    "除錯",
+    "LD-W01"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "motor_panel",
+  "description": "這支範例程式故意寫了初學者最常犯的「雙線圈錯誤」：Rung 1 用 btn_a 控制 motor，Rung 2 又用 btn_b 控制 motor。請先執行測試觀察為什麼 btn_a 失靈，再把它修好（兩個按鈕任一按下都讓 motor 運轉，且無雙線圈警告）！",
+  "variables": [
+    {
+      "name": "btn_a",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "現場按鈕 A"
+    },
+    {
+      "name": "btn_b",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "遠端按鈕 B"
+    },
+    {
+      "name": "motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "馬達輸出"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "DoubleCoilFix",
+    "variables": [
+      {
+        "name": "btn_a",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "現場按鈕 A"
+      },
+      {
+        "name": "btn_b",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "遠端按鈕 B"
+      },
+      {
+        "name": "motor",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "馬達輸出"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "現場按鈕控制馬達（會被 Rung 2 覆蓋！）",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "btn_a"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "motor"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "遠端按鈕控制馬達（雙線圈衝突！）",
+        "logic": {
+          "kind": "contact",
+          "id": "n2",
+          "op": "NO",
+          "var": "btn_b"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c2",
+            "op": "NORMAL",
+            "var": "motor"
+          }
+        ]
+      }
+    ]
+  },
+  "reference_st": "PROGRAM DoubleCoilFix\nVAR_INPUT\n  btn_a : BOOL;\n  btn_b : BOOL;\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;\nEND_VAR\n\nmotor := btn_a OR btn_b;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：合併雙線圈成並聯分支",
+      "concept": "同一個輸出變數只應由一個一般線圈驅動！多個觸發條件請並聯在同一個 Rung。",
+      "instruction_ld": "刪除 Rung 2，並在 Rung 1 對 btn_a 加入並聯分支放入 btn_b（NO）。",
+      "instruction_st": "合併成 `motor := btn_a OR btn_b;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "全關",
+            "set": {
+              "btn_a": false,
+              "btn_b": false
+            },
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "只按 btn_a",
+            "set": {
+              "btn_a": true,
+              "btn_b": false
+            },
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "只按 btn_b",
+            "set": {
+              "btn_a": false,
+              "btn_b": true
+            },
+            "expect": {
+              "motor": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "全放開",
+        "set": {
+          "btn_a": false,
+          "btn_b": false
+        },
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "只按現場 A",
+        "set": {
+          "btn_a": true,
+          "btn_b": false
+        },
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "只按遠端 B",
+        "set": {
+          "btn_a": false,
+          "btn_b": true
+        },
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "A 與 B 同時按",
+        "set": {
+          "btn_a": true,
+          "btn_b": true
+        },
+        "expect": {
+          "motor": true
+        }
+      }
+    ]
+  },
+  "hints": [
+    "注意右側的黃色警告 LD-W01：Rung 2 把 Rung 1 的結果覆蓋成 FALSE 了！",
+    "把 Rung 2 刪掉，將 btn_b 並聯到 Rung 1 的 btn_a 上即可解決。"
+  ]
+}

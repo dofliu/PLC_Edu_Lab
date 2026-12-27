@@ -1,0 +1,647 @@
+{
+  "exercise_id": "B-05",
+  "source_task": "BM-07",
+  "tier": "basic",
+  "tier_label": "基礎核心",
+  "difficulty": 2,
+  "title": "停車場車位計數 + 斷電保持",
+  "tags": [
+    "R_TRIG",
+    "RETAIN",
+    "CONSTANT",
+    "上下限"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "小型停車場(共 8 個車位)的車位計數與入口柵欄控制(PROGRAM)。\n\n- 車位數以常數 `capacity`(= 8)宣告。\n- 入口車輛感測器 `car_in` 每次上升緣代表進入一台車,出口感測器 `car_out` 每次上升緣代表離開一台車;\n  按住不放只算一次。同一掃描週期兩者同時上升時數量不變。\n- 在場車輛數 `occupied` 不得小於 0 或大於 `capacity`(感測器誤觸發時也要限制)。\n- `free_spaces` = `capacity` − `occupied`;`full_lamp` 在車位已滿時亮。\n- 入口有車請求進場 `entry_request` 且未滿時,入口柵欄 `gate_open` 開啟;已滿時不得開啟。\n- `occupied` 必須斷電保持(RETAIN),上電後恢復斷電前的數量。\n- `reset_count` 將 `occupied` 歸零(管理員盤點用)。",
+  "variables": [
+    {
+      "name": "car_in",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "入口車輛感測器"
+    },
+    {
+      "name": "car_out",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "出口車輛感測器"
+    },
+    {
+      "name": "entry_request",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "入口取票請求"
+    },
+    {
+      "name": "reset_count",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "計數歸零"
+    },
+    {
+      "name": "gate_open",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "入口柵欄開啟"
+    },
+    {
+      "name": "full_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "滿位燈"
+    },
+    {
+      "name": "free_spaces",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "剩餘車位"
+    },
+    {
+      "name": "capacity",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "8",
+      "comment": "總車位數"
+    },
+    {
+      "name": "occupied",
+      "type": "INT",
+      "dir": "VAR",
+      "retain": true,
+      "init": "0",
+      "comment": "在場車輛數(斷電保持)"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_B_05\nVAR_INPUT\n  car_in : BOOL;  (* 入口車輛感測器 *)\n  car_out : BOOL;  (* 出口車輛感測器 *)\n  entry_request : BOOL;  (* 入口取票請求 *)\n  reset_count : BOOL;  (* 計數歸零 *)\nEND_VAR\nVAR_OUTPUT\n  gate_open : BOOL;  (* 入口柵欄開啟 *)\n  full_lamp : BOOL;  (* 滿位燈 *)\n  free_spaces : INT;  (* 剩餘車位 *)\nEND_VAR\nVAR RETAIN\n  occupied : INT := 0;  (* 在場車輛數(斷電保持) *)\nEND_VAR\nVAR_CONSTANT\n  capacity : INT := 8;  (* 總車位數 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM ParkingCounter\nVAR_INPUT\n  car_in : BOOL;\n  car_out : BOOL;\n  entry_request : BOOL;\n  reset_count : BOOL;\nEND_VAR\nVAR_OUTPUT\n  gate_open : BOOL;\n  full_lamp : BOOL;\n  free_spaces : INT;\nEND_VAR\nVAR CONSTANT\n  capacity : INT := 8;\nEND_VAR\nVAR RETAIN\n  occupied : INT := 0;\nEND_VAR\nVAR\n  in_edge : R_TRIG;\n  out_edge : R_TRIG;\nEND_VAR\n\nin_edge(CLK := car_in);\nout_edge(CLK := car_out);\n\nIF reset_count THEN\n  occupied := 0;\nELSE\n  IF in_edge.Q AND NOT out_edge.Q AND occupied < capacity THEN\n    occupied := occupied + 1;\n  ELSIF out_edge.Q AND NOT in_edge.Q AND occupied > 0 THEN\n    occupied := occupied - 1;\n  END_IF;\nEND_IF;\n\nfree_spaces := capacity - occupied;\nfull_lamp := occupied >= capacity;\ngate_open := entry_request AND NOT full_lamp;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "在場車輛數在 0..capacity",
+        "expr": "occupied >= 0 AND occupied <= 8"
+      },
+      {
+        "name": "滿位不得開柵欄",
+        "expr": "NOT (gate_open AND occupied >= 8)"
+      },
+      {
+        "name": "剩餘車位一致",
+        "expr": "free_spaces = 8 - occupied"
+      },
+      {
+        "name": "滿位燈一致",
+        "expr": "full_lamp = (occupied >= 8)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "上電",
+        "cycles": 2,
+        "expect": {
+          "occupied": 0,
+          "free_spaces": 8,
+          "full_lamp": false
+        }
+      },
+      {
+        "name": "入口感測器按住只算一次",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 5,
+        "expect": {
+          "occupied": 1
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 1,
+          "free_spaces": 7
+        }
+      },
+      {
+        "name": "car_in 第 1 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in 第 2 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in 第 3 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in 第 4 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 5,
+          "free_spaces": 3
+        }
+      },
+      {
+        "name": "car_out 第 1 台",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out 第 2 台",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 3
+        }
+      },
+      {
+        "name": "同時進出數量不變",
+        "set": {
+          "car_in": true,
+          "car_out": true
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 3
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "car_in": false,
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "請求進場、未滿開柵欄",
+        "set": {
+          "entry_request": true
+        },
+        "cycles": 1,
+        "expect": {
+          "gate_open": true
+        }
+      },
+      {
+        "name": "放開請求",
+        "set": {
+          "entry_request": false
+        },
+        "cycles": 1,
+        "expect": {
+          "gate_open": false
+        }
+      },
+      {
+        "name": "car_in 第 1 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in 第 2 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in 第 3 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in 第 4 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in 第 5 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 8,
+          "free_spaces": 0,
+          "full_lamp": true
+        }
+      },
+      {
+        "name": "滿位時請求進場不開柵欄",
+        "set": {
+          "entry_request": true
+        },
+        "cycles": 2,
+        "expect": {
+          "gate_open": false
+        }
+      },
+      {
+        "name": "car_in 第 1 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in 第 2 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in 第 3 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 8
+        }
+      },
+      {
+        "name": "斷電再上電(warm)保持計數",
+        "restart": "warm",
+        "set": {
+          "entry_request": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 8,
+          "full_lamp": true
+        }
+      },
+      {
+        "name": "car_out 第 1 台",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 7,
+          "full_lamp": false,
+          "free_spaces": 1
+        }
+      },
+      {
+        "name": "請求進場、有空位開柵欄",
+        "set": {
+          "entry_request": true
+        },
+        "cycles": 1,
+        "expect": {
+          "gate_open": true
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "entry_request": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out 第 1 台",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out 第 2 台",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out 第 3 台",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out 第 4 台",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out 第 5 台",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out 第 6 台",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out 第 7 台",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out 第 8 台",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out 第 9 台",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 0,
+          "free_spaces": 8
+        }
+      },
+      {
+        "name": "car_in 第 1 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in 第 2 台",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "離開感測區",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 2
+        }
+      },
+      {
+        "name": "盤點歸零",
+        "set": {
+          "reset_count": true
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 0,
+          "free_spaces": 8
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "reset_count": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 0
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先核對點位表與需求條件，建議標籤概念：R_TRIG、RETAIN、CONSTANT、上下限。",
+    "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。"
+  ]
+}

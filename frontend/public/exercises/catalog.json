@@ -1,0 +1,619 @@
+[
+  {
+    "exercise_id": "G0-01",
+    "file": "g0_01.json",
+    "tier": "warmup",
+    "tier_label": "入門暖身",
+    "difficulty": 1,
+    "title": "串並聯燈控（AND / OR 能流直覺）",
+    "tags": [
+      "接點",
+      "串聯",
+      "並聯",
+      "能流"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "G0-02",
+    "file": "g0_02.json",
+    "tier": "warmup",
+    "tier_label": "入門暖身",
+    "difficulty": 1,
+    "title": "常閉接點與安全允許（NC / NOT）",
+    "tags": [
+      "NC常閉",
+      "NOT",
+      "允許條件"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "G0-03",
+    "file": "g0_03.json",
+    "tier": "warmup",
+    "tier_label": "入門暖身",
+    "difficulty": 1,
+    "title": "除錯體驗：修復「雙線圈覆蓋」Bug",
+    "tags": [
+      "雙線圈",
+      "除錯",
+      "LD-W01"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "motor_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "B-01",
+    "file": "b_01.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 1,
+    "title": "馬達啟停自保持 + 過載跳脫與復歸",
+    "tags": [
+      "自保持",
+      "停止優先",
+      "故障栓鎖"
+    ],
+    "default_mode": "LD",
+    "guided_count": 4,
+    "widget": "motor_panel",
+    "source_task": "BM-01"
+  },
+  {
+    "exercise_id": "B-02",
+    "file": "b_02.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 2,
+    "title": "馬達正逆轉互鎖 + 換向停頓時間",
+    "tags": [
+      "互鎖",
+      "TOF",
+      "停止優先"
+    ],
+    "default_mode": "LD",
+    "guided_count": 0,
+    "widget": "motor_panel",
+    "source_task": "BM-02"
+  },
+  {
+    "exercise_id": "B-03",
+    "file": "b_03.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 2,
+    "title": "緊急停止、安全門與復歸",
+    "tags": [
+      "安全",
+      "緊急停止",
+      "R_TRIG",
+      "常閉接點"
+    ],
+    "default_mode": "LD",
+    "guided_count": 0,
+    "widget": "motor_panel",
+    "source_task": "BM-10"
+  },
+  {
+    "exercise_id": "B-04",
+    "file": "b_04.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 2,
+    "title": "星-三角降壓啟動",
+    "tags": [
+      "TON",
+      "順序控制",
+      "互鎖"
+    ],
+    "default_mode": "LD",
+    "guided_count": 0,
+    "widget": "motor_panel",
+    "source_task": "BM-03"
+  },
+  {
+    "exercise_id": "B-05",
+    "file": "b_05.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 2,
+    "title": "停車場車位計數 + 斷電保持",
+    "tags": [
+      "R_TRIG",
+      "RETAIN",
+      "CONSTANT",
+      "上下限"
+    ],
+    "default_mode": "LD",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-07"
+  },
+  {
+    "exercise_id": "BM-20",
+    "file": "bm_20.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 2,
+    "title": "包裝裝箱計數(滿箱推出 + 總箱數斷電保持)",
+    "tags": [
+      "R_TRIG",
+      "F_TRIG",
+      "TP",
+      "RETAIN",
+      "CONSTANT",
+      "計數"
+    ],
+    "default_mode": "LD",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-20"
+  },
+  {
+    "exercise_id": "BM-04",
+    "file": "bm_04.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "十字路口交通號誌 + 夜間閃黃",
+    "tags": [
+      "狀態機",
+      "CASE",
+      "TON",
+      "閃爍"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "traffic_light",
+    "source_task": "BM-04"
+  },
+  {
+    "exercise_id": "BM-05",
+    "file": "bm_05.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "水塔液位回差控制 + 高低警報與感測器故障",
+    "tags": [
+      "類比比較",
+      "回差",
+      "警報",
+      "故障保護"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-05"
+  },
+  {
+    "exercise_id": "BM-08",
+    "file": "bm_08.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "警報確認與閃爍(ISA-18.2 簡化)",
+    "tags": [
+      "警報",
+      "閃爍",
+      "栓鎖",
+      "R_TRIG"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "stack_light",
+    "source_task": "BM-08"
+  },
+  {
+    "exercise_id": "BM-09",
+    "file": "bm_09.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "手動/自動模式切換(加壓泵最短運轉時間)",
+    "tags": [
+      "模式切換",
+      "TON",
+      "TOF",
+      "防頻繁啟停"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-09"
+  },
+  {
+    "exercise_id": "BM-14",
+    "file": "bm_14.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "加熱爐溫控(回差 + 超溫栓鎖保護)",
+    "tags": [
+      "回差",
+      "類比比較",
+      "栓鎖",
+      "ABS",
+      "安全"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-14"
+  },
+  {
+    "exercise_id": "BM-16",
+    "file": "bm_16.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "SFC 風格步進:氣壓缸 A+ B+ B- A-(單次/連續 + 逾時故障)",
+    "tags": [
+      "SFC",
+      "步進",
+      "CASE",
+      "TON",
+      "逾時監視",
+      "R_TRIG"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-16"
+  },
+  {
+    "exercise_id": "BM-18",
+    "file": "bm_18.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "自動門(保持開啟計時 + 防夾反向 + 夜間上鎖)",
+    "tags": [
+      "狀態機",
+      "TON",
+      "防夾",
+      "安全優先",
+      "極限開關"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-18"
+  },
+  {
+    "exercise_id": "BM-23",
+    "file": "bm_23.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "三色塔燈 + 蜂鳴器(狀態優先權、閃爍、10 秒自動靜音)",
+    "tags": [
+      "優先權",
+      "閃爍",
+      "R_TRIG",
+      "TON",
+      "警報"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "stack_light",
+    "source_task": "BM-23"
+  },
+  {
+    "exercise_id": "BM-24",
+    "file": "bm_24.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "二段速輸送帶(低速起動、換速空檔時間、接觸器互鎖)",
+    "tags": [
+      "狀態機",
+      "CASE",
+      "TON",
+      "互鎖",
+      "停止優先"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-24"
+  },
+  {
+    "exercise_id": "BM-06",
+    "file": "bm_06.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "輸送帶金屬件分揀(FIFO 追蹤)",
+    "tags": [
+      "R_TRIG",
+      "ARRAY",
+      "FIFO",
+      "TP"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-06"
+  },
+  {
+    "exercise_id": "BM-11",
+    "file": "bm_11.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "雙料批次配料(秤重)",
+    "tags": [
+      "順序控制",
+      "CASE",
+      "R_TRIG",
+      "TON",
+      "防超量"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-11"
+  },
+  {
+    "exercise_id": "BM-12",
+    "file": "bm_12.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "混合槽加熱攪拌(多批次)",
+    "tags": [
+      "順序控制",
+      "液位開關",
+      "TON",
+      "批次計數",
+      "安全連鎖"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-12"
+  },
+  {
+    "exercise_id": "BM-13",
+    "file": "bm_13.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "三層樓電梯(呼叫登記、順向停靠)",
+    "tags": [
+      "狀態機",
+      "CASE",
+      "栓鎖",
+      "TON",
+      "安全連鎖"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-13"
+  },
+  {
+    "exercise_id": "BM-15",
+    "file": "bm_15.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "流量 PI 控制(手自動無擾切換 + 抗積分飽和)",
+    "tags": [
+      "PI",
+      "REAL",
+      "LIMIT",
+      "抗飽和",
+      "模式切換"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-15"
+  },
+  {
+    "exercise_id": "BM-17",
+    "file": "bm_17.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "自動洗車機(五段計時 + 車輛離開中止)",
+    "tags": [
+      "順序控制",
+      "TON",
+      "計時步進",
+      "中止",
+      "緊急停止"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-17"
+  },
+  {
+    "exercise_id": "BM-19",
+    "file": "bm_19.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "雙空壓機主備輪替(Lead/Lag + 故障切換)",
+    "tags": [
+      "輪替",
+      "回差",
+      "故障切換",
+      "類比比較"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-19"
+  },
+  {
+    "exercise_id": "BM-21",
+    "file": "bm_21.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "集水井雙泵交替(高高液位雙泵 + 過載接手 + 乾轉保護)",
+    "tags": [
+      "輪替",
+      "液位開關",
+      "故障切換",
+      "乾轉保護"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-21"
+  },
+  {
+    "exercise_id": "BM-22",
+    "file": "bm_22.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "秤重分級(穩定延時 + 三級分流 + 分級計數)",
+    "tags": [
+      "TON",
+      "TP",
+      "類比比較",
+      "邊界值",
+      "計數",
+      "CONSTANT"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-22"
+  },
+  {
+    "exercise_id": "BM-25",
+    "file": "bm_25.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "收捲張力不感帶調速 + 斷線偵測栓鎖",
+    "tags": [
+      "回差",
+      "不感帶",
+      "斜率限制",
+      "MIN/MAX",
+      "TON",
+      "栓鎖"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-25"
+  },
+  {
+    "exercise_id": "BM-26",
+    "file": "bm_26.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "加藥定比(流量脈衝比例 + 藥槽低液位延時保護)",
+    "tags": [
+      "R_TRIG",
+      "TP",
+      "TON",
+      "比例計數",
+      "DINT",
+      "CONSTANT"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-26"
+  },
+  {
+    "exercise_id": "BM-27",
+    "file": "bm_27.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "CIP 原位清洗順序(溫度不足暫停計時 + 中止排液)",
+    "tags": [
+      "順序控制",
+      "CASE",
+      "TON",
+      "累計計時",
+      "R_TRIG",
+      "安全連鎖"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-27"
+  },
+  {
+    "exercise_id": "BM-28",
+    "file": "bm_28.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "旋轉分度台(定位、夾緊加工、逾時故障、循環停止)",
+    "tags": [
+      "狀態機",
+      "CASE",
+      "TON",
+      "逾時監視",
+      "MOD",
+      "R_TRIG",
+      "安全連鎖"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-28"
+  },
+  {
+    "exercise_id": "BM-29",
+    "file": "bm_29.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "照明時段控制(TOD 跨午夜 + 照度延時 + 手動延長可重新計時)",
+    "tags": [
+      "TOD",
+      "時段比較",
+      "跨午夜",
+      "TOF",
+      "TON",
+      "R_TRIG"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-29"
+  },
+  {
+    "exercise_id": "BM-30",
+    "file": "bm_30.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "設備運轉時數累計(不遺失未滿 1 秒 + 保養提醒 + 斷電保持)",
+    "tags": [
+      "RETAIN",
+      "TIME 運算",
+      "TON",
+      "R_TRIG",
+      "WHILE",
+      "保養"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-30"
+  }
+]

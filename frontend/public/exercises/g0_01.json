@@ -1,0 +1,276 @@
+{
+  "exercise_id": "G0-01",
+  "tier": "warmup",
+  "tier_label": "入門暖身",
+  "difficulty": 1,
+  "title": "串並聯燈控（AND / OR 能流直覺）",
+  "tags": [
+    "接點",
+    "串聯",
+    "並聯",
+    "能流"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "建立最基本的階梯圖與布林邏輯：透過兩個開關（sw1、sw2）與一個緊急手動鍵（override）控制指示燈 lamp。當「sw1 與 sw2 同時 ON」或「override 為 ON」時，lamp 亮起。",
+  "variables": [
+    {
+      "name": "sw1",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "開關 1 (NO)"
+    },
+    {
+      "name": "sw2",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "開關 2 (NO)"
+    },
+    {
+      "name": "override",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "強制點燈鍵 (NO)"
+    },
+    {
+      "name": "lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "指示燈"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "AndOrLamp",
+    "variables": [
+      {
+        "name": "sw1",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "開關 1"
+      },
+      {
+        "name": "sw2",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "開關 2"
+      },
+      {
+        "name": "override",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "強制點燈鍵"
+      },
+      {
+        "name": "lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "指示燈"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "試著完成 AND / OR 條件",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "sw1"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "lamp"
+          }
+        ]
+      }
+    ]
+  },
+  "reference_st": "PROGRAM AndOrLamp\nVAR_INPUT\n  sw1 : BOOL;\n  sw2 : BOOL;\n  override : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;\nEND_VAR\n\nlamp := (sw1 AND sw2) OR override;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：完成串聯（AND）條件",
+      "concept": "兩個接點串聯在同一條線上，代表兩者必須同時為 TRUE 能流才會通過。",
+      "instruction_ld": "在 Rung 1 的 sw1 右側點擊「＋串聯 NO」，選擇 sw2。",
+      "instruction_st": "寫成 `lamp := sw1 AND sw2;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "只開 sw1 不亮",
+            "set": {
+              "sw1": true,
+              "sw2": false,
+              "override": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "只開 sw2 不亮",
+            "set": {
+              "sw1": false,
+              "sw2": true,
+              "override": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "sw1 與 sw2 同開才亮",
+            "set": {
+              "sw1": true,
+              "sw2": true,
+              "override": false
+            },
+            "expect": {
+              "lamp": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：加入並聯（OR）強制點燈",
+      "concept": "並聯分支提供另一條通電路徑，只要任一分支導通，右側線圈就會激磁。",
+      "instruction_ld": "點選 Rung 1 條件區按「＋並聯分支」，加入 override 常開接點。",
+      "instruction_st": "改成 `lamp := (sw1 AND sw2) OR override;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "全關不亮",
+            "set": {
+              "sw1": false,
+              "sw2": false,
+              "override": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "只按 override 亮起",
+            "set": {
+              "sw1": false,
+              "sw2": false,
+              "override": true
+            },
+            "expect": {
+              "lamp": true
+            }
+          },
+          {
+            "name": "sw1+sw2 亮起",
+            "set": {
+              "sw1": true,
+              "sw2": true,
+              "override": false
+            },
+            "expect": {
+              "lamp": true
+            }
+          },
+          {
+            "name": "只有 sw1 不亮",
+            "set": {
+              "sw1": true,
+              "sw2": false,
+              "override": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "全關",
+        "set": {
+          "sw1": false,
+          "sw2": false,
+          "override": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "僅 sw1",
+        "set": {
+          "sw1": true,
+          "sw2": false,
+          "override": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "僅 sw2",
+        "set": {
+          "sw1": false,
+          "sw2": true,
+          "override": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "sw1 AND sw2",
+        "set": {
+          "sw1": true,
+          "sw2": true,
+          "override": false
+        },
+        "expect": {
+          "lamp": true
+        }
+      },
+      {
+        "name": "僅 override",
+        "set": {
+          "sw1": false,
+          "sw2": false,
+          "override": true
+        },
+        "expect": {
+          "lamp": true
+        }
+      },
+      {
+        "name": "全部開啟",
+        "set": {
+          "sw1": true,
+          "sw2": true,
+          "override": true
+        },
+        "expect": {
+          "lamp": true
+        }
+      }
+    ]
+  },
+  "hints": [
+    "先確認 sw1 與 sw2 是串聯（AND），再把 override 並聯（OR）在整組串聯外面。",
+    "試著切換成 ST 檢視，看看並聯群組是如何對應括號與 OR 的。"
+  ]
+}

@@ -1,0 +1,252 @@
+{
+  "exercise_id": "G0-02",
+  "tier": "warmup",
+  "tier_label": "入門暖身",
+  "difficulty": 1,
+  "title": "常閉接點與安全允許（NC / NOT）",
+  "tags": [
+    "NC常閉",
+    "NOT",
+    "允許條件"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "設備只有在「啟動要求 run_req 為 TRUE」且「沒有按下停止 stop_btn」且「沒有故障 fault」時，輸出 valve 才能打開。請練習使用常閉接點（NC）或 NOT 邏輯。",
+  "variables": [
+    {
+      "name": "run_req",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "運轉要求"
+    },
+    {
+      "name": "stop_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "停止按鈕（按下為 TRUE）"
+    },
+    {
+      "name": "fault",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "故障訊號（異常為 TRUE）"
+    },
+    {
+      "name": "valve",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "控制閥輸出"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "NcSafetyGate",
+    "variables": [
+      {
+        "name": "run_req",
+        "type": "BOOL",
+        "dir": "VAR_INPUT"
+      },
+      {
+        "name": "stop_btn",
+        "type": "BOOL",
+        "dir": "VAR_INPUT"
+      },
+      {
+        "name": "fault",
+        "type": "BOOL",
+        "dir": "VAR_INPUT"
+      },
+      {
+        "name": "valve",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "把允許與禁止條件串聯在一起",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "run_req"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "valve"
+          }
+        ]
+      }
+    ]
+  },
+  "reference_st": "PROGRAM NcSafetyGate\nVAR_INPUT\n  run_req : BOOL;\n  stop_btn : BOOL;\n  fault : BOOL;\nEND_VAR\nVAR_OUTPUT\n  valve : BOOL;\nEND_VAR\n\nvalve := run_req AND NOT stop_btn AND NOT fault;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：串聯 stop_btn 常閉接點（NC）",
+      "concept": "NC 接點在變數為 FALSE 時導通、為 TRUE 時切斷（如同閘門攔住能流）。",
+      "instruction_ld": "在 run_req 右側串聯一個 NC 接點並選擇 stop_btn。",
+      "instruction_st": "改成 `valve := run_req AND NOT stop_btn;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "按停止時閥門必關",
+            "expr": "NOT (valve AND stop_btn)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "正常啟動",
+            "set": {
+              "run_req": true,
+              "stop_btn": false,
+              "fault": false
+            },
+            "expect": {
+              "valve": true
+            }
+          },
+          {
+            "name": "按下停止",
+            "set": {
+              "run_req": true,
+              "stop_btn": true,
+              "fault": false
+            },
+            "expect": {
+              "valve": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：補上故障阻斷（NC fault）",
+      "concept": "多個抑制條件一律串聯，只要其中任一異常發生，輸出立刻關閉。",
+      "instruction_ld": "再串聯一個 NC 接點並選擇 fault。",
+      "instruction_st": "補上 `AND NOT fault`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "按停止時閥門必關",
+            "expr": "NOT (valve AND stop_btn)"
+          },
+          {
+            "name": "故障時閥門必關",
+            "expr": "NOT (valve AND fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "正常運轉",
+            "set": {
+              "run_req": true,
+              "stop_btn": false,
+              "fault": false
+            },
+            "expect": {
+              "valve": true
+            }
+          },
+          {
+            "name": "故障跳脫",
+            "set": {
+              "run_req": true,
+              "stop_btn": false,
+              "fault": true
+            },
+            "expect": {
+              "valve": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "按停止時閥門不得開啟",
+        "expr": "NOT (valve AND stop_btn)"
+      },
+      {
+        "name": "故障時閥門不得開啟",
+        "expr": "NOT (valve AND fault)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "待機",
+        "set": {
+          "run_req": false,
+          "stop_btn": false,
+          "fault": false
+        },
+        "expect": {
+          "valve": false
+        }
+      },
+      {
+        "name": "運轉",
+        "set": {
+          "run_req": true,
+          "stop_btn": false,
+          "fault": false
+        },
+        "expect": {
+          "valve": true
+        }
+      },
+      {
+        "name": "按下停止",
+        "set": {
+          "run_req": true,
+          "stop_btn": true,
+          "fault": false
+        },
+        "expect": {
+          "valve": false
+        }
+      },
+      {
+        "name": "故障跳脫",
+        "set": {
+          "run_req": true,
+          "stop_btn": false,
+          "fault": true
+        },
+        "expect": {
+          "valve": false
+        }
+      },
+      {
+        "name": "回復正常",
+        "set": {
+          "run_req": true,
+          "stop_btn": false,
+          "fault": false
+        },
+        "expect": {
+          "valve": true
+        }
+      }
+    ]
+  },
+  "hints": [
+    "禁止條件（stop_btn、fault）都要用常閉接點 NC（對應 ST 的 NOT）。"
+  ]
+}

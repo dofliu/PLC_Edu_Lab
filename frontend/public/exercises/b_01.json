@@ -1,0 +1,640 @@
+{
+  "exercise_id": "B-01",
+  "source_task": "BM-01",
+  "tier": "basic",
+  "tier_label": "基礎核心",
+  "difficulty": 1,
+  "title": "馬達啟停自保持 + 過載跳脫與復歸",
+  "tags": [
+    "自保持",
+    "停止優先",
+    "故障栓鎖"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "motor_panel",
+  "description": "三相感應馬達的啟停控制(PROGRAM)。\n\n- 按下 `start` 啟動馬達 `motor`,放開後自保持運轉。\n- 按下 `stop` 停止馬達;`start` 與 `stop` 同時按下時停止優先(馬達必須保持關閉)。\n- 過載熱繼電器 `overload` 跳脫(TRUE)時馬達立即停止,並點亮故障燈 `fault_lamp`;故障燈在過載解除後仍要保持(栓鎖)。\n- 過載解除後按 `reset` 才能清除故障燈;過載仍存在時按 `reset` 無效。\n- 故障燈亮著時按 `start` 不得啟動馬達;復歸後需重新按 `start` 才會啟動(復歸本身不會啟動馬達)。",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "啟動按鈕(按下 TRUE)"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "停止按鈕(按下 TRUE)"
+    },
+    {
+      "name": "overload",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "過載熱繼電器(跳脫 TRUE)"
+    },
+    {
+      "name": "reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "故障復歸按鈕"
+    },
+    {
+      "name": "motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "馬達接觸器"
+    },
+    {
+      "name": "fault_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "過載故障燈"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "MotorStartStop",
+    "variables": [
+      {
+        "name": "start",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "啟動按鈕"
+      },
+      {
+        "name": "stop",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "停止按鈕"
+      },
+      {
+        "name": "overload",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "過載跳脫"
+      },
+      {
+        "name": "reset",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "故障復歸"
+      },
+      {
+        "name": "motor",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "馬達輸出"
+      },
+      {
+        "name": "fault_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "故障燈"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "試著加上自保持、停止優先與過載故障栓鎖",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "start"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "motor"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_B_01\nVAR_INPUT\n  start : BOOL;  (* 啟動按鈕(按下 TRUE) *)\n  stop : BOOL;  (* 停止按鈕(按下 TRUE) *)\n  overload : BOOL;  (* 過載熱繼電器(跳脫 TRUE) *)\n  reset : BOOL;  (* 故障復歸按鈕 *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;  (* 馬達接觸器 *)\n  fault_lamp : BOOL;  (* 過載故障燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM MotorStartStop\nVAR_INPUT\n  start : BOOL;      (* 啟動按鈕 *)\n  stop : BOOL;       (* 停止按鈕 *)\n  overload : BOOL;   (* 過載熱繼電器,跳脫 TRUE *)\n  reset : BOOL;      (* 故障復歸 *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;\n  fault_lamp : BOOL;\nEND_VAR\n\n(* 故障栓鎖:過載時設定,過載解除後才能復歸 *)\nIF overload THEN\n  fault_lamp := TRUE;\nELSIF reset THEN\n  fault_lamp := FALSE;\nEND_IF;\n\n(* 停止、故障優先於啟動 *)\nIF stop OR fault_lamp THEN\n  motor := FALSE;\nELSIF start THEN\n  motor := TRUE;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：完成馬達自保持",
+      "concept": "按一下啟動按鈕後放開，輸出 motor 要靠自己並聯維持導通。",
+      "instruction_ld": "在 Rung 1 對 start 建立並聯分支，放入 motor 常開接點（NO）。",
+      "instruction_st": "寫成 `motor := start OR motor;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "按啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "放開仍自保持",
+            "set": {
+              "start": false
+            },
+            "cycles": 3,
+            "expect": {
+              "motor": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：加入停止優先",
+      "concept": "停止常閉接點必須串聯在自保持群組外側，同時按啟動與停止時才會立即停止。",
+      "instruction_ld": "在並聯群組右側串聯 stop 常閉接點（NC）。",
+      "instruction_st": "寫成 `motor := (start OR motor) AND NOT stop;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "停止按下時馬達不得運轉",
+            "expr": "NOT (motor AND stop)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "按啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "啟動停止同時按",
+            "set": {
+              "start": true,
+              "stop": true
+            },
+            "expect": {
+              "motor": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：加入過載栓鎖（SET / RESET）",
+      "concept": "過載跳脫時必須鎖住 fault_lamp，且過載仍存在時按下 reset 無效。",
+      "instruction_ld": "新增 Rung：overload(NO) → SET fault_lamp；再新增 Rung：reset(NO) + overload(NC) → RESET fault_lamp。",
+      "instruction_st": "寫 `IF overload THEN fault_lamp := TRUE; ELSIF reset THEN fault_lamp := FALSE; END_IF;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "過載鎖定",
+            "set": {
+              "overload": true
+            },
+            "expect": {
+              "fault_lamp": true
+            }
+          },
+          {
+            "name": "過載中按復歸無效",
+            "set": {
+              "reset": true
+            },
+            "expect": {
+              "fault_lamp": true
+            }
+          },
+          {
+            "name": "過載解除後復歸",
+            "set": {
+              "overload": false,
+              "reset": true
+            },
+            "expect": {
+              "fault_lamp": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：故障聯鎖切斷馬達",
+      "concept": "將 fault_lamp 的常閉接點串聯進馬達迴路，完成完整保護。",
+      "instruction_ld": "在馬達 Rung 串聯 fault_lamp 常閉接點（NC）。",
+      "instruction_st": "在馬達條件補上 `AND NOT fault_lamp`（或先 `IF stop OR fault_lamp THEN motor := FALSE;`）。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "停止按下時馬達不得運轉",
+            "expr": "NOT (motor AND stop)"
+          },
+          {
+            "name": "過載時馬達不得運轉",
+            "expr": "NOT (motor AND overload)"
+          },
+          {
+            "name": "故障燈亮時馬達不得運轉",
+            "expr": "NOT (motor AND fault_lamp)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 3,
+            "expect": {
+              "motor": false,
+              "fault_lamp": false
+            }
+          },
+          {
+            "name": "按啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "放開啟動自保持",
+            "set": {
+              "start": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "按停止",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "放開停止",
+            "set": {
+              "stop": false
+            },
+            "cycles": 3,
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "啟動停止同時按",
+            "set": {
+              "start": true,
+              "stop": true
+            },
+            "cycles": 3,
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "放開兩者",
+            "set": {
+              "start": false,
+              "stop": false
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "再次啟動",
+            "set": {
+              "start": true
+            },
+            "cycles": 1
+          },
+          {
+            "name": "放開",
+            "set": {
+              "start": false
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "過載跳脫",
+            "set": {
+              "overload": true
+            },
+            "expect": {
+              "motor": false,
+              "fault_lamp": true
+            }
+          },
+          {
+            "name": "過載中按復歸無效",
+            "set": {
+              "reset": true
+            },
+            "cycles": 2,
+            "expect": {
+              "fault_lamp": true
+            }
+          },
+          {
+            "name": "放開復歸、過載解除",
+            "set": {
+              "reset": false,
+              "overload": false
+            },
+            "cycles": 3,
+            "expect": {
+              "motor": false,
+              "fault_lamp": true
+            }
+          },
+          {
+            "name": "故障中按啟動無效",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "放開啟動",
+            "set": {
+              "start": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "復歸",
+            "set": {
+              "reset": true
+            },
+            "expect": {
+              "fault_lamp": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "放開復歸不會自動啟動",
+            "set": {
+              "reset": false
+            },
+            "cycles": 3,
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "復歸後重新啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "start": false
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "停止按下時馬達不得運轉",
+        "expr": "NOT (motor AND stop)"
+      },
+      {
+        "name": "過載時馬達不得運轉",
+        "expr": "NOT (motor AND overload)"
+      },
+      {
+        "name": "故障燈亮時馬達不得運轉",
+        "expr": "NOT (motor AND fault_lamp)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "上電待機",
+        "cycles": 3,
+        "expect": {
+          "motor": false,
+          "fault_lamp": false
+        }
+      },
+      {
+        "name": "按啟動",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "放開啟動自保持",
+        "set": {
+          "start": false
+        },
+        "cycles": 5,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "按停止",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "放開停止",
+        "set": {
+          "stop": false
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "啟動停止同時按",
+        "set": {
+          "start": true,
+          "stop": true
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "放開兩者",
+        "set": {
+          "start": false,
+          "stop": false
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "再次啟動",
+        "set": {
+          "start": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "放開",
+        "set": {
+          "start": false
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "過載跳脫",
+        "set": {
+          "overload": true
+        },
+        "expect": {
+          "motor": false,
+          "fault_lamp": true
+        }
+      },
+      {
+        "name": "過載中按復歸無效",
+        "set": {
+          "reset": true
+        },
+        "cycles": 2,
+        "expect": {
+          "fault_lamp": true
+        }
+      },
+      {
+        "name": "放開復歸、過載解除",
+        "set": {
+          "reset": false,
+          "overload": false
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": false,
+          "fault_lamp": true
+        }
+      },
+      {
+        "name": "故障中按啟動無效",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "放開啟動",
+        "set": {
+          "start": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "復歸",
+        "set": {
+          "reset": true
+        },
+        "expect": {
+          "fault_lamp": false,
+          "motor": false
+        }
+      },
+      {
+        "name": "放開復歸不會自動啟動",
+        "set": {
+          "reset": false
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "復歸後重新啟動",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "start": false
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": true
+        }
+      }
+    ]
+  },
+  "hints": [
+    "馬達自保持需要把 motor(NO) 並聯在 start(NO) 上，再把 stop(NC) 與 fault_lamp(NC) 串聯在右側。",
+    "故障栓鎖可用 SET/RESET，或 ST 的 `IF overload THEN ... ELSIF reset THEN ...`（自動確保 overload 優先！）。"
+  ]
+}
