@@ -1,0 +1,169 @@
+# 練習題庫、導引式實作與虛擬工廠案例（`docs/practice_library.md`）
+
+## 1. 定位：不綁定週次的自由訓練與測試空間
+
+本平台**不綁定 16/18 週課表**，而是設計成隨時都能打開練習、實驗與驗證想法的訓練空間，提供三種使用模式：
+
+1. **自由沙盒（Sandbox）**：空白 LD 或 ST 編輯器，自行新增變數、即時編譯報錯、雙向 `LD ⇄ ST` 即時轉換、自由掛載按鈕/指示燈模擬。
+2. **導引式分步練習（Guided Mode）**：把每個觀念練習拆成 3–6 個微步驟，每完成一步即時自動檢核並解鎖下一步，讓同學把階梯圖與 ST 的底層邏輯一步一步做懂。
+3. **完整挑戰測試（Challenge Mode）**：不看逐步提示，直接依規格與 I/O 點位表完成程式，跑完整情境與逐週期安全不變式驗證。
+
+---
+
+## 2. 分級練習庫（按主題與難度瀏覽，非週次）
+
+實務題目直接改編自 [`PLC_ST_Auto/plc_st/benchmark_tasks/`](https://github.com/dofliu/PLC_ST_Auto/tree/main/plc_st/benchmark_tasks)（`BM-01`–`BM-30`），並額外預留導入 [`PLC_Virtual_Factory`](https://github.com/dofliu/PLC_Virtual_Factory) 的 12 個現成工廠案例。
+
+### Tier 0：入門暖身（建立掃描週期與接點直覺）
+| 題號 | 標題 | 預設模式 | 分步重點 | 2D 視圖 |
+|---|---|---|---|---|
+| `G0-01` | 串並聯燈控（AND / OR） | LD ⇄ ST | 常開接點、線圈、並聯、觀察左→右能流 | 燈箱/按鈕 |
+| `G0-02` | 常閉接點與反相邏輯 | LD ⇄ ST | `NC` 接點、`NOT`、NC 停止鈕斷線保護概念 | 燈箱/按鈕 |
+| `G0-03` | 踩雷體驗：雙線圈為何失靈？ | LD | 故意觀察後段 Rung 覆蓋前段，學習修復為並聯或 `S`/`R` | 馬達面板 |
+
+### Tier 1：基礎核心（自保持、互鎖、計時、計數、邊緣）
+| 題號 | 來源 | 標題 | 建議模式 | 關鍵觀念 |
+|---|---|---|---|---|
+| `B-01` | `BM-01` | 馬達啟停自保持 + 過載跳脫與復歸 | LD ⇄ ST（支援雙軌導引） | 自保持、停止優先、故障栓鎖 |
+| `B-02` | `BM-02` | 馬達正逆轉互鎖 + 換向停頓時間 | LD ⇄ ST（支援雙軌導引） | 互鎖、`TOF`/停頓時間 |
+| `B-03` | `BM-10` | 緊急停止、安全門與復歸 | LD ⇄ ST | 常閉安全接點、`R_TRIG` 復歸 |
+| `B-04` | `BM-03` | 星-三角降壓啟動 | LD ⇄ ST | `TON` 順序切換、接觸器互鎖 |
+| `B-05` | `BM-07` | 停車場車位計數 + 斷電保持 | LD / ST | `R_TRIG`、`CTU`/`CTD`、`RETAIN` |
+| `B-06` | `BM-20` | 包裝裝箱計數 | LD / ST | `R_TRIG`/`F_TRIG`、`TP`、`RETAIN` |
+
+### Tier 2：進階控制（回差、警報、模式切換、狀態機）
+| 題號 | 來源 | 標題 | 建議模式 | 關鍵觀念 |
+|---|---|---|---|---|
+| `A-01` | `BM-08` | 警報確認與閃爍（簡化 ISA-18.2） | LD / ST | 閃爍脈波、栓鎖、確認邏輯 |
+| `A-02` | `BM-23` | 三色塔燈 + 蜂鳴器 | ST（可預覽 LD） | 狀態優先權、10 秒自動靜音 |
+| `A-03` | `BM-04` | 十字路口交通號誌 + 夜間閃黃 | ST | `CASE` 狀態機、`TON` 步進 |
+| `A-04` | `BM-05` | 水塔液位回差控制 + 感測器故障 | ST | 類比比較、回差防抖、故障保護 |
+| `A-05` | `BM-14` | 加熱爐溫控（回差 + 超溫栓鎖） | ST | 遲滯區間、安全栓鎖 |
+| `A-06` | `BM-09` | 手動/自動模式切換（加壓泵） | ST | 模式無衝突、最短運轉保護 |
+| `A-07` | `BM-16` | 氣壓缸 A+ B+ B- A-（SFC 風格步進） | ST | 逾時監視、單次/連續循環 |
+| `A-08` | `BM-18` | 自動門（保持開啟與防夾反向） | ST | 極限開關、安全優先覆寫 |
+| `A-09` | `BM-24` | 二段速輸送帶 | ST | 換速空檔、接觸器互鎖 |
+
+### Tier 3：實戰挑戰（完整系統與演算法）
+| 類別 | 來源 `BM` | 主題 |
+|---|---|---|
+| 順序與機構 | `BM-11` 批次配料、`BM-12` 混合槽、`BM-13` 三層電梯、`BM-17` 洗車機、`BM-27` CIP 清洗、`BM-28` 旋轉分度台 | 多步順序、暫停計時、`CASE` 100% 覆蓋 |
+| 雙機輪替與長時程 | `BM-19` 雙空壓機、`BM-21` 集水井雙泵、`BM-30` 運轉時數累計 | Lead/Lag 交替、乾轉保護、快轉驗證 |
+| 陣列與類比演算法 | `BM-06` FIFO 分揀、`BM-15` 流量 PI、`BM-22` 秤重分級、`BM-25` 收捲張力、`BM-26` 加藥定比、`BM-29` 照明時段 | `ARRAY`、抗積分飽和、`LIMIT`、`TOD` 跨午夜 |
+
+### Tier 4：導入 `PLC_Virtual_Factory` 現成工廠案例（Phase 2 / Phase 4）
+
+直接銜接 **[`dofliu/PLC_Virtual_Factory`](https://github.com/dofliu/PLC_Virtual_Factory)** 內建產線與 12 套已驗證 `custom_scenes/`：
+
+| 導入階段 | 優先推薦案例 | 導入內容 |
+|---|---|---|
+| **輕量導入（Phase 2）** | `automated_car_wash_gantry`（自動洗車龍門）、`heated_mixer_tank_1215c`（加熱攪拌槽）、`rotary_index_drill_station`（四工位分度鑽孔站） | 轉檔擷取 `wiring_map.json` 點位表 + `program.st` 參考解 + 關鍵互鎖情境（搭配 2D 視圖與 `feedback` 回授規則） |
+| **擴充清單（Phase 2–4）** | `conveyor_sorting`、`tank_level_control`、`gantry_pick_place`、`asrs_stacker_crane_2x3`、`case_seal_label_reject_line`、`cip_cleaning_skid_station`、`dual_station_hydraulic_hot_press`、`geothermal_flash_steam_plant`、`hot_press_forming_workstation`、`hydraulic_hot_forming_press`、`water_dosing_clarifier_station` | Phase 4 於 Pyodide 掛載精簡 `DynamicCustomScene` + 動態載入 `cell_3d_plugin.js`（Three.js），讓同學**直接在純網頁寫 LD/ST 驅動 3D 工廠**！ |
+
+---
+
+## 3. 導引式分步練習格式（`exercise.json` 含 `guided_steps[]`）
+
+```json
+{
+  "exercise_id": "B-01",
+  "source_task": "BM-01",
+  "tier": "basic",
+  "difficulty": 1,
+  "title": "馬達啟停自保持 + 過載跳脫與復歸",
+  "tags": ["自保持", "停止優先", "故障栓鎖"],
+  "allowed_modes": ["LD", "ST"],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "motor_panel",
+  "starter": {
+    "ld": "starter.ld.json",
+    "st": "starter.st"
+  },
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：按下啟動讓馬達運轉",
+      "concept": "先建立最基本的因果關係：輸入 start 導通輸出 motor。",
+      "instruction_ld": "在 Rung 1 放上 start 常開接點（NO），右側接上 motor 一般線圈。",
+      "instruction_st": "寫下 `motor := start;`（或對應的 IF 敘述）。",
+      "check_scenario": {
+        "steps": [
+          { "name": "初始關閉", "cycles": 1, "expect": { "motor": false } },
+          { "name": "按啟動", "set": { "start": true }, "expect": { "motor": true } }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：加入自保持迴路",
+      "concept": "啟動按鈕放開後，靠馬達自身狀態並聯維持導通（Self-Latch）。",
+      "instruction_ld": "對 start 接點建立並聯分支，放入 motor 常開接點（NO）。",
+      "instruction_st": "將條件改成 `start OR motor`。",
+      "check_scenario": {
+        "steps": [
+          { "name": "按啟動", "set": { "start": true }, "cycles": 1 },
+          { "name": "放開啟動仍保持運轉", "set": { "start": false }, "cycles": 3, "expect": { "motor": true } }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：加入停止按鈕（停止優先）",
+      "concept": "停止常閉接點必須串聯在自保持群組外側，同時按啟動與停止時馬達才能停下。",
+      "instruction_ld": "在並聯群組右側串聯 stop 的常閉接點（NC）。",
+      "instruction_st": "在 `(start OR motor)` 後面串接 `AND NOT stop`。",
+      "check_scenario": {
+        "invariants": [
+          { "name": "停止按下時馬達不得運轉", "expr": "NOT (motor AND stop)" }
+        ],
+        "steps": [
+          { "name": "啟動", "set": { "start": true }, "expect": { "motor": true } },
+          { "name": "啟動停止同時按", "set": { "start": true, "stop": true }, "cycles": 2, "expect": { "motor": false } }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：補上過載栓鎖與復歸",
+      "concept": "過載跳脫時立即切斷馬達並鎖定故障燈，且過載解除後才能按 reset 清除。",
+      "instruction_ld": "新增 Rung 處理 fault_lamp（SET/RESET），並在馬達迴路串聯 fault_lamp 常閉接點。",
+      "instruction_st": "先寫 `IF overload THEN fault_lamp := TRUE; ELSIF reset THEN fault_lamp := FALSE; END_IF;`，再於馬達條件補上 `AND NOT fault_lamp`。",
+      "check_scenario": "scenario.json"
+    }
+  ],
+  "full_scenario": "scenario.json",
+  "checks": {
+    "forbid_double_coil": true,
+    "require_safety_lint_clean": true
+  },
+  "ai_tutor_enabled": true
+}
+```
+
+---
+
+## 4. 2D 虛擬機台互動元件清單（SVG）
+
+| 元件 ID | 適用範例 | 互動輸入 | 動畫輸出 |
+|---|---|---|---|
+| `io_panel` | 所有題目與沙盒 | 瞬動按鈕(NO/NC)、切換開關、滑桿 | 指示燈 LED、數值錶 |
+| `motor_panel` | `G0-03`, `B-01`, `B-02`, `B-03`, `B-04` | 啟動、停止、急停蘑菇頭(NC)、過載、復歸 | 馬達正/逆轉動畫、故障燈、接觸器閉合 |
+| `traffic_light` | `A-03` | 夜間模式開關 | 雙向紅/黃/綠燈號 |
+| `water_tank` | `A-04`, `BM-12`, `BM-19`, `BM-21` | 手動進放水滑桿、感測器故障 | 水位升降、進水閥/泵浦、高低警報 |
+| `stack_light` | `A-01`, `A-02` | 警報觸發、確認/靜音 | 三色塔燈閃爍、蜂鳴器波紋 |
+| `conveyor_box` | `B-06`, `BM-06`, `BM-22`, `A-09` | 物件進入、金屬感測、卡料 | 輸送帶移動與箱子計數 |
+| `cylinder_ab` | `A-07`, `BM-28` | 啟動、單次/連續 | A/B 氣壓缸伸出/縮回與極限燈 |
+
+---
+
+## 5. 新手友善中文錯誤翻譯對照表（`errorHintsZh`）
+
+| 底層訊息 / 情境 | 教學顯示訊息 | 排查建議 |
+|---|---|---|
+| `undeclared variable X` | 找不到變數 `X` | 自動比對拼字相似度（例：`motr` →「是不是想打 `motor`？」） |
+| `TON/TOF/TP called inside IF` | 計時器被放進 `IF` 判斷內 | 解釋條件為假時不會歸零，並示範移出改寫 `IN := cond` |
+| `R_TRIG/F_TRIG called inside IF` | 邊緣偵測被放進 `IF` 內 | 解釋漏掃描會無法偵測上升緣 |
+| `LD-W01 Double coil` | 偵測到雙線圈輸出 | 同步高亮兩個衝突 Rung，說明覆蓋現象 |
+| `invariant violated` | 違反安全條件（第 N 週期） | 引導使用「單步掃描」觀察該週期能流 |
+| `WHILE/FOR exceeded limit` | 單一週期迴圈過多 | 說明 PLC 固定掃描週期概念，避免無窮迴圈 |

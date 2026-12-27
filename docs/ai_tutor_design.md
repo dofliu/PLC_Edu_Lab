@@ -30,7 +30,7 @@
 
 ```json
 {
-  "exercise_id": "EX-01",
+  "exercise_id": "B-01",
   "title": "馬達啟停自保持 + 過載跳脫與復歸",
   "mode": "LD",
   "learning_objectives": ["自保持", "停止優先", "故障栓鎖"],

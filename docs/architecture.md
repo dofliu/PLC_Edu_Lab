@@ -2,176 +2,136 @@
 
 ## 1. 架構目標與設計原則
 
-1. **純靜態部署（Zero-Ops Public Hosting）**：最終產物僅包含 HTML/CSS/JS/WASM/JSON，直接透過 GitHub Pages 公開給修課學生使用，教師無須租用或維運後端伺服器。
-2. **單一執行語意來源（Single Source of Truth）**：Ladder（LD）不另寫獨立直譯器，一律編譯為 IEC 61131-3 ST，交由 [`PLC_ST_Auto`](https://github.com/dofliu/PLC_ST_Auto) 的 `VirtualPLC` 執行。
-3. **執行不卡頓、可強制中止**：`VirtualPLC` 運行於獨立的 **Web Worker（Pyodide）** 中；即使學生寫出極端迴圈，主畫面也不凍結，且逾時可直接 `worker.terminate()` 重啟。
-4. **演進友好（Account-Ready Boundary）**：第一階段不建置帳號系統，但前端所有「題庫讀取、測試執行、進度儲存、紀錄匯出」都封裝在明確的 Adapter 介面後方，未來加入帳號登入與隱藏測資後端（Phase 3）時不須重寫編輯器。
+1. **自由練習與測試訓練空間（不綁定學期週次）**：定位為隨時可開啟的 **IEC 61131-3 沙盒＋分級練習平台**（入門 / 基礎 / 進階 / 實戰專題），不與 16/18 週課表綁死。
+2. **純靜態部署（Zero-Ops Public Hosting）**：最終產物僅含 HTML/CSS/JS/WASM/JSON，直接透過 GitHub Pages 公開給學生使用，無須自架後端。
+3. **直接複用既有編譯引擎與轉換器**：
+   - 複用 **[`PLC_ST_Auto`](https://github.com/dofliu/PLC_ST_Auto)** 的純標準庫編譯前端與執行核心（`lexer` → `parser` → `checker` → `safety_lint` → `VirtualPLC` → `scenario`）。
+   - 參考並統一整合 **[`PLC_Virtual_Factory`](https://github.com/dofliu/PLC_Virtual_Factory)** 已實作的確定性雙向轉換器（`backend/virtual_factory/ladder/ld_to_st.py`、`st_to_ladder.py`）與相關前端元件（`LadderBuilderTab.tsx`、`LiveLadderView.tsx`）。
+4. **真正即時的雙向 `LD ⇄ ST` 體驗**：用 Ladder 開發可即時編譯並匯出乾淨 ST；用 ST 開發也能即時透過 `plc_st.parser.parse` AST 轉成 Ladder（複雜迴圈則以 `st_block` 內嵌方塊保留，不遺失語意）。
+5. **執行不卡頓、可強制中止**：`VirtualPLC` 運行於獨立的 **Web Worker（Pyodide）** 中；觸發極端迴圈可直接 `worker.terminate()` 重啟。
 
 ---
 
-## 2. 技術堆疊選型
+## 2. 既有可複用資產總覽（雙 Repo 盤點）
+
+### 2.1 `dofliu/PLC_ST_Auto`（核心編譯與執行引擎）
+
+已於 2026-12-27 實測確認：**核心模組 100% 僅依賴 Python 標準函式庫（約 345 KB，gzip 約 70–90 KB），無任何 C 擴充/執行緒/網路呼叫**，可直接打包至 Pyodide 執行。
+
+| 模組 | 實測介面與輸出 | 本平台用途 |
+|---|---|---|
+| `plc_st.lexer` | `tokenize(src)` | 即時詞法分析、語法錯誤定位 |
+| `plc_st.parser` | `parse(src)` → 回傳**純 Python `dict` / `tuple` AST**（`{'name', 'decls', 'body', ...}`） | **即時 ST → LD 轉換的唯一語法樹來源** |
+| `plc_st.checker` | `check(src, profile="iec")` → 回傳 `list[Issue(severity, line, msg)]` | **即時編譯報錯**（未宣告變數、型別錯誤、位址重疊等） |
+| `plc_st.safety_lint` | 內建於 `check()`（條件分支內呼叫 `TON`/`R_TRIG`、`CASE` 永假分支等） | 工控安全與新手踩雷警告 |
+| `plc_st.interpreter` | `VirtualPLC`（支援 `TON`/`TOF`/`TP`/`CTU`/`CTD`/`CTUD`/`R_TRIG`/`F_TRIG`/`RS`/`SR`、`RETAIN`、列舉/陣列/結構/FB，內建 `MAX_LOOP=100000`、`MAX_DEPTH=32`） | **LD 與 ST 單一執行語意來源** |
+| `plc_st.scenario` / `coverage` / `feedback` | `run_scenario_full`、`CASE` 覆蓋率、設備回授規則 | 分步導引檢查、即時測試報告與故障注入 |
+| `plc_st/benchmark_tasks/` | 30 道已驗證工控實務題（`BM-01`–`BM-30`） | 轉化為「基礎 / 進階 / 實戰」自由練習題庫 |
+
+### 2.2 `dofliu/PLC_Virtual_Factory`（現有 LD 轉換與 3D 工廠案例）
+
+經盤點該 Repo（同為 Vite + React 18 + TypeScript + Three.js 技術棧），已具備兩大可直接銜接的寶藏：
+
+1. **現成的確定性雙向轉換器（`backend/virtual_factory/ladder/`）**：
+   - `ld_to_st.py`（~12.5 KB）：LD JSON → IEC ST 編譯器（支援 NO/NC、AND/OR 分支、`TON`/`TOF`/`TP`/`CTU`、OUT/S/R 線圈）。
+   - `st_to_ladder.py`（~12.8 KB）：直接呼叫 **`plc_st.parser.parse()`** 擷取 AST，已實作 `assign`、`fbcall`/`call`、`if`/`elsif`/`else`（自動補齊 `NOT` 保持優先順序）、`case` 比較分支轉成階梯圖！
+   - 前端元件參考：`LadderBuilderTab.tsx`（可編輯建構器）、`LiveLadderView.tsx`（即時能流檢視）、`WaveformMonitor.tsx`、`WatchTable.tsx`。
+   - **需整合補齊的落差**：`PLC_Virtual_Factory` 中 `ld_to_st.py` 吃的扁平結構 `{ contacts, or_branches }` 與 `st_to_ladder.py` 輸出的樹狀結構 `{ condition, ... }` 格式尚未完全統一；本平台會將兩者**收斂為單一規範 LD IR v1**（詳見 [`docs/ld_ir_schema.md`](ld_ir_schema.md)），並補上雙線圈偵測、`__pf_*` 能流精確插樁與 `st_block` 內嵌方塊！
+2. **12 套已驗證的虛擬工廠場景（`custom_scenes/` + 內建產線）**：
+   - 內建產線：`conveyor_sorting`、`tank_level_control`、`gantry_pick_place`
+   - 已驗證 `custom_scenes/`：`asrs_stacker_crane_2x3`、`automated_car_wash_gantry`、`case_seal_label_reject_line`、`cip_cleaning_skid_station`、`dual_station_hydraulic_hot_press`、`gantry_pick_place`、`geothermal_flash_steam_plant`、`heated_mixer_tank_1215c`、`hot_press_forming_workstation`、`hydraulic_hot_forming_press`、`rotary_index_drill_station`、`water_dosing_clarifier_station`
+   - 每個場景皆為獨立資料夾，含 `manifest.json`、`physics.py`、`program.st`、`rack.json`、`spec.json`、`wiring_map.json`、`cell_3d_plugin.js`（Three.js 3D 外掛）。
+
+---
+
+## 3. 技術堆疊選型
 
 | 層級 | 選型 | 選用理由 |
 |---|---|---|
-| 前端建置 | **Vite + TypeScript + React** | 建置後仍是純靜態檔案；強型別保證 LD IR Schema 與 UI 狀態一致，易於長期維護網格編輯器與 2D 互動元件 |
-| ST 編輯器 | **CodeMirror 6** | 體積輕量、行動裝置與無障礙支援佳，易於自訂 IEC ST 語法著色、錯誤波浪線與 Rung 雙向同步高亮 |
-| LD 編輯器 | **結構化 DOM Grid + SVG 導線疊層** | 相比自由畫布（Canvas），鍵盤導覽、文字選取、無障礙屬性、Rung 縮放與列印截圖都更穩定清晰 |
-| PLC 執行引擎 | **Pyodide + `plc-st-auto` 核心（純標準庫）** | 零改寫複用已通過 1,900+ 單元測試與 matiec 交叉驗證的 `VirtualPLC` 與 `scenario.py` |
-| 樣式系統 | **原生 CSS Custom Properties（延續 `PLC_ST_Auto` 設計 Token）** | 內建深淺色主題與繁體中文等寬字體堆疊，不強綁重型 UI 框架 |
-| 本機狀態持久化 | **`localStorage` / `IndexedDB` + JSON 匯出/匯入** | 學生重新整理頁面不遺失作答；可一鍵匯出 `.plcedu.json` 提交至學校 LMS（Moodle / TronClass / COOL） |
-| 自動部署 | **GitHub Actions → GitHub Pages** | 每次推送 `main` 自動打包前端、抓取/鎖定 `plc-st-auto` 核心 wheel 與題包並部署靜態站點 |
+| 前端建置 | **Vite + TypeScript + React 18** | 與 `PLC_Virtual_Factory` 一致，方便共用/移植 LD 元件與未來的 Three.js 工廠外掛；打包後仍是純靜態網站 |
+| ST 編輯器 | **CodeMirror 6** | 輕量、支援 ST 語法著色、即時紅波浪線（直接映射 `plc_st.checker` 行號）與 Rung 雙向同步高亮 |
+| LD 編輯器 | **結構化 DOM Grid + SVG 導線疊層** | 清晰、支援鍵盤操作、無障礙、高 DPI 不失真，且易於即時高亮能流 |
+| 編譯與模擬引擎 | **Pyodide Web Worker + `plc_st` 核心 + `ld_ir` 雙向引擎** | 零改寫直接引用 `PLC_ST_Auto` 編譯前端與解譯器，即時編譯報錯、免架後端 |
+| 3D 擴充渲染（Phase 4） | **Three.js（動態載入 `cell_3d_plugin.js`）** | 預留直接掛載 `PLC_Virtual_Factory` 的 12 個現成 3D 工廠案例 |
+| 持久化 | **`localStorage` / `IndexedDB` + JSON 匯出/匯入** | 免登入保存草稿與分步練習進度；支援匯出 `.plcedu.json` 或純 `.st` / `.ld.json` |
 
 ---
 
-## 3. `plc-st-auto` 核心 Pyodide 相容性稽核
-
-已於 2026-12-27 對 `PLC_ST_Auto` 核心模組進行完整 `import` 稽核，結果顯示**所有核心執行與評測模組僅使用 Python 標準函式庫，無任何 C 擴充、執行緒、子行程或網路呼叫**，完全相容 Pyodide：
-
-| 核心模組 | 外部標準庫相依 | 大小參考 |
-|---|---|---|
-| `lexer.py` / `parser.py` / `enumlower.py` | `re` | ~40 KB |
-| `interpreter.py` / `memory.py` | `math`, `struct`, `re`, `time` | ~90 KB |
-| `checker.py` / `safety_lint.py` / `dialect.py` / `profiles.py` | `math`, `re`, `dataclasses` | ~90 KB |
-| `scenario.py` / `coverage.py` / `feedback.py` | `difflib`, `json`, `math`, `re`, `time` | ~40 KB |
-| `analog.py` / `tags.py` / `textio.py` / `assumptions.py` | `csv`, `difflib`, `io`, `math`, `re` | ~85 KB |
-| **核心合計（不含 Web / LLM / XSD）** | **零第三方套件** | **約 345 KB（gzip 後約 70–90 KB）** |
-
-> [!NOTE]
-> `plc_st/export.py` 的 XSD 驗證選用依賴 `lxml`（非核心），因此靜態站點建置時只打包核心 Python 檔案（或純 Python wheel），不包含 `lxml`、`web.py`、`llm.py` 與 Blender 圖檔，以確保瀏覽器載入極快。
-
-### 核心打包與版本鎖定流程（Build-Time）
-
-1. GitHub Actions 在建置階段拉取指定版本 tag / commit SHA 的 `dofliu/PLC_ST_Auto`（確保課堂學期內解譯器行為**版本鎖定、不會半學期突然改動**）。
-2. 將上述核心 Python 模組壓縮為 `public/py_runtime/plc_st_core.zip`（或 `.whl`），並同步產出題庫 JSON index。
-3. Pyodide Web Worker 初始化時（僅首次需要快取約 8–15 MB WASM Runtime），下載並掛載 `plc_st_core.zip` 至虛擬檔案系統 `/lib/python3.x/site-packages/`，即可直接 `import plc_st`。
-
-### 效能與冷啟動優化策略
-
-- **延遲非阻塞載入**：首頁與題目說明文字立即渲染，Pyodide 在背景 Web Worker 載入，狀態列顯示「模擬引擎準備中 → 就緒」。
-- **HTTP 長期快取**：Pyodide WASM 與鎖定版 `plc_st_core.zip` 使用帶雜湊檔名，配合 Service Worker 快取後，二次開啟可在 1 秒內就緒（且斷網也能離線練習）。
-- **輕量檢查先行**：前端 TypeScript 負責即時的 LD 結構驗證與雙線圈檢查（< 1 ms），無須每敲一個字就呼叫 Pyodide。
-
----
-
-## 4. 模組分層與資料流
+## 4. 系統資料流與雙向即時轉換架構
 
 ```mermaid
 flowchart TD
-    subgraph UI["frontend/src (React + TypeScript)"]
-        WS["Workspace Page (三欄練習介面)"]
-        LDED["LadderEditor (網格 + SVG 能流)"]
-        STED["StEditor (CodeMirror 6)"]
-        W2D["Widgets2D (馬達 / 水塔 / 紅綠燈 / 按鈕)"]
-        STEP["ScanStepper (映像區 + 步進控制)"]
-        GRADER_UI["TestPanel (即時測試 + 覆蓋率 + 紀錄匯出)"]
-        AI_UI["TutorDrawer (三層引導式助教)"]
+    subgraph UI["瀏覽器教學與訓練空間 (GitHub Pages)"]
+        MODE["模式切換: 自由沙盒 / 導引式練習 / 挑戰測試"]
+        LDED["Ladder 編輯器 (可編輯 + 動態能流)"]
+        STED["ST 編輯器 (CodeMirror 6 + 即時錯誤波浪線)"]
+        GUIDE["分步導引面板 (Step 1..N 即時檢核)"]
+        VIEW["視覺化: 掃描步進 / 波形 / 2D 機台 / (Phase 4) 3D 工廠"]
+        COACH["引導式 AI 助教 (離線規則 / 選用 BYOK)"]
     end
 
-    subgraph TSCORE["frontend/src/core (TypeScript)"]
-        IRVAL["ldValidator (Schema + 雙線圈)"]
-        LD2ST["ldToSt (乾淨 ST + __pf_* 插樁 + SourceMap)"]
-        ST2LD["stToLd (布林/計時子集反編譯)"]
-        ZH["errorHintsZh (友善中文錯誤翻譯)"]
-        COACH["ruleCoach (離線蘇格拉底規則教練)"]
+    subgraph WORKER["Web Worker (Pyodide Runtime)"]
+        ST_COMP["PLC_ST_Auto: lexer + parser (AST) + checker + safety_lint"]
+        CONV["統一雙向轉換層 (整合自 PLC_Virtual_Factory): ld_to_st ⇄ st_to_ld"]
+        VPLC["VirtualPLC + __pf_* 能流探針 + scenario / feedback"]
     end
 
-    subgraph WORKER["frontend/src/worker/plcWorker.ts"]
-        PY["Pyodide Runtime + plc_st core"]
-        BRIDGE["edu_bridge.py (JSON RPC 分派)"]
-    end
+    LDED -->|"編輯 LD IR (防抖 150ms)"| CONV
+    CONV -->|"乾淨可讀 ST + Source Map"| STED
+    CONV -->|"插樁 ST (__pf_*)"| ST_COMP
 
-    subgraph STORAGE["Adapter 介面層"]
-        LOCAL["LocalStorageAdapter (MVP 預設)"]
-        REMOTE["RemoteApiAdapter (Phase 3 預留)"]
-    end
+    STED -->|"編輯 ST (防抖 250ms)"| ST_COMP
+    ST_COMP -->|"AST dict/tuple + Issues[]"| CONV
+    CONV -->|"即時轉出的 LD IR (含 st_block 保底)"| LDED
 
-    LDED --> IRVAL
-    IRVAL --> LD2ST
-    LD2ST -->|"乾淨 ST + SourceMap"| STED
-    STED -->|"ST 子集"| ST2LD
-    ST2LD --> LDED
-
-    LD2ST -->|"插樁 ST"| BRIDGE
-    STED -->|"原始 ST"| BRIDGE
-    BRIDGE <--> PY
-    PY -->|"結果 / 能流 / 錯誤"| BRIDGE
-    BRIDGE --> ZH
-    ZH --> GRADER_UI
-    BRIDGE -->|"__pf_* + I/O"| LDED
-    BRIDGE -->|"I/O"| W2D
-    BRIDGE -->|"映像前後快照"| STEP
-
-    GRADER_UI --> COACH
-    COACH --> AI_UI
-    WS --> LOCAL
-    WS -.-> REMOTE
+    ST_COMP -->|"無 error 即可載入"| VPLC
+    VPLC -->|"I/O + 能流 + 掃描快照 + 測試結果"| VIEW
+    VPLC --> GUIDE
+    GUIDE --> COACH
 ```
+
+### 即時編譯與雙向轉換的互動原則
+
+1. **使用者在 Ladder 模式編輯（LD → ST 即時同步）**：
+   - 每次修改 LD 元件，防抖 ~150 ms 送給編譯器：即時更新 ST 檢視（顯示乾淨可讀 IEC ST），並立即呼叫 `plc_st.checker.check()` + 雙線圈檢查顯示警告。
+   - 提供「**轉成 ST 繼續開發**」按鈕：一鍵將當前 LD 編譯結果鎖定為 ST 編輯器的原始碼（保留完整註解與點位宣告），適合「先用 Ladder 拉架構，最後轉 ST 細修/匯出」。
+2. **使用者在 ST 模式編輯（ST → LD 即時同步）**：
+   - 每次修改 ST，防抖 ~250 ms 呼叫 `plc_st.parser.parse()` + `plc_st.checker.check()`：即時在編輯器標記行內錯誤波浪線。
+   - 只要語法可解析，立刻呼叫統一版 `st_to_ld` 更新右側/下方 Ladder 視圖！
+   - 若遇到適合純 LD 編輯的結構（布林、自保持、`IF`/`ELSIF`、`TON`/`CTU`/`R_TRIG`、比較），轉成**原生可編輯 LD Rung**；若遇到 `FOR`/`WHILE`/複雜陣列運算，則包裹為 **`st_block` 內嵌方塊**，因此提供「**轉成 Ladder 繼續開發**」時也不會丟失邏輯。
+3. **兩邊皆失敗時不閃爍**：ST 打字途中出現暫時語法錯誤（例如少了分號），右側 Ladder 保留「上一次成功轉換的畫面」並壓上柔和的「語法未完成，顯示上一版」標籤，不會整片空白。
 
 ---
 
 ## 5. Web Worker 通訊協定（JSON RPC）
 
-主執行緒與 `plcWorker.ts` 之間一律以可序列化 JSON 溝通，每筆請求附帶 `id` 與 `timeoutMs`：
-
-| `type`（請求） | 主要參數 | 回應內容 |
+| `type` | 參數 | 回應 |
 |---|---|---|
-| `init` | `{ runtimeUrl, version }` | `{ ready: true, plcStVersion, pythonVersion }` |
-| `check` | `{ source, profile: "iec" }` | `{ ok, issues: [{ severity, line, col, code, msg }] }` |
-| `sim.load` | `{ source, scanMs, mode, pfMap }` | `{ ok, variables, inputs, outputs, initialPf, issues }` |
-| `sim.step` | `{ cycles, setInputs, feedbackRules }` | `{ cycle, timeMs, vars, pf, inputImage, outputImage, activeRung }` |
+| `init` | `{ runtimeUrl }` | `{ ready, plcStVersion, pythonVersion }` |
+| `compile.st` | `{ source, profile: "iec", wantLd: true }` | `{ ok, issues, astSummary, ldIr, stLineToRung, lossless }` |
+| `compile.ld` | `{ ldIr, profile: "iec" }` | `{ ok, displaySt, instrumentedSt, pfIds, diagnostics, issues, rungToStLines }` |
+| `sim.load` | `{ source, scanMs, pfIds }` | `{ ok, vars, inputs, outputs, initialPf }` |
+| `sim.step` | `{ cycles, setInputs, feedbackRules }` | `{ cycle, timeMs, vars, pf, inputImage, outputImage, rungSnapshots }` |
 | `sim.reset` | `{ restart: "cold" \| "warm" }` | `{ cycle: 0, timeMs: 0, vars, pf }` |
-| `sim.batch` | `{ cycles, events, feedbackRules, fast }` | `{ trace, totalCycles, skippedCycles, elapsedMs }` |
-| `test.run` | `{ source, scenario, fast, budgetS }` | `{ passed, steps, invariants, coverage, feedbackStats, error }` |
+| `test.run` | `{ source, scenario, fast, budgetS }` | `{ passed, steps, invariants, coverage, feedbackStats }` |
+| `guide.check` | `{ source, ldIr, stepCheck }` | `{ passed, feedbackZh, matchedSignals }` |
 
-### 無限迴圈與逾時保護
-
-1. **引擎層保護**：`plc_st/interpreter.py` 內建 `MAX_LOOP = 100000`、`MAX_DEPTH = 32`、`MAX_SCAN_MS = 86_400_000`，以及 `scan()` / `run_scenario_full()` 的 `budget_s` 限制（預設單次測試 3 秒）。
-2. **Worker 層硬保護**：主執行緒若超過 `timeoutMs`（例如 5 秒）未收到回應，自動呼叫 `worker.terminate()`，顯示「程式可能陷入無窮迴圈，已安全中斷模擬」，並自動重建乾淨的 Worker。
+> **安全護欄**：`interpreter.py` 內建 `MAX_LOOP=100000`、`MAX_DEPTH=32` 與 `budget_s`；Worker 外層加上 `timeoutMs=5000` 強制 `terminate()` + 自動重建保護。
 
 ---
 
-## 6. 掃描週期步進視覺化設計（Scan-Cycle Stepper）
+## 6. 虛擬工廠（`PLC_Virtual_Factory`）整合路線
 
-教學上必須讓學生清楚看見 PLC 的**映像區（Process Image）機制**。`edu_bridge.py` 在教學步進模式中提供四個可視階段：
+因為 `PLC_Virtual_Factory` 採用解耦的場景包結構（`manifest.json`、`physics.py`、`program.st`、`rack.json`、`wiring_map.json`、`cell_3d_plugin.js`），可分兩階段低成本導入：
 
-1. **`READ_INPUT`（輸入映像鎖定）**：將按鈕/感測器目前的 UI 狀態鎖定為本週期的 `inputImage`。即使學生在步進過程中點擊按鈕，也要等下一個掃描週期才會被讀取。
-2. **`EVAL_RUNG`（逐 Rung 執行）**：在 **LD 單步模式**下，依序執行 Rung 1 → Rung 2 → ...，高亮當前正在執行的 Rung，並即時更新該 Rung 的 `__pf_*` 能流狀態。
-   - **實作細節**：對於 Rung 步進，最精準且零誤差的做法是在插樁時依 Rung 切出單一 Rung 狀態機或 `edu_bridge.py` 保存前一步的 `inputImage`，用單週期暫存執行並截取第 `k` 個 Rung 完成當下的快照 `__pf_snapshot[k]`（避免影響 `TON`/`R_TRIG` 只在真正一個 Scan 結尾累加一次時間與邊緣！）。
-3. **`UPDATE_OUTPUT`（寫回輸出映像）**：將程式算完的輸出變數更新至 `outputImage` 並反映在 2D 虛擬機台。
-4. **`NEXT_SCAN`（更新時間戳與邊緣）**：遞增週期計數與模擬時間 `cycle * scanMs`。
-
-> [!IMPORTANT]
-> **關鍵語意保證**：逐 Rung 檢視時，**絕對不能**對同一個 `VirtualPLC` 呼叫多次 `scan(1)` 來假裝執行不同 Rung，否則 `TON` 計時器會多算時間、`R_TRIG` 會在中途失去上升緣。必須在單一次 `scan(1)` 內由 `__pf_*` 快照陣列記錄各 Rung 當下的值，再由前端依序回放呈現！
+1. **階段一（輕量實戰案例導入，Phase 2）**：
+   - 挑選代表性案例（如 `automated_car_wash_gantry` 洗車龍門、`heated_mixer_tank_1215c` 加熱攪拌槽、`rotary_index_drill_station` 旋轉分度鑽孔站），透過轉檔腳本抽取其 `wiring_map.json` 點位表、`program.st` 參考解與關鍵安全需求，轉成 `PLC_Edu_Lab` 的高階練習題包（搭配 2D 視圖與 `feedback.py` 延遲回授）。
+2. **階段二（純網頁 3D 數位孿生整合，Phase 4）**：
+   - 檢查 `custom_scenes/*/physics.py` 相依（如 `automated_car_wash_gantry/physics.py` 僅使用 `math`、`typing` 與純 Python 的 `DynamicCustomScene`！），把精簡版 `DynamicCustomScene` runtime 一併打包進 Pyodide Worker。
+   - 前端按需動態載入 Three.js 與對應的 `cell_3d_plugin.js`，實現**免後端、純網頁直接寫 LD/ST 驅動 3D 虛擬工廠**的極致訓練體驗！
 
 ---
 
-## 7. 雙視圖（LD ↔ ST）同步機制
+## 7. 未來演進介面（帳號管理預留）
 
-- **Source Map 結構**：`ldToSt` 編譯時產生雙向對照表：
-  - `rungToStLines: Record<string, [number, number]>`（例如 `"r1": [14, 17]`）
-  - `stLineToRung: Record<number, { rungId: string; nodeId?: string }>`
-- **互動行為**：
-  - 在 LD 模式點擊或 hover 任一 Rung / 接點 → ST 預覽區自動捲動並反白對應行數。
-  - 在 ST 模式將游標移至某行 → 若該行屬於某個轉換出的 Rung（或 ST→LD 可反編譯區塊），LD 視圖同步框選對應 Rung。
-- **編輯權限清晰劃分**：
-  - `LD 編輯模式`：LD 為唯一真實來源，ST 視窗顯示唯讀同步程式碼（附「複製並切換為 ST 自由編輯」按鈕，避免雙向覆蓋衝突）。
-  - `ST 編輯模式`：ST 為唯一真實來源，LD 視窗顯示「子集反編譯即時預覽（唯讀）」，並誠實標出不可轉為階梯圖的高階語法區塊。
-
----
-
-## 8. 未來演進介面（Phase 3 預留）
-
-雖然目前採用純靜態網頁（無帳號管理），所有資料存取都透過介面隔離：
-
-```ts
-export interface StorageAdapter {
-  loadProgress(exerciseId: string): Promise<StudentDraft | null>;
-  saveDraft(exerciseId: string, draft: StudentDraft): Promise<void>;
-  recordAttempt(exerciseId: string, result: TestSummary): Promise<void>;
-  exportBundle(): Promise<SubmissionBundle>; // 匯出 JSON 交由 LMS 收作業
-  // Phase 3 擴充：
-  // submitForGrading?(exerciseId: string, draft: StudentDraft): Promise<GradeReport>;
-}
-```
-
-如此在未來需要帳號登入、班級名單與隱藏測資伺服器重評時，只需新增 `RemoteApiAdapter` 與輕量 FastAPI 後端，核心前端零重構。
+所有草稿、分步通關紀錄與練習匯出皆透過 `StorageAdapter` 抽象介面存取；目前預設實作 `LocalStorageAdapter`，未來需要帳號管理與隱藏測資自動批改時，新增 `RemoteApiAdapter` 與輕量後端即可，無須重構核心工作區。
