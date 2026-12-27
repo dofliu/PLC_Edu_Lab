@@ -639,6 +639,20 @@ export const LadderEditor: React.FC<Props> = ({
                 >
                   ＋並聯整條 (OR)
                 </button>
+                {isNodeTarget && (
+                  <button
+                    className="btn btn-sm btn-danger"
+                    onClick={() => {
+                      updateRung(rung.id, (r) => ({
+                        ...r,
+                        logic: mapLogic(r.logic, (n) => (n.id === active.nodeId ? null : n)),
+                      }));
+                      setSelected({ rungId: rung.id, nodeId: 'ROOT' });
+                    }}
+                  >
+                    刪除「{active.label}」
+                  </button>
+                )}
                 <button className="btn btn-sm" onClick={() => addTimerOutput(rung.id, 'TON')}>＋TON</button>
                 <button className="btn btn-sm" onClick={() => addTimerOutput(rung.id, 'CTU')}>＋CTU</button>
                 <button

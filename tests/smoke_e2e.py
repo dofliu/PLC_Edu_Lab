@@ -105,6 +105,27 @@ def main() -> None:
             page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_g001.png"))
             print("G0-01 Step 2 PASSED ((sw1 AND sw2) OR override) at 1280x800!")
 
+            # Test mobile phone viewport (390x844, iPhone 14 portrait)
+            page.set_viewport_size({"width": 390, "height": 844})
+            time.sleep(0.3)
+            page.wait_for_selector("nav.mobile-tabs", timeout=5000)
+            page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_mobile_ld.png"))
+
+            page.click("nav.mobile-tabs button:has-text('步驟')")
+            time.sleep(0.2)
+            page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_mobile_guide.png"))
+
+            page.click("nav.mobile-tabs button:has-text('模擬')")
+            time.sleep(0.2)
+            page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_mobile_sim.png"))
+
+            page.click("nav.mobile-tabs button:has-text('程式')")
+            time.sleep(0.2)
+            page.click("button.mobile-only:has-text('改用 ST 編輯')")
+            page.wait_for_selector(".st-snippet-bar", timeout=5000)
+            page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_mobile_st.png"))
+            print("Mobile 390x844 tabs (LD, Guide, Sim, ST + snippet bar) verified!")
+
             browser.close()
         httpd.shutdown()
 

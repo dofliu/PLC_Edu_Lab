@@ -950,9 +950,214 @@ button, select, input, textarea {
   flex-shrink: 0;
 }
 
+.mobile-only { display: none; }
+.desktop-hide { display: none !important; }
+
+.ex-picker-btn {
+  max-width: 340px;
+  min-width: 0;
+}
+.ex-picker-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (max-width: 1380px) {
   .workspace { grid-template-columns: 270px minmax(0, 1fr) 295px; }
 }
 @media (max-width: 1120px) {
   .workspace { grid-template-columns: 240px minmax(0, 1fr) 265px; }
+}
+
+/* ===== Mobile Single-Pane Layout (<= 900px) ===== */
+@media (max-width: 900px) {
+  .desktop-only { display: none !important; }
+  .mobile-only { display: inline-flex; }
+
+  .topbar {
+    height: 46px;
+    padding: 0 8px;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .brand-name { display: none; }
+  .ex-picker-btn {
+    flex: 1;
+    max-width: none;
+    justify-content: space-between;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Hide all panes by default on mobile; show only the active tab */
+  .workspace > .pane,
+  .workspace > .pane-center,
+  .workspace .editor-card {
+    display: none !important;
+    width: 100%;
+    height: 100%;
+    border: none !important;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .app-shell[data-mobile-tab="guide"] .workspace > .pane:first-child {
+    display: flex !important;
+  }
+  .app-shell[data-mobile-tab="ld"] .workspace > .pane-center,
+  .app-shell[data-mobile-tab="ld"] .workspace .card-ld,
+  .app-shell[data-mobile-tab="st"] .workspace > .pane-center,
+  .app-shell[data-mobile-tab="st"] .workspace .card-st {
+    display: flex !important;
+  }
+  .app-shell[data-mobile-tab="ld"] .editor-split,
+  .app-shell[data-mobile-tab="st"] .editor-split {
+    display: flex !important;
+    flex-direction: column;
+    background: var(--surface);
+  }
+  .app-shell[data-mobile-tab="sim"] .workspace > .pane:last-child,
+  .app-shell[data-mobile-tab="test"] .workspace > .pane:last-child {
+    display: flex !important;
+  }
+
+  /* Hide duplicate inner Sim/Test tab bar on mobile (controlled by bottom nav) */
+  .workspace > .pane:last-child > .pane-tabs {
+    display: none;
+  }
+  .app-shell[data-mobile-tab="test"] .sim-controls {
+    display: none;
+  }
+
+  /* Bigger, thumb-friendly touch targets */
+  .ld-scroll {
+    padding: 10px 8px 18px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ld-logic-area {
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 2px;
+  }
+  .ld-sym-contact,
+  .ld-sym-coil {
+    min-height: 36px;
+    min-width: 44px;
+    font-size: 13px;
+  }
+  .ld-rung-tools {
+    gap: 6px;
+    padding: 8px;
+  }
+  .ld-rung-tools .btn {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .ld-mini-actions {
+    display: none !important;
+  }
+  .io-btn {
+    min-height: 44px;
+    font-size: 12.5px;
+    padding: 8px 11px;
+  }
+  .sim-controls .btn {
+    flex: 1;
+    justify-content: center;
+    min-height: 38px;
+  }
+
+  /* Mobile ST quick-insert bar */
+  .st-snippet-bar {
+    display: flex !important;
+    gap: 6px;
+    padding: 8px;
+    border-top: 1px solid var(--bd);
+    background: var(--surface-2);
+    overflow-x: auto;
+    flex-shrink: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+  .st-snippet-bar .btn {
+    min-height: 34px;
+    padding: 4px 10px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  /* Thumb-friendly Bottom Navigation Bar */
+  .mobile-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(5, 1fr);
+    height: calc(54px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--surface);
+    border-top: 1px solid var(--bd);
+    flex-shrink: 0;
+    z-index: 25;
+  }
+  .mobile-tabs button {
+    border: none;
+    background: transparent;
+    color: var(--fg-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    position: relative;
+    cursor: pointer;
+    padding: 4px 0;
+  }
+  .mobile-tabs button.active {
+    color: var(--ac);
+    background: color-mix(in srgb, var(--ac-bg) 55%, transparent);
+  }
+  .mt-icon {
+    font-size: 15px;
+    line-height: 1.1;
+    font-family: var(--font-code);
+  }
+  .mt-badge {
+    position: absolute;
+    top: 4px;
+    right: 10px;
+    font-style: normal;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--ac-bg);
+    color: var(--ac);
+  }
+  .mt-dot {
+    position: absolute;
+    top: 6px;
+    right: 18px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ac);
+  }
+  .mt-dot.ok { background: var(--pf); }
+  .mt-dot.er { background: var(--er); }
+
+  .disclaimer-bar {
+    height: auto;
+    min-height: 22px;
+    padding: 3px 8px;
+    font-size: 10px;
+    line-height: 1.3;
+    justify-content: center;
+    text-align: center;
+  }
 }

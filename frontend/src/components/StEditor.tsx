@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useImperativeHandle, useRef } from 'react';
 import { EditorState, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
@@ -84,7 +84,7 @@ const decoField = StateField.define<{ hl: [number, number] | null; errs: Diagnos
     return { hl, errs };
   },
   provide: (f) =>
-    EditorView.decorations.from(f, (val) => {
+    EditorView.decorations.from(f, () => {
       const builder = new RangeSetBuilder<Decoration>();
       return builder.finish();
     }),
@@ -148,6 +148,10 @@ const lineDecoPlugin = StateField.define<{ hl: [number, number] | null; errs: Di
   provide: (f) => EditorView.decorations.from(f, (v) => v.decos),
 });
 
+export interface StEditorHandle {
+  insertSnippet: (text: string) => void;
+}
+
 interface Props {
   value: string;
   readOnly?: boolean;
@@ -157,20 +161,33 @@ interface Props {
   onCursorLine?: (line: number) => void;
 }
 
-export const StEditor: React.FC<Props> = ({
+export const StEditor = React.forwardRef<StEditorHandle, Props>(({
   value,
   readOnly = false,
   onChange,
   highlightLines = null,
   diagnostics = [],
   onCursorLine,
-}) => {
+}, ref) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   const onCursorRef = useRef(onCursorLine);
   onChangeRef.current = onChange;
   onCursorRef.current = onCursorLine;
+
+  useImperativeHandle(ref, () => ({
+    insertSnippet: (text: string) => {
+      const view = viewRef.current;
+      if (!view || view.state.readOnly) return;
+      const { from, to } = view.state.selection.main;
+      view.dispatch({
+        changes: { from, to, insert: text },
+        selection: { anchor: from + text.length },
+      });
+      view.focus();
+    },
+  }));
 
   useEffect(() => {
     if (!hostRef.current) return;
@@ -239,4 +256,4 @@ export const StEditor: React.FC<Props> = ({
   }, [diagnostics]);
 
   return <div className="st-editor-host" ref={hostRef} />;
-};
+});

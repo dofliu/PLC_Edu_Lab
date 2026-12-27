@@ -14,11 +14,14 @@ import type {
 } from './types/plc';
 import { PlcWorkerClient } from './worker/plcClient';
 import { LadderEditor } from './components/LadderEditor';
-import { StEditor } from './components/StEditor';
+import { StEditor, type StEditorHandle } from './components/StEditor';
 import { GuidedPanel } from './components/GuidedPanel';
 import { SimPanel } from './components/SimPanel';
 import { ExerciseDrawer } from './components/ExerciseDrawer';
 import { TutorDrawer } from './components/TutorDrawer';
+
+type MobileTab = 'guide' | 'ld' | 'st' | 'sim' | 'test';
+const ST_SNIPPETS = [':= ', 'AND ', 'OR ', 'NOT ', ';', '(', ')', 'IF ', 'THEN\n  ', 'ELSE\n  ', 'END_IF;', 'TRUE', 'FALSE', 'T#1s'];
 
 const SANDBOX_LD: LdIr = {
   schema_version: 1,
@@ -90,6 +93,7 @@ function makeEmptyLdFromVars(program: string, vars: PlcVariable[]): LdIr {
 
 export default function App() {
   const clientRef = useRef<PlcWorkerClient | null>(null);
+  const stEditorRef = useRef<StEditorHandle | null>(null);
   const [enginePhase, setEnginePhase] = useState('loading');
   const [engineMsg, setEngineMsg] = useState('準備載入模擬引擎...');
   const [engineVersion, setEngineVersion] = useState('');
@@ -98,6 +102,8 @@ export default function App() {
   const [exercise, setExercise] = useState<ExercisePack | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [tutorOpen, setTutorOpen] = useState(false);
+  const [mobileTab, setMobileTab] = useState<MobileTab>('ld');
+  const [simTab, setSimTab] = useState<'sim' | 'test'>('sim');
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = document.documentElement.dataset.theme;
     if (saved === 'light' || saved === 'dark') return saved;
@@ -484,33 +490,40 @@ export default function App() {
 
   const currentVariables: PlcVariable[] = authorMode === 'LD' ? ldIr.variables : exercise?.variables || ldIr.variables;
 
+  const errCount = diagnostics.filter((d) => d.severity === 'error').length;
+  const guidedDone = Object.values(stepPassed).filter(Boolean).length;
+  const guidedTotal = exercise?.guided_steps?.length || 0;
+
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-mobile-tab={mobileTab}>
       <header className="topbar">
         <div className="brand">
           <div className="brand-dot">LD</div>
-          <span>PLC Edu Lab</span>
-          <span className="brand-sub">IEC 61131-3</span>
+          <span className="brand-name">PLC Edu Lab</span>
+          <span className="brand-sub desktop-only">IEC 61131-3</span>
         </div>
 
-        <div className="topbar-sep" />
+        <div className="topbar-sep desktop-only" />
 
-        <button className="btn btn-sm" onClick={() => setDrawerOpen(true)}>
-          📚 {exercise ? `${exercise.exercise_id} · ${exercise.title}` : '自由沙盒'} ▾
+        <button className="btn btn-sm ex-picker-btn" onClick={() => setDrawerOpen(true)}>
+          <span className="ex-picker-text">
+            📚 {exercise ? `${exercise.exercise_id} · ${exercise.title}` : '自由沙盒'}
+          </span>
+          <span>▾</span>
         </button>
 
-        <div className="seg" role="group" aria-label="檢視模式">
+        <div className="seg desktop-only" role="group" aria-label="檢視模式">
           <button className={viewMode === 'LD' ? 'active' : ''} onClick={() => setViewMode('LD')}>Ladder</button>
           <button className={viewMode === 'SPLIT' ? 'active' : ''} onClick={() => setViewMode('SPLIT')}>雙視圖</button>
           <button className={viewMode === 'ST' ? 'active' : ''} onClick={() => setViewMode('ST')}>ST</button>
         </div>
 
         {authorMode === 'LD' ? (
-          <button className="btn btn-sm btn-primary" onClick={convertToStAuthor} title="將目前 Ladder 編譯結果轉為 ST 自由編輯">
+          <button className="btn btn-sm btn-primary desktop-only" onClick={convertToStAuthor} title="將目前 Ladder 編譯結果轉為 ST 自由編輯">
             LD → 轉成 ST 編輯
           </button>
         ) : (
-          <button className="btn btn-sm btn-primary" onClick={convertToLdAuthor} title="將目前 ST AST 轉成 Ladder 圖形編輯">
+          <button className="btn btn-sm btn-primary desktop-only" onClick={convertToLdAuthor} title="將目前 ST AST 轉成 Ladder 圖形編輯">
             ST → 轉成 LD 編輯
           </button>
         )}
@@ -522,10 +535,15 @@ export default function App() {
           title={engineMsg}
         >
           <span className="dot" />
-          {enginePhase === 'ready' ? engineVersion || '引擎就緒' : enginePhase === 'error' ? '引擎異常' : '載入引擎中...'}
+          <span className="desktop-only">
+            {enginePhase === 'ready' ? engineVersion || '引擎就緒' : enginePhase === 'error' ? '引擎異常' : '載入引擎中...'}
+          </span>
         </span>
 
-        <button className="btn btn-sm" onClick={() => setTutorOpen(true)}>🤖 引導助教</button>
+        <button className="btn btn-sm" onClick={() => setTutorOpen(true)} title="引導助教">
+          <span>🤖</span>
+          <span className="desktop-only">引導助教</span>
+        </button>
         <button className="btn btn-sm btn-ghost" onClick={toggleTheme} title="切換深淺色主題">
           {theme === 'dark' ? '☀' : '☾'}
         </button>
@@ -539,69 +557,116 @@ export default function App() {
           variables={currentVariables}
           stepPassed={stepPassed}
           checkingStepId={checkingStepId}
-          onCheckStep={handleCheckStep}
-          onLoadReference={handleLoadReference}
+          onCheckStep={(stepId, scenario) => {
+            handleCheckStep(stepId, scenario);
+          }}
+          onLoadReference={() => {
+            handleLoadReference();
+            setMobileTab('ld');
+          }}
           onAddVariable={(v) =>
             setLdIr((prev) => ({
               ...prev,
               variables: prev.variables.some((x) => x.name === v.name) ? prev.variables : [...prev.variables, v],
             }))
           }
-          onJumpRung={(rid) => setHlRungId(rid)}
+          onJumpRung={(rid) => {
+            setHlRungId(rid);
+            setMobileTab('ld');
+          }}
         />
 
         <section className="pane-center">
           <div className={`editor-split ${viewMode === 'SPLIT' ? 'side-by-side' : ''}`}>
-            {viewMode !== 'ST' && (
-              <div className="editor-card">
-                <div className="editor-header">
-                  <span>Ladder 階梯圖</span>
-                  <span className={`pill ${authorMode === 'LD' ? 'ac' : ''}`}>
-                    {authorMode === 'LD' ? '編輯主檔' : stParseStale ? '語法未完 · 顯示上版' : `即時預覽 · ${ldConvMode === 'hybrid' ? '含 ST 方塊' : '純 LD'}`}
-                  </span>
-                  <div className="editor-header-spacer" />
-                  <span style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>
-                    {authorMode === 'LD' ? '綠線 = 掃描即時能流' : '即時 AST 結構預覽'}
-                  </span>
-                </div>
-                <LadderEditor
-                  ldIr={ldIr}
-                  readOnly={authorMode !== 'LD'}
-                  pf={simState?.pf}
-                  fbs={simState?.fbs}
-                  diagnostics={diagnostics}
-                  highlightedRungId={hlRungId}
-                  onHighlightRung={setHlRungId}
-                  onChange={setLdIr}
-                />
+            <div className={`editor-card card-ld ${viewMode === 'ST' ? 'desktop-hide' : ''}`}>
+              <div className="editor-header">
+                <span style={{ whiteSpace: 'nowrap' }}>Ladder 階梯圖</span>
+                <span className={`pill ${authorMode === 'LD' ? 'ac' : ''}`}>
+                  {authorMode === 'LD' ? '編輯主檔' : stParseStale ? '語法未完' : `預覽 · ${ldConvMode === 'hybrid' ? '混合' : '純LD'}`}
+                </span>
+                <div className="editor-header-spacer" />
+                <span className="desktop-only" style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>
+                  {authorMode === 'LD' ? '綠線 = 掃描即時能流' : '即時 AST 結構預覽'}
+                </span>
+                {authorMode === 'LD' ? (
+                  <button
+                    className="btn btn-sm btn-primary mobile-only"
+                    onClick={() => {
+                      convertToStAuthor();
+                      setMobileTab('st');
+                    }}
+                  >
+                    轉成 ST →
+                  </button>
+                ) : (
+                  <button className="btn btn-sm btn-primary mobile-only" onClick={convertToLdAuthor}>
+                    改用 LD 編輯
+                  </button>
+                )}
               </div>
-            )}
+              <LadderEditor
+                ldIr={ldIr}
+                readOnly={authorMode !== 'LD'}
+                pf={simState?.pf}
+                fbs={simState?.fbs}
+                diagnostics={diagnostics}
+                highlightedRungId={hlRungId}
+                onHighlightRung={setHlRungId}
+                onChange={setLdIr}
+              />
+            </div>
 
-            {viewMode !== 'LD' && (
-              <div className="editor-card">
-                <div className="editor-header">
-                  <span style={{ whiteSpace: 'nowrap' }}>IEC ST 程式碼</span>
-                  <span className={`pill ${authorMode === 'ST' ? 'ac' : ''}`}>
-                    {authorMode === 'ST' ? '編輯主檔' : '即時同步預覽（唯讀）'}
-                  </span>
-                  <div className="editor-header-spacer" />
-                  {diagnostics.some((d) => d.severity === 'error') && (
-                    <span className="pill er">語法/型別錯誤</span>
-                  )}
-                </div>
-                <StEditor
-                  value={stCode}
-                  readOnly={authorMode !== 'ST'}
-                  onChange={setStCode}
-                  highlightLines={highlightedStLines}
-                  diagnostics={diagnostics}
-                  onCursorLine={(ln) => {
-                    const hit = stLineToRung[String(ln)];
-                    if (hit) setHlRungId(hit.rungId);
-                  }}
-                />
+            <div className={`editor-card card-st ${viewMode === 'LD' ? 'desktop-hide' : ''}`}>
+              <div className="editor-header">
+                <span style={{ whiteSpace: 'nowrap' }}>IEC ST 程式碼</span>
+                <span className={`pill ${authorMode === 'ST' ? 'ac' : ''}`}>
+                  {authorMode === 'ST' ? '編輯主檔' : '同步預覽'}
+                </span>
+                <div className="editor-header-spacer" />
+                {errCount > 0 && <span className="pill er">錯誤 {errCount}</span>}
+                {authorMode === 'ST' ? (
+                  <button
+                    className="btn btn-sm btn-primary mobile-only"
+                    onClick={() => {
+                      convertToLdAuthor();
+                      if (!stParseStale) setMobileTab('ld');
+                    }}
+                  >
+                    ← 轉成 LD
+                  </button>
+                ) : (
+                  <button className="btn btn-sm btn-primary mobile-only" onClick={convertToStAuthor}>
+                    改用 ST 編輯
+                  </button>
+                )}
               </div>
-            )}
+              <StEditor
+                ref={stEditorRef}
+                value={stCode}
+                readOnly={authorMode !== 'ST'}
+                onChange={setStCode}
+                highlightLines={highlightedStLines}
+                diagnostics={diagnostics}
+                onCursorLine={(ln) => {
+                  const hit = stLineToRung[String(ln)];
+                  if (hit) setHlRungId(hit.rungId);
+                }}
+              />
+              {authorMode === 'ST' && (
+                <div className="st-snippet-bar mobile-only" aria-label="ST 快捷符號列">
+                  {ST_SNIPPETS.map((sn) => (
+                    <button
+                      key={sn}
+                      type="button"
+                      className="btn btn-sm mono"
+                      onClick={() => stEditorRef.current?.insertSnippet(sn)}
+                    >
+                      {sn.replace('\n  ', '↵').trim()}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </section>
 
@@ -615,6 +680,11 @@ export default function App() {
           wave={wave}
           testResult={testResult}
           testing={testing}
+          activeTab={simTab}
+          onTabChange={(t) => {
+            setSimTab(t);
+            if (mobileTab === 'sim' || mobileTab === 'test') setMobileTab(t);
+          }}
           onToggleRun={() => setRunning((r) => !r)}
           onStep={stepOnce}
           onReset={handleReset}
@@ -624,9 +694,48 @@ export default function App() {
         />
       </main>
 
+      <nav className="mobile-tabs mobile-only" aria-label="手機主切換列">
+        <button className={mobileTab === 'guide' ? 'active' : ''} onClick={() => setMobileTab('guide')}>
+          <span className="mt-icon">📋</span>
+          <span>步驟</span>
+          {guidedTotal > 0 && <em className="mt-badge">{guidedDone}/{guidedTotal}</em>}
+        </button>
+        <button className={mobileTab === 'ld' ? 'active' : ''} onClick={() => setMobileTab('ld')}>
+          <span className="mt-icon">┤├</span>
+          <span>LD</span>
+          {authorMode === 'LD' && <em className="mt-dot ac" />}
+        </button>
+        <button className={mobileTab === 'st' ? 'active' : ''} onClick={() => setMobileTab('st')}>
+          <span className="mt-icon">ST</span>
+          <span>程式</span>
+          {errCount > 0 ? <em className="mt-dot er" /> : authorMode === 'ST' ? <em className="mt-dot ac" /> : null}
+        </button>
+        <button
+          className={mobileTab === 'sim' ? 'active' : ''}
+          onClick={() => {
+            setSimTab('sim');
+            setMobileTab('sim');
+          }}
+        >
+          <span className="mt-icon">{running ? '🟢' : '▶'}</span>
+          <span>模擬</span>
+        </button>
+        <button
+          className={mobileTab === 'test' ? 'active' : ''}
+          onClick={() => {
+            setSimTab('test');
+            setMobileTab('test');
+          }}
+        >
+          <span className="mt-icon">✓</span>
+          <span>測試</span>
+          {testResult && <em className={`mt-dot ${testResult.passed ? 'ok' : 'er'}`} />}
+        </button>
+      </nav>
+
       <footer className="disclaimer-bar">
-        <span>⚠ 非安全等級教學模擬空間：急停與高風險防護須實作於認證安全繼電器 / 安全 PLC（ISO 13849 / IEC 61508）。</span>
-        <span style={{ opacity: 0.85 }}>{toast ? `📣 ${toast}` : '核心：plc-st-auto (Pyodide 純網頁免後端)'}</span>
+        <span>⚠ 非安全等級教學模擬空間（真實急停與安全防護須用認證安全 PLC）。</span>
+        <span className="desktop-only" style={{ opacity: 0.85 }}>{toast ? `📣 ${toast}` : '核心：plc-st-auto (Pyodide 純網頁免後端)'}</span>
       </footer>
 
       <ExerciseDrawer

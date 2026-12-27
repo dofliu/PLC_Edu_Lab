@@ -17,6 +17,8 @@ interface Props {
   onSetInput: (name: string, val: boolean | number | string) => void;
   onRunTest: () => void;
   onExportJson: () => void;
+  activeTab?: 'sim' | 'test';
+  onTabChange?: (t: 'sim' | 'test') => void;
 }
 
 const MotorWidget: React.FC<{
@@ -96,8 +98,15 @@ export const SimPanel: React.FC<Props> = ({
   onSetInput,
   onRunTest,
   onExportJson,
+  activeTab,
+  onTabChange,
 }) => {
-  const [tab, setTab] = useState<'sim' | 'test'>('sim');
+  const [innerTab, setInnerTab] = useState<'sim' | 'test'>('sim');
+  const tab = activeTab ?? innerTab;
+  const setTab = (t: 'sim' | 'test') => {
+    setInnerTab(t);
+    onTabChange?.(t);
+  };
   const inputs = schema.filter((v) => v.section === 'input');
   const outputs = schema.filter((v) => v.section === 'output');
   const waveKeys = [
