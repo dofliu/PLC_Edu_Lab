@@ -310,6 +310,583 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                 "把 Rung 2 刪掉，將 btn_b 並聯到 Rung 1 的 btn_a 上即可解決。",
             ],
         },
+        {
+            "exercise_id": "G0-04",
+            "tier": "warmup",
+            "tier_label": "入門暖身",
+            "difficulty": 1,
+            "title": "點動與自保持對照（Jog vs Latch）",
+            "tags": ["點動", "自保持", "比較"],
+            "allowed_modes": ["LD", "ST"],
+            "default_mode": "LD",
+            "scan_ms": 100,
+            "widget": "io_panel",
+            "description": "比較工業控制最常見的兩種操作模式：`lamp_jog` 為點動燈（按著 `btn_jog` 亮、放開熄滅）；`lamp_latch` 為自保持燈（按一下 `btn_latch` 亮起並保持，按下 `btn_off` 停止）。",
+            "variables": [
+                {"name": "btn_jog", "type": "BOOL", "dir": "VAR_INPUT", "comment": "點動按鈕（按住 TRUE）"},
+                {"name": "btn_latch", "type": "BOOL", "dir": "VAR_INPUT", "comment": "自保持啟動鍵"},
+                {"name": "btn_off", "type": "BOOL", "dir": "VAR_INPUT", "comment": "自保持停止鍵"},
+                {"name": "lamp_jog", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "點動指示燈"},
+                {"name": "lamp_latch", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "自保持指示燈"},
+            ],
+            "starter_ld": {
+                "schema_version": 1,
+                "program": "JogVsLatch",
+                "variables": [
+                    {"name": "btn_jog", "type": "BOOL", "dir": "VAR_INPUT", "comment": "點動按鈕"},
+                    {"name": "btn_latch", "type": "BOOL", "dir": "VAR_INPUT", "comment": "自保持啟動"},
+                    {"name": "btn_off", "type": "BOOL", "dir": "VAR_INPUT", "comment": "停止鍵"},
+                    {"name": "lamp_jog", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "點動燈"},
+                    {"name": "lamp_latch", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "自保持燈"},
+                ],
+                "rungs": [
+                    {
+                        "id": "r1",
+                        "comment": "點動燈：直接由按鈕驅動",
+                        "logic": {"kind": "contact", "id": "n1", "op": "NO", "var": "btn_jog"},
+                        "outputs": [{"kind": "coil", "id": "c1", "op": "NORMAL", "var": "lamp_jog"}],
+                    },
+                    {
+                        "id": "r2",
+                        "comment": "自保持燈：試著加上並聯自保持與停止 NC",
+                        "logic": {"kind": "contact", "id": "n2", "op": "NO", "var": "btn_latch"},
+                        "outputs": [{"kind": "coil", "id": "c2", "op": "NORMAL", "var": "lamp_latch"}],
+                    },
+                ],
+            },
+            "reference_st": (
+                "PROGRAM JogVsLatch\n"
+                "VAR_INPUT\n  btn_jog : BOOL;\n  btn_latch : BOOL;\n  btn_off : BOOL;\nEND_VAR\n"
+                "VAR_OUTPUT\n  lamp_jog : BOOL;\n  lamp_latch : BOOL;\nEND_VAR\n\n"
+                "lamp_jog := btn_jog;\n"
+                "lamp_latch := (btn_latch OR lamp_latch) AND NOT btn_off;\n"
+                "END_PROGRAM\n"
+            ),
+            "guided_steps": [
+                {
+                    "id": "s1",
+                    "title": "第 1 步：完成自保持分支",
+                    "concept": "點動只需直接連線；自保持要把輸出線圈自己並聯回啟動鍵。",
+                    "instruction_ld": "點擊 Rung 2 的 `btn_latch` 後按「＋與「btn_latch」並聯」，將新接點選為 `lamp_latch`（NO）。",
+                    "instruction_st": "寫成 `lamp_latch := btn_latch OR lamp_latch;`。",
+                    "check_scenario": {
+                        "scan_ms": 100,
+                        "steps": [
+                            {"name": "按一下自保持啟動", "set": {"btn_latch": True}, "expect": {"lamp_latch": True}},
+                            {"name": "放開後仍保持亮起", "set": {"btn_latch": False}, "cycles": 2, "expect": {"lamp_latch": True}},
+                        ],
+                    },
+                },
+                {
+                    "id": "s2",
+                    "title": "第 2 步：加入停止鍵（停止優先）",
+                    "concept": "停止鍵 NC 放在自保持並聯組的外側，確保按下就能切斷。",
+                    "instruction_ld": "點擊 Rung 2 空白處確認目標為「整條迴路」，按「＋串聯 NC」選擇 `btn_off`。",
+                    "instruction_st": "補上 `AND NOT btn_off`。",
+                    "check_scenario": {
+                        "scan_ms": 100,
+                        "steps": [
+                            {"name": "啟動保持", "set": {"btn_latch": True, "btn_off": False}, "expect": {"lamp_latch": True}},
+                            {"name": "按停止熄滅", "set": {"btn_latch": False, "btn_off": True}, "expect": {"lamp_latch": False}},
+                        ],
+                    },
+                },
+            ],
+            "scenario": {
+                "scan_ms": 100,
+                "steps": [
+                    {"name": "點動按下", "set": {"btn_jog": True, "btn_latch": False, "btn_off": False}, "expect": {"lamp_jog": True, "lamp_latch": False}},
+                    {"name": "點動放開熄滅", "set": {"btn_jog": False}, "expect": {"lamp_jog": False, "lamp_latch": False}},
+                    {"name": "自保持啟動", "set": {"btn_latch": True}, "expect": {"lamp_latch": True}},
+                    {"name": "自保持放開維持", "set": {"btn_latch": False}, "cycles": 3, "expect": {"lamp_latch": True}},
+                    {"name": "停止優先熄滅", "set": {"btn_latch": True, "btn_off": True}, "expect": {"lamp_latch": False}},
+                ],
+            },
+            "hints": [
+                "Rung 1 的點動燈不用改；重點在於 Rung 2 把 `lamp_latch` 並聯、`btn_off` 常閉串聯在最外側。",
+            ],
+        },
+        {
+            "exercise_id": "G0-05",
+            "tier": "warmup",
+            "tier_label": "入門暖身",
+            "difficulty": 1,
+            "title": "延時啟動計時器（TON 入門）",
+            "tags": ["TON", "計時器", "延時啟動"],
+            "allowed_modes": ["LD", "ST"],
+            "default_mode": "LD",
+            "scan_ms": 100,
+            "widget": "motor_panel",
+            "description": "學習 IEC 61131-3 最常用的通電延時計時器 `TON`：當開關 `sw_start` 持續保持 ON 滿 **2 秒（T#2s）**後，風扇馬達 `motor` 才啟動；一旦 `sw_start` 放開，`motor` 立即停止且計時歸零。",
+            "variables": [
+                {"name": "sw_start", "type": "BOOL", "dir": "VAR_INPUT", "comment": "啟動開關（需持續維持 ON）"},
+                {"name": "motor", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "風扇馬達輸出"},
+                {"name": "t_delay", "type": "TON", "dir": "VAR", "comment": "2 秒延時計時器"},
+            ],
+            "starter_ld": {
+                "schema_version": 1,
+                "program": "TonIntro",
+                "variables": [
+                    {"name": "sw_start", "type": "BOOL", "dir": "VAR_INPUT", "comment": "啟動開關"},
+                    {"name": "motor", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "風扇馬達"},
+                    {"name": "t_delay", "type": "TON", "dir": "VAR", "comment": "延時計時器"},
+                ],
+                "rungs": [
+                    {
+                        "id": "r1",
+                        "comment": "將 sw_start 接到 TON 計時器，滿 2 秒驅動 motor",
+                        "logic": {"kind": "contact", "id": "n1", "op": "NO", "var": "sw_start"},
+                        "outputs": [
+                            {
+                                "kind": "fb",
+                                "id": "fb1",
+                                "fb_type": "TON",
+                                "instance": "t_delay",
+                                "params": {"PT": "T#2s"},
+                                "eno_outputs": [{"kind": "coil", "id": "c1", "op": "NORMAL", "var": "motor"}],
+                            }
+                        ],
+                    }
+                ],
+            },
+            "reference_st": (
+                "PROGRAM TonIntro\n"
+                "VAR_INPUT\n  sw_start : BOOL;\nEND_VAR\n"
+                "VAR_OUTPUT\n  motor : BOOL;\nEND_VAR\n"
+                "VAR\n  t_delay : TON;\nEND_VAR\n\n"
+                "t_delay(IN := sw_start, PT := T#2s);\n"
+                "motor := t_delay.Q;\n"
+                "END_PROGRAM\n"
+            ),
+            "guided_steps": [
+                {
+                    "id": "s1",
+                    "title": "第 1 步：觀察 TON 計時行為與 PT 設定",
+                    "concept": "TON 在 IN=TRUE 時開始累加 ET，達到 PT（T#2s = 2000ms）後輸出 Q 才變 TRUE；IN=FALSE 立刻歸零。",
+                    "instruction_ld": "確認 `t_delay` 的 `PT` 設為 `T#2s` 並串接線圈 `motor`。",
+                    "instruction_st": "寫成 `t_delay(IN := sw_start, PT := T#2s); motor := t_delay.Q;`。",
+                    "check_scenario": "full",
+                }
+            ],
+            "scenario": {
+                "scan_ms": 100,
+                "steps": [
+                    {"name": "剛按下尚未滿 2s", "set": {"sw_start": True}, "cycles": 5, "expect": {"motor": False}},
+                    {"name": "持續維持滿 2s 後啟動", "set": {"sw_start": True}, "cycles": 20, "expect": {"motor": True}},
+                    {"name": "放開開關立即停止", "set": {"sw_start": False}, "cycles": 1, "expect": {"motor": False}},
+                ],
+            },
+            "hints": [
+                "PT 欄位必須使用 IEC 時間格式，例如 `T#2s`（2000ms）。",
+            ],
+        },
+        {
+            "exercise_id": "G0-06",
+            "tier": "warmup",
+            "tier_label": "入門暖身",
+            "difficulty": 1,
+            "title": "脈波計數器入門（正緣 P / CTU）",
+            "tags": ["CTU", "計數器", "正緣"],
+            "allowed_modes": ["LD", "ST"],
+            "default_mode": "LD",
+            "scan_ms": 100,
+            "widget": "io_panel",
+            "description": "每按一次感測按鈕 `pulse_in`（從 FALSE 變 TRUE 的瞬間），計數值加 1；累計達 **3 次**時點亮完成燈 `done_lamp`。按 `rst` 可歸零重新計數。",
+            "variables": [
+                {"name": "pulse_in", "type": "BOOL", "dir": "VAR_INPUT", "comment": "計數脈波輸入"},
+                {"name": "rst", "type": "BOOL", "dir": "VAR_INPUT", "comment": "計數歸零鍵"},
+                {"name": "done_lamp", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "達標完成燈"},
+                {"name": "cnt", "type": "INT", "dir": "VAR_OUTPUT", "comment": "目前計數值"},
+                {"name": "c1", "type": "CTU", "dir": "VAR", "comment": "上數計數器"},
+            ],
+            "starter_ld": {
+                "schema_version": 1,
+                "program": "CtuIntro",
+                "variables": [
+                    {"name": "pulse_in", "type": "BOOL", "dir": "VAR_INPUT", "comment": "脈波輸入"},
+                    {"name": "rst", "type": "BOOL", "dir": "VAR_INPUT", "comment": "歸零"},
+                    {"name": "done_lamp", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "完成燈"},
+                    {"name": "cnt", "type": "INT", "dir": "VAR_OUTPUT", "comment": "計數值"},
+                    {"name": "c1", "type": "CTU", "dir": "VAR", "comment": "計數器"},
+                ],
+                "rungs": [
+                    {
+                        "id": "r1",
+                        "comment": "可先用「轉成 ST 編輯」練習 CTU(CU, R, PV) 呼叫",
+                        "logic": {"kind": "contact", "id": "n1", "op": "P", "var": "pulse_in"},
+                        "outputs": [{"kind": "coil", "id": "c_out", "op": "NORMAL", "var": "done_lamp"}],
+                    }
+                ],
+            },
+            "reference_st": (
+                "PROGRAM CtuIntro\n"
+                "VAR_INPUT\n  pulse_in : BOOL;\n  rst : BOOL;\nEND_VAR\n"
+                "VAR_OUTPUT\n  done_lamp : BOOL;\n  cnt : INT;\nEND_VAR\n"
+                "VAR\n  c1 : CTU;\nEND_VAR\n\n"
+                "c1(CU := pulse_in, R := rst, PV := 3);\n"
+                "cnt := c1.CV;\n"
+                "done_lamp := c1.Q;\n"
+                "END_PROGRAM\n"
+            ),
+            "guided_steps": [
+                {
+                    "id": "s1",
+                    "title": "第 1 步：呼叫 CTU 上數計數器",
+                    "concept": "CTU 內建正緣偵測，CU 按住不放只會加 1，必須放開再按才會再加 1。",
+                    "instruction_ld": "切換到「ST 碼」以標準寫法呼叫 `c1(CU := pulse_in, R := rst, PV := 3);`。",
+                    "instruction_st": "補上 `cnt := c1.CV;` 與 `done_lamp := c1.Q;`。",
+                    "check_scenario": "full",
+                }
+            ],
+            "scenario": {
+                "scan_ms": 100,
+                "steps": [
+                    {"name": "第 1 次按壓", "set": {"pulse_in": True, "rst": False}, "cycles": 2, "expect": {"cnt": 1, "done_lamp": False}},
+                    {"name": "放開", "set": {"pulse_in": False}, "expect": {"cnt": 1, "done_lamp": False}},
+                    {"name": "第 2 次按壓", "set": {"pulse_in": True}, "expect": {"cnt": 2, "done_lamp": False}},
+                    {"name": "放開", "set": {"pulse_in": False}, "expect": {"cnt": 2, "done_lamp": False}},
+                    {"name": "第 3 次達標亮燈", "set": {"pulse_in": True}, "expect": {"cnt": 3, "done_lamp": True}},
+                    {"name": "按 rst 歸零", "set": {"pulse_in": False, "rst": True}, "expect": {"cnt": 0, "done_lamp": False}},
+                ],
+            },
+            "hints": [
+                "CTU 的標準腳位為 `CU`（脈波）、`R`（歸零）、`PV`（設定值 3），輸出為 `.CV` 與 `.Q`。",
+            ],
+        },
+        {
+            "exercise_id": "B-06",
+            "tier": "basic",
+            "tier_label": "基礎核心",
+            "difficulty": 1,
+            "title": "樓梯雙控開關（XOR 走廊燈）",
+            "tags": ["生活應用", "XOR", "雙切開關"],
+            "allowed_modes": ["LD", "ST"],
+            "default_mode": "LD",
+            "scan_ms": 100,
+            "widget": "stairs_light",
+            "description": "居家與大樓常見的樓梯雙控燈：樓下開關 `sw_down` 與樓上開關 `sw_up` 狀態**不同**時燈亮（`hall_lamp = TRUE`），狀態**相同**時燈滅。無論人在樓上或樓下，撥動任一開關都能切換電燈！",
+            "variables": [
+                {"name": "sw_down", "type": "BOOL", "dir": "VAR_INPUT", "comment": "1F 樓下開關"},
+                {"name": "sw_up", "type": "BOOL", "dir": "VAR_INPUT", "comment": "2F 樓上開關"},
+                {"name": "hall_lamp", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "樓梯走廊燈"},
+            ],
+            "starter_ld": {
+                "schema_version": 1,
+                "program": "StairsTwoWay",
+                "variables": [
+                    {"name": "sw_down", "type": "BOOL", "dir": "VAR_INPUT", "comment": "1F 樓下開關"},
+                    {"name": "sw_up", "type": "BOOL", "dir": "VAR_INPUT", "comment": "2F 樓上開關"},
+                    {"name": "hall_lamp", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "樓梯燈"},
+                ],
+                "rungs": [
+                    {
+                        "id": "r1",
+                        "comment": "提示：(sw_down AND NOT sw_up) OR (NOT sw_down AND sw_up)",
+                        "logic": {
+                            "kind": "series",
+                            "id": "s1",
+                            "items": [
+                                {"kind": "contact", "id": "n1", "op": "NO", "var": "sw_down"},
+                                {"kind": "contact", "id": "n2", "op": "NC", "var": "sw_up"},
+                            ],
+                        },
+                        "outputs": [{"kind": "coil", "id": "c1", "op": "NORMAL", "var": "hall_lamp"}],
+                    }
+                ],
+            },
+            "reference_st": (
+                "PROGRAM StairsTwoWay\n"
+                "VAR_INPUT\n  sw_down : BOOL;\n  sw_up : BOOL;\nEND_VAR\n"
+                "VAR_OUTPUT\n  hall_lamp : BOOL;\nEND_VAR\n\n"
+                "hall_lamp := sw_down XOR sw_up;\n"
+                "END_PROGRAM\n"
+            ),
+            "guided_steps": [
+                {
+                    "id": "s1",
+                    "title": "第 1 步：並聯第二條互補分支完成 XOR",
+                    "concept": "雙控（XOR）在階梯圖中有兩條並聯路徑：「樓下ON＋樓上OFF」或「樓下OFF＋樓上ON」。",
+                    "instruction_ld": "點擊 Rung 1 空白處確認目標為「整條迴路」，按「＋並聯整條 (OR)」，做出 `sw_down(NC)` 串聯 `sw_up(NO)`。",
+                    "instruction_st": "寫成 `hall_lamp := sw_down XOR sw_up;`。",
+                    "check_scenario": "full",
+                }
+            ],
+            "scenario": {
+                "scan_ms": 100,
+                "steps": [
+                    {"name": "同為關", "set": {"sw_down": False, "sw_up": False}, "expect": {"hall_lamp": False}},
+                    {"name": "樓下切開", "set": {"sw_down": True, "sw_up": False}, "expect": {"hall_lamp": True}},
+                    {"name": "上樓後切樓上關燈", "set": {"sw_down": True, "sw_up": True}, "expect": {"hall_lamp": False}},
+                    {"name": "樓下切回開燈", "set": {"sw_down": False, "sw_up": True}, "expect": {"hall_lamp": True}},
+                ],
+            },
+            "hints": [
+                "在 ST 中可以直接使用 `XOR` 運算子，也可以在 LD 用兩條並聯分支組出 `(A AND NOT B) OR (NOT A AND B)`。",
+            ],
+        },
+        {
+            "exercise_id": "L-01",
+            "tier": "basic",
+            "tier_label": "基礎核心",
+            "difficulty": 2,
+            "title": "感應式走廊燈（人體感應＋延時自動關）",
+            "tags": ["生活應用", "TOF", "省電照明"],
+            "allowed_modes": ["LD", "ST"],
+            "default_mode": "ST",
+            "scan_ms": 100,
+            "widget": "stairs_light",
+            "description": "大樓玄關與樓梯間常見的省電感應燈：\n- 有人經過（`pir = TRUE`）時，走廊燈 `hall_lamp` 立即亮起。\n- 人離開（`pir = FALSE`）後，燈光需**再維持亮起 3 秒**才自動熄滅（斷電延時 `TOF`）。\n- 任何時候打開手動長亮開關 `manual_on`，燈保持恆亮。",
+            "variables": [
+                {"name": "pir", "type": "BOOL", "dir": "VAR_INPUT", "comment": "人體紅外線感應器"},
+                {"name": "manual_on", "type": "BOOL", "dir": "VAR_INPUT", "comment": "手動常亮開關"},
+                {"name": "hall_lamp", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "走廊照明燈"},
+                {"name": "off_timer", "type": "TOF", "dir": "VAR", "comment": "3 秒延遲關燈計時器"},
+            ],
+            "starter_ld": None,
+            "reference_st": (
+                "PROGRAM SensorCorridorLight\n"
+                "VAR_INPUT\n  pir : BOOL;\n  manual_on : BOOL;\nEND_VAR\n"
+                "VAR_OUTPUT\n  hall_lamp : BOOL;\nEND_VAR\n"
+                "VAR\n  off_timer : TOF;\nEND_VAR\n\n"
+                "off_timer(IN := pir, PT := T#3s);\n"
+                "hall_lamp := off_timer.Q OR manual_on;\n"
+                "END_PROGRAM\n"
+            ),
+            "guided_steps": [
+                {
+                    "id": "s1",
+                    "title": "第 1 步：用 TOF 做出離開後延時 3 秒關燈",
+                    "concept": "TOF（斷電延時）在 IN=TRUE 時 Q 立刻為 TRUE；當 IN 轉成 FALSE 後才開始倒數 PT，倒數完 Q 才變 FALSE。",
+                    "instruction_ld": "建議先在 ST 分頁撰寫 `off_timer(IN := pir, PT := T#3s);` 再觀察轉換。",
+                    "instruction_st": "寫成 `off_timer(IN := pir, PT := T#3s); hall_lamp := off_timer.Q OR manual_on;`。",
+                    "check_scenario": "full",
+                }
+            ],
+            "scenario": {
+                "scan_ms": 100,
+                "steps": [
+                    {"name": "無人待機", "set": {"pir": False, "manual_on": False}, "expect": {"hall_lamp": False}},
+                    {"name": "有人經過立刻亮", "set": {"pir": True}, "expect": {"hall_lamp": True}},
+                    {"name": "離開 1 秒仍保持亮", "set": {"pir": False}, "cycles": 10, "expect": {"hall_lamp": True}},
+                    {"name": "離開超過 3 秒自動關", "set": {"pir": False}, "cycles": 25, "expect": {"hall_lamp": False}},
+                    {"name": "手動常亮覆蓋", "set": {"manual_on": True}, "cycles": 2, "expect": {"hall_lamp": True}},
+                ],
+            },
+            "hints": [
+                "注意這裡需要的是斷電延時 `TOF` 而不是 `TON`！",
+            ],
+        },
+        {
+            "exercise_id": "L-02",
+            "tier": "basic",
+            "tier_label": "基礎核心",
+            "difficulty": 2,
+            "title": "飲料自動販賣機（投幣滿額出料＋退幣）",
+            "tags": ["生活應用", "金額累加", "正緣"],
+            "allowed_modes": ["LD", "ST"],
+            "default_mode": "ST",
+            "scan_ms": 100,
+            "widget": "vending",
+            "description": "每罐飲料售價 **30 元**：\n- 投入 10 元（`coin_10` 上緣）餘額 `balance` 加 10；投入 50 元（`coin_50` 上緣）加 50。\n- 當 `balance >= 30` 時點亮可購買燈 `ready_lamp`。\n- 在 `ready_lamp` 亮起時按下購買鍵 `buy_btn`（上緣），出料信號 `dispense` 亮起一拍並扣除 30 元（找零留在 `balance`）。\n- 按下退幣鍵 `refund` 時，餘額 `balance` 歸零且 `dispense` 保持 FALSE。",
+            "variables": [
+                {"name": "coin_10", "type": "BOOL", "dir": "VAR_INPUT", "comment": "投入 10 元硬幣"},
+                {"name": "coin_50", "type": "BOOL", "dir": "VAR_INPUT", "comment": "投入 50 元硬幣"},
+                {"name": "buy_btn", "type": "BOOL", "dir": "VAR_INPUT", "comment": "選擇飲料購買鍵"},
+                {"name": "refund", "type": "BOOL", "dir": "VAR_INPUT", "comment": "退幣按鈕"},
+                {"name": "balance", "type": "INT", "dir": "VAR_OUTPUT", "comment": "目前餘額（元）"},
+                {"name": "ready_lamp", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "餘額足夠可購買燈"},
+                {"name": "dispense", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "飲料出貨動作"},
+            ],
+            "starter_ld": None,
+            "reference_st": (
+                "PROGRAM VendingMachine\n"
+                "VAR_INPUT\n  coin_10 : BOOL;\n  coin_50 : BOOL;\n  buy_btn : BOOL;\n  refund : BOOL;\nEND_VAR\n"
+                "VAR_OUTPUT\n  balance : INT;\n  ready_lamp : BOOL;\n  dispense : BOOL;\nEND_VAR\n"
+                "VAR\n  e10 : R_TRIG;\n  e50 : R_TRIG;\n  ebuy : R_TRIG;\nEND_VAR\n\n"
+                "e10(CLK := coin_10);\n"
+                "e50(CLK := coin_50);\n"
+                "ebuy(CLK := buy_btn);\n"
+                "dispense := FALSE;\n\n"
+                "IF refund THEN\n"
+                "  balance := 0;\n"
+                "ELSE\n"
+                "  IF e10.Q THEN balance := balance + 10; END_IF;\n"
+                "  IF e50.Q THEN balance := balance + 50; END_IF;\n"
+                "  IF ebuy.Q AND balance >= 30 THEN\n"
+                "    balance := balance - 30;\n"
+                "    dispense := TRUE;\n"
+                "  END_IF;\n"
+                "END_IF;\n\n"
+                "ready_lamp := balance >= 30;\n"
+                "END_PROGRAM\n"
+            ),
+            "guided_steps": [
+                {
+                    "id": "s1",
+                    "title": "第 1 步：用 R_TRIG 偵測硬幣投入",
+                    "concept": "硬幣感測必須用上升緣 R_TRIG，否則每掃描 100ms 就會一直加錢！",
+                    "instruction_ld": "建議切換 ST 模式實作 3 組 `R_TRIG` 與 `balance` 加減。",
+                    "instruction_st": "宣告 `e10`, `e50`, `ebuy : R_TRIG;`，並於 `refund` 時清空 `balance`。",
+                    "check_scenario": "full",
+                }
+            ],
+            "scenario": {
+                "scan_ms": 100,
+                "steps": [
+                    {"name": "初始金額 0", "set": {"coin_10": False, "coin_50": False, "buy_btn": False, "refund": False}, "expect": {"balance": 0, "ready_lamp": False}},
+                    {"name": "投 10 元（維持兩週期只加一次）", "set": {"coin_10": True}, "cycles": 2, "expect": {"balance": 10, "ready_lamp": False}},
+                    {"name": "放開", "set": {"coin_10": False}, "expect": {"balance": 10}},
+                    {"name": "投 50 元累計 60 元可買", "set": {"coin_50": True}, "expect": {"balance": 60, "ready_lamp": True}},
+                    {"name": "購買扣 30 元出料", "set": {"coin_50": False, "buy_btn": True}, "expect": {"balance": 30, "dispense": True, "ready_lamp": True}},
+                    {"name": "再買一次餘額歸零", "set": {"buy_btn": False}, "expect": {"dispense": False}},
+                    {"name": "退幣歸零", "set": {"refund": True}, "expect": {"balance": 0, "ready_lamp": False}},
+                ],
+            },
+            "hints": [
+                "記得先設定 `dispense := FALSE;` 讓出料只在購買觸發的那一個掃描週期成立。",
+            ],
+        },
+        {
+            "exercise_id": "L-03",
+            "tier": "basic",
+            "tier_label": "基礎核心",
+            "difficulty": 2,
+            "title": "產線不良品檢料剔除（高度／重量異常分流）",
+            "tags": ["檢料應用", "輸送帶", "不良剔除"],
+            "allowed_modes": ["LD", "ST"],
+            "default_mode": "LD",
+            "scan_ms": 100,
+            "widget": "conveyor",
+            "description": "工廠常見的視覺/感測檢料站：當工件通過檢料口（`part_present` 上緣）時：\n- 若高度超標（`ng_height`）**或**重量異常（`ng_weight`），啟動剔除氣缸 `pusher` 並亮警示燈 `ng_lamp`，不良品數 `ng_count` 加 1。\n- 否則視為良品，良品數 `ok_count` 加 1，且不得啟動剔除推桿。\n- 按 `reset` 清空良品與不良品計數。",
+            "variables": [
+                {"name": "part_present", "type": "BOOL", "dir": "VAR_INPUT", "comment": "檢料口工件到達光電"},
+                {"name": "ng_height", "type": "BOOL", "dir": "VAR_INPUT", "comment": "高度超標異常"},
+                {"name": "ng_weight", "type": "BOOL", "dir": "VAR_INPUT", "comment": "重量不足異常"},
+                {"name": "reset", "type": "BOOL", "dir": "VAR_INPUT", "comment": "計數歸零鍵"},
+                {"name": "pusher", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "不良品剔除氣缸"},
+                {"name": "ng_lamp", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "NG 警示燈"},
+                {"name": "ok_count", "type": "INT", "dir": "VAR_OUTPUT", "comment": "良品累計"},
+                {"name": "ng_count", "type": "INT", "dir": "VAR_OUTPUT", "comment": "不良品累計"},
+            ],
+            "starter_ld": None,
+            "reference_st": (
+                "PROGRAM QualityRejectLine\n"
+                "VAR_INPUT\n  part_present : BOOL;\n  ng_height : BOOL;\n  ng_weight : BOOL;\n  reset : BOOL;\nEND_VAR\n"
+                "VAR_OUTPUT\n  pusher : BOOL;\n  ng_lamp : BOOL;\n  ok_count : INT;\n  ng_count : INT;\nEND_VAR\n"
+                "VAR\n  p_edge : R_TRIG;\nEND_VAR\n\n"
+                "p_edge(CLK := part_present);\n"
+                "IF reset THEN\n"
+                "  ok_count := 0;\n"
+                "  ng_count := 0;\n"
+                "  ng_lamp := FALSE;\n"
+                "  pusher := FALSE;\n"
+                "ELSE\n"
+                "  pusher := part_present AND (ng_height OR ng_weight);\n"
+                "  ng_lamp := pusher;\n"
+                "  IF p_edge.Q THEN\n"
+                "    IF ng_height OR ng_weight THEN\n"
+                "      ng_count := ng_count + 1;\n"
+                "    ELSE\n"
+                "      ok_count := ok_count + 1;\n"
+                "    END_IF;\n"
+                "  END_IF;\n"
+                "END_IF;\n"
+                "END_PROGRAM\n"
+            ),
+            "guided_steps": [
+                {
+                    "id": "s1",
+                    "title": "第 1 步：判斷不良條件並計數",
+                    "concept": "使用 R_TRIG 確保同一個工件在光電前停留多個週期只會計數一次。",
+                    "instruction_ld": "切換 ST 分頁撰寫 `p_edge(CLK := part_present)` 與 `IF ng_height OR ng_weight` 分流邏輯。",
+                    "instruction_st": "完成良品/不良品計數與剔除推桿 `pusher` 控制。",
+                    "check_scenario": "full",
+                }
+            ],
+            "scenario": {
+                "scan_ms": 100,
+                "steps": [
+                    {"name": "良品通過（不剔除）", "set": {"part_present": True, "ng_height": False, "ng_weight": False, "reset": False}, "cycles": 2, "expect": {"pusher": False, "ok_count": 1, "ng_count": 0}},
+                    {"name": "離開", "set": {"part_present": False}, "expect": {"pusher": False}},
+                    {"name": "高度不良剔除", "set": {"part_present": True, "ng_height": True}, "expect": {"pusher": True, "ng_lamp": True, "ng_count": 1}},
+                    {"name": "離開復位", "set": {"part_present": False, "ng_height": False}, "expect": {"pusher": False, "ng_lamp": False}},
+                    {"name": "重量不良剔除", "set": {"part_present": True, "ng_weight": True}, "expect": {"pusher": True, "ng_count": 2, "ok_count": 1}},
+                    {"name": "計數歸零", "set": {"part_present": False, "ng_weight": False, "reset": True}, "expect": {"ok_count": 0, "ng_count": 0}},
+                ],
+            },
+            "hints": [
+                "剔除條件是 `part_present AND (ng_height OR ng_weight)`；計數記得搭配 `R_TRIG`！",
+            ],
+        },
+        {
+            "exercise_id": "L-04",
+            "tier": "intermediate",
+            "tier_label": "進階控制",
+            "difficulty": 3,
+            "title": "鐵路平交道警示與柵欄（閃燈警鈴＋延遲放桿）",
+            "tags": ["生活應用", "順序控制", "閃爍警示"],
+            "allowed_modes": ["LD", "ST"],
+            "default_mode": "ST",
+            "scan_ms": 100,
+            "widget": "crossing",
+            "description": "經典交通安全控制：\n- 偵測到列車接近 `train_near = TRUE` 時，立即響起警鈴 `bell = TRUE`，並啟動左右雙紅燈交替閃爍（`flash_a` / `flash_b`，每 0.5 秒切換）。\n- 預警持續滿 **2 秒**後才放下柵欄 `gate_down = TRUE`（給路人時間撤離）。\n- 列車完全通過（`train_near = FALSE`）後，柵欄立即升起（`gate_down = FALSE`），雙燈與警鈴停止。",
+            "variables": [
+                {"name": "train_near", "type": "BOOL", "dir": "VAR_INPUT", "comment": "列車接近軌道感測"},
+                {"name": "bell", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "平交道警鈴"},
+                {"name": "flash_a", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "左紅警示燈"},
+                {"name": "flash_b", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "右紅警示燈"},
+                {"name": "gate_down", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "柵欄放下控制"},
+            ],
+            "starter_ld": None,
+            "reference_st": (
+                "PROGRAM RailCrossing\n"
+                "VAR_INPUT\n  train_near : BOOL;\nEND_VAR\n"
+                "VAR_OUTPUT\n  bell : BOOL;\n  flash_a : BOOL;\n  flash_b : BOOL;\n  gate_down : BOOL;\nEND_VAR\n"
+                "VAR\n  delay_gate : TON;\n  blink_t : TON;\n  alt : BOOL;\nEND_VAR\n\n"
+                "delay_gate(IN := train_near, PT := T#2s);\n"
+                "IF train_near THEN\n"
+                "  bell := TRUE;\n"
+                "  blink_t(IN := NOT blink_t.Q, PT := T#500ms);\n"
+                "  IF blink_t.Q THEN\n"
+                "    alt := NOT alt;\n"
+                "    blink_t(IN := FALSE);\n"
+                "  END_IF;\n"
+                "  flash_a := alt;\n"
+                "  flash_b := NOT alt;\n"
+                "  gate_down := delay_gate.Q;\n"
+                "ELSE\n"
+                "  bell := FALSE;\n"
+                "  flash_a := FALSE;\n"
+                "  flash_b := FALSE;\n"
+                "  gate_down := FALSE;\n"
+                "  blink_t(IN := FALSE);\n"
+                "  alt := FALSE;\n"
+                "END_IF;\n"
+                "END_PROGRAM\n"
+            ),
+            "guided_steps": [
+                {
+                    "id": "s1",
+                    "title": "第 1 步：預警 2 秒後放柵欄與交替閃燈",
+                    "concept": "先預警再動作（TON 2s），確保行人車輛有緩衝時間退出平交道區。",
+                    "instruction_ld": "切換 ST 模式使用 `TON(T#2s)` 控制柵欄、`TON(T#500ms)` 控制 `alt` 交替閃燈。",
+                    "instruction_st": "完成 `train_near` 時 `bell=TRUE`、雙燈互斥閃爍、2 秒後 `gate_down=TRUE`。",
+                    "check_scenario": "full",
+                }
+            ],
+            "scenario": {
+                "scan_ms": 100,
+                "steps": [
+                    {"name": "平常待機", "set": {"train_near": False}, "expect": {"bell": False, "gate_down": False, "flash_a": False, "flash_b": False}},
+                    {"name": "列車接近先響鈴預警（未滿 2s 柵欄未下）", "set": {"train_near": True}, "cycles": 6, "expect": {"bell": True, "gate_down": False}},
+                    {"name": "滿 2 秒柵欄放下", "set": {"train_near": True}, "cycles": 20, "expect": {"bell": True, "gate_down": True}},
+                    {"name": "列車通過解除", "set": {"train_near": False}, "cycles": 1, "expect": {"bell": False, "gate_down": False, "flash_a": False, "flash_b": False}},
+                ],
+            },
+            "hints": [
+                "可用 `blink_t(IN := NOT blink_t.Q, PT := T#500ms);` 做出穩定的 0.5 秒方波交替閃爍。",
+            ],
+        },
     ]
 
 
@@ -559,6 +1136,32 @@ def main() -> None:
             if gs.get("check_scenario") == "full":
                 gs["check_scenario"] = scen
         exercises.append(ex)
+
+    # Ensure all custom exercises resolve "full" shortcuts and have clean starter_st
+    for ex in exercises:
+        for gs in ex.get("guided_steps", []):
+            if gs.get("check_scenario") == "full":
+                gs["check_scenario"] = ex["scenario"]
+        if not ex.get("starter_st"):
+            lines = [f"PROGRAM P_{ex['exercise_id'].replace('-', '_')}"]
+            by_sec: dict[str, list[dict[str, Any]]] = {}
+            for v in ex["variables"]:
+                sec = f"{v['dir']} RETAIN" if (v["dir"] == "VAR" and v.get("retain")) else v["dir"]
+                by_sec.setdefault(sec, []).append(v)
+            for sec in ("VAR_INPUT", "VAR_OUTPUT", "VAR_IN_OUT", "VAR", "VAR RETAIN", "VAR_CONSTANT"):
+                items = by_sec.get(sec)
+                if not items:
+                    continue
+                lines.append("VAR CONSTANT" if sec == "VAR_CONSTANT" else sec)
+                for v in items:
+                    c = f"  (* {v['comment']} *)" if v.get("comment") else ""
+                    ini = f" := {v['init']}" if v.get("init") is not None else ""
+                    lines.append(f"  {v['name']} : {v['type']}{ini};{c}")
+                lines.append("END_VAR")
+            lines.append("")
+            lines.append("(* 在此撰寫控制邏輯 *)")
+            lines.append("END_PROGRAM\n")
+            ex["starter_st"] = "\n".join(lines)
 
     # Sort order: warmup -> basic -> intermediate -> advanced
     order = {"warmup": 0, "basic": 1, "intermediate": 2, "advanced": 3}

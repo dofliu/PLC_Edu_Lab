@@ -216,3 +216,14 @@ export interface WaveSample {
   timeMs: number;
   vals: Record<string, number | boolean>;
 }
+
+export interface TeacherConfig {
+  enabledTiers: Record<'warmup' | 'basic' | 'intermediate' | 'advanced', boolean>;
+  disabledIds: string[];
+  allowRefPreview: boolean;
+  hideReferenceBtn: boolean;
+  allowModeSwitch: boolean;
+  lockedMode?: 'LD' | 'ST' | null;
+  pin?: string;
+}
+

@@ -1,0 +1,258 @@
+{
+  "exercise_id": "G0-06",
+  "tier": "warmup",
+  "tier_label": "入門暖身",
+  "difficulty": 1,
+  "title": "脈波計數器入門（正緣 P / CTU）",
+  "tags": [
+    "CTU",
+    "計數器",
+    "正緣"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "每按一次感測按鈕 `pulse_in`（從 FALSE 變 TRUE 的瞬間），計數值加 1；累計達 **3 次**時點亮完成燈 `done_lamp`。按 `rst` 可歸零重新計數。",
+  "variables": [
+    {
+      "name": "pulse_in",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "計數脈波輸入"
+    },
+    {
+      "name": "rst",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "計數歸零鍵"
+    },
+    {
+      "name": "done_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "達標完成燈"
+    },
+    {
+      "name": "cnt",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "目前計數值"
+    },
+    {
+      "name": "c1",
+      "type": "CTU",
+      "dir": "VAR",
+      "comment": "上數計數器"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "CtuIntro",
+    "variables": [
+      {
+        "name": "pulse_in",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "脈波輸入"
+      },
+      {
+        "name": "rst",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "歸零"
+      },
+      {
+        "name": "done_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "完成燈"
+      },
+      {
+        "name": "cnt",
+        "type": "INT",
+        "dir": "VAR_OUTPUT",
+        "comment": "計數值"
+      },
+      {
+        "name": "c1",
+        "type": "CTU",
+        "dir": "VAR",
+        "comment": "計數器"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "可先用「轉成 ST 編輯」練習 CTU(CU, R, PV) 呼叫",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "P",
+          "var": "pulse_in"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c_out",
+            "op": "NORMAL",
+            "var": "done_lamp"
+          }
+        ]
+      }
+    ]
+  },
+  "reference_st": "PROGRAM CtuIntro\nVAR_INPUT\n  pulse_in : BOOL;\n  rst : BOOL;\nEND_VAR\nVAR_OUTPUT\n  done_lamp : BOOL;\n  cnt : INT;\nEND_VAR\nVAR\n  c1 : CTU;\nEND_VAR\n\nc1(CU := pulse_in, R := rst, PV := 3);\ncnt := c1.CV;\ndone_lamp := c1.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：呼叫 CTU 上數計數器",
+      "concept": "CTU 內建正緣偵測，CU 按住不放只會加 1，必須放開再按才會再加 1。",
+      "instruction_ld": "切換到「ST 碼」以標準寫法呼叫 `c1(CU := pulse_in, R := rst, PV := 3);`。",
+      "instruction_st": "補上 `cnt := c1.CV;` 與 `done_lamp := c1.Q;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "第 1 次按壓",
+            "set": {
+              "pulse_in": true,
+              "rst": false
+            },
+            "cycles": 2,
+            "expect": {
+              "cnt": 1,
+              "done_lamp": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "pulse_in": false
+            },
+            "expect": {
+              "cnt": 1,
+              "done_lamp": false
+            }
+          },
+          {
+            "name": "第 2 次按壓",
+            "set": {
+              "pulse_in": true
+            },
+            "expect": {
+              "cnt": 2,
+              "done_lamp": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "pulse_in": false
+            },
+            "expect": {
+              "cnt": 2,
+              "done_lamp": false
+            }
+          },
+          {
+            "name": "第 3 次達標亮燈",
+            "set": {
+              "pulse_in": true
+            },
+            "expect": {
+              "cnt": 3,
+              "done_lamp": true
+            }
+          },
+          {
+            "name": "按 rst 歸零",
+            "set": {
+              "pulse_in": false,
+              "rst": true
+            },
+            "expect": {
+              "cnt": 0,
+              "done_lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "第 1 次按壓",
+        "set": {
+          "pulse_in": true,
+          "rst": false
+        },
+        "cycles": 2,
+        "expect": {
+          "cnt": 1,
+          "done_lamp": false
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "pulse_in": false
+        },
+        "expect": {
+          "cnt": 1,
+          "done_lamp": false
+        }
+      },
+      {
+        "name": "第 2 次按壓",
+        "set": {
+          "pulse_in": true
+        },
+        "expect": {
+          "cnt": 2,
+          "done_lamp": false
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "pulse_in": false
+        },
+        "expect": {
+          "cnt": 2,
+          "done_lamp": false
+        }
+      },
+      {
+        "name": "第 3 次達標亮燈",
+        "set": {
+          "pulse_in": true
+        },
+        "expect": {
+          "cnt": 3,
+          "done_lamp": true
+        }
+      },
+      {
+        "name": "按 rst 歸零",
+        "set": {
+          "pulse_in": false,
+          "rst": true
+        },
+        "expect": {
+          "cnt": 0,
+          "done_lamp": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "CTU 的標準腳位為 `CU`（脈波）、`R`（歸零）、`PV`（設定值 3），輸出為 `.CV` 與 `.Q`。"
+  ],
+  "starter_st": "PROGRAM P_G0_06\nVAR_INPUT\n  pulse_in : BOOL;  (* 計數脈波輸入 *)\n  rst : BOOL;  (* 計數歸零鍵 *)\nEND_VAR\nVAR_OUTPUT\n  done_lamp : BOOL;  (* 達標完成燈 *)\n  cnt : INT;  (* 目前計數值 *)\nEND_VAR\nVAR\n  c1 : CTU;  (* 上數計數器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

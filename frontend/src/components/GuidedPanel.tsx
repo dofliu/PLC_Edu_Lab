@@ -12,17 +12,20 @@ interface Props {
   onLoadReference: () => void;
   onAddVariable: (v: PlcVariable) => void;
   onJumpRung?: (rungId: string) => void;
+  hideReferenceBtn?: boolean;
 }
 
 const renderCodeText = (text: string): React.ReactNode => {
-  const parts = text.split(/(`[^`]+`)/g);
-  return parts.map((p, i) =>
-    p.startsWith('`') && p.endsWith('`') ? (
-      <code key={i} className="inline-code">{p.slice(1, -1)}</code>
-    ) : (
-      <React.Fragment key={i}>{p}</React.Fragment>
-    )
-  );
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+  return parts.map((p, i) => {
+    if (p.startsWith('`') && p.endsWith('`')) {
+      return <code key={i} className="inline-code">{p.slice(1, -1)}</code>;
+    }
+    if (p.startsWith('**') && p.endsWith('**')) {
+      return <strong key={i} style={{ color: 'var(--fg)' }}>{p.slice(2, -2)}</strong>;
+    }
+    return <React.Fragment key={i}>{p}</React.Fragment>;
+  });
 };
 
 export const GuidedPanel: React.FC<Props> = ({
@@ -36,6 +39,7 @@ export const GuidedPanel: React.FC<Props> = ({
   onLoadReference,
   onAddVariable,
   onJumpRung,
+  hideReferenceBtn = false,
 }) => {
   const [tab, setTab] = useState<'guide' | 'spec' | 'diag'>(exercise?.guided_steps?.length ? 'guide' : 'spec');
   const [newName, setNewName] = useState('');
@@ -133,9 +137,15 @@ export const GuidedPanel: React.FC<Props> = ({
                 <div style={{ fontSize: 12, whiteSpace: 'pre-wrap', color: 'var(--fg-muted)', marginBottom: 10 }}>
                   {renderCodeText(exercise.description)}
                 </div>
-                <button className="btn btn-sm" onClick={onLoadReference}>
-                  載入參考解（學習對照）
-                </button>
+                {hideReferenceBtn ? (
+                  <div style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>
+                    🔒 教師目前設定隱藏參考解（測驗模式）
+                  </div>
+                ) : (
+                  <button className="btn btn-sm" onClick={onLoadReference}>
+                    載入參考解（學習對照）
+                  </button>
+                )}
               </div>
             ) : (
               <div style={{ marginBottom: 12 }}>

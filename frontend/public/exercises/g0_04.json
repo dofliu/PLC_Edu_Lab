@@ -1,0 +1,252 @@
+{
+  "exercise_id": "G0-04",
+  "tier": "warmup",
+  "tier_label": "入門暖身",
+  "difficulty": 1,
+  "title": "點動與自保持對照（Jog vs Latch）",
+  "tags": [
+    "點動",
+    "自保持",
+    "比較"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "比較工業控制最常見的兩種操作模式：`lamp_jog` 為點動燈（按著 `btn_jog` 亮、放開熄滅）；`lamp_latch` 為自保持燈（按一下 `btn_latch` 亮起並保持，按下 `btn_off` 停止）。",
+  "variables": [
+    {
+      "name": "btn_jog",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "點動按鈕（按住 TRUE）"
+    },
+    {
+      "name": "btn_latch",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "自保持啟動鍵"
+    },
+    {
+      "name": "btn_off",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "自保持停止鍵"
+    },
+    {
+      "name": "lamp_jog",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "點動指示燈"
+    },
+    {
+      "name": "lamp_latch",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "自保持指示燈"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "JogVsLatch",
+    "variables": [
+      {
+        "name": "btn_jog",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "點動按鈕"
+      },
+      {
+        "name": "btn_latch",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "自保持啟動"
+      },
+      {
+        "name": "btn_off",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "停止鍵"
+      },
+      {
+        "name": "lamp_jog",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "點動燈"
+      },
+      {
+        "name": "lamp_latch",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "自保持燈"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "點動燈：直接由按鈕驅動",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "btn_jog"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "lamp_jog"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "自保持燈：試著加上並聯自保持與停止 NC",
+        "logic": {
+          "kind": "contact",
+          "id": "n2",
+          "op": "NO",
+          "var": "btn_latch"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c2",
+            "op": "NORMAL",
+            "var": "lamp_latch"
+          }
+        ]
+      }
+    ]
+  },
+  "reference_st": "PROGRAM JogVsLatch\nVAR_INPUT\n  btn_jog : BOOL;\n  btn_latch : BOOL;\n  btn_off : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp_jog : BOOL;\n  lamp_latch : BOOL;\nEND_VAR\n\nlamp_jog := btn_jog;\nlamp_latch := (btn_latch OR lamp_latch) AND NOT btn_off;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：完成自保持分支",
+      "concept": "點動只需直接連線；自保持要把輸出線圈自己並聯回啟動鍵。",
+      "instruction_ld": "點擊 Rung 2 的 `btn_latch` 後按「＋與「btn_latch」並聯」，將新接點選為 `lamp_latch`（NO）。",
+      "instruction_st": "寫成 `lamp_latch := btn_latch OR lamp_latch;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "按一下自保持啟動",
+            "set": {
+              "btn_latch": true
+            },
+            "expect": {
+              "lamp_latch": true
+            }
+          },
+          {
+            "name": "放開後仍保持亮起",
+            "set": {
+              "btn_latch": false
+            },
+            "cycles": 2,
+            "expect": {
+              "lamp_latch": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：加入停止鍵（停止優先）",
+      "concept": "停止鍵 NC 放在自保持並聯組的外側，確保按下就能切斷。",
+      "instruction_ld": "點擊 Rung 2 空白處確認目標為「整條迴路」，按「＋串聯 NC」選擇 `btn_off`。",
+      "instruction_st": "補上 `AND NOT btn_off`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "啟動保持",
+            "set": {
+              "btn_latch": true,
+              "btn_off": false
+            },
+            "expect": {
+              "lamp_latch": true
+            }
+          },
+          {
+            "name": "按停止熄滅",
+            "set": {
+              "btn_latch": false,
+              "btn_off": true
+            },
+            "expect": {
+              "lamp_latch": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "點動按下",
+        "set": {
+          "btn_jog": true,
+          "btn_latch": false,
+          "btn_off": false
+        },
+        "expect": {
+          "lamp_jog": true,
+          "lamp_latch": false
+        }
+      },
+      {
+        "name": "點動放開熄滅",
+        "set": {
+          "btn_jog": false
+        },
+        "expect": {
+          "lamp_jog": false,
+          "lamp_latch": false
+        }
+      },
+      {
+        "name": "自保持啟動",
+        "set": {
+          "btn_latch": true
+        },
+        "expect": {
+          "lamp_latch": true
+        }
+      },
+      {
+        "name": "自保持放開維持",
+        "set": {
+          "btn_latch": false
+        },
+        "cycles": 3,
+        "expect": {
+          "lamp_latch": true
+        }
+      },
+      {
+        "name": "停止優先熄滅",
+        "set": {
+          "btn_latch": true,
+          "btn_off": true
+        },
+        "expect": {
+          "lamp_latch": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "Rung 1 的點動燈不用改；重點在於 Rung 2 把 `lamp_latch` 並聯、`btn_off` 常閉串聯在最外側。"
+  ],
+  "starter_st": "PROGRAM P_G0_04\nVAR_INPUT\n  btn_jog : BOOL;  (* 點動按鈕（按住 TRUE） *)\n  btn_latch : BOOL;  (* 自保持啟動鍵 *)\n  btn_off : BOOL;  (* 自保持停止鍵 *)\nEND_VAR\nVAR_OUTPUT\n  lamp_jog : BOOL;  (* 點動指示燈 *)\n  lamp_latch : BOOL;  (* 自保持指示燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

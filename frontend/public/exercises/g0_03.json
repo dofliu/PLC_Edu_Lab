@@ -192,5 +192,6 @@
   "hints": [
     "注意右側的黃色警告 LD-W01：Rung 2 把 Rung 1 的結果覆蓋成 FALSE 了！",
     "把 Rung 2 刪掉，將 btn_b 並聯到 Rung 1 的 btn_a 上即可解決。"
-  ]
+  ],
+  "starter_st": "PROGRAM P_G0_03\nVAR_INPUT\n  btn_a : BOOL;  (* 現場按鈕 A *)\n  btn_b : BOOL;  (* 遠端按鈕 B *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;  (* 馬達輸出 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

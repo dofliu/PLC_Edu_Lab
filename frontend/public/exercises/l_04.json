@@ -1,0 +1,171 @@
+{
+  "exercise_id": "L-04",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "鐵路平交道警示與柵欄（閃燈警鈴＋延遲放桿）",
+  "tags": [
+    "生活應用",
+    "順序控制",
+    "閃爍警示"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "crossing",
+  "description": "經典交通安全控制：\n- 偵測到列車接近 `train_near = TRUE` 時，立即響起警鈴 `bell = TRUE`，並啟動左右雙紅燈交替閃爍（`flash_a` / `flash_b`，每 0.5 秒切換）。\n- 預警持續滿 **2 秒**後才放下柵欄 `gate_down = TRUE`（給路人時間撤離）。\n- 列車完全通過（`train_near = FALSE`）後，柵欄立即升起（`gate_down = FALSE`），雙燈與警鈴停止。",
+  "variables": [
+    {
+      "name": "train_near",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "列車接近軌道感測"
+    },
+    {
+      "name": "bell",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "平交道警鈴"
+    },
+    {
+      "name": "flash_a",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "左紅警示燈"
+    },
+    {
+      "name": "flash_b",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "右紅警示燈"
+    },
+    {
+      "name": "gate_down",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "柵欄放下控制"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM RailCrossing\nVAR_INPUT\n  train_near : BOOL;\nEND_VAR\nVAR_OUTPUT\n  bell : BOOL;\n  flash_a : BOOL;\n  flash_b : BOOL;\n  gate_down : BOOL;\nEND_VAR\nVAR\n  delay_gate : TON;\n  blink_t : TON;\n  alt : BOOL;\nEND_VAR\n\ndelay_gate(IN := train_near, PT := T#2s);\nIF train_near THEN\n  bell := TRUE;\n  blink_t(IN := NOT blink_t.Q, PT := T#500ms);\n  IF blink_t.Q THEN\n    alt := NOT alt;\n    blink_t(IN := FALSE);\n  END_IF;\n  flash_a := alt;\n  flash_b := NOT alt;\n  gate_down := delay_gate.Q;\nELSE\n  bell := FALSE;\n  flash_a := FALSE;\n  flash_b := FALSE;\n  gate_down := FALSE;\n  blink_t(IN := FALSE);\n  alt := FALSE;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：預警 2 秒後放柵欄與交替閃燈",
+      "concept": "先預警再動作（TON 2s），確保行人車輛有緩衝時間退出平交道區。",
+      "instruction_ld": "切換 ST 模式使用 `TON(T#2s)` 控制柵欄、`TON(T#500ms)` 控制 `alt` 交替閃燈。",
+      "instruction_st": "完成 `train_near` 時 `bell=TRUE`、雙燈互斥閃爍、2 秒後 `gate_down=TRUE`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "平常待機",
+            "set": {
+              "train_near": false
+            },
+            "expect": {
+              "bell": false,
+              "gate_down": false,
+              "flash_a": false,
+              "flash_b": false
+            }
+          },
+          {
+            "name": "列車接近先響鈴預警（未滿 2s 柵欄未下）",
+            "set": {
+              "train_near": true
+            },
+            "cycles": 6,
+            "expect": {
+              "bell": true,
+              "gate_down": false
+            }
+          },
+          {
+            "name": "滿 2 秒柵欄放下",
+            "set": {
+              "train_near": true
+            },
+            "cycles": 20,
+            "expect": {
+              "bell": true,
+              "gate_down": true
+            }
+          },
+          {
+            "name": "列車通過解除",
+            "set": {
+              "train_near": false
+            },
+            "cycles": 1,
+            "expect": {
+              "bell": false,
+              "gate_down": false,
+              "flash_a": false,
+              "flash_b": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "平常待機",
+        "set": {
+          "train_near": false
+        },
+        "expect": {
+          "bell": false,
+          "gate_down": false,
+          "flash_a": false,
+          "flash_b": false
+        }
+      },
+      {
+        "name": "列車接近先響鈴預警（未滿 2s 柵欄未下）",
+        "set": {
+          "train_near": true
+        },
+        "cycles": 6,
+        "expect": {
+          "bell": true,
+          "gate_down": false
+        }
+      },
+      {
+        "name": "滿 2 秒柵欄放下",
+        "set": {
+          "train_near": true
+        },
+        "cycles": 20,
+        "expect": {
+          "bell": true,
+          "gate_down": true
+        }
+      },
+      {
+        "name": "列車通過解除",
+        "set": {
+          "train_near": false
+        },
+        "cycles": 1,
+        "expect": {
+          "bell": false,
+          "gate_down": false,
+          "flash_a": false,
+          "flash_b": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "可用 `blink_t(IN := NOT blink_t.Q, PT := T#500ms);` 做出穩定的 0.5 秒方波交替閃爍。"
+  ],
+  "starter_st": "PROGRAM P_L_04\nVAR_INPUT\n  train_near : BOOL;  (* 列車接近軌道感測 *)\nEND_VAR\nVAR_OUTPUT\n  bell : BOOL;  (* 平交道警鈴 *)\n  flash_a : BOOL;  (* 左紅警示燈 *)\n  flash_b : BOOL;  (* 右紅警示燈 *)\n  gate_down : BOOL;  (* 柵欄放下控制 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

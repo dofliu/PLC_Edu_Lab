@@ -1,0 +1,179 @@
+{
+  "exercise_id": "G0-05",
+  "tier": "warmup",
+  "tier_label": "入門暖身",
+  "difficulty": 1,
+  "title": "延時啟動計時器（TON 入門）",
+  "tags": [
+    "TON",
+    "計時器",
+    "延時啟動"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "motor_panel",
+  "description": "學習 IEC 61131-3 最常用的通電延時計時器 `TON`：當開關 `sw_start` 持續保持 ON 滿 **2 秒（T#2s）**後，風扇馬達 `motor` 才啟動；一旦 `sw_start` 放開，`motor` 立即停止且計時歸零。",
+  "variables": [
+    {
+      "name": "sw_start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "啟動開關（需持續維持 ON）"
+    },
+    {
+      "name": "motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "風扇馬達輸出"
+    },
+    {
+      "name": "t_delay",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "2 秒延時計時器"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "TonIntro",
+    "variables": [
+      {
+        "name": "sw_start",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "啟動開關"
+      },
+      {
+        "name": "motor",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "風扇馬達"
+      },
+      {
+        "name": "t_delay",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "延時計時器"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "將 sw_start 接到 TON 計時器，滿 2 秒驅動 motor",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "sw_start"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "TON",
+            "instance": "t_delay",
+            "params": {
+              "PT": "T#2s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "motor"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "reference_st": "PROGRAM TonIntro\nVAR_INPUT\n  sw_start : BOOL;\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;\nEND_VAR\nVAR\n  t_delay : TON;\nEND_VAR\n\nt_delay(IN := sw_start, PT := T#2s);\nmotor := t_delay.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：觀察 TON 計時行為與 PT 設定",
+      "concept": "TON 在 IN=TRUE 時開始累加 ET，達到 PT（T#2s = 2000ms）後輸出 Q 才變 TRUE；IN=FALSE 立刻歸零。",
+      "instruction_ld": "確認 `t_delay` 的 `PT` 設為 `T#2s` 並串接線圈 `motor`。",
+      "instruction_st": "寫成 `t_delay(IN := sw_start, PT := T#2s); motor := t_delay.Q;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "剛按下尚未滿 2s",
+            "set": {
+              "sw_start": true
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "持續維持滿 2s 後啟動",
+            "set": {
+              "sw_start": true
+            },
+            "cycles": 20,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "放開開關立即停止",
+            "set": {
+              "sw_start": false
+            },
+            "cycles": 1,
+            "expect": {
+              "motor": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "剛按下尚未滿 2s",
+        "set": {
+          "sw_start": true
+        },
+        "cycles": 5,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "持續維持滿 2s 後啟動",
+        "set": {
+          "sw_start": true
+        },
+        "cycles": 20,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "放開開關立即停止",
+        "set": {
+          "sw_start": false
+        },
+        "cycles": 1,
+        "expect": {
+          "motor": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "PT 欄位必須使用 IEC 時間格式，例如 `T#2s`（2000ms）。"
+  ],
+  "starter_st": "PROGRAM P_G0_05\nVAR_INPUT\n  sw_start : BOOL;  (* 啟動開關（需持續維持 ON） *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;  (* 風扇馬達輸出 *)\nEND_VAR\nVAR\n  t_delay : TON;  (* 2 秒延時計時器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

@@ -9,6 +9,7 @@ import type {
   PlcVariable,
   SimSchemaVar,
   SimState,
+  TeacherConfig,
   TestRunResult,
   ViewMode,
   WaveSample,
@@ -22,9 +23,76 @@ import { ExerciseDrawer } from './components/ExerciseDrawer';
 import { TutorDrawer } from './components/TutorDrawer';
 import { LiveTwinView } from './components/LiveTwinView';
 import { ShowcaseStage } from './components/ShowcaseStage';
+import {
+  DEFAULT_TEACHER_CONFIG,
+  TeacherAdminDrawer,
+  decodeTeacherConfig,
+} from './components/TeacherAdminDrawer';
 
 type MobileTab = 'live' | 'guide' | 'ld' | 'st' | 'test';
 const ST_SNIPPETS = [':= ', 'AND ', 'OR ', 'NOT ', ';', '(', ')', 'IF ', 'THEN\n  ', 'ELSE\n  ', 'END_IF;', 'TRUE', 'FALSE', 'T#1s'];
+const ADMIN_CFG_KEY = 'plcedu.adminConfig.v1';
+
+function loadInitialTeacherConfig(): { cfg: TeacherConfig; fromUrl: boolean } {
+  try {
+    const raw = new URLSearchParams(window.location.search).get('cfg');
+    if (raw) {
+      const decoded = decodeTeacherConfig(raw);
+      if (decoded) {
+        try {
+          localStorage.setItem(ADMIN_CFG_KEY, JSON.stringify(decoded));
+        } catch {}
+        return { cfg: decoded, fromUrl: true };
+      }
+    }
+    const saved = localStorage.getItem(ADMIN_CFG_KEY);
+    if (saved) {
+      const p = JSON.parse(saved);
+      if (p && typeof p === 'object') {
+        return {
+          cfg: {
+            enabledTiers: {
+              warmup: p.enabledTiers?.warmup ?? true,
+              basic: p.enabledTiers?.basic ?? true,
+              intermediate: p.enabledTiers?.intermediate ?? true,
+              advanced: p.enabledTiers?.advanced ?? true,
+            },
+            disabledIds: Array.isArray(p.disabledIds) ? p.disabledIds : [],
+            allowRefPreview: p.allowRefPreview !== false,
+            hideReferenceBtn: Boolean(p.hideReferenceBtn),
+            allowModeSwitch: p.allowModeSwitch !== false,
+            lockedMode: p.lockedMode === 'LD' || p.lockedMode === 'ST' ? p.lockedMode : null,
+            pin: typeof p.pin === 'string' ? p.pin : '',
+          },
+          fromUrl: false,
+        };
+      }
+    }
+  } catch {}
+  return { cfg: DEFAULT_TEACHER_CONFIG, fromUrl: false };
+}
+
+function makeEmptyStFromVars(program: string, vars: PlcVariable[]): string {
+  const safeName = program.replace(/[^A-Za-z0-9_]/g, '_') || 'Main';
+  const groups: Record<string, PlcVariable[]> = {};
+  for (const v of vars) {
+    (groups[v.dir] ||= []).push(v);
+  }
+  const lines = [`PROGRAM ${safeName}`];
+  for (const sec of ['VAR_INPUT', 'VAR_OUTPUT', 'VAR_IN_OUT', 'VAR', 'VAR_CONSTANT']) {
+    const items = groups[sec];
+    if (!items?.length) continue;
+    lines.push(sec === 'VAR_CONSTANT' ? 'VAR CONSTANT' : sec);
+    for (const v of items) {
+      const init = v.init !== undefined && v.init !== null ? ` := ${String(v.init)}` : '';
+      const cmt = v.comment ? ` (* ${v.comment} *)` : '';
+      lines.push(`  ${v.name} : ${v.type}${init};${cmt}`);
+    }
+    lines.push('END_VAR');
+  }
+  lines.push('', '(* 請在此撰寫 IEC 61131-3 ST 控制邏輯 *)', '', 'END_PROGRAM');
+  return lines.join('\n');
+}
 
 const SANDBOX_LD: LdIr = {
   schema_version: 1,
@@ -105,6 +173,14 @@ export default function App() {
   const [exercise, setExercise] = useState<ExercisePack | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [tutorOpen, setTutorOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const initCfgRef = useRef<{ cfg: TeacherConfig; fromUrl: boolean } | null>(null);
+  if (!initCfgRef.current) initCfgRef.current = loadInitialTeacherConfig();
+  const [teacherConfig, setTeacherConfig] = useState<TeacherConfig>(() => initCfgRef.current!.cfg);
+  const teacherConfigRef = useRef(teacherConfig);
+  teacherConfigRef.current = teacherConfig;
+  const catalogRef = useRef(catalog);
+  catalogRef.current = catalog;
   const [mobileTab, setMobileTab] = useState<MobileTab>('live');
   const [simTab, setSimTab] = useState<'sim' | 'test'>('sim');
   const [showStInLive, setShowStInLive] = useState(true);
@@ -161,6 +237,19 @@ export default function App() {
     window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 2800);
   };
 
+  const updateTeacherConfig = (next: TeacherConfig) => {
+    setTeacherConfig(next);
+    teacherConfigRef.current = next;
+    try {
+      localStorage.setItem(ADMIN_CFG_KEY, JSON.stringify(next));
+    } catch {}
+    if (next.lockedMode === 'LD' && authorMode !== 'LD') {
+      setAuthorMode('LD');
+    } else if (next.lockedMode === 'ST' && authorMode !== 'ST') {
+      setAuthorMode('ST');
+    }
+  };
+
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
@@ -182,6 +271,9 @@ export default function App() {
 
   // Init Pyodide worker + fetch catalog
   useEffect(() => {
+    if (initCfgRef.current?.fromUrl) {
+      showToast('已套用老師分享的課堂開放設定');
+    }
     const client = new PlcWorkerClient((phase, msg) => {
       setEnginePhase(phase);
       setEngineMsg(msg);
@@ -204,10 +296,13 @@ export default function App() {
       .then((r) => r.json())
       .then(async (items: ExerciseCatalogItem[]) => {
         setCatalog(items);
-        const initial = items.find((i) => i.exercise_id === 'B-01') || items[0];
+        const cfg = teacherConfigRef.current;
+        const disabled = new Set(cfg.disabledIds || []);
+        const openItems = items.filter((i) => cfg.enabledTiers[i.tier] && !disabled.has(i.exercise_id));
+        const initial = openItems.find((i) => i.exercise_id === 'B-01') || openItems[0];
         if (initial) {
           const ex: ExercisePack = await fetch(`./exercises/${initial.file}`).then((r) => r.json());
-          loadExercisePack(ex);
+          loadExercisePack(ex, cfg);
         }
       })
       .catch(() => {});
@@ -217,7 +312,8 @@ export default function App() {
     };
   }, []);
 
-  const loadExercisePack = (ex: ExercisePack) => {
+  const loadExercisePack = (ex: ExercisePack, cfgOverride?: TeacherConfig) => {
+    const cfg = cfgOverride ?? teacherConfigRef.current;
     setRunning(false);
     setExercise(ex);
     setStepPassed({});
@@ -228,16 +324,17 @@ export default function App() {
     setSimSchema([]);
     setSimState(null);
     setStParseStale(false);
-    if (ex.default_mode === 'LD' && ex.starter_ld) {
+    const preferMode = cfg.lockedMode || ex.default_mode;
+    if (preferMode === 'LD' && ex.starter_ld) {
       setAuthorMode('LD');
       setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
       setLdIr(ex.starter_ld);
       setStCode('');
-    } else if (ex.default_mode === 'ST' && ex.starter_st) {
+    } else if (preferMode === 'ST') {
       setAuthorMode('ST');
       setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
-      setStCode(ex.starter_st);
-      setLdIr(makeEmptyLdFromVars(ex.exercise_id, ex.variables));
+      setStCode(ex.starter_st || makeEmptyStFromVars(ex.exercise_id, ex.variables));
+      setLdIr(ex.starter_ld || makeEmptyLdFromVars(ex.exercise_id, ex.variables));
     } else if (ex.starter_ld) {
       setAuthorMode('LD');
       setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
@@ -245,7 +342,7 @@ export default function App() {
     } else {
       setAuthorMode('ST');
       setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
-      setStCode(ex.starter_st || ex.reference_st);
+      setStCode(ex.starter_st || makeEmptyStFromVars(ex.exercise_id, ex.variables));
     }
   };
 
@@ -256,13 +353,22 @@ export default function App() {
   };
 
   const openSandbox = () => {
+    const cfg = teacherConfigRef.current;
     setRunning(false);
     setExercise(null);
     setStepPassed({});
     setTestResult(null);
     setWave([]);
     setPendingInputs({});
-    setAuthorMode('LD');
+    pendingRef.current = {};
+    setSimSchema([]);
+    setSimState(null);
+    if (cfg.lockedMode === 'ST') {
+      setAuthorMode('ST');
+      setStCode(makeEmptyStFromVars('SandboxMain', SANDBOX_LD.variables));
+    } else {
+      setAuthorMode('LD');
+    }
     setViewMode('SPLIT');
     setLdIr(SANDBOX_LD);
     showToast('已開啟自由沙盒模式');
@@ -394,12 +500,22 @@ export default function App() {
   };
 
   const convertToStAuthor = () => {
+    const cfg = teacherConfigRef.current;
+    if (cfg.lockedMode === 'LD' || !cfg.allowModeSwitch) {
+      showToast('教師目前已鎖定題型模式，無法切換為 ST');
+      return;
+    }
     if (authorMode === 'ST') return;
     setAuthorMode('ST');
     showToast('已轉成可編輯 ST（保留原 LD 編譯結果）');
   };
 
   const convertToLdAuthor = async () => {
+    const cfg = teacherConfigRef.current;
+    if (cfg.lockedMode === 'ST' || !cfg.allowModeSwitch) {
+      showToast('教師目前已鎖定題型模式，無法切換為 Ladder');
+      return;
+    }
     if (authorMode === 'LD') return;
     if (stParseStale) {
       showToast('目前 ST 尚有語法錯誤，請先修正再轉換回 Ladder。');
@@ -553,6 +669,98 @@ export default function App() {
     showToast('已匯出練習紀錄 JSON');
   };
 
+  const handleExportSt = () => {
+    const content = stCode.trim()
+      ? stCode
+      : makeEmptyStFromVars(exercise?.exercise_id || 'SandboxMain', currentVariables);
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(exercise?.exercise_id || 'sandbox').toLowerCase()}.st`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('已匯出 IEC 61131-3 .st 程式碼');
+  };
+
+  const handleCopySt = async () => {
+    const content = stCode.trim()
+      ? stCode
+      : makeEmptyStFromVars(exercise?.exercise_id || 'SandboxMain', currentVariables);
+    try {
+      await navigator.clipboard.writeText(content);
+      showToast('已複製 ST 程式碼至剪貼簿');
+    } catch {
+      showToast('複製失敗，請手動選取複製');
+    }
+  };
+
+  const handleImportFile = async (file: File) => {
+    const text = await file.text();
+    const name = file.name.toLowerCase();
+    const cfg = teacherConfigRef.current;
+
+    if (name.endsWith('.json')) {
+      try {
+        const parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== 'object' || (!parsed.ld_ir && !parsed.st_code)) {
+          showToast('JSON 檔案缺少 ld_ir 或 st_code 欄位');
+          return;
+        }
+        setRunning(false);
+        setTestResult(null);
+        setWave([]);
+        setPendingInputs({});
+        pendingRef.current = {};
+        const targetId = typeof parsed.exercise_id === 'string' ? parsed.exercise_id : null;
+        if (targetId && targetId !== 'SANDBOX') {
+          const item = catalogRef.current.find((c) => c.exercise_id === targetId);
+          if (item) {
+            const ex: ExercisePack = await fetch(`./exercises/${item.file}`).then((r) => r.json());
+            setExercise(ex);
+          }
+        } else {
+          setExercise(null);
+        }
+        const nextMode: 'LD' | 'ST' =
+          cfg.lockedMode ||
+          (parsed.author_mode === 'ST' || (parsed.st_code && !parsed.ld_ir) ? 'ST' : 'LD');
+        if (parsed.ld_ir) setLdIr(parsed.ld_ir as LdIr);
+        if (typeof parsed.st_code === 'string') setStCode(parsed.st_code);
+        if (parsed.guided_passed && typeof parsed.guided_passed === 'object') {
+          setStepPassed(parsed.guided_passed as Record<string, boolean>);
+        } else {
+          setStepPassed({});
+        }
+        setAuthorMode(nextMode);
+        setViewMode('SPLIT');
+        setMobileTab(nextMode === 'ST' ? 'st' : 'ld');
+        showToast(`已匯入備份檔：${file.name}`);
+      } catch {
+        showToast('無法解析 JSON 檔案，請確認格式');
+      }
+      return;
+    }
+
+    if (cfg.lockedMode === 'LD') {
+      showToast('教師目前已鎖定 Ladder 模式，無法直接匯入 .st 覆蓋');
+      return;
+    }
+    if (!text.trim()) {
+      showToast('匯入的程式碼檔案是空的');
+      return;
+    }
+    setRunning(false);
+    setTestResult(null);
+    setWave([]);
+    setPendingInputs({});
+    pendingRef.current = {};
+    setAuthorMode('ST');
+    setStCode(text);
+    setViewMode('SPLIT');
+    setMobileTab('st');
+    showToast(`已匯入 ${file.name}（自動執行 ST → LD 轉換）`);
+  };
+
   const handleAskOfflineCoach = async (stage: number): Promise<CoachHint> => {
     const failStep = testResult?.steps.find((s) => !s.passed);
     const failCheck = failStep?.checks.find((c) => !c.pass);
@@ -669,7 +877,11 @@ export default function App() {
           <button className={viewMode === 'LIVE' ? 'active' : ''} onClick={() => setViewMode('LIVE')}>實景</button>
         </div>
 
-        {authorMode === 'LD' ? (
+        {teacherConfig.lockedMode || !teacherConfig.allowModeSwitch ? (
+          <span className="pill wn desktop-only" title="教師管理設定已鎖定作答模式">
+            🔒 限定 {teacherConfig.lockedMode || authorMode}
+          </span>
+        ) : authorMode === 'LD' ? (
           <button className="btn btn-sm btn-primary desktop-only" onClick={convertToStAuthor} title="將目前 Ladder 編譯結果轉為 ST 自由編輯">
             LD → 轉成 ST 編輯
           </button>
@@ -695,6 +907,15 @@ export default function App() {
           <span>🤖</span>
           <span className="desktop-only">引導助教</span>
         </button>
+        <button
+          className="btn btn-sm btn-ghost topbar-icon-btn"
+          onClick={() => setAdminOpen(true)}
+          title="教師管理介面（開放關卡與題型）"
+          aria-label="教師管理介面"
+        >
+          <span>⚙</span>
+          <span className="desktop-only">管理</span>
+        </button>
         <button className="btn btn-sm btn-ghost topbar-icon-btn" onClick={toggleTheme} title="切換深淺色主題" aria-label="切換深淺色主題">
           {theme === 'dark' ? (
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -717,6 +938,7 @@ export default function App() {
           variables={currentVariables}
           stepPassed={stepPassed}
           checkingStepId={checkingStepId}
+          hideReferenceBtn={teacherConfig.hideReferenceBtn}
           onCheckStep={(stepId, scenario) => {
             handleCheckStep(stepId, scenario);
           }}
@@ -760,7 +982,8 @@ export default function App() {
                 onAddRung={quickAddRungInLd}
                 rewardUnlocked={Boolean(exercise && unlockedRewards[exercise.exercise_id])}
                 onOpenShowcase={openShowcase}
-                onOpenRefPreview={openRefPreview}
+                onOpenRefPreview={teacherConfig.allowRefPreview ? openRefPreview : undefined}
+                lockedMode={teacherConfig.lockedMode}
               />
             </div>
 
@@ -783,7 +1006,7 @@ export default function App() {
                 <span className="desktop-only" style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>
                   {authorMode === 'LD' ? '綠線 = 掃描即時能流' : '即時 AST 結構預覽'}
                 </span>
-                {authorMode === 'LD' ? (
+                {teacherConfig.lockedMode || !teacherConfig.allowModeSwitch ? null : authorMode === 'LD' ? (
                   <button
                     className="btn btn-sm btn-primary mobile-only"
                     onClick={() => {
@@ -828,7 +1051,23 @@ export default function App() {
                 </span>
                 <div className="editor-header-spacer" />
                 {errCount > 0 && <span className="pill er">錯誤 {errCount}</span>}
-                {authorMode === 'ST' ? (
+                <label className="btn btn-sm desktop-only" style={{ cursor: 'pointer' }} title="匯入 .st / .txt 或 .plcedu.json 備份檔">
+                  匯入
+                  <input
+                    type="file"
+                    accept=".st,.txt,.json"
+                    hidden
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleImportFile(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                <button type="button" className="btn btn-sm desktop-only" onClick={handleExportSt} title="下載純 IEC .st 檔案">
+                  匯出 .st
+                </button>
+                {teacherConfig.lockedMode || !teacherConfig.allowModeSwitch ? null : authorMode === 'ST' ? (
                   <button
                     className="btn btn-sm btn-primary mobile-only"
                     onClick={() => {
@@ -893,13 +1132,16 @@ export default function App() {
           onOpenLiveView={() => setViewMode('LIVE')}
           rewardUnlocked={Boolean(exercise && unlockedRewards[exercise.exercise_id])}
           onOpenShowcase={openShowcase}
-          onOpenRefPreview={openRefPreview}
+          onOpenRefPreview={teacherConfig.allowRefPreview ? openRefPreview : undefined}
           onToggleRun={() => setRunning((r) => !r)}
           onStep={stepOnce}
           onReset={handleReset}
           onSetInput={handleSetInput}
           onRunTest={handleRunTest}
           onExportJson={handleExportJson}
+          onExportSt={handleExportSt}
+          onCopySt={handleCopySt}
+          onImportFile={handleImportFile}
         />
       </main>
 
@@ -947,6 +1189,7 @@ export default function App() {
         catalog={catalog}
         currentId={exercise?.exercise_id ?? null}
         unlockedMap={unlockedRewards}
+        teacherConfig={teacherConfig}
         onClose={() => setDrawerOpen(false)}
         onSelectExercise={openExercise}
         onOpenSandbox={openSandbox}
@@ -961,6 +1204,15 @@ export default function App() {
         testResult={testResult}
         onAskOfflineCoach={handleAskOfflineCoach}
         onClose={() => setTutorOpen(false)}
+      />
+
+      <TeacherAdminDrawer
+        open={adminOpen}
+        catalog={catalog}
+        config={teacherConfig}
+        onChange={updateTeacherConfig}
+        onToast={showToast}
+        onClose={() => setAdminOpen(false)}
       />
 
       {showcaseMode && (

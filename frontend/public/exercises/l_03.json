@@ -1,0 +1,237 @@
+{
+  "exercise_id": "L-03",
+  "tier": "basic",
+  "tier_label": "基礎核心",
+  "difficulty": 2,
+  "title": "產線不良品檢料剔除（高度／重量異常分流）",
+  "tags": [
+    "檢料應用",
+    "輸送帶",
+    "不良剔除"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "conveyor",
+  "description": "工廠常見的視覺/感測檢料站：當工件通過檢料口（`part_present` 上緣）時：\n- 若高度超標（`ng_height`）**或**重量異常（`ng_weight`），啟動剔除氣缸 `pusher` 並亮警示燈 `ng_lamp`，不良品數 `ng_count` 加 1。\n- 否則視為良品，良品數 `ok_count` 加 1，且不得啟動剔除推桿。\n- 按 `reset` 清空良品與不良品計數。",
+  "variables": [
+    {
+      "name": "part_present",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "檢料口工件到達光電"
+    },
+    {
+      "name": "ng_height",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "高度超標異常"
+    },
+    {
+      "name": "ng_weight",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "重量不足異常"
+    },
+    {
+      "name": "reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "計數歸零鍵"
+    },
+    {
+      "name": "pusher",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "不良品剔除氣缸"
+    },
+    {
+      "name": "ng_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "NG 警示燈"
+    },
+    {
+      "name": "ok_count",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "良品累計"
+    },
+    {
+      "name": "ng_count",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "不良品累計"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM QualityRejectLine\nVAR_INPUT\n  part_present : BOOL;\n  ng_height : BOOL;\n  ng_weight : BOOL;\n  reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  pusher : BOOL;\n  ng_lamp : BOOL;\n  ok_count : INT;\n  ng_count : INT;\nEND_VAR\nVAR\n  p_edge : R_TRIG;\nEND_VAR\n\np_edge(CLK := part_present);\nIF reset THEN\n  ok_count := 0;\n  ng_count := 0;\n  ng_lamp := FALSE;\n  pusher := FALSE;\nELSE\n  pusher := part_present AND (ng_height OR ng_weight);\n  ng_lamp := pusher;\n  IF p_edge.Q THEN\n    IF ng_height OR ng_weight THEN\n      ng_count := ng_count + 1;\n    ELSE\n      ok_count := ok_count + 1;\n    END_IF;\n  END_IF;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：判斷不良條件並計數",
+      "concept": "使用 R_TRIG 確保同一個工件在光電前停留多個週期只會計數一次。",
+      "instruction_ld": "切換 ST 分頁撰寫 `p_edge(CLK := part_present)` 與 `IF ng_height OR ng_weight` 分流邏輯。",
+      "instruction_st": "完成良品/不良品計數與剔除推桿 `pusher` 控制。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "良品通過（不剔除）",
+            "set": {
+              "part_present": true,
+              "ng_height": false,
+              "ng_weight": false,
+              "reset": false
+            },
+            "cycles": 2,
+            "expect": {
+              "pusher": false,
+              "ok_count": 1,
+              "ng_count": 0
+            }
+          },
+          {
+            "name": "離開",
+            "set": {
+              "part_present": false
+            },
+            "expect": {
+              "pusher": false
+            }
+          },
+          {
+            "name": "高度不良剔除",
+            "set": {
+              "part_present": true,
+              "ng_height": true
+            },
+            "expect": {
+              "pusher": true,
+              "ng_lamp": true,
+              "ng_count": 1
+            }
+          },
+          {
+            "name": "離開復位",
+            "set": {
+              "part_present": false,
+              "ng_height": false
+            },
+            "expect": {
+              "pusher": false,
+              "ng_lamp": false
+            }
+          },
+          {
+            "name": "重量不良剔除",
+            "set": {
+              "part_present": true,
+              "ng_weight": true
+            },
+            "expect": {
+              "pusher": true,
+              "ng_count": 2,
+              "ok_count": 1
+            }
+          },
+          {
+            "name": "計數歸零",
+            "set": {
+              "part_present": false,
+              "ng_weight": false,
+              "reset": true
+            },
+            "expect": {
+              "ok_count": 0,
+              "ng_count": 0
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "良品通過（不剔除）",
+        "set": {
+          "part_present": true,
+          "ng_height": false,
+          "ng_weight": false,
+          "reset": false
+        },
+        "cycles": 2,
+        "expect": {
+          "pusher": false,
+          "ok_count": 1,
+          "ng_count": 0
+        }
+      },
+      {
+        "name": "離開",
+        "set": {
+          "part_present": false
+        },
+        "expect": {
+          "pusher": false
+        }
+      },
+      {
+        "name": "高度不良剔除",
+        "set": {
+          "part_present": true,
+          "ng_height": true
+        },
+        "expect": {
+          "pusher": true,
+          "ng_lamp": true,
+          "ng_count": 1
+        }
+      },
+      {
+        "name": "離開復位",
+        "set": {
+          "part_present": false,
+          "ng_height": false
+        },
+        "expect": {
+          "pusher": false,
+          "ng_lamp": false
+        }
+      },
+      {
+        "name": "重量不良剔除",
+        "set": {
+          "part_present": true,
+          "ng_weight": true
+        },
+        "expect": {
+          "pusher": true,
+          "ng_count": 2,
+          "ok_count": 1
+        }
+      },
+      {
+        "name": "計數歸零",
+        "set": {
+          "part_present": false,
+          "ng_weight": false,
+          "reset": true
+        },
+        "expect": {
+          "ok_count": 0,
+          "ng_count": 0
+        }
+      }
+    ]
+  },
+  "hints": [
+    "剔除條件是 `part_present AND (ng_height OR ng_weight)`；計數記得搭配 `R_TRIG`！"
+  ],
+  "starter_st": "PROGRAM P_L_03\nVAR_INPUT\n  part_present : BOOL;  (* 檢料口工件到達光電 *)\n  ng_height : BOOL;  (* 高度超標異常 *)\n  ng_weight : BOOL;  (* 重量不足異常 *)\n  reset : BOOL;  (* 計數歸零鍵 *)\nEND_VAR\nVAR_OUTPUT\n  pusher : BOOL;  (* 不良品剔除氣缸 *)\n  ng_lamp : BOOL;  (* NG 警示燈 *)\n  ok_count : INT;  (* 良品累計 *)\n  ng_count : INT;  (* 不良品累計 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

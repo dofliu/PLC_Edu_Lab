@@ -33,6 +33,7 @@ interface Props {
   rewardUnlocked?: boolean;
   onOpenShowcase?: () => void;
   onOpenRefPreview?: () => void;
+  lockedMode?: 'LD' | 'ST' | null;
 }
 
 function san(s: string) {
@@ -296,6 +297,7 @@ export const LiveTwinView: React.FC<Props> = ({
   rewardUnlocked = false,
   onOpenShowcase,
   onOpenRefPreview,
+  lockedMode = null,
 }) => {
   const usePf = authorMode === 'LD';
   const pf = simState?.pf || {};
@@ -305,7 +307,7 @@ export const LiveTwinView: React.FC<Props> = ({
 
   return (
     <div className="lt-shell">
-      {/* Top 2.5D Animated Scene (11 bespoke industrial scenes + fallback) */}
+      {/* Top 2.5D Animated Scene (14 bespoke industrial & life scenes + fallback) */}
       <TwinScene
         exercise={exercise}
         ldIr={ldIr}
@@ -335,21 +337,25 @@ export const LiveTwinView: React.FC<Props> = ({
 
       {/* Quick Action Bar: Edit LD / Add Rung / View ST / Reward Animation */}
       <div className="lt-action-bar">
-        <button className="lt-act-btn primary" onClick={() => onOpenLdEditor()}>
-          ✎ 編輯 / 加元件
-        </button>
-        {authorMode === 'LD' && onAddRung && (
+        {lockedMode !== 'ST' && (
+          <button className="lt-act-btn primary" onClick={() => onOpenLdEditor()}>
+            ✎ 編輯 / 加元件
+          </button>
+        )}
+        {authorMode === 'LD' && onAddRung && lockedMode !== 'ST' && (
           <button className="lt-act-btn" onClick={onAddRung}>
             ＋ Rung
           </button>
         )}
-        <button
-          className={`lt-act-btn ${stVisibleDesktop ? 'active-st' : ''}`}
-          onClick={onOpenStView}
-          title="切換檢視或編輯 IEC ST 程式碼"
-        >
-          &lt;/&gt; {authorMode === 'ST' ? 'ST 碼（主檔）' : '看 ST 碼'}
-        </button>
+        {lockedMode !== 'LD' && (
+          <button
+            className={`lt-act-btn ${stVisibleDesktop ? 'active-st' : ''}`}
+            onClick={onOpenStView}
+            title="切換檢視或編輯 IEC ST 程式碼"
+          >
+            &lt;/&gt; {authorMode === 'ST' ? 'ST 碼（主檔）' : '看 ST 碼'}
+          </button>
+        )}
         {exercise && rewardUnlocked && onOpenShowcase && (
           <button
             className="lt-act-btn"
@@ -378,14 +384,16 @@ export const LiveTwinView: React.FC<Props> = ({
               <div className="cl-head">
                 <span className={`cl-num ${qOn ? 'on' : ''}`}>{String(idx + 1).padStart(2, '0')}</span>
                 <span className="cl-title">{r.comment || `Rung ${idx + 1}`}</span>
-                <button
-                  type="button"
-                  className="cl-edit-btn"
-                  title="編輯此 Rung（加接點/並聯/計時器）"
-                  onClick={() => onOpenLdEditor(r.id)}
-                >
-                  ✎
-                </button>
+                {lockedMode !== 'ST' && (
+                  <button
+                    type="button"
+                    className="cl-edit-btn"
+                    title="編輯此 Rung（加接點/並聯/計時器）"
+                    onClick={() => onOpenLdEditor(r.id)}
+                  >
+                    ✎
+                  </button>
+                )}
                 <span className={`cl-q ${qOn ? 'on' : ''}`}>{qOn ? 'Q ON' : 'Q OFF'}</span>
               </div>
               <div className="cl-body">
@@ -397,7 +405,7 @@ export const LiveTwinView: React.FC<Props> = ({
                   state={simState}
                   pf={pf}
                   usePf={usePf}
-                  onToggleContact={onToggleContact}
+                  onToggleContact={lockedMode === 'ST' ? undefined : onToggleContact}
                 />
                 <div className={`cl-wire ${rungPwr ? 'on' : ''}`} style={{ flex: 1, minWidth: 10 }} />
                 <div className="cl-outs">
@@ -412,10 +420,16 @@ export const LiveTwinView: React.FC<Props> = ({
           );
         })}
 
-        <button type="button" className="lt-add-btn" onClick={() => onOpenLdEditor()}>
-          {usePf
-            ? '💡 可直接點擊接點切換 NO/NC，或按此進入完整編輯器新增並聯 / TON / CTU'
-            : '✎ 按此進入完整階梯圖編輯器，或點上方 </> ST 碼直接編輯程式'}
+        <button
+          type="button"
+          className="lt-add-btn"
+          onClick={() => (lockedMode === 'ST' ? onOpenStView() : onOpenLdEditor())}
+        >
+          {lockedMode === 'ST'
+            ? '✎ 教師限定 ST 模式：點此開啟 ST 編輯器'
+            : usePf
+              ? '💡 可直接點擊接點切換 NO/NC，或按此進入完整編輯器新增並聯 / TON / CTU'
+              : '✎ 按此進入完整階梯圖編輯器，或點上方 </> ST 碼直接編輯程式'}
         </button>
       </div>
 

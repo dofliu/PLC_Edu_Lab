@@ -52,6 +52,57 @@
     "source_task": null
   },
   {
+    "exercise_id": "G0-04",
+    "file": "g0_04.json",
+    "tier": "warmup",
+    "tier_label": "入門暖身",
+    "difficulty": 1,
+    "title": "點動與自保持對照（Jog vs Latch）",
+    "tags": [
+      "點動",
+      "自保持",
+      "比較"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "G0-05",
+    "file": "g0_05.json",
+    "tier": "warmup",
+    "tier_label": "入門暖身",
+    "difficulty": 1,
+    "title": "延時啟動計時器（TON 入門）",
+    "tags": [
+      "TON",
+      "計時器",
+      "延時啟動"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "motor_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "G0-06",
+    "file": "g0_06.json",
+    "tier": "warmup",
+    "tier_label": "入門暖身",
+    "difficulty": 1,
+    "title": "脈波計數器入門（正緣 P / CTU）",
+    "tags": [
+      "CTU",
+      "計數器",
+      "正緣"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
     "exercise_id": "B-01",
     "file": "b_01.json",
     "tier": "basic",
@@ -67,6 +118,23 @@
     "guided_count": 4,
     "widget": "motor_panel",
     "source_task": "BM-01"
+  },
+  {
+    "exercise_id": "B-06",
+    "file": "b_06.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 1,
+    "title": "樓梯雙控開關（XOR 走廊燈）",
+    "tags": [
+      "生活應用",
+      "XOR",
+      "雙切開關"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "stairs_light",
+    "source_task": null
   },
   {
     "exercise_id": "B-02",
@@ -157,6 +225,57 @@
     "guided_count": 0,
     "widget": "conveyor",
     "source_task": "BM-20"
+  },
+  {
+    "exercise_id": "L-01",
+    "file": "l_01.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 2,
+    "title": "感應式走廊燈（人體感應＋延時自動關）",
+    "tags": [
+      "生活應用",
+      "TOF",
+      "省電照明"
+    ],
+    "default_mode": "ST",
+    "guided_count": 1,
+    "widget": "stairs_light",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-02",
+    "file": "l_02.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 2,
+    "title": "飲料自動販賣機（投幣滿額出料＋退幣）",
+    "tags": [
+      "生活應用",
+      "金額累加",
+      "正緣"
+    ],
+    "default_mode": "ST",
+    "guided_count": 1,
+    "widget": "vending",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-03",
+    "file": "l_03.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 2,
+    "title": "產線不良品檢料剔除（高度／重量異常分流）",
+    "tags": [
+      "檢料應用",
+      "輸送帶",
+      "不良剔除"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "conveyor",
+    "source_task": null
   },
   {
     "exercise_id": "BM-04",
@@ -325,6 +444,23 @@
     "guided_count": 0,
     "widget": "conveyor",
     "source_task": "BM-24"
+  },
+  {
+    "exercise_id": "L-04",
+    "file": "l_04.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "鐵路平交道警示與柵欄（閃燈警鈴＋延遲放桿）",
+    "tags": [
+      "生活應用",
+      "順序控制",
+      "閃爍警示"
+    ],
+    "default_mode": "ST",
+    "guided_count": 1,
+    "widget": "crossing",
+    "source_task": null
   },
   {
     "exercise_id": "BM-06",

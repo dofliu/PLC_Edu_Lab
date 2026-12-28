@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import type { ExerciseCatalogItem } from '../types/plc';
+import type { ExerciseCatalogItem, TeacherConfig } from '../types/plc';
 import { CLOSED_LOOP_EXERCISES } from '../sim/plantSim';
 import { SCENE_LABELS } from './TwinScenes';
 
@@ -8,6 +8,7 @@ interface Props {
   catalog: ExerciseCatalogItem[];
   currentId: string | null;
   unlockedMap?: Record<string, boolean>;
+  teacherConfig?: TeacherConfig;
   onClose: () => void;
   onSelectExercise: (item: ExerciseCatalogItem) => void;
   onOpenSandbox: () => void;
@@ -26,6 +27,7 @@ export const ExerciseDrawer: React.FC<Props> = ({
   catalog,
   currentId,
   unlockedMap = {},
+  teacherConfig,
   onClose,
   onSelectExercise,
   onOpenSandbox,
@@ -33,9 +35,17 @@ export const ExerciseDrawer: React.FC<Props> = ({
   const [tier, setTier] = useState('all');
   const [q, setQ] = useState('');
 
+  const openCatalog = useMemo(() => {
+    if (!teacherConfig) return catalog;
+    const disabled = new Set(teacherConfig.disabledIds || []);
+    return catalog.filter(
+      (item) => teacherConfig.enabledTiers[item.tier] && !disabled.has(item.exercise_id)
+    );
+  }, [catalog, teacherConfig]);
+
   const filtered = useMemo(() => {
     const ql = q.trim().toLowerCase();
-    return catalog.filter((item) => {
+    return openCatalog.filter((item) => {
       if (tier !== 'all' && item.tier !== tier) return false;
       if (!ql) return true;
       return (
@@ -44,15 +54,21 @@ export const ExerciseDrawer: React.FC<Props> = ({
         item.tags.some((t) => t.toLowerCase().includes(ql))
       );
     });
-  }, [catalog, tier, q]);
+  }, [openCatalog, tier, q]);
 
   if (!open) return null;
+
+  const isRestricted = openCatalog.length < catalog.length;
 
   return (
     <div className="backdrop" onClick={onClose}>
       <div className="drawer-left" onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
-          <span>練習題庫與自由沙盒（共 {catalog.length} 題）</span>
+          <span>
+            {isRestricted
+              ? `練習題庫（教師已開放 ${openCatalog.length} / ${catalog.length} 題）`
+              : `練習題庫與自由沙盒（共 ${catalog.length} 題）`}
+          </span>
           <button className="btn btn-sm" onClick={onClose}>關閉</button>
         </div>
         <div className="drawer-body">
@@ -88,7 +104,12 @@ export const ExerciseDrawer: React.FC<Props> = ({
             style={{ width: '100%', padding: '7px 10px', borderRadius: 6, border: '1px solid var(--bd)', background: 'var(--surface)', marginBottom: 10 }}
           />
 
-          {filtered.map((item) => (
+          {filtered.length === 0 ? (
+            <div style={{ padding: '18px 12px', textAlign: 'center', color: 'var(--fg-muted)', fontSize: 12 }}>
+              目前此篩選條件下沒有開放的題目。
+            </div>
+          ) : (
+            filtered.map((item) => (
             <div
               key={item.exercise_id}
               className={`ex-card ${currentId === item.exercise_id ? 'current' : ''}`}
@@ -123,7 +144,8 @@ export const ExerciseDrawer: React.FC<Props> = ({
                 ))}
               </div>
             </div>
-          ))}
+          ))
+          )}
         </div>
       </div>
     </div>

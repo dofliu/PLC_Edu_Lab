@@ -1,0 +1,169 @@
+{
+  "exercise_id": "L-01",
+  "tier": "basic",
+  "tier_label": "基礎核心",
+  "difficulty": 2,
+  "title": "感應式走廊燈（人體感應＋延時自動關）",
+  "tags": [
+    "生活應用",
+    "TOF",
+    "省電照明"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "stairs_light",
+  "description": "大樓玄關與樓梯間常見的省電感應燈：\n- 有人經過（`pir = TRUE`）時，走廊燈 `hall_lamp` 立即亮起。\n- 人離開（`pir = FALSE`）後，燈光需**再維持亮起 3 秒**才自動熄滅（斷電延時 `TOF`）。\n- 任何時候打開手動長亮開關 `manual_on`，燈保持恆亮。",
+  "variables": [
+    {
+      "name": "pir",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "人體紅外線感應器"
+    },
+    {
+      "name": "manual_on",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "手動常亮開關"
+    },
+    {
+      "name": "hall_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "走廊照明燈"
+    },
+    {
+      "name": "off_timer",
+      "type": "TOF",
+      "dir": "VAR",
+      "comment": "3 秒延遲關燈計時器"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM SensorCorridorLight\nVAR_INPUT\n  pir : BOOL;\n  manual_on : BOOL;\nEND_VAR\nVAR_OUTPUT\n  hall_lamp : BOOL;\nEND_VAR\nVAR\n  off_timer : TOF;\nEND_VAR\n\noff_timer(IN := pir, PT := T#3s);\nhall_lamp := off_timer.Q OR manual_on;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：用 TOF 做出離開後延時 3 秒關燈",
+      "concept": "TOF（斷電延時）在 IN=TRUE 時 Q 立刻為 TRUE；當 IN 轉成 FALSE 後才開始倒數 PT，倒數完 Q 才變 FALSE。",
+      "instruction_ld": "建議先在 ST 分頁撰寫 `off_timer(IN := pir, PT := T#3s);` 再觀察轉換。",
+      "instruction_st": "寫成 `off_timer(IN := pir, PT := T#3s); hall_lamp := off_timer.Q OR manual_on;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "無人待機",
+            "set": {
+              "pir": false,
+              "manual_on": false
+            },
+            "expect": {
+              "hall_lamp": false
+            }
+          },
+          {
+            "name": "有人經過立刻亮",
+            "set": {
+              "pir": true
+            },
+            "expect": {
+              "hall_lamp": true
+            }
+          },
+          {
+            "name": "離開 1 秒仍保持亮",
+            "set": {
+              "pir": false
+            },
+            "cycles": 10,
+            "expect": {
+              "hall_lamp": true
+            }
+          },
+          {
+            "name": "離開超過 3 秒自動關",
+            "set": {
+              "pir": false
+            },
+            "cycles": 25,
+            "expect": {
+              "hall_lamp": false
+            }
+          },
+          {
+            "name": "手動常亮覆蓋",
+            "set": {
+              "manual_on": true
+            },
+            "cycles": 2,
+            "expect": {
+              "hall_lamp": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "無人待機",
+        "set": {
+          "pir": false,
+          "manual_on": false
+        },
+        "expect": {
+          "hall_lamp": false
+        }
+      },
+      {
+        "name": "有人經過立刻亮",
+        "set": {
+          "pir": true
+        },
+        "expect": {
+          "hall_lamp": true
+        }
+      },
+      {
+        "name": "離開 1 秒仍保持亮",
+        "set": {
+          "pir": false
+        },
+        "cycles": 10,
+        "expect": {
+          "hall_lamp": true
+        }
+      },
+      {
+        "name": "離開超過 3 秒自動關",
+        "set": {
+          "pir": false
+        },
+        "cycles": 25,
+        "expect": {
+          "hall_lamp": false
+        }
+      },
+      {
+        "name": "手動常亮覆蓋",
+        "set": {
+          "manual_on": true
+        },
+        "cycles": 2,
+        "expect": {
+          "hall_lamp": true
+        }
+      }
+    ]
+  },
+  "hints": [
+    "注意這裡需要的是斷電延時 `TOF` 而不是 `TON`！"
+  ],
+  "starter_st": "PROGRAM P_L_01\nVAR_INPUT\n  pir : BOOL;  (* 人體紅外線感應器 *)\n  manual_on : BOOL;  (* 手動常亮開關 *)\nEND_VAR\nVAR_OUTPUT\n  hall_lamp : BOOL;  (* 走廊照明燈 *)\nEND_VAR\nVAR\n  off_timer : TOF;  (* 3 秒延遲關燈計時器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

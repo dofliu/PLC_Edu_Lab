@@ -248,5 +248,6 @@
   },
   "hints": [
     "禁止條件（stop_btn、fault）都要用常閉接點 NC（對應 ST 的 NOT）。"
-  ]
+  ],
+  "starter_st": "PROGRAM P_G0_02\nVAR_INPUT\n  run_req : BOOL;  (* 運轉要求 *)\n  stop_btn : BOOL;  (* 停止按鈕（按下為 TRUE） *)\n  fault : BOOL;  (* 故障訊號（異常為 TRUE） *)\nEND_VAR\nVAR_OUTPUT\n  valve : BOOL;  (* 控制閥輸出 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

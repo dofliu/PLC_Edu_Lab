@@ -19,6 +19,9 @@ interface Props {
   onSetInput: (name: string, val: boolean | number | string) => void;
   onRunTest: () => void;
   onExportJson: () => void;
+  onExportSt?: () => void;
+  onCopySt?: () => void;
+  onImportFile?: (file: File) => void;
   onOpenLiveView?: () => void;
   rewardUnlocked?: boolean;
   onOpenShowcase?: () => void;
@@ -44,6 +47,9 @@ export const SimPanel: React.FC<Props> = ({
   onSetInput,
   onRunTest,
   onExportJson,
+  onExportSt,
+  onCopySt,
+  onImportFile,
   onOpenLiveView,
   rewardUnlocked = false,
   onOpenShowcase,
@@ -265,13 +271,40 @@ export const SimPanel: React.FC<Props> = ({
           <div>
             {exercise ? (
               <>
-                <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
                   <button className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }} disabled={testing} onClick={onRunTest}>
                     {testing ? '測試執行中...' : '▶ 執行即時測試'}
                   </button>
-                  <button className="btn" onClick={onExportJson} title="匯出練習紀錄 JSON">
-                    匯出
+                </div>
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 10 }}>
+                  {onImportFile && (
+                    <label className="btn btn-sm" style={{ cursor: 'pointer' }} title="匯入 .st / .txt 或 .plcedu.json 備份檔">
+                      📥 匯入程式
+                      <input
+                        type="file"
+                        accept=".st,.txt,.json"
+                        hidden
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) onImportFile(f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  )}
+                  {onExportSt && (
+                    <button className="btn btn-sm" onClick={onExportSt} title="下載純 IEC 61131-3 .st 程式碼">
+                      匯出 .st
+                    </button>
+                  )}
+                  <button className="btn btn-sm" onClick={onExportJson} title="下載完整 LD/ST 與過關紀錄 JSON">
+                    匯出 JSON
                   </button>
+                  {onCopySt && (
+                    <button className="btn btn-sm" onClick={onCopySt} title="複製 ST 程式碼至剪貼簿">
+                      複製 ST
+                    </button>
+                  )}
                 </div>
                 {testResult && (
                   <div>
@@ -332,9 +365,32 @@ export const SimPanel: React.FC<Props> = ({
             ) : (
               <div>
                 <div style={{ fontSize: 12, color: 'var(--fg-muted)', marginBottom: 10 }}>
-                  目前處於自由沙盒模式，沒有綁定情境測資。你可以隨時匯出目前的 LD/ST 作品備份。
+                  目前處於自由沙盒模式，沒有綁定情境測資。你可以隨時匯入或匯出目前的 LD/ST 作品檔案。
                 </div>
-                <button className="btn btn-primary" onClick={onExportJson}>匯出沙盒作品 JSON</button>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {onImportFile && (
+                    <label className="btn btn-primary" style={{ cursor: 'pointer' }}>
+                      📥 匯入 .st / JSON
+                      <input
+                        type="file"
+                        accept=".st,.txt,.json"
+                        hidden
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) onImportFile(f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  )}
+                  {onExportSt && (
+                    <button className="btn" onClick={onExportSt}>匯出 .st</button>
+                  )}
+                  <button className="btn" onClick={onExportJson}>匯出 JSON</button>
+                  {onCopySt && (
+                    <button className="btn" onClick={onCopySt}>複製 ST</button>
+                  )}
+                </div>
               </div>
             )}
           </div>

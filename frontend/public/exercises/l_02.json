@@ -1,0 +1,237 @@
+{
+  "exercise_id": "L-02",
+  "tier": "basic",
+  "tier_label": "基礎核心",
+  "difficulty": 2,
+  "title": "飲料自動販賣機（投幣滿額出料＋退幣）",
+  "tags": [
+    "生活應用",
+    "金額累加",
+    "正緣"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "vending",
+  "description": "每罐飲料售價 **30 元**：\n- 投入 10 元（`coin_10` 上緣）餘額 `balance` 加 10；投入 50 元（`coin_50` 上緣）加 50。\n- 當 `balance >= 30` 時點亮可購買燈 `ready_lamp`。\n- 在 `ready_lamp` 亮起時按下購買鍵 `buy_btn`（上緣），出料信號 `dispense` 亮起一拍並扣除 30 元（找零留在 `balance`）。\n- 按下退幣鍵 `refund` 時，餘額 `balance` 歸零且 `dispense` 保持 FALSE。",
+  "variables": [
+    {
+      "name": "coin_10",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "投入 10 元硬幣"
+    },
+    {
+      "name": "coin_50",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "投入 50 元硬幣"
+    },
+    {
+      "name": "buy_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "選擇飲料購買鍵"
+    },
+    {
+      "name": "refund",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "退幣按鈕"
+    },
+    {
+      "name": "balance",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "目前餘額（元）"
+    },
+    {
+      "name": "ready_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "餘額足夠可購買燈"
+    },
+    {
+      "name": "dispense",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "飲料出貨動作"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM VendingMachine\nVAR_INPUT\n  coin_10 : BOOL;\n  coin_50 : BOOL;\n  buy_btn : BOOL;\n  refund : BOOL;\nEND_VAR\nVAR_OUTPUT\n  balance : INT;\n  ready_lamp : BOOL;\n  dispense : BOOL;\nEND_VAR\nVAR\n  e10 : R_TRIG;\n  e50 : R_TRIG;\n  ebuy : R_TRIG;\nEND_VAR\n\ne10(CLK := coin_10);\ne50(CLK := coin_50);\nebuy(CLK := buy_btn);\ndispense := FALSE;\n\nIF refund THEN\n  balance := 0;\nELSE\n  IF e10.Q THEN balance := balance + 10; END_IF;\n  IF e50.Q THEN balance := balance + 50; END_IF;\n  IF ebuy.Q AND balance >= 30 THEN\n    balance := balance - 30;\n    dispense := TRUE;\n  END_IF;\nEND_IF;\n\nready_lamp := balance >= 30;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：用 R_TRIG 偵測硬幣投入",
+      "concept": "硬幣感測必須用上升緣 R_TRIG，否則每掃描 100ms 就會一直加錢！",
+      "instruction_ld": "建議切換 ST 模式實作 3 組 `R_TRIG` 與 `balance` 加減。",
+      "instruction_st": "宣告 `e10`, `e50`, `ebuy : R_TRIG;`，並於 `refund` 時清空 `balance`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "初始金額 0",
+            "set": {
+              "coin_10": false,
+              "coin_50": false,
+              "buy_btn": false,
+              "refund": false
+            },
+            "expect": {
+              "balance": 0,
+              "ready_lamp": false
+            }
+          },
+          {
+            "name": "投 10 元（維持兩週期只加一次）",
+            "set": {
+              "coin_10": true
+            },
+            "cycles": 2,
+            "expect": {
+              "balance": 10,
+              "ready_lamp": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "coin_10": false
+            },
+            "expect": {
+              "balance": 10
+            }
+          },
+          {
+            "name": "投 50 元累計 60 元可買",
+            "set": {
+              "coin_50": true
+            },
+            "expect": {
+              "balance": 60,
+              "ready_lamp": true
+            }
+          },
+          {
+            "name": "購買扣 30 元出料",
+            "set": {
+              "coin_50": false,
+              "buy_btn": true
+            },
+            "expect": {
+              "balance": 30,
+              "dispense": true,
+              "ready_lamp": true
+            }
+          },
+          {
+            "name": "再買一次餘額歸零",
+            "set": {
+              "buy_btn": false
+            },
+            "expect": {
+              "dispense": false
+            }
+          },
+          {
+            "name": "退幣歸零",
+            "set": {
+              "refund": true
+            },
+            "expect": {
+              "balance": 0,
+              "ready_lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "初始金額 0",
+        "set": {
+          "coin_10": false,
+          "coin_50": false,
+          "buy_btn": false,
+          "refund": false
+        },
+        "expect": {
+          "balance": 0,
+          "ready_lamp": false
+        }
+      },
+      {
+        "name": "投 10 元（維持兩週期只加一次）",
+        "set": {
+          "coin_10": true
+        },
+        "cycles": 2,
+        "expect": {
+          "balance": 10,
+          "ready_lamp": false
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "coin_10": false
+        },
+        "expect": {
+          "balance": 10
+        }
+      },
+      {
+        "name": "投 50 元累計 60 元可買",
+        "set": {
+          "coin_50": true
+        },
+        "expect": {
+          "balance": 60,
+          "ready_lamp": true
+        }
+      },
+      {
+        "name": "購買扣 30 元出料",
+        "set": {
+          "coin_50": false,
+          "buy_btn": true
+        },
+        "expect": {
+          "balance": 30,
+          "dispense": true,
+          "ready_lamp": true
+        }
+      },
+      {
+        "name": "再買一次餘額歸零",
+        "set": {
+          "buy_btn": false
+        },
+        "expect": {
+          "dispense": false
+        }
+      },
+      {
+        "name": "退幣歸零",
+        "set": {
+          "refund": true
+        },
+        "expect": {
+          "balance": 0,
+          "ready_lamp": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "記得先設定 `dispense := FALSE;` 讓出料只在購買觸發的那一個掃描週期成立。"
+  ],
+  "starter_st": "PROGRAM P_L_02\nVAR_INPUT\n  coin_10 : BOOL;  (* 投入 10 元硬幣 *)\n  coin_50 : BOOL;  (* 投入 50 元硬幣 *)\n  buy_btn : BOOL;  (* 選擇飲料購買鍵 *)\n  refund : BOOL;  (* 退幣按鈕 *)\nEND_VAR\nVAR_OUTPUT\n  balance : INT;  (* 目前餘額（元） *)\n  ready_lamp : BOOL;  (* 餘額足夠可購買燈 *)\n  dispense : BOOL;  (* 飲料出貨動作 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

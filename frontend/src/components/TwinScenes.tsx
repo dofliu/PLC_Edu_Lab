@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
 import type { ExercisePack, LdIr, SimSchemaVar, SimState } from '../types/plc';
+import { CrossingScene, StairsLightScene, VendingScene } from './LifeScenes';
 
 export interface TwinSceneProps {
   exercise: ExercisePack | null;
@@ -16,13 +17,16 @@ export const SCENE_LABELS: Record<string, string> = {
   water_tank: '💧 儲槽液位',
   traffic_light: '🚦 交通號誌',
   stack_light: '🚨 三色塔燈',
-  conveyor: '📦 輸送帶分揀',
+  conveyor: '📦 輸送帶／檢料',
   pneumatic: '🔩 雙氣壓缸',
   parking_gate: '🅿 停車場閘門',
   auto_door: '🚪 自動門',
   elevator: '🛗 三層電梯',
   furnace: '🔥 加熱爐溫控',
   car_wash: '🚿 自動洗車機',
+  stairs_light: '💡 樓梯感應燈',
+  vending: '🥤 自動販賣機',
+  crossing: '🚧 鐵路平交道',
   io_panel: '💡 I/O 面板',
 };
 
@@ -1035,6 +1039,12 @@ export const TwinScene: React.FC<TwinSceneProps> = (props) => {
       return <FurnaceScene {...props} />;
     case 'car_wash':
       return <CarWashScene {...props} />;
+    case 'stairs_light':
+      return <StairsLightScene {...props} />;
+    case 'vending':
+      return <VendingScene {...props} />;
+    case 'crossing':
+      return <CrossingScene {...props} />;
     case 'motor_panel':
       return <MotorTwinScene {...props} />;
     default:
