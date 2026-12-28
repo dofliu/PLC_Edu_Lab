@@ -1594,3 +1594,87 @@ button, select, input, textarea {
   font-weight: 800;
 }
 .lt-io-cell.on .lt-io-val { color: #4ade80; }
+
+/* Desktop Live + ST Side-by-Side Split */
+@media (min-width: 901px) {
+  .editor-split.live-with-st {
+    display: grid;
+    grid-template-columns: 1.18fr 0.82fr;
+  }
+}
+
+/* Quick Action Bar inside LiveTwinView */
+.lt-action-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: #13253a;
+  border-bottom: 1px solid #1e334d;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.lt-act-btn {
+  border: 1px solid #334e6f;
+  background: #1c3350;
+  color: #e2e8f0;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s;
+}
+.lt-act-btn:hover { background: #26446a; border-color: #60a5fa; }
+.lt-act-btn.primary {
+  background: #1f4fd1;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+.lt-act-btn.active-st {
+  border-color: #38bdf8;
+  color: #bae6fd;
+}
+
+.cl-edit-btn {
+  border: 1px solid var(--bd);
+  background: var(--surface-2);
+  color: var(--ac);
+  border-radius: 4px;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.cl-edit-btn:hover { background: var(--ac-bg); border-color: var(--ac); }
+
+.cl-contact.editable {
+  border: 1px dashed transparent;
+  background: transparent;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.cl-contact.editable:hover {
+  border-color: #16a34a;
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.lt-add-btn {
+  width: 100%;
+  border: 1.5px dashed #94a3b8;
+  background: rgba(255, 255, 255, 0.72);
+  color: #1f4fd1;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+:root[data-theme="dark"] .lt-add-btn {
+  background: rgba(20, 31, 45, 0.85);
+  border-color: #3c4b62;
+  color: #93c5fd;
+}
+.lt-add-btn:hover { border-color: #1f4fd1; background: #e8efff; }

@@ -5,6 +5,7 @@ import type {
   ExerciseCatalogItem,
   ExercisePack,
   LdIr,
+  LogicNode,
   PlcVariable,
   SimSchemaVar,
   SimState,
@@ -105,6 +106,7 @@ export default function App() {
   const [tutorOpen, setTutorOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<MobileTab>('live');
   const [simTab, setSimTab] = useState<'sim' | 'test'>('sim');
+  const [showStInLive, setShowStInLive] = useState(true);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = document.documentElement.dataset.theme;
     if (saved === 'light' || saved === 'dark') return saved;
@@ -498,6 +500,62 @@ export default function App() {
   const guidedDone = Object.values(stepPassed).filter(Boolean).length;
   const guidedTotal = exercise?.guided_steps?.length || 0;
 
+  const toggleContactInLd = (rungId: string, nodeId: string) => {
+    const NEXT_OP: Record<'NO' | 'NC' | 'P' | 'N', 'NO' | 'NC' | 'P' | 'N'> = { NO: 'NC', NC: 'P', P: 'N', N: 'NO' };
+    const flip = (n: LogicNode): LogicNode => {
+      if (n.kind === 'contact' && n.id === nodeId) return { ...n, op: NEXT_OP[n.op] };
+      if (n.kind === 'series') return { ...n, items: n.items.map(flip) };
+      if (n.kind === 'parallel') return { ...n, branches: n.branches.map(flip) };
+      return n;
+    };
+    setLdIr((prev) => ({
+      ...prev,
+      rungs: prev.rungs.map((r) => (r.id === rungId ? { ...r, logic: flip(r.logic) } : r)),
+    }));
+  };
+
+  const quickAddRungInLd = () => {
+    const boolIn = ldIr.variables.find((v) => v.dir === 'VAR_INPUT' && v.type.toUpperCase() === 'BOOL')?.name || 'start';
+    const boolOut = ldIr.variables.find((v) => v.dir !== 'VAR_INPUT' && v.dir !== 'VAR_CONSTANT' && v.type.toUpperCase() === 'BOOL')?.name || 'motor';
+    const suf = Date.now().toString(36).slice(-4);
+    setLdIr((prev) => ({
+      ...prev,
+      rungs: [
+        ...prev.rungs,
+        {
+          id: `r_${suf}`,
+          comment: '新增階梯迴路（點 ✎ 編輯元件）',
+          logic: { kind: 'contact', id: `n_${suf}`, op: 'NO', var: boolIn },
+          outputs: [{ kind: 'coil', id: `c_${suf}`, op: 'NORMAL', var: boolOut }],
+        },
+      ],
+    }));
+    showToast('已新增 Rung（可點 ✎ 進入完整編輯器新增並聯/計時器）');
+  };
+
+  const openLdEditorFromLive = async (rungId?: string) => {
+    if (authorMode === 'ST') {
+      if (stParseStale) {
+        showToast('目前 ST 尚有語法錯誤，已切至 ST 編輯器供修正');
+        setViewMode('SPLIT');
+        setMobileTab('st');
+        return;
+      }
+      await convertToLdAuthor();
+    }
+    if (rungId) setHlRungId(rungId);
+    setViewMode('SPLIT');
+    setMobileTab('ld');
+  };
+
+  const openStViewFromLive = () => {
+    if (window.innerWidth <= 900) {
+      setMobileTab('st');
+    } else {
+      setShowStInLive((v) => !v);
+    }
+  };
+
   return (
     <div className="app-shell" data-mobile-tab={mobileTab}>
       <header className="topbar">
@@ -582,7 +640,7 @@ export default function App() {
         />
 
         <section className="pane-center">
-          <div className={`editor-split ${viewMode === 'SPLIT' ? 'side-by-side' : ''}`}>
+          <div className={`editor-split ${viewMode === 'SPLIT' ? 'side-by-side' : viewMode === 'LIVE' && showStInLive ? 'live-with-st' : ''}`}>
             <div className={`editor-card card-live ${viewMode !== 'LIVE' ? 'desktop-hide' : ''}`}>
               <LiveTwinView
                 exercise={exercise}
@@ -592,10 +650,15 @@ export default function App() {
                 schema={simSchema}
                 running={running}
                 pendingInputs={pendingInputs}
+                stVisibleDesktop={showStInLive}
                 onToggleRun={() => setRunning((r) => !r)}
                 onStep={stepOnce}
                 onReset={handleReset}
                 onSetInput={handleSetInput}
+                onOpenLdEditor={openLdEditorFromLive}
+                onOpenStView={openStViewFromLive}
+                onToggleContact={toggleContactInLd}
+                onAddRung={quickAddRungInLd}
               />
             </div>
 
@@ -637,7 +700,7 @@ export default function App() {
               />
             </div>
 
-            <div className={`editor-card card-st ${viewMode === 'LD' || viewMode === 'LIVE' ? 'desktop-hide' : ''}`}>
+            <div className={`editor-card card-st ${viewMode === 'LD' || (viewMode === 'LIVE' && !showStInLive) ? 'desktop-hide' : ''}`}>
               <div className="editor-header">
                 <span style={{ whiteSpace: 'nowrap' }}>IEC ST 程式碼</span>
                 <span className={`pill ${authorMode === 'ST' ? 'ac' : ''}`}>
@@ -727,12 +790,12 @@ export default function App() {
         </button>
         <button className={mobileTab === 'ld' ? 'active' : ''} onClick={() => setMobileTab('ld')}>
           <span className="mt-icon">┤├</span>
-          <span>LD</span>
+          <span>編輯 LD</span>
           {authorMode === 'LD' && <em className="mt-dot ac" />}
         </button>
         <button className={mobileTab === 'st' ? 'active' : ''} onClick={() => setMobileTab('st')}>
-          <span className="mt-icon">ST</span>
-          <span>程式</span>
+          <span className="mt-icon">&lt;/&gt;</span>
+          <span>ST 碼</span>
           {errCount > 0 ? <em className="mt-dot er" /> : authorMode === 'ST' ? <em className="mt-dot ac" /> : null}
         </button>
         <button

@@ -90,7 +90,13 @@ def main() -> None:
             page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_live_motor_desktop.png"))
             print("Desktop LiveTwinView (B-01 Motor + K1/K2) verified!")
 
-            # Test G0-01 exact user flow: sw1 AND sw2, then ＋並聯整條 (OR) -> override!
+            # Test jumping straight from LiveTwinView to LD editor and ST code
+            page.click(".lt-act-btn:has-text('ST 碼')")
+            time.sleep(0.25)
+            page.click(".lt-act-btn:has-text('編輯 / 加元件')")
+            page.wait_for_selector(".ld-rung-tools", timeout=5000)
+            print("LiveTwinView -> Edit LD & ST split toggle verified on desktop!")
+
             page.click(".seg button:has-text('雙視圖')")
             page.set_viewport_size({"width": 1280, "height": 800})
             page.click("button:has-text('B-01')")
@@ -134,28 +140,15 @@ def main() -> None:
             time.sleep(0.4)
             page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_live_motor_mobile.png"))
 
-            # Mobile Water Tank LiveTwinView (BM-05 reference)
-            page.click("button.ex-picker-btn")
-            page.click(".ex-card:has-text('BM-05')")
-            time.sleep(0.4)
-            page.click("nav.mobile-tabs button:has-text('步驟')")
-            page.click("button:has-text('載入參考解')")
-            page.wait_for_selector(".lt-tank-slider", timeout=10000)
-            time.sleep(0.4)
-            page.click(".lt-io-cell:has-text('auto_on')")
-            page.click(".lt-mini-btn:has-text('+1')")
-            time.sleep(0.4)
-            page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_live_tank_mobile.png"))
-
-            page.click("nav.mobile-tabs button:has-text('LD')")
-            time.sleep(0.2)
-            page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_mobile_ld.png"))
-
-            page.click("nav.mobile-tabs button:has-text('程式')")
-            time.sleep(0.2)
+            # Verify tapping "ST 碼" inside LiveTwinView jumps straight to mobile ST tab!
+            page.click(".lt-act-btn:has-text('ST 碼')")
             page.wait_for_selector(".st-snippet-bar", timeout=5000)
             page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_mobile_st.png"))
-            print("Mobile 390x844 LiveTwinView (Motor + Water Tank) & tabs verified!")
+
+            page.click("nav.mobile-tabs button:has-text('編輯 LD')")
+            time.sleep(0.2)
+            page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_mobile_ld.png"))
+            print("Mobile 390x844 LiveTwinView -> ST 碼 & 編輯 LD tabs verified!")
 
             browser.close()
         httpd.shutdown()

@@ -18,10 +18,15 @@ interface Props {
   schema: SimSchemaVar[];
   running: boolean;
   pendingInputs: Record<string, boolean | number | string>;
+  stVisibleDesktop?: boolean;
   onToggleRun: () => void;
   onStep: (cycles: number) => void;
   onReset: (restart: 'cold' | 'warm') => void;
   onSetInput: (name: string, val: boolean | number | string) => void;
+  onOpenLdEditor: (rungId?: string) => void;
+  onOpenStView: () => void;
+  onToggleContact?: (rungId: string, nodeId: string) => void;
+  onAddRung?: () => void;
 }
 
 function san(s: string) {
@@ -497,7 +502,8 @@ const CompactLogic: React.FC<{
   state: SimState | null;
   pf: Record<string, boolean>;
   usePf: boolean;
-}> = ({ node, rid, state, pf, usePf }) => {
+  onToggleContact?: (rungId: string, nodeId: string) => void;
+}> = ({ node, rid, state, pf, usePf, onToggleContact }) => {
   if (node.kind === 'true') {
     return <div className="cl-wire on" style={{ flex: 1 }} />;
   }
@@ -509,7 +515,7 @@ const CompactLogic: React.FC<{
           return (
             <React.Fragment key={it.id || i}>
               {i > 0 && <div className={`cl-wire ${prevOn ? 'on' : ''}`} />}
-              <CompactLogic node={it} rid={rid} state={state} pf={pf} usePf={usePf} />
+              <CompactLogic node={it} rid={rid} state={state} pf={pf} usePf={usePf} onToggleContact={onToggleContact} />
             </React.Fragment>
           );
         })}
@@ -525,7 +531,7 @@ const CompactLogic: React.FC<{
           return (
             <div key={br.id || i} className={`cl-br ${bOn ? 'on' : ''}`}>
               <div className="cl-pad" />
-              <CompactLogic node={br} rid={rid} state={state} pf={pf} usePf={usePf} />
+              <CompactLogic node={br} rid={rid} state={state} pf={pf} usePf={usePf} onToggleContact={onToggleContact} />
               <div className="cl-pad" />
             </div>
           );
@@ -536,6 +542,19 @@ const CompactLogic: React.FC<{
   if (node.kind === 'contact') {
     const on = evalLogicLive(node, rid, state, pf, usePf);
     const sym = node.op === 'NC' ? '|/|' : node.op === 'P' ? '|P|' : node.op === 'N' ? '|N|' : '| |';
+    if (onToggleContact && usePf) {
+      return (
+        <button
+          type="button"
+          className={`cl-contact editable ${on ? 'on' : ''}`}
+          title={`點擊切換 ${node.var} 的 NO / NC / P / N`}
+          onClick={() => onToggleContact(rid, node.id)}
+        >
+          <span className="cl-tag">{node.var}</span>
+          <span className="cl-sym">{sym}</span>
+        </button>
+      );
+    }
     return (
       <div className={`cl-contact ${on ? 'on' : ''}`}>
         <span className="cl-tag">{node.var}</span>
@@ -624,10 +643,15 @@ export const LiveTwinView: React.FC<Props> = ({
   schema,
   running,
   pendingInputs,
+  stVisibleDesktop = true,
   onToggleRun,
   onStep,
   onReset,
   onSetInput,
+  onOpenLdEditor,
+  onOpenStView,
+  onToggleContact,
+  onAddRung,
 }) => {
   const usePf = authorMode === 'LD';
   const pf = simState?.pf || {};
@@ -670,6 +694,25 @@ export const LiveTwinView: React.FC<Props> = ({
         </div>
       </div>
 
+      {/* Quick Action Bar: Edit LD / Add Rung / View ST */}
+      <div className="lt-action-bar">
+        <button className="lt-act-btn primary" onClick={() => onOpenLdEditor()}>
+          ✎ 編輯 / 加元件
+        </button>
+        {authorMode === 'LD' && onAddRung && (
+          <button className="lt-act-btn" onClick={onAddRung}>
+            ＋ Rung
+          </button>
+        )}
+        <button
+          className={`lt-act-btn ${stVisibleDesktop ? 'active-st' : ''}`}
+          onClick={onOpenStView}
+          title="切換檢視或編輯 IEC ST 程式碼"
+        >
+          &lt;/&gt; {authorMode === 'ST' ? 'ST 碼（主檔）' : '看 ST 碼'}
+        </button>
+      </div>
+
       {/* Middle Compact High-Contrast Ladder Rungs */}
       <div className="lt-rungs">
         {ldIr.rungs.map((r: Rung, idx: number) => {
@@ -682,12 +725,27 @@ export const LiveTwinView: React.FC<Props> = ({
               <div className="cl-head">
                 <span className={`cl-num ${qOn ? 'on' : ''}`}>{String(idx + 1).padStart(2, '0')}</span>
                 <span className="cl-title">{r.comment || `Rung ${idx + 1}`}</span>
+                <button
+                  type="button"
+                  className="cl-edit-btn"
+                  title="編輯此 Rung（加接點/並聯/計時器）"
+                  onClick={() => onOpenLdEditor(r.id)}
+                >
+                  ✎
+                </button>
                 <span className={`cl-q ${qOn ? 'on' : ''}`}>{qOn ? 'Q ON' : 'Q OFF'}</span>
               </div>
               <div className="cl-body">
                 <div className="cl-rail on" />
                 <div className="cl-wire on" />
-                <CompactLogic node={r.logic} rid={r.id} state={simState} pf={pf} usePf={usePf} />
+                <CompactLogic
+                  node={r.logic}
+                  rid={r.id}
+                  state={simState}
+                  pf={pf}
+                  usePf={usePf}
+                  onToggleContact={onToggleContact}
+                />
                 <div className={`cl-wire ${rungPwr ? 'on' : ''}`} style={{ flex: 1, minWidth: 10 }} />
                 <div className="cl-outs">
                   {r.outputs.map((o) => (
@@ -700,6 +758,12 @@ export const LiveTwinView: React.FC<Props> = ({
             </div>
           );
         })}
+
+        <button type="button" className="lt-add-btn" onClick={() => onOpenLdEditor()}>
+          {usePf
+            ? '💡 可直接點擊接點切換 NO/NC，或按此進入完整編輯器新增並聯 / TON / CTU'
+            : '✎ 按此進入完整階梯圖編輯器，或點上方 </> ST 碼直接編輯程式'}
+        </button>
       </div>
 
       {/* Bottom 2-Column Dark I/O Strip */}
