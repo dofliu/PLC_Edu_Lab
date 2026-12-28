@@ -12,6 +12,12 @@ import {
   PneumaticSeqIsoStage,
   WaterTankIsoStage,
 } from './IsometricStages';
+import {
+  AutoDoorIsoStage,
+  CarWashIsoStage,
+  ParkingLotIsoStage,
+  TrafficIntersectionIsoStage,
+} from './IsometricStagesBatch2';
 import { TwinScene } from './TwinScenes';
 
 interface Props {
@@ -330,6 +336,108 @@ export const ShowcaseStage: React.FC<Props> = ({
         </div>
       );
     }
+    if (plant.kind === 'traffic_intersection') {
+      return (
+        <div className="sc-pb-row">
+          <PushButton3D color="green" label="Auto 號誌" active={plant.runCmd} onClick={() => mutatePlant((p) => (p.kind === 'traffic_intersection' ? { ...p, runCmd: true } : p))} />
+          <PushButton3D color="red" label="夜間閃黃" active={!plant.runCmd} onClick={() => mutatePlant((p) => (p.kind === 'traffic_intersection' ? { ...p, runCmd: false } : p))} />
+          <button
+            className="btn btn-sm"
+            onClick={() =>
+              mutatePlant((p) =>
+                p.kind === 'traffic_intersection'
+                  ? {
+                      ...p,
+                      nsCars: [...p.nsCars, { id: p.nextId, pos: -4, color: '#0ea5e9' }],
+                      ewCars: [...p.ewCars, { id: p.nextId + 1, pos: -4, color: '#f59e0b' }],
+                      nextId: p.nextId + 2,
+                    }
+                  : p
+              )
+            }
+          >
+            ＋ 車流
+          </button>
+        </div>
+      );
+    }
+    if (plant.kind === 'car_wash_bay') {
+      return (
+        <div className="sc-pb-row">
+          <PushButton3D
+            color="green"
+            label="Start 洗車"
+            onClick={() => mutatePlant((p) => (p.kind === 'car_wash_bay' ? { ...p, estopLatched: false, carPresent: true, startPulse: 0.35 } : p))}
+          />
+          <PushButton3D
+            color="red"
+            label={plant.estopLatched ? '解除急停' : 'E-Stop 急停'}
+            active={plant.estopLatched}
+            onClick={() => mutatePlant((p) => (p.kind === 'car_wash_bay' ? { ...p, estopLatched: !p.estopLatched } : p))}
+          />
+          <button
+            className={`btn btn-sm ${plant.carPresent ? '' : 'btn-danger'}`}
+            onClick={() => mutatePlant((p) => (p.kind === 'car_wash_bay' ? { ...p, carPresent: !p.carPresent } : p))}
+          >
+            {plant.carPresent ? '車輛開離中止' : '駛入車輛'}
+          </button>
+        </div>
+      );
+    }
+    if (plant.kind === 'auto_door_bay') {
+      return (
+        <div className="sc-pb-row">
+          <button
+            className="btn btn-sm btn-primary"
+            onClick={() => mutatePlant((p) => (p.kind === 'auto_door_bay' ? { ...p, pedHoldInZone: false, pedX: 0, pedDir: 1 } : p))}
+          >
+            🚶 行人通過
+          </button>
+          <button
+            className={`btn btn-sm ${plant.pedHoldInZone ? 'btn-ok' : ''}`}
+            onClick={() => mutatePlant((p) => (p.kind === 'auto_door_bay' ? { ...p, pedHoldInZone: !p.pedHoldInZone } : p))}
+          >
+            {plant.pedHoldInZone ? '● 站門口（防夾中）' : '防夾測試'}
+          </button>
+          <button
+            className={`btn btn-sm ${plant.lockOn ? 'btn-danger' : ''}`}
+            onClick={() => mutatePlant((p) => (p.kind === 'auto_door_bay' ? { ...p, lockOn: !p.lockOn } : p))}
+          >
+            {plant.lockOn ? '🔒 夜間已上鎖' : '🔓 解鎖'}
+          </button>
+        </div>
+      );
+    }
+    if (plant.kind === 'parking_lot') {
+      return (
+        <div className="sc-pb-row">
+          <button
+            className="btn btn-sm btn-ok"
+            onClick={() =>
+              mutatePlant((p) =>
+                p.kind === 'parking_lot'
+                  ? { ...p, inCarX: 0, entryReq: true, inPulseDone: false, carColor: ['#ef4444', '#3b82f6', '#10b981', '#a855f7'][Math.floor(Math.random() * 4)] }
+                  : p
+              )
+            }
+          >
+            🚗 車輛進場
+          </button>
+          <button
+            className="btn btn-sm btn-primary"
+            onClick={() => mutatePlant((p) => (p.kind === 'parking_lot' ? { ...p, outCarX: 0, outPulseDone: false } : p))}
+          >
+            🚙 車輛出場
+          </button>
+          <button
+            className="btn btn-sm"
+            onClick={() => mutatePlant((p) => (p.kind === 'parking_lot' ? { ...p, resetPulse: 0.35 } : p))}
+          >
+            計數歸零
+          </button>
+        </div>
+      );
+    }
     // elevator_3f
     return (
       <div className="sc-pb-row">
@@ -442,6 +550,14 @@ export const ShowcaseStage: React.FC<Props> = ({
               <WaterTankIsoStage plant={plant} simState={simState} />
             ) : plant?.kind === 'elevator_3f' ? (
               <ElevatorIsoStage plant={plant} simState={simState} />
+            ) : plant?.kind === 'traffic_intersection' ? (
+              <TrafficIntersectionIsoStage plant={plant} simState={simState} />
+            ) : plant?.kind === 'car_wash_bay' ? (
+              <CarWashIsoStage plant={plant} simState={simState} />
+            ) : plant?.kind === 'auto_door_bay' ? (
+              <AutoDoorIsoStage plant={plant} simState={simState} />
+            ) : plant?.kind === 'parking_lot' ? (
+              <ParkingLotIsoStage plant={plant} simState={simState} />
             ) : (
               <TwinScene
                 exercise={exercise}

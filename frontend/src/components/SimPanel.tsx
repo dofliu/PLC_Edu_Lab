@@ -139,6 +139,28 @@ export const SimPanel: React.FC<Props> = ({
               </div>
             )}
 
+            {exercise && (onOpenShowcase || onOpenRefPreview) && (
+              <div className={`reward-strip ${rewardUnlocked ? 'unlocked' : ''}`}>
+                {rewardUnlocked ? (
+                  <>
+                    <span>🏆 已解鎖過關獎勵動畫！</span>
+                    <button type="button" className="btn btn-sm btn-ok" onClick={onOpenShowcase}>
+                      觀看 2.5D 動畫
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span style={{ color: 'var(--fg-muted)' }}>🔒 測試 PASS 解鎖 2.5D 獎勵動畫</span>
+                    {onOpenRefPreview && (
+                      <button type="button" className="btn btn-sm" onClick={onOpenRefPreview} title="不覆蓋你的程式，僅預覽參考解動畫">
+                        🎬 預覽示範
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
             {simState ? (
               <>
                 <div className="sim-scene-card">
@@ -166,28 +188,6 @@ export const SimPanel: React.FC<Props> = ({
                     hideBoolPills
                   />
                 </div>
-
-                {exercise && (onOpenShowcase || onOpenRefPreview) && (
-                  <div className={`reward-strip ${rewardUnlocked ? 'unlocked' : ''}`}>
-                    {rewardUnlocked ? (
-                      <>
-                        <span>🏆 已解鎖過關獎勵動畫！</span>
-                        <button type="button" className="btn btn-sm btn-ok" onClick={onOpenShowcase}>
-                          觀看 2.5D 動畫
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <span style={{ color: 'var(--fg-muted)' }}>🔒 測試 PASS 解鎖 2.5D 獎勵動畫</span>
-                        {onOpenRefPreview && (
-                          <button type="button" className="btn btn-sm" onClick={onOpenRefPreview} title="不覆蓋你的程式，僅預覽參考解動畫">
-                            🎬 預覽示範
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
 
                 <div className="widget-box">
                   <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>輸入映像（點擊切換）</div>

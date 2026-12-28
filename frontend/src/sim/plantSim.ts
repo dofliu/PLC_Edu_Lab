@@ -54,9 +54,78 @@ export interface ElevatorPlant {
   queuedCalls: { call1: number; call2: number; call3: number }; // remaining pulse ticks
 }
 
-export type PlantState = ConveyorPlant | PneumaticPlant | TankPlant | ElevatorPlant;
+export interface TrafficCar {
+  id: number;
+  pos: number; // 0..100 (stop line at 28)
+  color: string;
+}
 
-export const CLOSED_LOOP_EXERCISES = new Set(['BM-06', 'BM-16', 'BM-05', 'BM-13']);
+export interface TrafficPlant {
+  kind: 'traffic_intersection';
+  runCmd: boolean;
+  nsCars: TrafficCar[];
+  ewCars: TrafficCar[];
+  nextId: number;
+  spawnTimer: number;
+}
+
+export interface CarWashPlant {
+  kind: 'car_wash_bay';
+  carPresent: boolean;
+  carX: number; // 0 (left outside), 50 (in bay), 100 (right exited)
+  gantryX: number; // 0..100 sweep
+  gantryDir: 1 | -1;
+  brushAngle: number;
+  startPulse: number;
+  estopLatched: boolean;
+  phaseTick: number;
+}
+
+export interface AutoDoorPlant {
+  kind: 'auto_door_bay';
+  doorPos: number; // 0 (closed) .. 1 (open)
+  pedX: number; // 0..100 (-1 means idle/absent)
+  pedDir: 1 | -1;
+  pedHoldInZone: boolean; // anti-pinch demo
+  lockOn: boolean;
+  autoSpawnTimer: number;
+}
+
+export interface ParkingPlant {
+  kind: 'parking_lot';
+  gatePos: number; // 0 (down) .. 1 (up)
+  inCarX: number; // -1 none, 0..38 approaching/requesting, 40..100 crossing car_in
+  outCarX: number; // -1 none, 0..100 crossing car_out
+  entryReq: boolean;
+  inPulseDone: boolean;
+  outPulseDone: boolean;
+  resetPulse: number;
+  autoSpawnTimer: number;
+  carColor: string;
+}
+
+export type PlantState =
+  | ConveyorPlant
+  | PneumaticPlant
+  | TankPlant
+  | ElevatorPlant
+  | TrafficPlant
+  | CarWashPlant
+  | AutoDoorPlant
+  | ParkingPlant;
+
+export const CLOSED_LOOP_EXERCISES = new Set([
+  'BM-06',
+  'BM-16',
+  'BM-05',
+  'BM-13',
+  'BM-04',
+  'BM-17',
+  'BM-18',
+  'B-05',
+]);
+
+const CAR_COLORS = ['#ef4444', '#3b82f6', '#f59e0b', '#10b981', '#a855f7', '#0ea5e9'];
 
 export function createPlantForExercise(exerciseId: string | null | undefined): PlantState | null {
   switch (exerciseId) {
@@ -103,6 +172,50 @@ export function createPlantForExercise(exerciseId: string | null | undefined): P
         doorPos: 0,
         sheaveAngle: 0,
         queuedCalls: { call1: 0, call2: 0, call3: 0.45 }, // demo call to 3F on entry
+      };
+    case 'BM-04':
+      return {
+        kind: 'traffic_intersection',
+        runCmd: true,
+        nsCars: [{ id: 1, pos: 14, color: '#3b82f6' }],
+        ewCars: [{ id: 2, pos: 16, color: '#ef4444' }],
+        nextId: 3,
+        spawnTimer: 2.0,
+      };
+    case 'BM-17':
+      return {
+        kind: 'car_wash_bay',
+        carPresent: true,
+        carX: 50,
+        gantryX: 18,
+        gantryDir: 1,
+        brushAngle: 0,
+        startPulse: 0.35, // auto-starts wash cycle right upon entering reward!
+        estopLatched: false,
+        phaseTick: 0,
+      };
+    case 'BM-18':
+      return {
+        kind: 'auto_door_bay',
+        doorPos: 0,
+        pedX: 14,
+        pedDir: 1,
+        pedHoldInZone: false,
+        lockOn: false,
+        autoSpawnTimer: 0,
+      };
+    case 'B-05':
+      return {
+        kind: 'parking_lot',
+        gatePos: 0,
+        inCarX: 14,
+        outCarX: -1,
+        entryReq: true,
+        inPulseDone: false,
+        outPulseDone: false,
+        resetPulse: 0,
+        autoSpawnTimer: 0,
+        carColor: '#3b82f6',
       };
     default:
       return null;
@@ -248,6 +361,201 @@ export function stepPlant(
       inputs: {
         level: Math.round(nextLevel),
         auto_on: plant.autoOn,
+      },
+    };
+  }
+
+  if (plant.kind === 'traffic_intersection') {
+    const nsGreen = Boolean(plcVars.ns_green);
+    const ewGreen = Boolean(plcVars.ew_green);
+    const blinking = Number(plcVars.phase ?? 0) === 0;
+    const stopLine = 27;
+
+    const advanceLane = (cars: TrafficCar[], go: boolean) => {
+      const sorted = [...cars].sort((a, b) => b.pos - a.pos); // frontmost car first
+      const out: TrafficCar[] = [];
+      for (const c of sorted) {
+        const ahead = out.length > 0 ? out[out.length - 1].pos : 999;
+        const speed = blinking ? 18 : go ? 36 : 26;
+        let nextPos = c.pos + dt * speed;
+        // Stop cleanly behind stop line if light is NOT green (and not in night-blink caution)
+        if (!go && !blinking && c.pos <= stopLine + 2 && nextPos > stopLine) {
+          nextPos = stopLine;
+        }
+        // Maintain safe headway gap behind car ahead
+        if (ahead - nextPos < 18) {
+          nextPos = Math.max(c.pos, ahead - 18);
+        }
+        if (nextPos <= 108) out.push({ ...c, pos: nextPos });
+      }
+      return out;
+    };
+
+    const nsCars = advanceLane(plant.nsCars, nsGreen);
+    const ewCars = advanceLane(plant.ewCars, ewGreen);
+    let spawnTimer = plant.spawnTimer - dt;
+    let nextId = plant.nextId;
+    if (spawnTimer <= 0) {
+      if (nsCars.length < 3 && nsCars.every((c) => c.pos > 18)) {
+        nsCars.push({ id: nextId, pos: -4, color: CAR_COLORS[nextId % CAR_COLORS.length] });
+        nextId += 1;
+      }
+      if (ewCars.length < 3 && ewCars.every((c) => c.pos > 18)) {
+        ewCars.push({ id: nextId, pos: -4, color: CAR_COLORS[(nextId + 2) % CAR_COLORS.length] });
+        nextId += 1;
+      }
+      spawnTimer = 2.6;
+    }
+
+    return {
+      next: { ...plant, nsCars, ewCars, nextId, spawnTimer },
+      inputs: { run: plant.runCmd },
+    };
+  }
+
+  if (plant.kind === 'car_wash_bay') {
+    const busy = Boolean(plcVars.busy);
+    const brush = Boolean(plcVars.brush);
+    const targetCarX = plant.carPresent ? 50 : 108;
+    const carX =
+      plant.carX < targetCarX
+        ? Math.min(targetCarX, plant.carX + dt * 42)
+        : plant.carX > targetCarX
+          ? Math.max(targetCarX, plant.carX - dt * 42)
+          : plant.carX;
+    let gantryX = plant.gantryX;
+    let gantryDir = plant.gantryDir;
+    if (busy) {
+      gantryX += gantryDir * dt * 28;
+      if (gantryX >= 82) {
+        gantryX = 82;
+        gantryDir = -1;
+      } else if (gantryX <= 18) {
+        gantryX = 18;
+        gantryDir = 1;
+      }
+    } else {
+      gantryX = Math.max(18, gantryX - dt * 32);
+      gantryDir = 1;
+    }
+    const startPulse = Math.max(0, plant.startPulse - dt);
+    return {
+      next: {
+        ...plant,
+        carX,
+        gantryX,
+        gantryDir,
+        brushAngle: brush ? (plant.brushAngle + dt * 320) % 360 : plant.brushAngle,
+        startPulse,
+        phaseTick: (plant.phaseTick + dt * 10) % 100,
+      },
+      inputs: {
+        start: startPulse > 0,
+        car_present: plant.carPresent,
+        estop: plant.estopLatched,
+      },
+    };
+  }
+
+  if (plant.kind === 'auto_door_bay') {
+    const openMotor = Boolean(plcVars.open_motor);
+    const closeMotor = Boolean(plcVars.close_motor);
+    let doorPos = plant.doorPos;
+    if (openMotor && !closeMotor) doorPos = Math.min(1, doorPos + dt * 0.72);
+    else if (closeMotor && !openMotor) doorPos = Math.max(0, doorPos - dt * 0.72);
+
+    let pedX = plant.pedX;
+    let pedDir = plant.pedDir;
+    let autoSpawnTimer = plant.autoSpawnTimer;
+    if (plant.pedHoldInZone) {
+      pedX = 50;
+    } else if (pedX >= 0) {
+      pedX += pedDir * dt * 19;
+      if (pedX > 106 || pedX < -6) {
+        pedX = -1;
+        autoSpawnTimer = 4.2;
+      }
+    } else {
+      autoSpawnTimer -= dt;
+      if (autoSpawnTimer <= 0) {
+        pedDir = Math.random() > 0.5 ? 1 : -1;
+        pedX = pedDir === 1 ? 0 : 100;
+      }
+    }
+    const sensor = pedX >= 32 && pedX <= 68;
+
+    return {
+      next: { ...plant, doorPos, pedX, pedDir, autoSpawnTimer },
+      inputs: {
+        sensor,
+        open_lim: doorPos >= 0.96,
+        closed_lim: doorPos <= 0.04,
+        lock: plant.lockOn,
+      },
+    };
+  }
+
+  if (plant.kind === 'parking_lot') {
+    const gateOpen = Boolean(plcVars.gate_open);
+    const gatePos = gateOpen
+      ? Math.min(1, plant.gatePos + dt * 2.4)
+      : Math.max(0, plant.gatePos - dt * 2.4);
+
+    let inCarX = plant.inCarX;
+    let entryReq = plant.entryReq;
+    let inPulseDone = plant.inPulseDone;
+    let carInSensor = false;
+
+    if (inCarX >= 0) {
+      if (inCarX < 28) {
+        inCarX = Math.min(28, inCarX + dt * 36);
+      } else if (gatePos >= 0.65 || inCarX > 32) {
+        // Gate lifted (or already past boom) — drive over car_in induction loop!
+        inCarX += dt * 36;
+        if (inCarX >= 44 && inCarX <= 64 && !inPulseDone) {
+          carInSensor = true;
+          inPulseDone = true;
+        }
+        if (inCarX > 66) entryReq = false;
+        if (inCarX > 104) {
+          inCarX = -1;
+          inPulseDone = false;
+        }
+      }
+    }
+
+    let outCarX = plant.outCarX;
+    let outPulseDone = plant.outPulseDone;
+    let carOutSensor = false;
+    if (outCarX >= 0) {
+      outCarX += dt * 36;
+      if (outCarX >= 38 && outCarX <= 58 && !outPulseDone) {
+        carOutSensor = true;
+        outPulseDone = true;
+      }
+      if (outCarX > 104) {
+        outCarX = -1;
+        outPulseDone = false;
+      }
+    }
+
+    const resetPulse = Math.max(0, plant.resetPulse - dt);
+    return {
+      next: {
+        ...plant,
+        gatePos,
+        inCarX,
+        outCarX,
+        entryReq,
+        inPulseDone,
+        outPulseDone,
+        resetPulse,
+      },
+      inputs: {
+        car_in: carInSensor,
+        car_out: carOutSensor,
+        entry_request: entryReq,
+        reset_count: resetPulse > 0,
       },
     };
   }

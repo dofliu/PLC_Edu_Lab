@@ -87,7 +87,7 @@
     }
   ],
   "starter_ld": null,
-  "starter_st": "PROGRAM P_BM_14\nVAR_INPUT\n  enable : BOOL;  (* 控制致能 *)\n  temp : INT;  (* 實際溫度 0.1 °C *)\n  sp : INT;  (* 設定溫度 0.1 °C *)\n  reset : BOOL;  (* 超溫復歸 *)\nEND_VAR\nVAR_OUTPUT\n  heater : BOOL;  (* 加熱器 *)\n  over_temp : BOOL;  (* 超溫警報(栓鎖) *)\n  ready : BOOL;  (* 溫度到達 *)\nEND_VAR\nVAR_CONSTANT\n  max_temp : INT := 2000;  (* 絕對上限 200.0 °C *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "starter_st": "PROGRAM P_BM_14\nVAR_INPUT\n  enable : BOOL;  (* 控制致能 *)\n  temp : INT;  (* 實際溫度 0.1 °C *)\n  sp : INT;  (* 設定溫度 0.1 °C *)\n  reset : BOOL;  (* 超溫復歸 *)\nEND_VAR\nVAR_OUTPUT\n  heater : BOOL;  (* 加熱器 *)\n  over_temp : BOOL;  (* 超溫警報(栓鎖) *)\n  ready : BOOL;  (* 溫度到達 *)\nEND_VAR\nVAR CONSTANT\n  max_temp : INT := 2000;  (* 絕對上限 200.0 °C *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM FurnaceTemp\nVAR_INPUT\n  enable : BOOL;\n  temp : INT;\n  sp : INT;\n  reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  heater : BOOL;\n  over_temp : BOOL;\n  ready : BOOL;\nEND_VAR\nVAR CONSTANT\n  max_temp : INT := 2000;\nEND_VAR\n\nIF temp >= sp + 50 OR temp >= max_temp THEN\n  over_temp := TRUE;\nELSIF reset AND temp < sp THEN\n  over_temp := FALSE;\nEND_IF;\n\nIF NOT enable OR over_temp THEN\n  heater := FALSE;\nELSIF temp <= sp - 10 THEN\n  heater := TRUE;\nELSIF temp >= sp + 10 THEN\n  heater := FALSE;\nEND_IF;\n\nready := enable AND NOT over_temp AND ABS(temp - sp) <= 10;\nEND_PROGRAM\n",
   "guided_steps": [],
   "scenario": {

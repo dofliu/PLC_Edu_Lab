@@ -95,7 +95,7 @@
     }
   ],
   "starter_ld": null,
-  "starter_st": "PROGRAM P_BM_15\nVAR_INPUT\n  auto : BOOL;  (* 自動模式 *)\n  sp : REAL;  (* 設定值 *)\n  pv : REAL;  (* 量測值 *)\n  man_out : REAL;  (* 手動輸出 % *)\nEND_VAR\nVAR_OUTPUT\n  out : REAL;  (* 閥開度 % *)\n  at_limit : BOOL;  (* 輸出達上下限 *)\nEND_VAR\nVAR_CONSTANT\n  kp : REAL := 2.0;  (* 比例增益 *)\n  ti : REAL := 5.0;  (* 積分時間 s *)\n  ts : REAL := 0.1;  (* 取樣時間 s *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
+  "starter_st": "PROGRAM P_BM_15\nVAR_INPUT\n  auto : BOOL;  (* 自動模式 *)\n  sp : REAL;  (* 設定值 *)\n  pv : REAL;  (* 量測值 *)\n  man_out : REAL;  (* 手動輸出 % *)\nEND_VAR\nVAR_OUTPUT\n  out : REAL;  (* 閥開度 % *)\n  at_limit : BOOL;  (* 輸出達上下限 *)\nEND_VAR\nVAR CONSTANT\n  kp : REAL := 2.0;  (* 比例增益 *)\n  ti : REAL := 5.0;  (* 積分時間 s *)\n  ts : REAL := 0.1;  (* 取樣時間 s *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM FlowPI\nVAR_INPUT\n  auto : BOOL;\n  sp : REAL;\n  pv : REAL;\n  man_out : REAL;\nEND_VAR\nVAR_OUTPUT\n  out : REAL;\n  at_limit : BOOL;\nEND_VAR\nVAR CONSTANT\n  kp : REAL := 2.0;\n  ti : REAL := 5.0;\n  ts : REAL := 0.1;\nEND_VAR\nVAR\n  err : REAL;\n  i_term : REAL;\n  raw : REAL;\nEND_VAR\n\nerr := sp - pv;\nIF auto THEN\n  i_term := i_term + kp * err * ts / ti;\n  raw := kp * err + i_term;\n  out := LIMIT(0.0, raw, 100.0);\n  IF raw <> out THEN\n    i_term := out - kp * err;   (* 回算抗飽和 *)\n  END_IF;\nELSE\n  out := LIMIT(0.0, man_out, 100.0);\n  i_term := out - kp * err;     (* 追蹤,切回自動無擾動 *)\nEND_IF;\n\nat_limit := out <= 0.0 OR out >= 100.0;\nEND_PROGRAM\n",
   "guided_steps": [],
   "scenario": {

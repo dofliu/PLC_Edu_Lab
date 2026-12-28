@@ -519,7 +519,7 @@ def main() -> None:
             items = by_sec.get(sec)
             if not items:
                 continue
-            lines.append(sec)
+            lines.append("VAR CONSTANT" if sec == "VAR_CONSTANT" else sec)
             for v in items:
                 c = f"  (* {v['comment']} *)" if v.get("comment") else ""
                 ini = f" := {v['init']}" if v.get("init") is not None else ""
