@@ -209,7 +209,7 @@ export interface CoachHint {
   question: string;
 }
 
-export type ViewMode = 'LD' | 'SPLIT' | 'ST';
+export type ViewMode = 'LD' | 'SPLIT' | 'ST' | 'LIVE';
 
 export interface WaveSample {
   cycle: number;

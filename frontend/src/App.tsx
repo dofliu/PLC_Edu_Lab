@@ -19,8 +19,9 @@ import { GuidedPanel } from './components/GuidedPanel';
 import { SimPanel } from './components/SimPanel';
 import { ExerciseDrawer } from './components/ExerciseDrawer';
 import { TutorDrawer } from './components/TutorDrawer';
+import { LiveTwinView } from './components/LiveTwinView';
 
-type MobileTab = 'guide' | 'ld' | 'st' | 'sim' | 'test';
+type MobileTab = 'live' | 'guide' | 'ld' | 'st' | 'test';
 const ST_SNIPPETS = [':= ', 'AND ', 'OR ', 'NOT ', ';', '(', ')', 'IF ', 'THEN\n  ', 'ELSE\n  ', 'END_IF;', 'TRUE', 'FALSE', 'T#1s'];
 
 const SANDBOX_LD: LdIr = {
@@ -102,7 +103,7 @@ export default function App() {
   const [exercise, setExercise] = useState<ExercisePack | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [tutorOpen, setTutorOpen] = useState(false);
-  const [mobileTab, setMobileTab] = useState<MobileTab>('ld');
+  const [mobileTab, setMobileTab] = useState<MobileTab>('live');
   const [simTab, setSimTab] = useState<'sim' | 'test'>('sim');
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = document.documentElement.dataset.theme;
@@ -359,11 +360,14 @@ export default function App() {
   }, [running, enginePhase, stepOnce]);
 
   const handleSetInput = (name: string, val: boolean | number | string) => {
-    setPendingInputs((prev) => ({ ...prev, [name]: val }));
+    const next = { ...pendingRef.current, [name]: val };
+    pendingRef.current = next;
+    setPendingInputs(next);
   };
 
   const handleReset = async (restart: 'cold' | 'warm') => {
     setRunning(false);
+    pendingRef.current = {};
     setPendingInputs({});
     const res = await clientRef.current?.simReset(restart);
     if (res?.ok && res.state) {
@@ -516,6 +520,7 @@ export default function App() {
           <button className={viewMode === 'LD' ? 'active' : ''} onClick={() => setViewMode('LD')}>Ladder</button>
           <button className={viewMode === 'SPLIT' ? 'active' : ''} onClick={() => setViewMode('SPLIT')}>雙視圖</button>
           <button className={viewMode === 'ST' ? 'active' : ''} onClick={() => setViewMode('ST')}>ST</button>
+          <button className={viewMode === 'LIVE' ? 'active' : ''} onClick={() => setViewMode('LIVE')}>實景</button>
         </div>
 
         {authorMode === 'LD' ? (
@@ -562,7 +567,7 @@ export default function App() {
           }}
           onLoadReference={() => {
             handleLoadReference();
-            setMobileTab('ld');
+            setMobileTab('live');
           }}
           onAddVariable={(v) =>
             setLdIr((prev) => ({
@@ -578,7 +583,23 @@ export default function App() {
 
         <section className="pane-center">
           <div className={`editor-split ${viewMode === 'SPLIT' ? 'side-by-side' : ''}`}>
-            <div className={`editor-card card-ld ${viewMode === 'ST' ? 'desktop-hide' : ''}`}>
+            <div className={`editor-card card-live ${viewMode !== 'LIVE' ? 'desktop-hide' : ''}`}>
+              <LiveTwinView
+                exercise={exercise}
+                ldIr={ldIr}
+                authorMode={authorMode}
+                simState={simState}
+                schema={simSchema}
+                running={running}
+                pendingInputs={pendingInputs}
+                onToggleRun={() => setRunning((r) => !r)}
+                onStep={stepOnce}
+                onReset={handleReset}
+                onSetInput={handleSetInput}
+              />
+            </div>
+
+            <div className={`editor-card card-ld ${viewMode === 'ST' || viewMode === 'LIVE' ? 'desktop-hide' : ''}`}>
               <div className="editor-header">
                 <span style={{ whiteSpace: 'nowrap' }}>Ladder 階梯圖</span>
                 <span className={`pill ${authorMode === 'LD' ? 'ac' : ''}`}>
@@ -616,7 +637,7 @@ export default function App() {
               />
             </div>
 
-            <div className={`editor-card card-st ${viewMode === 'LD' ? 'desktop-hide' : ''}`}>
+            <div className={`editor-card card-st ${viewMode === 'LD' || viewMode === 'LIVE' ? 'desktop-hide' : ''}`}>
               <div className="editor-header">
                 <span style={{ whiteSpace: 'nowrap' }}>IEC ST 程式碼</span>
                 <span className={`pill ${authorMode === 'ST' ? 'ac' : ''}`}>
@@ -683,7 +704,7 @@ export default function App() {
           activeTab={simTab}
           onTabChange={(t) => {
             setSimTab(t);
-            if (mobileTab === 'sim' || mobileTab === 'test') setMobileTab(t);
+            if (mobileTab === 'test') setMobileTab('test');
           }}
           onToggleRun={() => setRunning((r) => !r)}
           onStep={stepOnce}
@@ -695,6 +716,10 @@ export default function App() {
       </main>
 
       <nav className="mobile-tabs mobile-only" aria-label="手機主切換列">
+        <button className={mobileTab === 'live' ? 'active' : ''} onClick={() => setMobileTab('live')}>
+          <span className="mt-icon">{running ? '🟢' : '⚡'}</span>
+          <span>實景</span>
+        </button>
         <button className={mobileTab === 'guide' ? 'active' : ''} onClick={() => setMobileTab('guide')}>
           <span className="mt-icon">📋</span>
           <span>步驟</span>
@@ -709,16 +734,6 @@ export default function App() {
           <span className="mt-icon">ST</span>
           <span>程式</span>
           {errCount > 0 ? <em className="mt-dot er" /> : authorMode === 'ST' ? <em className="mt-dot ac" /> : null}
-        </button>
-        <button
-          className={mobileTab === 'sim' ? 'active' : ''}
-          onClick={() => {
-            setSimTab('sim');
-            setMobileTab('sim');
-          }}
-        >
-          <span className="mt-icon">{running ? '🟢' : '▶'}</span>
-          <span>模擬</span>
         </button>
         <button
           className={mobileTab === 'test' ? 'active' : ''}
