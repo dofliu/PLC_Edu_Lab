@@ -20,6 +20,9 @@ interface Props {
   onRunTest: () => void;
   onExportJson: () => void;
   onOpenLiveView?: () => void;
+  rewardUnlocked?: boolean;
+  onOpenShowcase?: () => void;
+  onOpenRefPreview?: () => void;
   activeTab?: 'sim' | 'test';
   onTabChange?: (t: 'sim' | 'test') => void;
 }
@@ -42,6 +45,9 @@ export const SimPanel: React.FC<Props> = ({
   onRunTest,
   onExportJson,
   onOpenLiveView,
+  rewardUnlocked = false,
+  onOpenShowcase,
+  onOpenRefPreview,
   activeTab,
   onTabChange,
 }) => {
@@ -161,6 +167,28 @@ export const SimPanel: React.FC<Props> = ({
                   />
                 </div>
 
+                {exercise && (onOpenShowcase || onOpenRefPreview) && (
+                  <div className={`reward-strip ${rewardUnlocked ? 'unlocked' : ''}`}>
+                    {rewardUnlocked ? (
+                      <>
+                        <span>🏆 已解鎖過關獎勵動畫！</span>
+                        <button type="button" className="btn btn-sm btn-ok" onClick={onOpenShowcase}>
+                          觀看 2.5D 動畫
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span style={{ color: 'var(--fg-muted)' }}>🔒 測試 PASS 解鎖 2.5D 獎勵動畫</span>
+                        {onOpenRefPreview && (
+                          <button type="button" className="btn btn-sm" onClick={onOpenRefPreview} title="不覆蓋你的程式，僅預覽參考解動畫">
+                            🎬 預覽示範
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
                 <div className="widget-box">
                   <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>輸入映像（點擊切換）</div>
                   <div className="io-grid" style={{ marginBottom: 10 }}>
@@ -259,6 +287,16 @@ export const SimPanel: React.FC<Props> = ({
                         <div style={{ fontSize: 11.5, marginTop: 4 }}>
                           CASE 狀態覆蓋率：{testResult.coverage.covered}/{testResult.coverage.total} ({testResult.coverage.percent ?? 0}%)
                         </div>
+                      )}
+                      {testResult.passed && onOpenShowcase && (
+                        <button
+                          type="button"
+                          className="btn btn-ok"
+                          style={{ width: '100%', justifyContent: 'center', marginTop: 8, fontWeight: 700 }}
+                          onClick={onOpenShowcase}
+                        >
+                          🏆 觀看 2.5D 閉迴路過關動畫
+                        </button>
                       )}
                     </div>
                     {testResult.steps.map((st) => (

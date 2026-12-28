@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import type { ExerciseCatalogItem } from '../types/plc';
+import { CLOSED_LOOP_EXERCISES } from '../sim/plantSim';
 import { SCENE_LABELS } from './TwinScenes';
 
 interface Props {
   open: boolean;
   catalog: ExerciseCatalogItem[];
   currentId: string | null;
+  unlockedMap?: Record<string, boolean>;
   onClose: () => void;
   onSelectExercise: (item: ExerciseCatalogItem) => void;
   onOpenSandbox: () => void;
@@ -23,6 +25,7 @@ export const ExerciseDrawer: React.FC<Props> = ({
   open,
   catalog,
   currentId,
+  unlockedMap = {},
   onClose,
   onSelectExercise,
   onOpenSandbox,
@@ -95,8 +98,14 @@ export const ExerciseDrawer: React.FC<Props> = ({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-                <strong className="mono">{item.exercise_id}</strong>
+                <strong className="mono">
+                  {unlockedMap[item.exercise_id] ? '🏆 ' : ''}
+                  {item.exercise_id}
+                </strong>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  {CLOSED_LOOP_EXERCISES.has(item.exercise_id) && (
+                    <span className="pill ok">2.5D 閉迴路</span>
+                  )}
                   {item.widget && SCENE_LABELS[item.widget] && (
                     <span className="pill">{SCENE_LABELS[item.widget]}</span>
                   )}

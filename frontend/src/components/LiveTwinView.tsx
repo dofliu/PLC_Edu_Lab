@@ -30,6 +30,9 @@ interface Props {
   onAddRung?: () => void;
   enginePhase?: string;
   engineMsg?: string;
+  rewardUnlocked?: boolean;
+  onOpenShowcase?: () => void;
+  onOpenRefPreview?: () => void;
 }
 
 function san(s: string) {
@@ -290,6 +293,9 @@ export const LiveTwinView: React.FC<Props> = ({
   onAddRung,
   enginePhase,
   engineMsg,
+  rewardUnlocked = false,
+  onOpenShowcase,
+  onOpenRefPreview,
 }) => {
   const usePf = authorMode === 'LD';
   const pf = simState?.pf || {};
@@ -327,7 +333,7 @@ export const LiveTwinView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Quick Action Bar: Edit LD / Add Rung / View ST */}
+      {/* Quick Action Bar: Edit LD / Add Rung / View ST / Reward Animation */}
       <div className="lt-action-bar">
         <button className="lt-act-btn primary" onClick={() => onOpenLdEditor()}>
           ✎ 編輯 / 加元件
@@ -344,6 +350,20 @@ export const LiveTwinView: React.FC<Props> = ({
         >
           &lt;/&gt; {authorMode === 'ST' ? 'ST 碼（主檔）' : '看 ST 碼'}
         </button>
+        {exercise && rewardUnlocked && onOpenShowcase && (
+          <button
+            className="lt-act-btn"
+            style={{ background: '#16a34a', borderColor: '#4ade80', color: '#fff' }}
+            onClick={onOpenShowcase}
+          >
+            🏆 動畫
+          </button>
+        )}
+        {exercise && !rewardUnlocked && onOpenRefPreview && (
+          <button className="lt-act-btn" onClick={onOpenRefPreview} title="過關可解鎖你的程式動畫；此按鈕預覽參考解示範">
+            🎬 示範
+          </button>
+        )}
       </div>
 
       {/* Middle Compact High-Contrast Ladder Rungs */}

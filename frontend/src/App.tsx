@@ -21,6 +21,7 @@ import { SimPanel } from './components/SimPanel';
 import { ExerciseDrawer } from './components/ExerciseDrawer';
 import { TutorDrawer } from './components/TutorDrawer';
 import { LiveTwinView } from './components/LiveTwinView';
+import { ShowcaseStage } from './components/ShowcaseStage';
 
 type MobileTab = 'live' | 'guide' | 'ld' | 'st' | 'test';
 const ST_SNIPPETS = [':= ', 'AND ', 'OR ', 'NOT ', ';', '(', ')', 'IF ', 'THEN\n  ', 'ELSE\n  ', 'END_IF;', 'TRUE', 'FALSE', 'T#1s'];
@@ -144,6 +145,16 @@ export default function App() {
   const [stepPassed, setStepPassed] = useState<Record<string, boolean>>({});
   const [checkingStepId, setCheckingStepId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [unlockedRewards, setUnlockedRewards] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('plcedu.unlocked.v1') || '{}') || {};
+    } catch {
+      return {};
+    }
+  });
+  const [showcaseMode, setShowcaseMode] = useState<null | 'student' | 'ref_preview'>(null);
+  const [showcaseSimState, setShowcaseSimState] = useState<SimState | null>(null);
+  const [showcaseSchema, setShowcaseSchema] = useState<SimSchemaVar[]>([]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -410,17 +421,91 @@ export default function App() {
       const res = await clientRef.current.runTest(codeToRun, exercise.scenario);
       setTestResult(res);
       if (res.passed) {
+        const eid = exercise.exercise_id;
+        setUnlockedRewards((prev) => {
+          const next = { ...prev, [eid]: true };
+          try {
+            localStorage.setItem('plcedu.unlocked.v1', JSON.stringify(next));
+          } catch {}
+          return next;
+        });
         const hasDoubleCoil = diagnostics.some((d) => d.code === 'LD-W01');
         if (hasDoubleCoil) {
-          showToast('情境通過，但仍有雙線圈警告 LD-W01，建議一併修復！');
+          showToast('情境通過！建議修復 LD-W01 雙線圈警告（已解鎖 2.5D 獎勵動畫）');
         } else {
-          showToast(`🎉 ${exercise.exercise_id} 全部測試通過！`);
+          showToast(`🎉 ${eid} 通過！已解鎖 2.5D 閉迴路過關動畫`);
         }
       }
     } finally {
       setTesting(false);
     }
   };
+
+  const openShowcase = async () => {
+    const client = clientRef.current;
+    if (!client || !exercise) return;
+    setRunning(false);
+    const code = instSt || stCode;
+    const loadRes = await client.simLoad(code, exercise.scan_ms || 100, authorMode === 'LD' ? pfIds : []);
+    if (loadRes.ok && loadRes.state) {
+      setShowcaseSchema(loadRes.schema || simSchema);
+      setShowcaseSimState(loadRes.state);
+      setShowcaseMode('student');
+    } else {
+      showToast('目前程式尚有錯誤，無法啟動過關動畫。');
+    }
+  };
+
+  const openRefPreview = async () => {
+    const client = clientRef.current;
+    if (!client || !exercise) return;
+    setRunning(false);
+    const loadRes = await client.simLoad(exercise.reference_st, exercise.scan_ms || 100, []);
+    if (loadRes.ok && loadRes.state) {
+      setShowcaseSchema(loadRes.schema || simSchema);
+      setShowcaseSimState(loadRes.state);
+      setShowcaseMode('ref_preview');
+    } else {
+      showToast('載入參考解示範失敗。');
+    }
+  };
+
+  const exitShowcase = async () => {
+    const wasRef = showcaseMode === 'ref_preview';
+    setShowcaseMode(null);
+    setShowcaseSimState(null);
+    const client = clientRef.current;
+    if (client && wasRef && (instSt || stCode)) {
+      // Restore student's own compiled program cleanly inside VirtualPLC!
+      const loadRes = await client.simLoad(instSt || stCode, exercise?.scan_ms || 100, authorMode === 'LD' ? pfIds : []);
+      if (loadRes.ok && loadRes.state) {
+        setSimSchema(loadRes.schema || []);
+        setSimState(loadRes.state);
+      }
+    }
+  };
+
+  const stepShowcaseWithInputs = useCallback(async (inputs: Record<string, boolean | number | string>) => {
+    const client = clientRef.current;
+    if (!client) return null;
+    const res = await client.simStep(1, inputs);
+    if (res.ok && res.state) {
+      setShowcaseSimState(res.state);
+      return res.state;
+    }
+    return null;
+  }, []);
+
+  const resetShowcaseSim = useCallback(async () => {
+    const client = clientRef.current;
+    if (!client) return null;
+    const res = await client.simReset('cold');
+    if (res.ok && res.state) {
+      setShowcaseSimState(res.state);
+      return res.state;
+    }
+    return null;
+  }, []);
 
   const handleCheckStep = async (stepId: string, scenario: Record<string, unknown>) => {
     if (!clientRef.current) return;
@@ -673,6 +758,9 @@ export default function App() {
                 onOpenStView={openStViewFromLive}
                 onToggleContact={toggleContactInLd}
                 onAddRung={quickAddRungInLd}
+                rewardUnlocked={Boolean(exercise && unlockedRewards[exercise.exercise_id])}
+                onOpenShowcase={openShowcase}
+                onOpenRefPreview={openRefPreview}
               />
             </div>
 
@@ -803,6 +891,9 @@ export default function App() {
             if (mobileTab === 'test') setMobileTab('test');
           }}
           onOpenLiveView={() => setViewMode('LIVE')}
+          rewardUnlocked={Boolean(exercise && unlockedRewards[exercise.exercise_id])}
+          onOpenShowcase={openShowcase}
+          onOpenRefPreview={openRefPreview}
           onToggleRun={() => setRunning((r) => !r)}
           onStep={stepOnce}
           onReset={handleReset}
@@ -855,6 +946,7 @@ export default function App() {
         open={drawerOpen}
         catalog={catalog}
         currentId={exercise?.exercise_id ?? null}
+        unlockedMap={unlockedRewards}
         onClose={() => setDrawerOpen(false)}
         onSelectExercise={openExercise}
         onOpenSandbox={openSandbox}
@@ -870,6 +962,20 @@ export default function App() {
         onAskOfflineCoach={handleAskOfflineCoach}
         onClose={() => setTutorOpen(false)}
       />
+
+      {showcaseMode && (
+        <ShowcaseStage
+          exercise={exercise}
+          ldIr={ldIr}
+          authorMode={authorMode}
+          simState={showcaseSimState}
+          schema={showcaseSchema}
+          isPreviewRef={showcaseMode === 'ref_preview'}
+          onStepWithInputs={stepShowcaseWithInputs}
+          onResetSim={resetShowcaseSim}
+          onExit={exitShowcase}
+        />
+      )}
     </div>
   );
 }
