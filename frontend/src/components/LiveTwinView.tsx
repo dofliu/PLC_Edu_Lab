@@ -27,6 +27,8 @@ interface Props {
   onOpenStView: () => void;
   onToggleContact?: (rungId: string, nodeId: string) => void;
   onAddRung?: () => void;
+  enginePhase?: string;
+  engineMsg?: string;
 }
 
 function san(s: string) {
@@ -652,6 +654,8 @@ export const LiveTwinView: React.FC<Props> = ({
   onOpenStView,
   onToggleContact,
   onAddRung,
+  enginePhase,
+  engineMsg,
 }) => {
   const usePf = authorMode === 'LD';
   const pf = simState?.pf || {};
@@ -768,33 +772,41 @@ export const LiveTwinView: React.FC<Props> = ({
 
       {/* Bottom 2-Column Dark I/O Strip */}
       <div className="lt-io-strip">
-        {ioList.map((v) => {
-          const isIn = v.section === 'input';
-          const curVal = isIn && v.name in pendingInputs ? pendingInputs[v.name] : simState?.vars[v.name];
-          const isPending = isIn && v.name in pendingInputs && pendingInputs[v.name] !== simState?.inputImage[v.name];
-          const on = Boolean(curVal);
-          if (isIn && v.type === 'BOOL') {
+        {ioList.length === 0 ? (
+          <div className={`lt-io-status ${enginePhase === 'error' ? 'err' : ''}`}>
+            {enginePhase === 'error'
+              ? `⚠ 模擬引擎異常：${engineMsg || '請重新整理頁面'}`
+              : `⏳ ${engineMsg || '模擬引擎載入中...'}（首次載入完成即可點擊 I/O 測試）`}
+          </div>
+        ) : (
+          ioList.map((v) => {
+            const isIn = v.section === 'input';
+            const curVal = isIn && v.name in pendingInputs ? pendingInputs[v.name] : simState?.vars[v.name];
+            const isPending = isIn && v.name in pendingInputs && pendingInputs[v.name] !== simState?.inputImage[v.name];
+            const on = Boolean(curVal);
+            if (isIn && v.type === 'BOOL') {
+              return (
+                <button
+                  key={v.name}
+                  className={`lt-io-cell interactive ${on ? 'on' : ''}`}
+                  onClick={() => onSetInput(v.name, !on)}
+                  title="點擊切換輸入（下個掃描週期讀入）"
+                >
+                  <span className={`lt-io-led ${on ? 'on' : ''}`} />
+                  <span className="lt-io-name">{v.name}{isPending ? '*' : ''}</span>
+                  <span className="lt-io-val">{on ? '1' : '0'}</span>
+                </button>
+              );
+            }
             return (
-              <button
-                key={v.name}
-                className={`lt-io-cell interactive ${on ? 'on' : ''}`}
-                onClick={() => onSetInput(v.name, !on)}
-                title="點擊切換輸入（下個掃描週期讀入）"
-              >
-                <span className={`lt-io-led ${on ? 'on' : ''}`} />
-                <span className="lt-io-name">{v.name}{isPending ? '*' : ''}</span>
-                <span className="lt-io-val">{on ? '1' : '0'}</span>
-              </button>
+              <div key={v.name} className={`lt-io-cell ${on ? 'on' : ''}`}>
+                <span className={`lt-io-led ${v.name.includes('fault') || v.name.includes('alarm') ? 'err' : ''} ${on ? 'on' : ''}`} />
+                <span className="lt-io-name">{v.name}</span>
+                <span className="lt-io-val">{v.type === 'BOOL' ? (on ? '1' : '0') : String(curVal ?? 0)}</span>
+              </div>
             );
-          }
-          return (
-            <div key={v.name} className={`lt-io-cell ${on ? 'on' : ''}`}>
-              <span className={`lt-io-led ${v.name.includes('fault') || v.name.includes('alarm') ? 'err' : ''} ${on ? 'on' : ''}`} />
-              <span className="lt-io-name">{v.name}</span>
-              <span className="lt-io-val">{v.type === 'BOOL' ? (on ? '1' : '0') : String(curVal ?? 0)}</span>
-            </div>
-          );
-        })}
+          })
+        )}
       </div>
     </div>
   );

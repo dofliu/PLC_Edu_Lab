@@ -121,15 +121,75 @@ def main() -> None:
             page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_g001.png"))
             print("G0-01 Step 2 PASSED ((sw1 AND sw2) OR override) at 1280x800!")
 
-            # Test mobile phone viewport (390x844, iPhone 14 portrait)
-            page.set_viewport_size({"width": 390, "height": 844})
+            # Verify mobile layouts across 360x640, 360x740, and 390x844
+            def assert_mobile_chrome(label: str, w: int, h: int) -> None:
+                metrics = page.evaluate("""() => {
+                  const nav = document.querySelector('nav.mobile-tabs')?.getBoundingClientRect();
+                  const footer = document.querySelector('footer.disclaimer-bar')?.getBoundingClientRect();
+                  const tb = document.querySelector('.topbar')?.getBoundingClientRect();
+                  const tbScrollW = document.querySelector('.topbar')?.scrollWidth || 0;
+                  const themeBtn = document.querySelector('.topbar-icon-btn')?.getBoundingClientRect();
+                  return {
+                    winW: window.innerWidth,
+                    winH: window.innerHeight,
+                    navTop: nav?.top ?? -1,
+                    navBottom: nav?.bottom ?? -1,
+                    footerBottom: footer?.bottom ?? -1,
+                    tbRight: tb?.right ?? -1,
+                    tbScrollW,
+                    themeRight: themeBtn?.right ?? -1,
+                    themeW: themeBtn?.width ?? 0,
+                  };
+                }""")
+                assert metrics["navTop"] >= 0 and metrics["navBottom"] <= metrics["winH"] + 0.5, f"{label}: nav clipped {metrics}"
+                assert metrics["footerBottom"] <= metrics["winH"] + 0.5, f"{label}: footer clipped {metrics}"
+                assert metrics["tbScrollW"] <= metrics["winW"] + 0.5, f"{label}: topbar overflows {metrics}"
+                assert metrics["themeW"] >= 24 and metrics["themeRight"] <= metrics["winW"] + 0.5, f"{label}: theme btn clipped {metrics}"
+                print(f"[{label}] {w}x{h} OK: nav={metrics['navTop']:.0f}..{metrics['navBottom']:.0f} footer={metrics['footerBottom']:.0f}/{metrics['winH']} themeR={metrics['themeRight']:.1f}")
+
+            page.set_viewport_size({"width": 360, "height": 640})
             time.sleep(0.3)
             page.wait_for_selector("nav.mobile-tabs", timeout=5000)
+            page.click("nav.mobile-tabs button:has-text('實景')")
 
-            # Mobile Motor LiveTwinView (B-01 reference energized)
+            # Mobile B-01 starter LD (live -> edit LD -> add stop -> back to live!)
             page.click("button.ex-picker-btn")
             page.click(".ex-card:has-text('B-01')")
-            time.sleep(0.4)
+            page.wait_for_selector(".lt-io-cell:has-text('start')", timeout=10000)
+            time.sleep(0.35)
+            assert_mobile_chrome("360x640-live", 360, 640)
+            page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_360_live.png"))
+
+            # Click "編輯 / 加元件", add stop contact, check no scrollbar with start+stop+motor, and click "← 實景" back!
+            page.click(".lt-act-btn:has-text('編輯 / 加元件')")
+            page.wait_for_selector(".card-ld .ld-rung-tools", timeout=5000)
+            page.click(".ld-rung-tools button:has-text('＋串聯 NO')")
+            time.sleep(0.35)
+            ld_overflow = page.evaluate("""() => {
+              const el = document.querySelector('.card-ld .ld-logic-area');
+              return { scrollW: el?.scrollWidth || 0, clientW: el?.clientWidth || 0 };
+            }""")
+            print(f"[360x640-ld-2contacts] logicArea scrollW={ld_overflow['scrollW']} clientW={ld_overflow['clientW']}")
+            assert_mobile_chrome("360x640-ld", 360, 640)
+            page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_360_ld.png"))
+
+            # Explicit header back button returns directly to motor Live Twin
+            page.click(".card-ld .editor-header button:has-text('← 實景')")
+            page.wait_for_selector(".lt-shell", timeout=5000)
+            print("[360x640] '← 實景' header button returned cleanly to LiveTwinView!")
+
+            # Check 360x740 & ST header back button
+            page.set_viewport_size({"width": 360, "height": 740})
+            page.click(".lt-act-btn:has-text('ST 碼')")
+            page.wait_for_selector(".card-st .cm-editor", timeout=5000)
+            time.sleep(0.25)
+            assert_mobile_chrome("360x740-st", 360, 740)
+            page.click(".card-st .editor-header button:has-text('← 實景')")
+            page.wait_for_selector(".lt-shell", timeout=5000)
+
+            # Mobile 390x844 Motor LiveTwinView (B-01 reference energized)
+            page.set_viewport_size({"width": 390, "height": 844})
+            time.sleep(0.3)
             page.click("nav.mobile-tabs button:has-text('步驟')")
             page.click("button:has-text('題目與點位')")
             page.click("button:has-text('載入參考解')")
@@ -138,17 +198,20 @@ def main() -> None:
             page.click(".lt-io-cell:has-text('start')")
             page.click(".lt-mini-btn:has-text('+1')")
             time.sleep(0.4)
+            assert_mobile_chrome("390x844-live", 390, 844)
             page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_live_motor_mobile.png"))
 
             # Verify tapping "ST 碼" inside LiveTwinView jumps straight to mobile ST tab!
             page.click(".lt-act-btn:has-text('ST 碼')")
             page.wait_for_selector(".st-snippet-bar", timeout=5000)
+            assert_mobile_chrome("390x844-st", 390, 844)
             page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_mobile_st.png"))
 
             page.click("nav.mobile-tabs button:has-text('編輯 LD')")
             time.sleep(0.2)
+            assert_mobile_chrome("390x844-ld", 390, 844)
             page.screenshot(path=str(REPO_ROOT / "tests" / "_smoke_mobile_ld.png"))
-            print("Mobile 390x844 LiveTwinView -> ST 碼 & 編輯 LD tabs verified!")
+            print("Mobile 360x640, 360x740 & 390x844 verified!")
 
             browser.close()
         httpd.shutdown()

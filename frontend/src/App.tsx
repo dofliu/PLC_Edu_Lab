@@ -607,8 +607,17 @@ export default function App() {
           <span>🤖</span>
           <span className="desktop-only">引導助教</span>
         </button>
-        <button className="btn btn-sm btn-ghost" onClick={toggleTheme} title="切換深淺色主題">
-          {theme === 'dark' ? '☀' : '☾'}
+        <button className="btn btn-sm btn-ghost topbar-icon-btn" onClick={toggleTheme} title="切換深淺色主題" aria-label="切換深淺色主題">
+          {theme === 'dark' ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          ) : (
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          )}
         </button>
       </header>
 
@@ -651,6 +660,8 @@ export default function App() {
                 running={running}
                 pendingInputs={pendingInputs}
                 stVisibleDesktop={showStInLive}
+                enginePhase={enginePhase}
+                engineMsg={engineMsg}
                 onToggleRun={() => setRunning((r) => !r)}
                 onStep={stepOnce}
                 onReset={handleReset}
@@ -664,9 +675,18 @@ export default function App() {
 
             <div className={`editor-card card-ld ${viewMode === 'ST' || viewMode === 'LIVE' ? 'desktop-hide' : ''}`}>
               <div className="editor-header">
-                <span style={{ whiteSpace: 'nowrap' }}>Ladder 階梯圖</span>
+                <button
+                  type="button"
+                  className="btn btn-sm mobile-only"
+                  onClick={() => setMobileTab('live')}
+                  title="返回實景模擬測試"
+                >
+                  ← 實景
+                </button>
+                <span className="desktop-only" style={{ whiteSpace: 'nowrap' }}>Ladder 階梯圖</span>
+                <span className="mobile-only" style={{ whiteSpace: 'nowrap' }}>編輯 LD</span>
                 <span className={`pill ${authorMode === 'LD' ? 'ac' : ''}`}>
-                  {authorMode === 'LD' ? '編輯主檔' : stParseStale ? '語法未完' : `預覽 · ${ldConvMode === 'hybrid' ? '混合' : '純LD'}`}
+                  {authorMode === 'LD' ? '主檔' : stParseStale ? '語法未完' : `預覽·${ldConvMode === 'hybrid' ? '混合' : '純LD'}`}
                 </span>
                 <div className="editor-header-spacer" />
                 <span className="desktop-only" style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>
@@ -684,7 +704,7 @@ export default function App() {
                   </button>
                 ) : (
                   <button className="btn btn-sm btn-primary mobile-only" onClick={convertToLdAuthor}>
-                    改用 LD 編輯
+                    改用 LD
                   </button>
                 )}
               </div>
@@ -702,9 +722,18 @@ export default function App() {
 
             <div className={`editor-card card-st ${viewMode === 'LD' || (viewMode === 'LIVE' && !showStInLive) ? 'desktop-hide' : ''}`}>
               <div className="editor-header">
-                <span style={{ whiteSpace: 'nowrap' }}>IEC ST 程式碼</span>
+                <button
+                  type="button"
+                  className="btn btn-sm mobile-only"
+                  onClick={() => setMobileTab('live')}
+                  title="返回實景模擬測試"
+                >
+                  ← 實景
+                </button>
+                <span className="desktop-only" style={{ whiteSpace: 'nowrap' }}>IEC ST 程式碼</span>
+                <span className="mobile-only" style={{ whiteSpace: 'nowrap' }}>ST 碼</span>
                 <span className={`pill ${authorMode === 'ST' ? 'ac' : ''}`}>
-                  {authorMode === 'ST' ? '編輯主檔' : '同步預覽'}
+                  {authorMode === 'ST' ? '主檔' : '預覽'}
                 </span>
                 <div className="editor-header-spacer" />
                 {errCount > 0 && <span className="pill er">錯誤 {errCount}</span>}
@@ -720,7 +749,7 @@ export default function App() {
                   </button>
                 ) : (
                   <button className="btn btn-sm btn-primary mobile-only" onClick={convertToStAuthor}>
-                    改用 ST 編輯
+                    改用 ST
                   </button>
                 )}
               </div>
@@ -812,7 +841,8 @@ export default function App() {
       </nav>
 
       <footer className="disclaimer-bar">
-        <span>⚠ 非安全等級教學模擬空間（真實急停與安全防護須用認證安全 PLC）。</span>
+        <span className="desktop-only">⚠ 非安全等級教學模擬空間（真實急停與安全防護須用認證安全 PLC）。</span>
+        <span className="mobile-only">⚠ 非安全等級教學模擬，勿用於真實急停 / 安全控制</span>
         <span className="desktop-only" style={{ opacity: 0.85 }}>{toast ? `📣 ${toast}` : '核心：plc-st-auto (Pyodide 純網頁免後端)'}</span>
       </footer>
 

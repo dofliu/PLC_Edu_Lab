@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Diagnostic, LdIr, LogicNode, OutputNode, PlcVariable, Rung, SimFbState } from '../types/plc';
 
 interface Props {
@@ -152,6 +152,16 @@ export const LadderEditor: React.FC<Props> = ({
   onChange,
 }) => {
   const [selected, setSelected] = useState<Selection | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!selected || selected.nodeId === 'ROOT') return;
+    const raf = window.requestAnimationFrame(() => {
+      const el = containerRef.current?.querySelector('.ld-node.selected, .ld-parallel.selected, .ld-fb-box.selected');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [selected, ldIr]);
 
   const boolVars = ldIr.variables.filter((v) => v.type.toUpperCase() === 'BOOL');
   const inputBoolVars = boolVars.filter((v) => v.dir === 'VAR_INPUT');
@@ -539,7 +549,7 @@ export const LadderEditor: React.FC<Props> = ({
   };
 
   return (
-    <div className="ld-scroll" onClick={() => setSelected(null)}>
+    <div ref={containerRef} className="ld-scroll" onClick={() => setSelected(null)}>
       {ldIr.rungs.map((rung, idx) => {
         const rungPwr = getPf(pf, rung.id, 'pwr');
         const hasWarn = warnRungs.has(rung.id);
