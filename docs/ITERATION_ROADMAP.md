@@ -1,0 +1,70 @@
+# PLC Edu Lab 持續推進路線圖與迭代紀錄（`docs/ITERATION_ROADMAP.md`）
+
+本文件為每日 4 次定期自動推進任務（`02:00 / 08:00 / 14:00 / 20:00 Asia/Taipei`）的唯一進度來源。每次執行請挑選 **1～2 項最明確且高價值的未完成項目**，完成開發、測試、截圖視覺檢查、部署驗證後，勾選並紀錄於下方 `Iteration Log`。
+
+> **架構說明（純靜態優先）**：目前部署於 GitHub Pages（`https://dofliu.github.io/PLC_Edu_Lab/`），無後端伺服器。因此在尚未接入雲端資料庫（例如 Firebase / Google Cloud / 自架 FastAPI）前，學生紀錄與教師班級管理採 **Local-First（本機 `localStorage` + 檔案匯出／批次匯入 + `?cfg=` 網址設定）**，並先抽象出 `storageAdapter` 介面，方便未來無痛切換雲端帳戶與跨裝置同步。
+
+---
+
+## 硬性約束（每次迭代必守）
+1. **禁止修改唯讀核心**：`/home/antigravity/dofliu/PLC_ST_Auto` 保持原狀。
+2. **保留工控安全警語**：ISO 13849 / IEC 61508 非安全等級教學模擬警語須維持可見。
+3. **禁止硬編碼金鑰**：前端靜態包不得包含任何 API key / token。
+4. **手機優先相容**：每次改動 UI 須維持 `360×640`、`360×740`、`390×844` 無溢出（頂欄、底部 `mobile-tabs`、警語列完整顯示，`100dvh` 與 mobile `position: fixed; inset: 0;` 不可遺失）。
+5. **完整驗證才部署**：`npm --prefix frontend run typecheck && npm --prefix frontend run build` → `python3 tests/smoke_e2e.py`（若動到題庫則加跑 `python3 tools/build_exercises.py --verify`）→ 新功能 Playwright + 截圖視覺檢查 → `git push` → `gh run watch` 確認綠燈。
+6. **單檔避免平行修改**：同一檔案不做多次平行編輯。
+
+---
+
+## 已完成里程碑（Baseline `7246f78`）
+- [x] IEC 61131-3 ST ⇄ LD 雙向即時轉換與 Pyodide 純瀏覽器模擬引擎
+- [x] 41 題分級題庫（含 `G0-01~06`、`B-01~06`、`L-01~04`、`BM-01~25`）與參考解 100% 驗證
+- [x] 14 套 2.5D SVG 實景 + 8 套閉迴路 2.5D 過關獎勵舞台（`BM-04/05/06/13/16/17/18`、`B-05`）
+- [x] 手機版單欄配置、返回實景按鈕、ST 快捷符號列、桌面版實景嵌入
+- [x] `TeacherAdminDrawer`（分區／逐題開放、測驗鎖定、本機 PIN、`?cfg=` 分享連結、設定檔匯入匯出）
+- [x] 程式匯入／匯出（`.st`、`.plcedu.json`、複製 ST）
+- [x] 描述文字 `**粗體**` 渲染、桌面版 `ST 內嵌方塊` 防裁切
+
+---
+
+## 持續推進待辦清單（依優先序挑選）
+
+### Track A — 學生練習、自動存檔與紀錄保存
+- [ ] **A1. 學生個人檔案與自動存檔草稿**：在頂欄或側欄新增輕量「學生身分卡」（學號／姓名／班級，存 `plcedu.profile.v1`），並為每題自動保存最新 `LD/ST` 草稿（`plcedu.drafts.v1`）與提供「還原預設範本」按鈕。
+- [ ] **A2. 練習歷程與過關儀表板**：記錄每次「執行即時測試」時間、通過狀態、模式（LD/ST）、覆蓋率（`plcedu.history.v1`）；在 `ExerciseDrawer` 顯示完成進度條、`全部 / 未完成 / 已通過` 篩選與各題最佳紀錄徽章。
+- [ ] **A3. 學習歷程彙整匯出（Portfolio）**：一鍵匯出 `.plcedu-portfolio.json`（含學號姓名、所有過關題目、時間與最新程式）、個人 `.csv` 成績單（UTF-8 BOM）與可列印 HTML 學習摘要檢視。
+- [ ] **A4. 離線快取與安裝體驗（PWA）**：加入 `manifest.webmanifest`、圖示與 Service Worker（快取靜態資源與題庫 JSON），方便學生用手機「加入主畫面」當 App 開啟練習。
+
+### Track B — 教師帳戶・學生紀錄・班級與關卡管理
+- [ ] **B1. 儲存層抽象 `storageAdapter.ts`**：抽離 `LocalStorageAdapter` 統一讀寫 `profile` / `drafts` / `history` / `unlocked` / `adminConfig` / `roster`，預留 `RemoteApiAdapter` 介面（供未來選配 Firebase / 後端 API）。
+- [ ] **B2. `TeacherAdminDrawer` 分頁化＋學生繳交批次匯入**：將管理抽屜升級為「關卡開放｜班級與學生紀錄｜帳戶與課堂資訊」分頁，支援教師一次選擇多個學生 `.plcedu.json` 或 `.plcedu-portfolio.json` 檔案，自動彙整成「學生 × 關卡」矩陣表格、查看個別學生程式碼與通過時間。
+- [ ] **B3. 本機班級名單與帳戶管理 + CSV 成績冊**：新增教師端班級名單（學號、姓名、組別、備註）匯入 CSV／手動增刪，比對「未繳交」名單並一鍵匯出 Excel 可開的 UTF-8 BOM `.csv` 成績總表。
+- [ ] **B4. 課堂標籤與截止日期提醒**：在 `?cfg=` 網址設定擴充選填「課程／班級名稱」與「作業提示／截止時間」，學生開啟連結後頂部或題庫顯示課堂橫幅與指定作業題目清單。
+- [ ] **B5. 教師本機多組「課堂範本」管理**：允許教師在本機儲存／切換多份開放設定檔（例：第1週暖身、期中測驗、專題開放），不用每次重新勾選 41 題。
+
+### Track C — 2.5D 閉迴路舞台與動畫質感升級
+- [ ] **C1. `B-01` 馬達啟停過載跳脫閉迴路 2.5D 獎勵舞台**：可按壓 3D 蘑菇頭按鈕、看到 K1/K2 接觸器吸合動畫、過載熱繼電器紅燈跳脫與復歸。
+- [ ] **C2. `L-02` 自動販賣機互動動畫舞台**：閉迴路物理（投 10/50 元硬幣掉落、LCD 金額跳動、飲料罐滑出取貨口、退幣動畫）。
+- [ ] **C3. `L-04` 鐵路平交道閉迴路動態舞台**：列車真實從遠方駛近→觸發警鈴與交替閃燈→延遲 2 秒放桿→列車通過後自動升桿。
+- [ ] **C4. `L-03` 產線檢料剔除閉迴路動態舞台**：不同高度／重量箱子流經感測器與電子秤、推桿即時剔除不良品、OK/NG 即時計數累加。
+- [ ] **C5. `L-01` 感應走廊燈 & `B-06` 雙控樓梯燈動態互動舞台**：人物走過觸發 PIR 感應波紋與 3 秒倒數進度環，燈光柔和漸變。
+
+### Track D — 介面精美度與操作友善度
+- [ ] **D1. 手機版浮動 Toast 通知**：目前 `toast` 僅在桌面版 `disclaimer-bar` 顯示，手機操作（存檔／匯入／過關／切換模式）缺少明顯回饋，加入不遮擋 `mobile-tabs` 的輕量底部浮動 Toast。
+- [ ] **D2. 快捷鍵與編輯器復原／重做（Undo/Redo）**：`LadderEditor` 加入 `Ctrl+Z` / `Ctrl+Y` 復原重做堆疊與手機可點的復原按鈕；全域支援 `Ctrl+Enter`（立即測試）、`Ctrl+S`（下載 `.st`）。
+- [ ] **D3. 深淺色主題對比度全面體檢與視覺微調**：以 Playwright 截圖檢查深色與淺色模式下 `TeacherAdminDrawer`、`ExerciseDrawer`、`ShowcaseStage`、`LifeScenes`、`GuidedPanel` 的對比度、字級、間距與陰影層次，提升現代工控儀表質感。
+- [ ] **D4. 程式碼拆分（Code Splitting）優化載入速度**：解決 Vite build > 500 kB 警告（將 `ShowcaseStage`、`TeacherAdminDrawer`、`TutorDrawer`、`CodeMirror` 做 lazy chunk 拆分），縮短手機初次載入時間。
+- [ ] **D5. `LadderEditor` 觸控體驗與 Rung 拖曳／排序**：支援 Rung 上移／下移、複製 Rung、快速插入常用模板（自保持／TON 延時／CTU 計數）。
+
+### Track E — 題庫導引、生活應用擴充與測試防護
+- [ ] **E1. 補齊 `B-06` / `L-01`~`L-04` 多步驟引導教學（Guided Steps）**：把單一步驟升級為 2～3 步漸進式引導，降低初學者門檻。
+- [ ] **E2. 新增台灣工配／生活常見題型**：例如「兩台抽水機交替運轉（防磨耗）」、「大樓自動灑水／煙霧排風」、「停車場剩餘車位 LED 顯示（加減計數）」、「感應式自動洗手烘手機」。
+- [ ] **E3. 導入 Vitest 單元測試**：為 `plantSim.ts`、`TeacherAdminDrawer` 的 `encode/decode`、`storageAdapter.ts`、匯入匯出解析邏輯補上自動單元測試並接入 GitHub Actions CI。
+- [ ] **E4. 擴充 Playwright 迴歸測試 (`tests/smoke_e2e.py`)**：納入深色模式截圖檢查、學生紀錄保存與重載恢復、教師批次匯入與 CSV 匯出驗證。
+
+---
+
+## Iteration Log（執行紀錄）
+| 時間 (Asia/Taipei) | Commit | 完成項目 | 驗證結果 | 下次建議項目 |
+| --- | --- | --- | --- | --- |
+| 2026-12-28 17:18 | `7246f78` | Baseline：教師管理抽屜、`.st`/JSON 匯入匯出、`G0-04~06`/`B-06`/`L-01~04`、3 套生活 2.5D 場景 | `typecheck` + `build` + `smoke_e2e.py` + 新功能測試全綠；Actions `52264548058` success；線上 41 題 | A1 + D1（學生檔案自動存檔 + 手機浮動 Toast） |
