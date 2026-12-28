@@ -135,7 +135,7 @@
     ],
     "default_mode": "LD",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "parking_gate",
     "source_task": "BM-07"
   },
   {
@@ -155,7 +155,7 @@
     ],
     "default_mode": "LD",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "conveyor",
     "source_task": "BM-20"
   },
   {
@@ -227,7 +227,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "water_tank",
     "source_task": "BM-09"
   },
   {
@@ -246,7 +246,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "water_tank",
+    "widget": "furnace",
     "source_task": "BM-14"
   },
   {
@@ -266,7 +266,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "pneumatic",
     "source_task": "BM-16"
   },
   {
@@ -285,7 +285,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "auto_door",
     "source_task": "BM-18"
   },
   {
@@ -323,7 +323,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "conveyor",
     "source_task": "BM-24"
   },
   {
@@ -341,7 +341,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "conveyor",
     "source_task": "BM-06"
   },
   {
@@ -398,7 +398,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "elevator",
     "source_task": "BM-13"
   },
   {
@@ -417,7 +417,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "water_tank",
     "source_task": "BM-15"
   },
   {
@@ -436,7 +436,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "car_wash",
     "source_task": "BM-17"
   },
   {
@@ -454,7 +454,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "motor_panel",
     "source_task": "BM-19"
   },
   {
@@ -492,7 +492,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "conveyor",
     "source_task": "BM-22"
   },
   {
@@ -512,7 +512,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "motor_panel",
     "source_task": "BM-25"
   },
   {
@@ -552,7 +552,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "water_tank",
     "source_task": "BM-27"
   },
   {
@@ -573,7 +573,7 @@
     ],
     "default_mode": "ST",
     "guided_count": 0,
-    "widget": "io_panel",
+    "widget": "motor_panel",
     "source_task": "BM-28"
   },
   {

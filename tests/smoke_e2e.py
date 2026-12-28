@@ -47,14 +47,15 @@ def main() -> None:
             page.wait_for_selector(".io-btn:has-text('start')", timeout=15000)
             time.sleep(0.5)
 
-            # Capture initial dual-view screenshot
+            # Capture initial dual-view screenshot (now includes live 2.5D TwinScene on desktop!)
+            page.wait_for_selector(".sim-scene-card", timeout=5000)
             page.screenshot(path=str(OUT_SHOT))
 
             # Click start button -> step 1 scan -> verify motor turns ON & power-flow lights up!
             page.click(".io-btn:has-text('start')")
             page.click("button:has-text('+1 掃描')")
-            page.wait_for_selector("strong:has-text('運轉中')", timeout=10000)
-            print("Interactive simulation: motor turned ON after start + 1 scan!")
+            page.wait_for_selector(".sim-scene-card text:has-text('正轉運轉中')", timeout=10000)
+            print("Interactive simulation: desktop SimPanel 2.5D motor turned ON after start + 1 scan!")
 
             # Test Guided Step 1 fail (starter LD has no self-hold yet!)
             page.click(".step-card button:has-text('驗證此步驟') >> nth=0")

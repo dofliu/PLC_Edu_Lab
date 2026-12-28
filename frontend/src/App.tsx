@@ -213,24 +213,27 @@ export default function App() {
     setTestResult(null);
     setWave([]);
     setPendingInputs({});
+    pendingRef.current = {};
+    setSimSchema([]);
+    setSimState(null);
     setStParseStale(false);
     if (ex.default_mode === 'LD' && ex.starter_ld) {
       setAuthorMode('LD');
-      setViewMode('SPLIT');
+      setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
       setLdIr(ex.starter_ld);
       setStCode('');
     } else if (ex.default_mode === 'ST' && ex.starter_st) {
       setAuthorMode('ST');
-      setViewMode('SPLIT');
+      setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
       setStCode(ex.starter_st);
       setLdIr(makeEmptyLdFromVars(ex.exercise_id, ex.variables));
     } else if (ex.starter_ld) {
       setAuthorMode('LD');
-      setViewMode('SPLIT');
+      setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
       setLdIr(ex.starter_ld);
     } else {
       setAuthorMode('ST');
-      setViewMode('SPLIT');
+      setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
       setStCode(ex.starter_st || ex.reference_st);
     }
   };
@@ -785,6 +788,7 @@ export default function App() {
 
         <SimPanel
           exercise={exercise}
+          ldIr={ldIr}
           simState={simState}
           schema={simSchema}
           running={running}
@@ -798,6 +802,7 @@ export default function App() {
             setSimTab(t);
             if (mobileTab === 'test') setMobileTab('test');
           }}
+          onOpenLiveView={() => setViewMode('LIVE')}
           onToggleRun={() => setRunning((r) => !r)}
           onStep={stepOnce}
           onReset={handleReset}

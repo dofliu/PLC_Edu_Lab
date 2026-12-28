@@ -432,7 +432,7 @@ def _bm_overrides() -> dict[str, dict[str, Any]]:
             "tier_label": "基礎核心",
             "difficulty": 2,
             "default_mode": "LD",
-            "widget": "io_panel",
+            "widget": "parking_gate",
         },
     }
 
@@ -446,14 +446,28 @@ def _classify_tier(bm_num: int) -> tuple[str, str, int]:
 
 
 def _pick_widget(slug: str) -> str:
-    if any(k in slug for k in ("motor", "fwd_rev", "star_delta", "estop")):
-        return "motor_panel"
+    if "parking" in slug:
+        return "parking_gate"
     if "traffic" in slug:
         return "traffic_light"
-    if any(k in slug for k in ("tank", "pump", "temp", "mixing", "dosing")):
-        return "water_tank"
     if any(k in slug for k in ("stack_light", "alarm")):
         return "stack_light"
+    if any(k in slug for k in ("conveyor", "packing", "weight_grading")):
+        return "conveyor"
+    if "cylinder" in slug:
+        return "pneumatic"
+    if "auto_door" in slug:
+        return "auto_door"
+    if "elevator" in slug:
+        return "elevator"
+    if "temp" in slug:
+        return "furnace"
+    if "car_wash" in slug:
+        return "car_wash"
+    if any(k in slug for k in ("tank", "pump", "mixing", "dosing", "cip", "pi_flow", "manual_auto")):
+        return "water_tank"
+    if any(k in slug for k in ("motor", "fwd_rev", "star_delta", "estop", "compressor", "winder", "rotary")):
+        return "motor_panel"
     return "io_panel"
 
 

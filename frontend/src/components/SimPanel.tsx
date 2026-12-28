@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import type { ExercisePack, SimSchemaVar, SimState, TestRunResult, WaveSample } from '../types/plc';
+import type { ExercisePack, LdIr, SimSchemaVar, SimState, TestRunResult, WaveSample } from '../types/plc';
+import { SCENE_LABELS, TwinScene } from './TwinScenes';
 
 interface Props {
   exercise: ExercisePack | null;
+  ldIr: LdIr;
   simState: SimState | null;
   schema: SimSchemaVar[];
   running: boolean;
@@ -17,73 +19,14 @@ interface Props {
   onSetInput: (name: string, val: boolean | number | string) => void;
   onRunTest: () => void;
   onExportJson: () => void;
+  onOpenLiveView?: () => void;
   activeTab?: 'sim' | 'test';
   onTabChange?: (t: 'sim' | 'test') => void;
 }
 
-const MotorWidget: React.FC<{
-  state: SimState;
-  schema: SimSchemaVar[];
-  pending: Record<string, boolean | number | string>;
-  onSetInput: (name: string, val: boolean | number | string) => void;
-}> = ({ state, schema, pending, onSetInput }) => {
-  const vars = state.vars;
-  const fwd = Boolean(vars.motor ?? vars.fwd ?? vars.motor_fwd ?? vars.main_contactor ?? vars.run);
-  const rev = Boolean(vars.rev ?? vars.motor_rev);
-  const fault = Boolean(vars.fault_lamp ?? vars.fault ?? vars.alarm);
-  const inputNames = schema.filter((v) => v.section === 'input' && v.type === 'BOOL').map((v) => v.name);
-
-  return (
-    <div className="widget-box">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
-        <svg width="86" height="86" viewBox="0 0 100 100" aria-label="馬達模擬圖">
-          <circle cx="50" cy="50" r="42" fill="var(--surface)" stroke={fault ? '#ef4444' : fwd || rev ? 'var(--pf)' : 'var(--bd-strong)'} strokeWidth="5" />
-          <g className={rev ? 'motor-spin-rev' : fwd ? 'motor-spin-fwd' : ''}>
-            <line x1="50" y1="18" x2="50" y2="82" stroke={fwd || rev ? 'var(--pf)' : 'var(--wire)'} strokeWidth="6" strokeLinecap="round" />
-            <line x1="18" y1="50" x2="82" y2="50" stroke={fwd || rev ? 'var(--pf)' : 'var(--wire)'} strokeWidth="6" strokeLinecap="round" />
-            <circle cx="50" cy="50" r="10" fill={fwd || rev ? 'var(--pf)' : 'var(--wire)'} />
-          </g>
-        </svg>
-        <div style={{ flex: 1, fontSize: 12 }}>
-          <div style={{ fontWeight: 700, marginBottom: 4 }}>2D 馬達控制面板</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <span>
-              狀態：
-              <strong style={{ color: fault ? '#ef4444' : fwd || rev ? 'var(--pf)' : 'var(--fg-muted)' }}>
-                {fault ? '故障跳脫' : rev ? '反轉運轉' : fwd ? '運轉中' : '停止待機'}
-              </strong>
-            </span>
-            {Object.entries(state.outputImage).slice(0, 4).map(([k, v]) => (
-              <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-code)', fontSize: 11 }}>
-                <span className={`led-dot ${k.includes('fault') || k.includes('alarm') ? 'err' : ''} ${v ? 'on' : ''}`} />
-                <span>{k}: {String(v)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="io-grid">
-        {inputNames.map((name) => {
-          const val = Boolean(name in pending ? pending[name] : state.inputImage[name]);
-          return (
-            <button
-              key={name}
-              className={`io-btn ${val ? 'on' : ''}`}
-              onClick={() => onSetInput(name, !val)}
-              title="點擊切換 ON / OFF（將於下個掃描週期讀入輸入映像）"
-            >
-              <span>{name}</span>
-              <span>{val ? 'ON' : 'OFF'}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-};
-
 export const SimPanel: React.FC<Props> = ({
   exercise,
+  ldIr,
   simState,
   schema,
   running,
@@ -98,6 +41,7 @@ export const SimPanel: React.FC<Props> = ({
   onSetInput,
   onRunTest,
   onExportJson,
+  onOpenLiveView,
   activeTab,
   onTabChange,
 }) => {
@@ -109,6 +53,7 @@ export const SimPanel: React.FC<Props> = ({
   };
   const inputs = schema.filter((v) => v.section === 'input');
   const outputs = schema.filter((v) => v.section === 'output');
+  const sceneLabel = SCENE_LABELS[exercise?.widget || 'motor_panel'] || '💡 實景模擬';
   const waveKeys = [
     ...outputs.filter((o) => o.type === 'BOOL').slice(0, 3).map((o) => o.name),
     ...inputs.filter((i) => i.type === 'BOOL').slice(0, 3).map((i) => i.name),
@@ -188,21 +133,46 @@ export const SimPanel: React.FC<Props> = ({
               </div>
             )}
 
-            {simState && exercise?.widget === 'motor_panel' ? (
-              <MotorWidget state={simState} schema={schema} pending={pendingInputs} onSetInput={onSetInput} />
-            ) : simState ? (
-              <div className="widget-box">
-                <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>輸入映像（點擊切換）</div>
-                <div className="io-grid" style={{ marginBottom: 10 }}>
-                  {inputs.map((v) => {
-                    const cur = v.name in pendingInputs ? pendingInputs[v.name] : simState.inputImage[v.name];
-                    if (v.type === 'BOOL') {
-                      return (
-                        <button
-                          key={v.name}
-                          className={`io-btn ${cur ? 'on' : ''}`}
-                          onClick={() => onSetInput(v.name, !cur)}
-                        >
+            {simState ? (
+              <>
+                <div className="sim-scene-card">
+                  <div className="sim-scene-head">
+                    <span>{sceneLabel}</span>
+                    {onOpenLiveView && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost desktop-only"
+                        style={{ padding: '1px 6px', fontSize: 10.5 }}
+                        onClick={onOpenLiveView}
+                        title="切換至全寬實景互動模式"
+                      >
+                        放大實景 ↗
+                      </button>
+                    )}
+                  </div>
+                  <TwinScene
+                    exercise={exercise}
+                    ldIr={ldIr}
+                    simState={simState}
+                    schema={schema}
+                    pendingInputs={pendingInputs}
+                    onSetInput={onSetInput}
+                    hideBoolPills
+                  />
+                </div>
+
+                <div className="widget-box">
+                  <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>輸入映像（點擊切換）</div>
+                  <div className="io-grid" style={{ marginBottom: 10 }}>
+                    {inputs.map((v) => {
+                      const cur = v.name in pendingInputs ? pendingInputs[v.name] : simState.inputImage[v.name];
+                      if (v.type === 'BOOL') {
+                        return (
+                          <button
+                            key={v.name}
+                            className={`io-btn ${cur ? 'on' : ''}`}
+                            onClick={() => onSetInput(v.name, !cur)}
+                          >
                           <span>{v.name}</span>
                           <span>{cur ? 'ON' : 'OFF'}</span>
                         </button>
@@ -238,6 +208,7 @@ export const SimPanel: React.FC<Props> = ({
                   })}
                 </div>
               </div>
+              </>
             ) : (
               <div style={{ color: 'var(--fg-muted)', fontSize: 12 }}>模擬引擎準備中或程式尚有錯誤。</div>
             )}

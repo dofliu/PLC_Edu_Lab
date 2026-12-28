@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { ExerciseCatalogItem } from '../types/plc';
+import { SCENE_LABELS } from './TwinScenes';
 
 interface Props {
   open: boolean;
@@ -93,10 +94,13 @@ export const ExerciseDrawer: React.FC<Props> = ({
                 onClose();
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
                 <strong className="mono">{item.exercise_id}</strong>
-                <div style={{ display: 'flex', gap: 4 }}>
-                  {item.guided_count > 0 && <span className="pill ok">分步導引 {item.guided_count} 步</span>}
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  {item.widget && SCENE_LABELS[item.widget] && (
+                    <span className="pill">{SCENE_LABELS[item.widget]}</span>
+                  )}
+                  {item.guided_count > 0 && <span className="pill ok">導引 {item.guided_count} 步</span>}
                   <span className="pill">{item.tier_label}</span>
                   <span className="pill ac">{item.default_mode}</span>
                 </div>

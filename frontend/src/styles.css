@@ -1779,3 +1779,55 @@ button, select, input, textarea {
   color: #93c5fd;
 }
 .lt-add-btn:hover { border-color: #1f4fd1; background: #e8efff; }
+
+/* Extra Scene Animations & Desktop SimPanel Scene Card */
+@keyframes ltBeltScroll {
+  from { transform: translateX(0px); }
+  to { transform: translateX(36px); }
+}
+.lt-belt-slow { animation: ltBeltScroll 1.2s linear infinite; }
+.lt-belt-fast { animation: ltBeltScroll 0.45s linear infinite; }
+
+@keyframes ltPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.lt-pulse { animation: ltPulse 0.65s ease-in-out infinite; }
+
+@keyframes ltAgitate {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(0.45); }
+}
+.lt-agitator {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ltAgitate 0.7s ease-in-out infinite;
+}
+
+.sim-scene-card {
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  margin-bottom: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.sim-scene-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--bd);
+  font-size: 11px;
+  font-weight: 700;
+}
+.sim-scene-card .lt-scene-svg {
+  max-height: 185px;
+}
+.sim-scene-card .lt-tank-slider {
+  padding: 5px 8px;
+  font-size: 10.5px;
+}
+
