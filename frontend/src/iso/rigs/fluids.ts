@@ -151,7 +151,8 @@ export const twinPumps = defineRig({
       s.same = !s.trip && s.last === lead;
       s.last = s.trip ? 0 : lead;
     }
-    if (s.trip) s.last = 0;
+    // 故障接手或兩台一起抽過之後，下一次從哪一台開始都合理
+    if (s.trip || io.on('hi_demand')) s.last = 0;
   },
   reload(s) {
     s.last = 0;
@@ -399,9 +400,12 @@ export const flowLoop = defineRig({
   sensors: ['pv'],
   presets: { sp: 60, man_out: 30 },
   smooth: ['pv', 'pos'],
-  init: () => ({ pv: 0, pos: 0, tick: 0, far: 0, gain: 1, trend: [] as number[][] }),
+  init: () => ({ pv: 0, pos: 0, tick: 0, sp: 0, far: 0, gain: 1, trend: [] as number[][] }),
   sense: (s) => ({ pv: Math.round(s.pv * 10) / 10 }),
   scan(s, io, dt) {
+    // 設定值一改就重新計時
+    if (io.num('sp') !== s.sp) s.far = 0;
+    s.sp = io.num('sp');
     s.far = io.on('auto') && Math.abs(io.num('sp') - io.num('pv')) > 4 ? s.far + dt : 0;
     s.tick += dt;
     if (s.tick >= 0.29) {
@@ -424,7 +428,7 @@ export const flowLoop = defineRig({
       return Math.abs(out - want) > 0.6 ? ['off', '手動模式，開度沒有跟著 man_out'] : ['on', '手動模式，開度跟著 man_out'];
     }
     if (io.on('at_limit') && s.far > 3) return ['off', '輸出已到極限，流量仍達不到設定值'];
-    if (s.far > 12) return ['off', '自動模式，流量一直追不上設定值'];
+    if (s.far > 22) return ['off', '自動模式，流量一直追不上設定值'];
     return ['on', s.far > 0 ? '自動模式，流量正在追設定值' : '自動模式，流量穩定在設定值'];
   },
   draw(s, io) {

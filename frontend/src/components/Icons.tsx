@@ -69,12 +69,3 @@ export const BrandMark: React.FC<IconProps> = ({ size = 34 }) => (
     <path d="M13.5 9v16M20.5 9v16" stroke="#FFFFFF" strokeWidth="3" />
   </svg>
 );
-
-/** 標示「這題有 2.5D 舞台」的小方塊 */
-export const CubeIcon: React.FC = () => (
-  <svg width="15" height="16" viewBox="0 0 15 16" role="img" aria-label="有 2.5D 舞台">
-    <path d="M7.5 0.8L14 4.5L7.5 8.2L1 4.5Z" fill="#F4B720" />
-    <path d="M1 5.2L7.1 8.7V15.5L1 12Z" fill="#7B8B91" />
-    <path d="M14 5.2L7.9 8.7V15.5L14 12Z" fill="#45545B" />
-  </svg>
-);

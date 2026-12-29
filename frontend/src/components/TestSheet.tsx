@@ -15,7 +15,8 @@ interface Props {
   onClose: () => void;
   onGoStep: () => void;
   onNext: () => void;
-  onShowcase: () => void;
+  /** 沒有 2.5D 機台的題目為 null */
+  onShowcase: (() => void) | null;
 }
 
 const Mark: React.FC<{ ok: boolean }> = ({ ok }) => (
@@ -101,9 +102,11 @@ export const TestSheet: React.FC<Props> = ({
       <div className="sh-actions">
         {result.passed ? (
           <>
-            <button type="button" className="btn-ink" onClick={onShowcase}>
-              看過關動畫
-            </button>
+            {onShowcase && (
+              <button type="button" className="btn-ink" onClick={onShowcase}>
+                看過關動畫
+              </button>
+            )}
             {nextTitle && (
               <button type="button" className="btn-plain" onClick={onNext}>
                 下一題：{nextTitle}

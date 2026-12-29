@@ -9,6 +9,7 @@ import { closedLoop, startPlc } from './closedLoop';
 const press = (name, hold = 0.3) => [[hold, { [name]: true }], [0.2, { [name]: false }]];
 
 const CASES = [
+  ['B-01', 'IF stop OR fault_lamp THEN', 'IF stop THEN', [...press('start'), [1, { overload: true }]], '過載了，馬達卻還在轉'],
   ['G0-01', '(sw1 AND sw2)', '(sw1 OR sw2)', [[1, { sw1: true }]], '兩條路徑都沒接通，燈卻亮了'],
   ['G0-02', ' AND NOT stop_btn', '', [[1, { run_req: true }], [1, { stop_btn: true }]], '按下停止了，控制閥卻還開著'],
   ['G0-02', ' AND NOT fault', '', [[1, { run_req: true }], [1, { fault: true }]], '有故障，控制閥卻還開著'],

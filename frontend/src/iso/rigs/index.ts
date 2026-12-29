@@ -3,6 +3,7 @@ import type { Rig } from '../rig';
 import { conveyor, conveyorMachine } from '../scenes/conveyor';
 import { crossing, crossingMachine } from '../scenes/crossing';
 import { elevator, elevatorMachine } from '../scenes/elevator';
+import { motor, motorMachine } from '../scenes/motor';
 import { tank, tankMachine } from '../scenes/tank';
 import * as building from './building';
 import * as fluids from './fluids';
@@ -18,6 +19,7 @@ export const RIGS: Record<string, Rig> = {
   'G0-04': lights.jogLatch,
   'G0-05': motors.delayFan,
   'G0-06': lines.pulseCounter,
+  'B-01': { view: motor, machine: motorMachine },
   'B-02': motors.fwdRev,
   'B-03': motors.safetyCell,
   'B-04': motors.starDelta,

@@ -13,20 +13,30 @@ interface Props {
   /** 閉迴路機台：狀態由掃描迴圈計算，這裡只負責把兩次掃描之間補成平滑動作 */
   rig?: Rig;
   frame?: MachineFrame | null;
+  /** 組裝進場的開始時間（performance.now()）；0 表示機台直接就定位 */
+  buildAt?: number;
+  /** 是否標示點位名稱 */
+  labels?: boolean;
   className?: string;
 }
 
 const FRAME_MS = 32;
+/** 組裝進場的長度 */
+export const BUILD_MS = 1500;
 /** 工作台左下角的狀態文字大約佔的寬高（螢幕像素），標籤不要蓋到它 */
 const STATUS_AREA: [number, number] = [220, 34];
 
 /** 2.5D 機台舞台。大小由容器決定；離開畫面或使用者偏好減少動態時不會持續重繪。 */
-export const IsoStage: React.FC<Props> = ({ scene = 'motor', drive, rig, frame, className = '' }) => {
+export const IsoStage: React.FC<Props> = ({ scene = 'motor', drive, rig, frame, buildAt = 0, labels = true, className = '' }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const driveRef = useRef(drive);
   driveRef.current = drive;
   const frameRef = useRef(frame);
   frameRef.current = frame;
+  const buildRef = useRef(buildAt);
+  buildRef.current = buildAt;
+  const labelsRef = useRef(labels);
+  labelsRef.current = labels;
   const def = rig?.view ?? SCENES[scene];
 
   useEffect(() => {
@@ -48,6 +58,8 @@ export const IsoStage: React.FC<Props> = ({ scene = 'motor', drive, rig, frame, 
     let seen: object | undefined;
     let settled = false;
     let signals = '';
+    let builtFrom = 0;
+    let labelled = labelsRef.current;
 
     const render = () => {
       if (!size.w || !size.h) return;
@@ -57,14 +69,16 @@ export const IsoStage: React.FC<Props> = ({ scene = 'motor', drive, rig, frame, 
       const scale = (size.w * size.dpr) / vw;
       const f = frameRef.current;
       const u = f && f.span > 0 && !reduced.matches ? clamp((performance.now() - f.at) / f.span, 0, 1) : 1;
-      settled = u >= 1;
+      const built = buildRef.current && !reduced.matches ? clamp((performance.now() - buildRef.current) / BUILD_MS, 0, 1) : 1;
+      settled = u >= 1 && built >= 1;
       const g = def.draw(f ? blend(f.prev, f.next, u, rig!.machine.smooth) : sim);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = g.sky ?? def.bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(scale, 0, 0, scale, (vw - BASE_W) * 0.5 * scale, (vh - BASE_H) * 0.5 * scale);
-      drawFaces(ctx, g);
-      drawTags(ctx, g.tags, def.leader, vw, vh, vw / size.w, rig && STATUS_AREA);
+      drawFaces(ctx, g, built);
+      // 零件都到定位後才標上點位
+      if (built >= 1 && labelsRef.current) drawTags(ctx, g.tags, def.leader, vw, vh, vw / size.w, rig && STATUS_AREA);
     };
 
     const measure = () => {
@@ -96,6 +110,11 @@ export const IsoStage: React.FC<Props> = ({ scene = 'motor', drive, rig, frame, 
       }
       if (!demo) {
         const f = frameRef.current;
+        if (builtFrom !== buildRef.current || labelled !== labelsRef.current) {
+          builtFrom = buildRef.current;
+          labelled = labelsRef.current;
+          dirty = true;
+        }
         if (!dirty && seen === f && settled) return;
         if (now - drawn < FRAME_MS) return;
         if (reduced.matches && !dirty) {
