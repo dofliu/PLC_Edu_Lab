@@ -1,9 +1,11 @@
 /** BM-13 三層樓電梯：呼叫登記、順向停靠、開關門與乘客。 */
 import { Iso, clamp, darken, type IsoScene } from '../engine';
+import { isOn, substeps, type Machine, type Vars } from '../machine';
 
 interface Person {
   id: number;
   f: number;
+  /** 要去的樓層；0 表示門在別的樓層一開就出去 */
   to: number;
   st: 'wait' | 'in' | 'ride' | 'out' | 'bye';
   u: number;
@@ -14,34 +16,167 @@ interface Person {
 
 interface ElevatorState {
   t: number;
+  /** 車廂高度，1–3 對應樓層 */
   pos: number;
   door: number;
-  /** 0 待機、1 上行、2 下行、3 開門 */
-  st: number;
-  dt3: number;
-  req: number[];
+  up: boolean;
+  down: boolean;
+  open: boolean;
+  lamps: boolean[];
+  at: boolean[];
+  /** 上一次掃描的呼叫按鈕，用來判斷剛按下 */
+  calls: boolean[];
   ppl: Person[];
   id: number;
-  sp: number;
-  cur: number;
+  demo: { st: number; t: number; req: boolean[]; sp: number; cur: number };
 }
 
-function spawn(s: ElevatorState, f: number) {
-  const to = [1, 2, 3].filter((x) => x !== f)[s.id % 2];
-  const n = s.ppl.filter((p) => p.st === 'wait' && p.f === f).length;
-  if (n < 3 && s.ppl.length < 6)
-    s.ppl.push({
-      id: s.id,
-      f,
-      to,
-      st: 'wait',
-      u: 0,
-      k: 0,
-      slot: n,
-      c: ['#E5432D', '#2E6FD9', '#F2B21B', '#17A667', '#7A4FB5'][s.id % 5],
-    });
+const FLOORS = [1, 2, 3];
+/** 每秒走幾層；100 ms 掃描一次走 0.04 層，一定會停在樓層上被感測器看到 */
+const LIFT_SPEED = 0.4;
+const SHIRTS = ['#E5432D', '#2E6FD9', '#F2B21B', '#17A667', '#7A4FB5'];
+
+const floorOf = (s: ElevatorState) => FLOORS.find((f) => s.at[f - 1]) ?? 0;
+
+function readFloors(s: ElevatorState) {
+  s.at = [s.pos <= 1.03, Math.abs(s.pos - 2) < 0.03, s.pos >= 2.97];
+}
+
+function addPerson(s: ElevatorState, f: number, to: number) {
+  const slot = s.ppl.filter((p) => p.st === 'wait' && p.f === f).length;
+  if (slot >= 3 || s.ppl.length >= 6) return;
+  s.ppl.push({ id: s.id, f, to, st: 'wait', u: 0, k: 0, slot, c: SHIRTS[s.id % SHIRTS.length] });
   s.id++;
 }
+
+function movePeople(s: ElevatorState, h: number) {
+  const at = floorOf(s);
+  const enter = at > 0 && s.door > 0.9;
+  s.ppl.forEach((p) => {
+    if (p.st === 'wait' && enter && at === p.f) p.st = 'in';
+    if (p.st === 'ride' && enter && (p.to ? at === p.to : at !== p.f)) {
+      p.to = at;
+      p.st = 'out';
+      p.u = 1;
+    }
+    if (p.st === 'in') {
+      p.u = Math.min(1, p.u + h / 0.8);
+      if (p.u >= 1) p.st = 'ride';
+    } else if (p.st === 'out') {
+      p.u = Math.max(0, p.u - h / 0.8);
+      if (p.u <= 0) p.st = 'bye';
+    } else if (p.st === 'bye') p.k += h / 1.2;
+  });
+  s.ppl = s.ppl.filter((p) => p.k < 1);
+}
+
+export const elevatorMachine: Machine<ElevatorState> = {
+  sensors: ['at1', 'at2', 'at3'],
+  smooth: new Set(['t', 'pos', 'door', 'u', 'k']),
+  init: () => ({
+    t: 0,
+    pos: 1,
+    door: 0,
+    up: false,
+    down: false,
+    open: false,
+    lamps: [false, false, false],
+    at: [true, false, false],
+    calls: [false, false, false],
+    ppl: [],
+    id: 0,
+    demo: { st: 0, t: 0, req: [false, false, false], sp: 0.4, cur: 1 },
+  }),
+  sense: (s) => ({ at1: s.at[0], at2: s.at[1], at3: s.at[2] }),
+  advance(s, dt, vars, auto) {
+    s.up = isOn(vars, 'up');
+    s.down = isOn(vars, 'down');
+    s.open = isOn(vars, 'door_open');
+    s.lamps = FLOORS.map((f) => isOn(vars, `lamp${f}`));
+    const calls = FLOORS.map((f) => isOn(vars, `call${f}`));
+    calls.forEach((on, i) => {
+      if (on && !s.calls[i] && !s.ppl.some((p) => p.st === 'wait' && p.f === i + 1)) addPerson(s, i + 1, 0);
+    });
+    s.calls = calls;
+
+    const told = auto ? 0 : (FLOORS.find((f) => isOn(vars, `at${f}`)) ?? 0);
+    // 停在樓層之間時，手動模式不會自己到站，要等學生送出 at
+    const low = Math.max(0.88, auto ? 0 : Math.ceil(s.pos - 1 - 1e-6) + 0.12);
+    const high = Math.min(3.12, auto ? 9 : Math.floor(s.pos + 1 + 1e-6) - 0.12);
+    substeps(dt, (h) => {
+      s.t += h;
+      s.door = clamp(s.door + (s.open ? h : -h) / 0.6, 0, 1);
+      if (told) s.pos += clamp(told - s.pos, -1.6 * h, 1.6 * h);
+      else if (s.up !== s.down && s.door < 0.02) {
+        // 門沒關好時，門鎖開關會擋住馬達
+        const from = s.pos;
+        const to = from + (s.up ? 1 : -1) * LIFT_SPEED * h;
+        const floor = Math.round(to);
+        const arrive = Math.abs(from - floor) > 1e-6 && (from - floor) * (to - floor) <= 1e-9;
+        s.pos = arrive ? floor : clamp(to, Math.min(from, low), Math.max(from, high));
+      } else if (floorOf(s) && !s.up && !s.down) {
+        // 平層：停車後微調到和樓面對齊
+        s.pos += clamp(floorOf(s) - s.pos, -0.1 * h, 0.1 * h);
+      }
+      readFloors(s);
+      if (!auto) s.at = FLOORS.map((f) => f === told && Math.abs(s.pos - f) < 0.03);
+      movePeople(s, h);
+    });
+    if (!auto) s.at = FLOORS.map((f) => isOn(vars, `at${f}`));
+  },
+  status(s, vars) {
+    const at = FLOORS.find((f) => isOn(vars, `at${f}`)) ?? 0;
+    if (s.up && s.down) return { text: '上行、下行同時輸出，電梯不敢動', tone: 'warn' };
+    if (s.open && (s.up || s.down)) return { text: '門開著，馬達卻還在轉', tone: 'warn' };
+    if (s.up && at === 3) return { text: '已經到 3 樓，卻還在上行', tone: 'warn' };
+    if (s.down && at === 1) return { text: '已經到 1 樓，卻還在下行', tone: 'warn' };
+    if (s.open && !at) return { text: '車廂不在樓層，門卻打開了', tone: 'warn' };
+    if (s.up) return { text: '上行中', tone: 'on' };
+    if (s.down) return { text: '下行中', tone: 'on' };
+    if (s.open) return { text: `${at} 樓開門中`, tone: 'on' };
+    if (!at) return { text: '電梯停在樓層之間', tone: 'off' };
+    if (s.ppl.some((p) => p.st === 'wait')) return { text: '有人在等，電梯還沒動', tone: 'off' };
+    return { text: `停在 ${at} 樓`, tone: 'off' };
+  },
+};
+
+/** 首頁示範：乘客自己上門按鈕，控制邏輯等同參考解 */
+function demoControl(s: ElevatorState, dt: number): Vars {
+  const d = s.demo;
+  d.sp -= dt;
+  if (d.sp <= 0) {
+    const f = [3, 1, 2, 3, 2, 1][s.id % 6];
+    addPerson(s, f, FLOORS.filter((x) => x !== f)[s.id % 2]);
+    d.sp = 4.6;
+  }
+  const at = floorOf(s);
+  if (at) d.cur = at;
+  s.ppl.forEach((p) => {
+    if (p.st === 'wait' && !(d.st === 3 && at === p.f)) d.req[p.f - 1] = true;
+    if (p.st === 'ride' && !(d.st === 3 && at === p.to)) d.req[p.to - 1] = true;
+  });
+  const want = (lo: number, hi: number) => d.req.some((r, i) => r && i + 1 >= lo && i + 1 <= hi);
+  if (d.st === 0) {
+    if (at && d.req[at - 1]) d.st = 3;
+    else if (want(d.cur + 1, 3)) d.st = 1;
+    else if (want(1, d.cur - 1)) d.st = 2;
+  } else if ((d.st === 1 && (at === 3 || (at === 2 && d.req[1]))) || (d.st === 2 && (at === 1 || (at === 2 && d.req[1])))) d.st = 3;
+  if (d.st === 3) {
+    if (at) d.req[at - 1] = false;
+    d.t += dt;
+    if (d.t >= 3) d.st = 0;
+  }
+  if (d.st !== 3) d.t = 0;
+  return {
+    up: d.st === 1,
+    down: d.st === 2,
+    door_open: d.st === 3,
+    lamp1: d.req[0],
+    lamp2: d.req[1],
+    lamp3: d.req[2],
+  };
+}
+
 function drawPerson(g: Iso, x: number, y: number, z: number, c: string, o: number) {
   g.cyl('z', x, y, z, 0.27, 1, c, { n: 6, o });
   g.dot(x, y, z + 1.32, 0.29, '#F0C9A4', o);
@@ -54,72 +189,9 @@ export const elevator: IsoScene<ElevatorState> = {
   leader: '#14191D',
   warm: 6.6,
   aria: '三層樓電梯呼叫與停靠的 2.5D 動畫',
-  init: () => ({ t: 0, pos: 1, door: 0, st: 0, dt3: 0, req: [0, 0, 0], ppl: [], id: 0, sp: 0.4, cur: 1 }),
+  init: elevatorMachine.init,
   step(s, dt) {
-    s.t += dt;
-    s.sp -= dt;
-    if (s.sp <= 0) {
-      spawn(s, [3, 1, 2, 3, 2, 1][s.id % 6]);
-      s.sp = 4.6;
-    }
-    const f = Math.round(s.pos),
-      at = Math.abs(s.pos - f) < 0.012 ? f : 0;
-    if (at) s.cur = at;
-    s.ppl.forEach((p) => {
-      if (p.st === 'wait' && !(s.st === 3 && at === p.f)) s.req[p.f - 1] = 1;
-      if (p.st === 'ride' && !(s.st === 3 && at === p.to)) s.req[p.to - 1] = 1;
-    });
-    const R = (n: number) => s.req[n - 1];
-    if (s.st === 0) {
-      if (at && R(at)) s.st = 3;
-      else if ((s.cur === 1 && (R(2) || R(3))) || (s.cur === 2 && R(3))) s.st = 1;
-      else if ((s.cur === 3 && (R(1) || R(2))) || (s.cur === 2 && R(1))) s.st = 2;
-    } else if (s.st === 1 && s.door < 0.02 && (at === 3 || (at === 2 && R(2)))) {
-      s.st = 3;
-      s.pos = at;
-    } else if (s.st === 2 && s.door < 0.02 && (at === 1 || (at === 2 && R(2)))) {
-      s.st = 3;
-      s.pos = at;
-    }
-    if (s.st === 3) {
-      s.req[at - 1] = 0;
-      s.dt3 += dt;
-      if (s.dt3 >= 3) {
-        s.st = 0;
-        s.dt3 = 0;
-      }
-    } else s.dt3 = 0;
-    s.door = clamp(s.door + (s.st === 3 ? dt / 0.6 : -dt / 0.6), 0, 1);
-    if ((s.st === 1 || s.st === 2) && s.door < 0.02) {
-      const n = s.pos + (s.st === 1 ? 1 : -1) * dt * 0.62;
-      const c = Math.round(n);
-      s.pos = Math.abs(n - c) < 0.62 * dt ? c : n;
-      if (s.pos === 1 && s.st === 2 && !R(1)) s.req[0] = 1;
-      if (s.pos === 3 && s.st === 1 && !R(3)) s.req[2] = 1;
-    }
-    s.ppl.forEach((p) => {
-      if (p.st === 'wait' && at === p.f && s.door > 0.9) p.st = 'in';
-      if (p.st === 'ride' && at === p.to && s.door > 0.9) {
-        p.st = 'out';
-        p.u = 1;
-      }
-      if (p.st === 'in') {
-        p.u += dt / 0.8;
-        if (p.u >= 1) {
-          p.u = 1;
-          p.st = 'ride';
-        }
-      }
-      if (p.st === 'out') {
-        p.u -= dt / 0.8;
-        if (p.u <= 0) {
-          p.u = 0;
-          p.st = 'bye';
-        }
-      }
-      if (p.st === 'bye') p.k += dt / 1.2;
-    });
-    s.ppl = s.ppl.filter((p) => p.k < 1);
+    elevatorMachine.advance(s, dt, demoControl(s, dt), true);
   },
   draw(s) {
     const g = new Iso(19.8, 268, 212),
@@ -177,7 +249,7 @@ export const elevator: IsoScene<ElevatorState> = {
       .forEach((p) => drawPerson(g, px(p), 3.75, z, p.c, 1));
     const mid = (y0 + y1) / 2,
       sl = s.door * (y1 - y0) * 0.44,
-      dc = s.st === 3 ? '#8FE0BC' : '#C4D2DA';
+      dc = s.open ? '#8FE0BC' : '#C4D2DA';
     [[y0, mid - sl], [mid + sl, y1]].forEach(([a, b]) =>
       g.poly([[x1, a, z], [x1, b, z], [x1, b, z + h], [x1, a, z + h]], darken(dc, 0.12), 0.96, '#5C6B73', 0.8),
     );
@@ -190,7 +262,7 @@ export const elevator: IsoScene<ElevatorState> = {
       const b = f * H;
       if (f) g.box(7.15, Y, b - 0.22, 4.25, 1.7, 0.22, '#F7F3E4');
       g.box(7.35, Y, b + 1.05, 0.42, 0.12, 0.7, '#26343C');
-      g.lamp(7.56, Y + 0.14, b + 1.42, 0.13, '#FFB020', !!s.req[f]);
+      g.lamp(7.56, Y + 0.14, b + 1.42, 0.13, '#FFB020', s.lamps[f]);
       s.ppl
         .filter((p) => (p.f === f + 1 && (p.st === 'wait' || p.st === 'in')) || (p.to === f + 1 && (p.st === 'out' || p.st === 'bye')))
         .filter((p) => p.u <= 0.45 || p.st === 'bye')
@@ -204,10 +276,12 @@ export const elevator: IsoScene<ElevatorState> = {
       g.cyl('z', x, y, 0.55, 0.55, 0.55, '#3E8F6B', { n: 8 });
       g.cyl('z', x, y, 1.1, 0.4, 0.5, '#4FA57E', { n: 8 });
     });
-    g.tag(7.56, 2.95, 1.42 + H * 2, 150, -34, 'call3', !!s.req[2]);
-    g.tag(7.56, 2.95, 1.42 + H, 172, -6, 'call2', !!s.req[1]);
-    g.tag(7.56, 2.95, 1.42, 182, 34, 'call1', !!s.req[0]);
-    g.tag(x0, y1, z + 1.3, -96, -8, s.st === 1 ? 'up' : s.st === 2 ? 'down' : 'door_open', s.st !== 0);
+    [[182, 34], [172, -6], [150, -34]].forEach(([dx, dy], f) => g.tag(7.56, 2.95, 1.42 + H * f, dx, dy, `lamp${f + 1}`, s.lamps[f]));
+    const drive = [s.up && 'up', s.down && 'down', s.open && 'door_open'].filter(Boolean);
+    g.tag(x0, y1, z + 1.3, -96, -8, drive.join(' + ') || '停止', drive.length > 0, drive.length > 1 ? 'warn' : 'ok');
+    const at = floorOf(s);
+    FLOORS.forEach((f) => g.lamp(4.6, Y + 0.12, (f - 1) * H + 2.9, 0.12, '#2BD98F', s.at[f - 1]));
+    if (at) g.tag(4.6, Y + 0.12, (at - 1) * H + 2.9, -88, -30, `at${at}`, true);
     return g;
   },
 };

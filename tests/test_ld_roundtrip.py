@@ -195,6 +195,37 @@ class TestPlcEduRuntime(unittest.TestCase):
             ok_count += 1
         self.assertEqual(ok_count, 30)
 
+    def test_sim_state_reports_live_function_block_values(self) -> None:
+        source = """PROGRAM T
+VAR_INPUT a : BOOL; END_VAR
+VAR_OUTPUT q : BOOL; END_VAR
+VAR t1 : TON; t2 : TOF; c1 : CTU; c2 : CTUD; r1 : R_TRIG; s1 : SR; END_VAR
+t1(IN := a, PT := T#300ms);
+t2(IN := a, PT := T#300ms);
+c1(CU := a, PV := 1);
+c2(CU := a, PV := 5);
+r1(CLK := a);
+s1(S1 := a);
+q := t1.Q;
+END_PROGRAM"""
+
+        def call(kind: str, **params) -> dict:
+            res = json.loads(dispatch_json(json.dumps({"type": kind, "params": params})))
+            self.assertTrue(res.get("ok"), res)
+            return res["state"]["fbs"]
+
+        call("sim.load", source=source, scanMs=100)
+        first = call("sim.step", cycles=1, setInputs={"a": True})
+        self.assertEqual(first["t1"], {"type": "TON", "Q": False, "ET": 0, "IN": True})
+        self.assertTrue(first["r1"]["Q"])
+        later = call("sim.step", cycles=2)
+        self.assertEqual((later["t1"]["ET"], later["t1"]["Q"]), (200, False))
+        self.assertFalse(later["r1"]["Q"])
+        done = call("sim.step", cycles=1)
+        self.assertEqual((done["t1"]["ET"], done["t1"]["Q"]), (300, True))
+        self.assertTrue(done["t2"]["Q"] and done["s1"]["Q1"] and done["c1"]["Q"])
+        self.assertEqual((done["c1"]["CV"], done["c2"]["CV"]), (1, 1))
+
     def test_zh_error_fuzzy_match(self) -> None:
         out = translate_issue({"severity": "error", "line": 4, "msg": "undeclared variable motr"}, ["motor", "start", "stop"])
         self.assertIn("motor", out["zh_hint"])

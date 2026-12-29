@@ -73,17 +73,21 @@ def _read_plc_state(plc: Any, pf_ids: list[str]) -> dict[str, Any]:
         meta = plc.meta.get(fb_name, {})
         ftype = str(meta.get("type", "")).upper()
         info: dict[str, Any] = {"type": ftype}
+        # 引擎把功能塊的輸入與輸出都放在 v 字典裡，不是物件屬性
+        vals = getattr(fb_obj, "v", None)
+        if not isinstance(vals, dict):
+            vals = {}
         if ftype in {"TON", "TOF", "TP"}:
-            info["Q"] = bool(getattr(fb_obj, "q", False))
-            info["ET"] = int(getattr(fb_obj, "et", 0))
-            info["IN"] = bool(getattr(fb_obj, "prev_in", False))
+            info["Q"] = bool(vals.get("Q", False))
+            info["ET"] = int(vals.get("ET", 0))
+            info["IN"] = bool(vals.get("IN", False))
         elif ftype in {"CTU", "CTD", "CTUD"}:
-            info["Q"] = bool(getattr(fb_obj, "q", getattr(fb_obj, "qu", False)))
-            info["CV"] = int(getattr(fb_obj, "cv", 0))
+            info["Q"] = bool(vals.get("Q", vals.get("QU", False)))
+            info["CV"] = int(vals.get("CV", 0))
         elif ftype in {"RS", "SR"}:
-            info["Q1"] = bool(getattr(fb_obj, "q1", False))
+            info["Q1"] = bool(vals.get("Q1", False))
         elif ftype in {"R_TRIG", "F_TRIG"}:
-            info["Q"] = bool(getattr(fb_obj, "q", False))
+            info["Q"] = bool(vals.get("Q", False))
         fbs_out[fb_name] = info
 
     return {

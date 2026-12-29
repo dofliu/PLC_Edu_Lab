@@ -1,5 +1,6 @@
 /** BM-06 輸送帶金屬件分揀：入口判別材質、佇列追蹤、推桿分流。 */
 import { Iso, clamp, darken, lighten, type IsoScene } from '../engine';
+import { isOn, num, substeps, type Machine, type Vars } from '../machine';
 
 interface Item {
   id: number;
@@ -8,31 +9,234 @@ interface Item {
   x: number;
   y: number;
   z: number;
+  /** 停機時正好在推桿前，錯過推出時機不能算程式分錯 */
+  skip?: boolean;
 }
 
 interface ConveyorState {
   t: number;
   items: Item[];
   id: number;
-  sp: number;
+  /** 距離上一個工件送進來，皮帶走了多遠 */
+  feed: number;
   belt: number;
-  /** 入口到分揀口之間的材質佇列（FIFO） */
-  q: boolean[];
   pe: boolean;
   pd: boolean;
   md: boolean;
-  e0: boolean;
-  d0: boolean;
-  tp: number;
+  /** 程式在運轉中已經讀到這個工件了 */
+  seenE: boolean;
+  seenD: boolean;
+  /** 手動模式：停在入口與分揀口的工件，-1 表示沒有 */
+  atE: number;
+  atD: number;
   push: boolean;
+  /** 氣缸通氣的時間；電磁閥動作後要一下子推桿才會走 */
+  air: number;
   ext: number;
   metal: number;
   plain: number;
-  binM: number;
-  binP: number;
+  binM: Item[];
+  binP: Item[];
+  miss: '' | 'pushed' | 'passed';
+  missT: number;
+  demo: { q: boolean[]; e: boolean; d: boolean; tp: number };
 }
 
 const METAL_PATTERN = [true, false, true, false, false, true, true, false];
+const BELT_SPEED = 2.1;
+const GAP = 3.3;
+const ENTRY_X = 2.4;
+const DIVERT_X = 6.75;
+const REACH = 0.42;
+const AIR_DELAY = 0.3;
+const onBelt = (i: Item) => i.y < 4.3 && i.x < 11;
+const covers = (i: Item, x: number) => onBelt(i) && Math.abs(i.x - x) < REACH;
+
+function readSensors(s: ConveyorState) {
+  s.pe = s.items.some((i) => covers(i, ENTRY_X));
+  s.pd = s.items.some((i) => covers(i, DIVERT_X));
+  s.md = s.items.some((i) => i.m && covers(i, ENTRY_X));
+  if (!s.pe) s.seenE = false;
+  if (!s.pd) s.seenD = false;
+}
+
+function newItem(s: ConveyorState, x: number, m: boolean): Item {
+  const item = { id: s.id++, m, x, y: 3.35, z: 1.55 };
+  s.items.push(item);
+  return item;
+}
+
+/** 手動送訊號時，讓工件出現在感測器所說的位置 */
+function placeByHand(s: ConveyorState, vars: Vars) {
+  const held = (id: number) => s.items.find((i) => i.id === id);
+  if (isOn(vars, 'pe_entry')) {
+    if (s.atE < 0) {
+      const waiting = s.items.filter((i) => i.x < ENTRY_X + REACH).sort((a, b) => b.x - a.x)[0];
+      s.atE = (waiting ?? newItem(s, ENTRY_X, false)).id;
+    }
+    const item = held(s.atE);
+    if (item) {
+      item.x = ENTRY_X;
+      item.m = isOn(vars, 'metal');
+    }
+  } else s.atE = -1;
+
+  if (isOn(vars, 'pe_divert')) {
+    if (s.atD < 0) {
+      const next = s.items.filter((i) => onBelt(i) && i.id !== s.atE && i.x > ENTRY_X && i.x < 7.2).sort((a, b) => b.x - a.x)[0];
+      s.atD = (next ?? newItem(s, 7.15, false)).id;
+    }
+    const item = held(s.atD);
+    if (item && item.y < 3.4) item.x = 7.15;
+  } else s.atD = -1;
+
+  // 還沒登錄的工件等在入口前，其他工件在分揀口前排隊，等學生送出下一個訊號
+  const free = s.items.filter((i) => onBelt(i) && i.id !== s.atE && i.id !== s.atD);
+  const upstream = free.filter((i) => i.x < ENTRY_X);
+  if (upstream.length === 0) newItem(s, 0.7, false);
+  upstream.forEach((i) => (i.x = Math.min(i.x, 1.4)));
+  const queue = free.filter((i) => i.x >= ENTRY_X && i.x < 6.3).sort((a, b) => b.x - a.x);
+  const gap = Math.min(0.95, 3.1 / Math.max(1, queue.length));
+  queue.forEach((i, k) => (i.x = Math.min(i.x, 6.2 - gap * k)));
+}
+
+function intoBin(s: ConveyorState, bin: 'binM' | 'binP', i: Item) {
+  s[bin] = s[bin].length >= 4 ? [i] : [...s[bin], i];
+  const wrong = bin === 'binM' ? !i.m : i.m;
+  if (wrong && !i.skip) {
+    s.miss = bin === 'binM' ? 'pushed' : 'passed';
+    s.missT = 4;
+  }
+}
+
+export const conveyorMachine: Machine<ConveyorState> = {
+  sensors: ['pe_entry', 'metal', 'pe_divert'],
+  smooth: new Set(['t', 'x', 'y', 'z', 'belt', 'ext']),
+  init: () => ({
+    t: 0,
+    items: [{ id: 0, m: METAL_PATTERN[0], x: 0.7, y: 3.35, z: 1.55 }],
+    id: 1,
+    feed: 0,
+    belt: 0,
+    pe: false,
+    pd: false,
+    md: false,
+    seenE: false,
+    seenD: false,
+    atE: -1,
+    atD: -1,
+    push: false,
+    air: 0,
+    ext: 0,
+    metal: 0,
+    plain: 0,
+    binM: [],
+    binP: [],
+    miss: '',
+    missT: 0,
+    demo: { q: [], e: false, d: false, tp: 0 },
+  }),
+  sense: (s) => ({ pe_entry: s.pe, metal: s.md, pe_divert: s.pd }),
+  advance(s, dt, vars, auto) {
+    const run = isOn(vars, 'conveyor');
+    s.push = isOn(vars, 'pusher');
+    s.metal = num(vars, 'metal_count');
+    s.plain = num(vars, 'plain_count');
+    s.missT = Math.max(0, s.missT - dt);
+    if (isOn(vars, 'run')) {
+      s.seenE = s.seenE || isOn(vars, 'pe_entry');
+      s.seenD = s.seenD || isOn(vars, 'pe_divert');
+    }
+    if (isOn(vars, 'reset')) {
+      // 復歸會清掉程式的佇列，帶上已登錄的工件也要一起清走，否則一定對不起來
+      conveyorMachine.reload!(s);
+      s.binM = [];
+      s.binP = [];
+      s.miss = '';
+    }
+    if (!auto) placeByHand(s, vars);
+
+    substeps(dt, (h) => {
+      s.t += h;
+      // 皮帶有慣性：停機時已讀過的工件會滑離感測器，重新啟動才不會被算兩次
+      const coast = auto && ((s.pe && s.seenE) || (s.pd && s.seenD));
+      const move = run || coast ? BELT_SPEED * h : 0;
+      s.belt += move;
+      s.feed += move;
+      if (auto && s.feed >= GAP) {
+        s.feed -= GAP;
+        newItem(s, 0.7 + s.feed, METAL_PATTERN[s.id % METAL_PATTERN.length]);
+      }
+      s.air = clamp(s.air + (s.push ? h : -h), 0, AIR_DELAY);
+      const extend = s.push ? s.air >= AIR_DELAY : s.air > 0 && s.ext > 0;
+      s.ext = clamp(s.ext + (extend ? h / 0.24 : -h / 0.35), 0, 1);
+      const face = 2.25 + s.ext * 2.1 + 0.62;
+      s.items.forEach((i) => {
+        if (i.y >= 4.3) {
+          i.y += h * 2.6;
+          i.z = 1.55 - Math.max(0, i.y - 4.6) * 0.62;
+        } else if (i.x >= 11.2) {
+          i.x += h * 2.2;
+          i.z -= h * 3;
+        } else {
+          const held = !auto && (i.id === s.atE || i.id === s.atD);
+          if (!held) i.x += move;
+          if (!run && i.x > DIVERT_X - REACH && i.x < 8.9) i.skip = true;
+          if (s.ext > 0.02 && i.x > 6.9 && i.x < 8.9 && face > i.y) i.y = face;
+        }
+      });
+      s.items = s.items.filter((i) => {
+        const metal = i.y > 6.75;
+        const plain = i.z < 0.5 && i.x > 11;
+        if (metal) intoBin(s, 'binM', i);
+        if (plain) intoBin(s, 'binP', i);
+        return !metal && !plain;
+      });
+      readSensors(s);
+    });
+    if (!auto) {
+      placeByHand(s, vars);
+      s.pe = isOn(vars, 'pe_entry');
+      s.pd = isOn(vars, 'pe_divert');
+      s.md = isOn(vars, 'metal');
+    }
+  },
+  reload(s) {
+    s.items = s.items.filter((i) => !onBelt(i) || i.x <= ENTRY_X - REACH || i.x >= 8.9);
+    s.atE = -1;
+    s.atD = -1;
+    readSensors(s);
+  },
+  status(s, vars) {
+    const run = isOn(vars, 'run');
+    const belt = isOn(vars, 'conveyor');
+    if (!run && belt) return { text: 'run 已關，輸送帶卻還在轉', tone: 'warn' };
+    if (!run && s.push) return { text: 'run 已關，推桿卻還在動作', tone: 'warn' };
+    if (isOn(vars, 'overflow')) return { text: '追蹤異常：工件和登錄對不上', tone: 'warn' };
+    if (s.missT > 0 && s.miss) {
+      return { text: s.miss === 'pushed' ? '一般件被推進金屬箱了' : '金屬件沒有被推下來', tone: 'warn' };
+    }
+    if (run && !belt) return { text: 'run 已開，輸送帶還沒動', tone: 'off' };
+    if (s.push) return { text: '推桿動作中', tone: 'on' };
+    return belt ? { text: '輸送帶運轉中', tone: 'on' } : { text: '輸送帶停止', tone: 'off' };
+  },
+};
+
+/** 首頁示範用的控制邏輯，等同參考解：入口登錄材質，分揀口依先進先出取出 */
+function demoControl(s: ConveyorState, dt: number): Vars {
+  const d = s.demo;
+  if (s.pe && !d.e) d.q.push(s.md);
+  if (s.pd && !d.d) {
+    if (d.q.shift()) {
+      d.tp = 0.5;
+      s.metal++;
+    } else s.plain++;
+  }
+  d.e = s.pe;
+  d.d = s.pd;
+  d.tp = Math.max(0, d.tp - dt);
+  return { run: true, conveyor: true, pusher: d.tp > 0, metal_count: s.metal, plain_count: s.plain };
+}
 
 function drawItem(g: Iso, i: Pick<Item, 'x' | 'y' | 'z' | 'm'>) {
   if (i.m) {
@@ -51,14 +255,14 @@ function drawItem(g: Iso, i: Pick<Item, 'x' | 'y' | 'z' | 'm'>) {
     );
   }
 }
-function drawBin(g: Iso, x: number, y: number, w: number, d: number, c: string, n: number, m: boolean) {
+function drawBin(g: Iso, x: number, y: number, w: number, d: number, c: string, items: Item[]) {
   const h = 1.25;
   g.shade(x, y, w, d, 1.2, 0.14);
   g.poly([[x, y, 0], [x + w, y, 0], [x + w, y, h], [x, y, h]], darken(c, 0.5));
   g.poly([[x, y, 0], [x, y + d, 0], [x, y + d, h], [x, y, h]], darken(c, 0.4));
   g.poly([[x, y, 0.1], [x + w, y, 0.1], [x + w, y + d, 0.1], [x, y + d, 0.1]], darken(c, 0.62));
   const s = [[0.55, 0.5], [1.4, 0.55], [0.6, 1.3], [1.45, 1.35]];
-  for (let i = 0; i < n; i++) drawItem(g, { x: x + s[i][0], y: y + s[i][1], z: 0.2, m });
+  items.forEach((it, i) => drawItem(g, { x: x + s[i][0], y: y + s[i][1], z: 0.2, m: it.m }));
   g.poly([[x, y + d, 0], [x + w, y + d, 0], [x + w, y + d, h], [x, y + d, h]], darken(c, 0.08));
   g.poly([[x + w, y, 0], [x + w, y + d, 0], [x + w, y + d, h], [x + w, y, h]], darken(c, 0.34));
   g.line([[x, y + d, h], [x + w, y + d, h], [x + w, y, h]], lighten(c, 0.35), 0.09);
@@ -69,75 +273,9 @@ export const conveyor: IsoScene<ConveyorState> = {
   leader: '#14191D',
   warm: 9.3,
   aria: '輸送帶金屬件分揀站的 2.5D 動畫',
-  init: () => ({
-    t: 0,
-    items: [],
-    id: 0,
-    sp: 0,
-    belt: 0,
-    q: [],
-    pe: false,
-    pd: false,
-    md: false,
-    push: false,
-    e0: false,
-    d0: false,
-    tp: 0,
-    ext: 0,
-    metal: 0,
-    plain: 0,
-    binM: 0,
-    binP: 0,
-  }),
+  init: conveyorMachine.init,
   step(s, dt) {
-    s.t += dt;
-    const v = 2.1;
-    s.belt = (s.belt + v * dt) % 0.8;
-    s.sp -= dt;
-    if (s.sp <= 0) {
-      s.items.push({ id: s.id, m: METAL_PATTERN[s.id % 8], x: 0.7, y: 3.35, z: 1.55 });
-      s.id++;
-      s.sp = 1.55;
-    }
-    const on = s.items.filter((i) => i.y < 4.3 && i.x < 11),
-      hit = (x: number) => on.some((i) => Math.abs(i.x - x) < 0.42);
-    s.pe = hit(2.4);
-    s.pd = hit(7.35);
-    s.md = s.pe && on.some((i) => Math.abs(i.x - 2.4) < 0.42 && i.m);
-    if (s.pe && !s.e0 && s.q.length < 8) s.q.push(s.md);
-    if (s.pd && !s.d0 && s.q.length) {
-      if (s.q.shift()) {
-        s.tp = 0.5;
-        s.metal++;
-      } else s.plain++;
-    }
-    s.e0 = s.pe;
-    s.d0 = s.pd;
-    s.tp = Math.max(0, s.tp - dt);
-    s.push = s.tp > 0;
-    s.ext = clamp(s.ext + (s.push ? dt / 0.24 : -dt / 0.35), 0, 1);
-    const py = 2.25 + s.ext * 2.1;
-    s.items.forEach((i) => {
-      if (i.y >= 4.3) {
-        i.y += dt * 2.6;
-        i.z = 1.55 - Math.max(0, i.y - 4.6) * 0.62;
-      } else if (i.x >= 11.2) {
-        i.x += dt * 2.2;
-        i.z -= dt * 3;
-      } else {
-        i.x += v * dt;
-        if (s.ext > 0.02 && i.x > 6.9 && i.x < 8.9 && py + 0.62 > i.y) i.y = py + 0.62;
-      }
-    });
-    s.items = s.items.filter((i) => {
-      const m = i.y > 6.75,
-        p = i.z < 0.5 && i.x > 11;
-      if (m) s.binM = Math.min(4, s.binM + 1);
-      if (p) s.binP = Math.min(4, s.binP + 1);
-      return !m && !p;
-    });
-    if (s.binM >= 4 && s.t % 9 < dt) s.binM = 1;
-    if (s.binP >= 4 && s.t % 9 < dt) s.binP = 1;
+    conveyorMachine.advance(s, dt, demoControl(s, dt), true);
   },
   draw(s) {
     const g = new Iso(25, 252, 100);
@@ -154,7 +292,7 @@ export const conveyor: IsoScene<ConveyorState> = {
       g.box(x, 4.05, 0, 0.3, 0.25, 1.1, '#5C6B73');
     });
     g.box(0.3, 2.45, 1.05, 11, 1.9, 0.45, '#2F7F95', '#26343C');
-    for (let x = 0.35 + s.belt; x < 11.2; x += 0.8)
+    for (let x = 0.35 + (s.belt % 0.8); x < 11.2; x += 0.8)
       g.line([[x, 2.6, 1.51], [x, 4.2, 1.51]], '#3F505A', 0.09);
     g.line([[0.3, 2.5, 1.55], [11.3, 2.5, 1.55]], '#8FC1CE', 0.1);
     g.text('y', 5.2, 4.36, 1.14, 'BM-06', 0.32, '#DCEFF3');
@@ -172,14 +310,14 @@ export const conveyor: IsoScene<ConveyorState> = {
         0.07,
         { da: on ? [] : [4, 4] },
       );
-    post(2.4, 2.25, s.pe);
-    post(7.35 - 0.6, 2.25, s.pd);
+    post(ENTRY_X, 2.25, s.pe);
+    post(DIVERT_X, 2.25, s.pd);
     const up = s.items.filter((i) => i.y < 4.3 && i.x < 7).sort((a, b) => a.x - b.x),
       dn = s.items.filter((i) => i.y < 4.3 && i.x >= 7).sort((a, b) => a.x - b.x),
       out = s.items.filter((i) => i.y >= 4.3);
     up.forEach((i) => drawItem(g, i));
-    beam(2.4, s.pe);
-    beam(6.75, s.pd);
+    beam(ENTRY_X, s.pe);
+    beam(DIVERT_X, s.pd);
     // metal detector arch
     g.box(2.95, 2.2, 1.5, 0.22, 0.2, 1.35, '#F7F3E4');
     g.box(2.95, 2.2, 2.85, 0.22, 2.5, 0.25, '#F7F3E4');
@@ -188,14 +326,11 @@ export const conveyor: IsoScene<ConveyorState> = {
     g.cyl('y', 7.9, 1.85, 1.95, 0.1, Math.max(0.1, py - 1.85), '#EEF1EE', { n: 5 });
     g.box(7.1, py, 1.55, 1.6, 0.18, 0.85, s.push ? '#19C37D' : '#E5432D');
     dn.forEach((i) => drawItem(g, i));
-    post(2.4, 4.6, s.pe);
-    post(6.75, 4.6, s.pd);
-    if (!out.length) drawBin(g, 6.8, 6.3, 2.2, 2, '#2F7F95', s.binM, true);
-    else {
-      drawBin(g, 6.8, 6.3, 2.2, 2, '#2F7F95', s.binM, true);
-      out.forEach((i) => drawItem(g, i));
-    }
-    drawBin(g, 11.7, 2.3, 2.1, 2.1, '#B96B2C', s.binP, false);
+    post(ENTRY_X, 4.6, s.pe);
+    post(DIVERT_X, 4.6, s.pd);
+    drawBin(g, 6.8, 6.3, 2.2, 2, '#2F7F95', s.binM);
+    out.forEach((i) => drawItem(g, i));
+    drawBin(g, 11.7, 2.3, 2.1, 2.1, '#B96B2C', s.binP);
     g.text('y', 7.9, 8.32, 0.45, '金屬 ' + s.metal, 0.5, '#FFFFFF');
     g.text('y', 12.75, 4.42, 0.45, '一般 ' + s.plain, 0.5, '#FFFFFF');
     g.tag(2.4, 4.6, 2.5, -84, -22, 'pe_entry', s.pe);

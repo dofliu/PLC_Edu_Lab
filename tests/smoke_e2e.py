@@ -55,7 +55,7 @@ def assert_layout(page, label: str) -> None:
         const r = document.querySelector(s)?.getBoundingClientRect();
         return r ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null;
       };
-      const small = [...document.querySelectorAll('.ws-top a, .ws-top button, .ws-tabs button, .cs-btn')]
+      const small = [...document.querySelectorAll('.ws-top a, .ws-top button, .ws-tabs button, .cs-btn, .cs-sensors button')]
         .map((e) => [e.textContent.trim() || e.getAttribute('aria-label'), e.getBoundingClientRect()])
         .filter(([, r]) => r.height < 43.5)
         .map(([n]) => n);
@@ -203,6 +203,62 @@ def run_desktop(page, url: str) -> None:
     assert_layout(page, "1024x768")
 
 
+def run_rigs(page, url: str) -> None:
+    """四座閉迴路機台：載入參考解後，程式推動機台、機台的感測器再回到程式。"""
+    status = lambda text, ms=10000: page.wait_for_selector(f".ws-status:has-text('{text}')", timeout=ms)
+    control = lambda name: page.click(f".cs-btn:has-text('{name}')", delay=250)
+
+    def open_with_reference(eid: str, done: str) -> None:
+        go(page, url, f"x/{eid}")
+        page.wait_for_selector(f".ws-top h1:has-text('{eid}')", timeout=10000)
+        page.wait_for_selector(".cs-sensors button:enabled", timeout=15000)
+        page.click("button:has-text('載入參考解')")
+        wait_st(page, done)
+        page.wait_for_selector(".cs-sensors button:enabled", timeout=10000)
+
+    page.set_viewport_size({"width": 1440, "height": 900})
+    open_with_reference("BM-06", "push_pulse")
+    control("run")
+    status("推桿動作中")
+    assert page.locator(".cs-btn:has-text('pe_entry')").count() == 0, "machine-driven sensors must not be clickable"
+    shot(page, "bm06")
+
+    open_with_reference("BM-13", "door_t")
+    control("call3")
+    status("上行中")
+    status("3 樓開門中", 15000)
+    shot(page, "bm13")
+
+    open_with_reference("BM-05", "sensor_fault")
+    control("auto_on")
+    status("泵浦抽水中")
+    page.click(".cs-sensors button:has-text('改成手動')")
+    page.fill(".cs-num input", "1200")
+    status("液位計故障，泵浦停止")
+    page.click(".cs-sensors button:has-text('交還機台')")
+    page.wait_for_selector(".ws-status:not(:has-text('故障'))", timeout=5000)
+    shot(page, "bm05")
+
+    open_with_reference("L-04", "delay_gate")
+    status("警示中，準備放柵欄", 15000)
+    status("柵欄放下，等列車通過")
+    page.wait_for_selector(".wv-fb.on:has-text('已計時 2000 ms')", timeout=3000)
+    shot(page, "l04")
+    page.click(".ws-test")
+    page.wait_for_selector(".sh-head:has-text('測試通過')", timeout=15000)
+    page.keyboard.press("Escape")
+
+    page.set_viewport_size({"width": 360, "height": 640})
+    go(page, url, "x/BM-13")
+    page.wait_for_selector(".cs-sensors button:enabled", timeout=15000)
+    assert_layout(page, "360x640-elevator")
+    page.click(".cs-sensors button:has-text('改成手動')")
+    page.wait_for_selector(".cs-btn:has-text('at1')", timeout=5000)
+    assert_layout(page, "360x640-elevator-manual")
+    page.set_viewport_size({"width": 1024, "height": 768})
+    print("BM-06, BM-13, BM-05 and L-04 machines run in closed loop with the student's program!")
+
+
 def run_phone(page, url: str) -> None:
     tab = lambda name: page.click(f".ws-tabs button:has-text('{name}')")
 
@@ -276,6 +332,7 @@ def main() -> None:
             page.on("pageerror", lambda e: errors.append(f"PAGEERROR: {e}"))
             page.on("console", lambda m: errors.append(f"CONSOLE_ERR: {m.text}") if m.type == "error" else None)
             run_desktop(page, url)
+            run_rigs(page, url)
             run_phone(page, url)
             browser.close()
         httpd.shutdown()

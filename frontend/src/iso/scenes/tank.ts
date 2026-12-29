@@ -1,14 +1,65 @@
 /** BM-05 水塔液位：低於 30% 啟泵、高於 80% 停泵的回差控制。 */
 import { Iso, clamp, type IsoScene, type Vec3 } from '../engine';
+import { isOn, num, substeps, type Machine, type Vars } from '../machine';
 
 interface TankState {
   t: number;
+  /** 水塔裡實際的水量 0–1000 */
   lv: number;
+  /** 液位計送給 PLC 的讀值；手動模式可以送出超出範圍的值來模擬故障 */
+  read: number;
   pump: boolean;
   hi: boolean;
   lo: boolean;
+  bad: boolean;
   a: number;
   v: number;
+}
+
+const FILL = 128;
+const USE = 56;
+
+export const tankMachine: Machine<TankState> = {
+  sensors: ['level'],
+  smooth: new Set(['t', 'lv', 'a', 'v']),
+  init: () => ({ t: 0, lv: 420, read: 420, pump: false, hi: false, lo: false, bad: false, a: 0, v: 0 }),
+  sense: (s) => ({ level: Math.round(s.lv) }),
+  advance(s, dt, vars, auto) {
+    s.pump = isOn(vars, 'pump');
+    s.hi = isOn(vars, 'alarm_high');
+    s.lo = isOn(vars, 'alarm_low');
+    s.bad = isOn(vars, 'sensor_fault');
+    substeps(dt, (h) => {
+      s.t += h;
+      if (auto) s.lv = clamp(s.lv + ((s.pump ? FILL : 0) - USE) * h, 0, 1000);
+      s.v += ((s.pump ? 1 : 0) - s.v) * Math.min(1, h * 3);
+      s.a += s.v * h * 9;
+    });
+    if (!auto) s.lv = clamp(num(vars, 'level'), 0, 1000);
+    s.read = auto ? Math.round(s.lv) : num(vars, 'level');
+  },
+  status(s, vars) {
+    const level = num(vars, 'level');
+    const auto = isOn(vars, 'auto_on');
+    if (level < 0 || level > 1000) {
+      if (s.pump) return { text: '液位計讀值異常，泵浦卻還在抽', tone: 'warn' };
+      return { text: s.bad ? '液位計故障，泵浦停止' : '液位計讀值異常，故障燈沒有亮', tone: 'warn' };
+    }
+    if (s.pump && !auto) return { text: '自動已關，泵浦卻還在抽', tone: 'warn' };
+    if (s.pump && level >= 1000) return { text: '水塔滿了還在抽，水溢出來了', tone: 'warn' };
+    if (s.pump && level > 800) return { text: '液位超過 80%，泵浦還在抽', tone: 'warn' };
+    if (!s.pump && level <= 0) return { text: '水塔空了，住戶沒水用', tone: 'warn' };
+    if (auto && !s.pump && level < 300) return { text: '液位低於 30%，泵浦還沒啟動', tone: 'off' };
+    return s.pump ? { text: '泵浦抽水中', tone: 'on' } : { text: '泵浦停止', tone: 'off' };
+  },
+};
+
+/** 首頁示範的回差控制，等同參考解 */
+function demoControl(s: TankState): Vars {
+  const alarm_high = s.lv >= 950 || (s.hi && s.lv >= 900);
+  const alarm_low = s.lv <= 100 || (s.lo && s.lv <= 150);
+  const pump = !alarm_high && (s.lv < 300 || (s.pump && s.lv <= 800));
+  return { auto_on: true, pump, alarm_high, alarm_low, sensor_fault: false };
 }
 
 function drawHouse(g: Iso, x: number, y: number, c: string, lit: boolean) {
@@ -24,19 +75,9 @@ export const tank: IsoScene<TankState> = {
   leader: '#FFFFFF',
   warm: 7,
   aria: '水塔液位回差控制的 2.5D 動畫',
-  init: () => ({ t: 0, lv: 420, pump: true, hi: false, lo: false, a: 0, v: 0 }),
+  init: () => ({ ...tankMachine.init(), pump: true }),
   step(s, dt) {
-    s.t += dt;
-    if (s.lv >= 950) s.hi = true;
-    else if (s.lv < 900) s.hi = false;
-    if (s.lv <= 100) s.lo = true;
-    else if (s.lv > 150) s.lo = false;
-    if (s.hi) s.pump = false;
-    else if (s.lv < 300) s.pump = true;
-    else if (s.lv > 800) s.pump = false;
-    s.lv = clamp(s.lv + ((s.pump ? 128 : 0) - 56) * dt, 0, 1000);
-    s.v += ((s.pump ? 1 : 0) - s.v) * Math.min(1, dt * 3);
-    s.a += s.v * dt * 9;
+    tankMachine.advance(s, dt, demoControl(s), true);
   },
   draw(s) {
     const g = new Iso(27, 294, 122),
@@ -59,7 +100,7 @@ export const tank: IsoScene<TankState> = {
     // feed pipe
     const up: Vec3[] = [[8.1, 2.5, 0.9], [7.4, 2.5, 0.9], [7.4, 2.5, 6.5], [4.6, 2.5, 6.5], [4.6, 2.5, 5.9]];
     g.cyl('z', 0.35, 4.3, 0, 0.09, 4.2, '#EEF1EE', { n: 4 });
-    g.lamp(0.35, 4.3, 4.4, 0.2, '#FF5A3C', s.hi || s.lo);
+    g.lamp(0.35, 4.3, 4.4, 0.2, '#FF5A3C', s.hi || s.lo || s.bad);
     // tank
     g.cyl('z', X, Y, 0, R + 0.25, z0, '#C6D1CD', { n: 14 });
     g.cyl('z', X, Y, z0, R, HH, '#0D2C3D', { n: 14, o: 0.75, open: true });
@@ -87,6 +128,13 @@ export const tank: IsoScene<TankState> = {
     g.poly([[X - 0.6, Y + 2.17, z0], [X - 0.15, Y + 2.24, z0], [X - 0.15, Y + 2.24, z0 + HH], [X - 0.6, Y + 2.17, z0 + HH]], '#FFFFFF', 0.16);
     g.outline(g.circle('z', X, Y, z0 + HH, R, 32), '#EEF1EE', 5);
     g.line(arc(z0, R + 0.02), '#EEF1EE', 0.14);
+    if (s.pump && s.lv >= 999)
+      [-0.5, 0.35, 1.2].forEach((a, i) => {
+        const x = X + R * Math.cos(a);
+        const y = Y + R * Math.sin(a);
+        g.line([[x, y, z0 + HH], [x + 0.12, y + 0.12, z0 + HH - 0.6], [x + 0.16, y + 0.16, 0.1]], '#8ED6F5', 0.2, { da: [10, 5], df: -s.t * 120 - i * 7 });
+        g.disc('z', x + 0.16, y + 0.16, 0.02, 0.5, '#7CCDF0', 0.6);
+      });
     g.line(up, '#C98B2B', 0.42);
     g.line(up, '#F2B21B', 0.3);
     if (s.v > 0.1) g.line(up, '#EAF8FF', 0.12, { da: [6, 10], df: -s.t * 80 });
@@ -107,12 +155,14 @@ export const tank: IsoScene<TankState> = {
     outlets.forEach((q) => {
       g.line(q, '#1B4B5F', 0.34);
       g.line(q, '#8FC1CE', 0.22);
-      g.line(q, '#EAF8FF', 0.09, { da: [4, 9], df: -s.t * 40 });
+      if (s.lv > 0) g.line(q, '#EAF8FF', 0.09, { da: [4, 9], df: -s.t * 40 });
     });
     drawHouse(g, 0.6, 5.7, '#E2694A', true);
     drawHouse(g, 5.6, 5.7, '#D9960C', false);
-    g.tag(X - 0.4, Y + 2.25, z0 + W, -104, -6, 'level ' + Math.round(s.lv), true, 'info');
-    g.tag(9.5, 2.75, 1.6, 56, -48, 'pump', s.pump);
+    g.tag(X - 0.4, Y + 2.25, z0 + W, -104, -6, 'level ' + s.read, true, s.bad ? 'warn' : 'info');
+    const alarms = [s.bad && 'sensor_fault', s.hi && 'alarm_high', s.lo && 'alarm_low'].filter(Boolean);
+    if (alarms.length) g.tag(0.35, 4.3, 4.4, 10, -46, alarms.join(' + '), true, 'warn');
+    g.tag(9.5, 2.75, 1.6, 84, 30, 'pump', s.pump);
     g.tag(X + 1.9, Y + 1.2, z0 + HH * 0.8, 104, -18, '80% 停泵', false);
     g.tag(X + 1.9, Y + 1.2, z0 + HH * 0.3, 124, -34, '30% 啟動', false);
     return g;

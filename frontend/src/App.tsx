@@ -20,6 +20,7 @@ import { PlcWorkerClient } from './worker/plcClient';
 import { HomePage } from './components/HomePage';
 import type { MenuItem } from './components/MoreMenu';
 import { Workspace } from './components/Workspace';
+import { rigFor } from './iso/scenes';
 import { usePlcSim } from './hooks/usePlcSim';
 import { DEFAULT_TEACHER_CONFIG, decodeTeacherConfig } from './utils/teacherConfig';
 import { isExercisePassed, storageAdapter } from './utils/storageAdapter';
@@ -253,7 +254,7 @@ export default function App() {
   const [showcaseSchema, setShowcaseSchema] = useState<SimSchemaVar[]>([]);
 
   const onWork = route.page === 'work' && loadedId === route.id;
-  const sim = usePlcSim(clientRef, onWork && !showcaseMode && enginePhase === 'ready');
+  const sim = usePlcSim(clientRef, onWork && !showcaseMode && enginePhase === 'ready', rigFor(exercise?.exercise_id));
 
   const showToast = useCallback((msg: string) => {
     if (toastTimerRef.current !== null) {

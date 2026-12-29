@@ -1,11 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import { clamp, type Iso, type Tag } from '../iso/engine';
-import { SCENES, type SceneId } from '../iso/scenes';
+import { blend, type MachineFrame } from '../iso/machine';
+import { SCENES, rigSmooth, type SceneId } from '../iso/scenes';
 
 interface Props {
   scene: SceneId;
   /** 給了就由外部訊號驅動機台；沒給則播放內建示範循環 */
   drive?: object;
+  /** 閉迴路機台：狀態由掃描迴圈計算，這裡只負責把兩次掃描之間補成平滑動作 */
+  frame?: MachineFrame | null;
   className?: string;
 }
 
@@ -84,10 +87,13 @@ function drawTags(ctx: CanvasRenderingContext2D, tags: Tag[], leader: string, vw
 }
 
 /** 2.5D 機台舞台。大小由容器決定；離開畫面或使用者偏好減少動態時不會持續重繪。 */
-export const IsoStage: React.FC<Props> = ({ scene, drive, className = '' }) => {
+export const IsoStage: React.FC<Props> = ({ scene, drive, frame, className = '' }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const driveRef = useRef(drive);
   driveRef.current = drive;
+  const frameRef = useRef(frame);
+  frameRef.current = frame;
+  const closedLoop = frame !== undefined;
   const def = SCENES[scene];
 
   useEffect(() => {
@@ -97,7 +103,8 @@ export const IsoStage: React.FC<Props> = ({ scene, drive, className = '' }) => {
     if (!canvas || !host || !ctx) return;
 
     const sim = def.init();
-    for (let i = 0; i < def.warm / 0.025; i++) def.step(sim, 0.025, driveRef.current);
+    if (!closedLoop) for (let i = 0; i < def.warm / 0.025; i++) def.step(sim, 0.025, driveRef.current);
+    const smooth = rigSmooth(scene);
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let size = { w: 0, h: 0, dpr: 1 };
@@ -106,6 +113,8 @@ export const IsoStage: React.FC<Props> = ({ scene, drive, className = '' }) => {
     let last = 0;
     let drawn = 0;
     let seen: object | undefined;
+    let settled = false;
+    let signals = '';
 
     const render = () => {
       if (!size.w || !size.h) return;
@@ -117,7 +126,10 @@ export const IsoStage: React.FC<Props> = ({ scene, drive, className = '' }) => {
       ctx.fillStyle = def.bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(scale, 0, 0, scale, (vw - BASE_W) * 0.5 * scale, (vh - BASE_H) * 0.5 * scale);
-      const g = def.draw(sim);
+      const f = frameRef.current;
+      const u = f && f.span > 0 && !reduced.matches ? clamp((performance.now() - f.at) / f.span, 0, 1) : 1;
+      settled = u >= 1;
+      const g = def.draw(f ? blend(f.prev, f.next, u, smooth) : sim);
       drawFaces(ctx, g);
       drawTags(ctx, g.tags, def.leader, vw, vh, vw / size.w);
     };
@@ -149,6 +161,22 @@ export const IsoStage: React.FC<Props> = ({ scene, drive, className = '' }) => {
         last = now;
         return;
       }
+      if (closedLoop) {
+        const f = frameRef.current;
+        if (!dirty && seen === f && settled) return;
+        if (now - drawn < FRAME_MS) return;
+        if (reduced.matches && !dirty) {
+          // 減少動態：訊號有變化才換畫面，其餘每秒更新一次位置
+          const sig = f ? Object.values(f.next).filter((v) => typeof (Array.isArray(v) ? v[0] : v) === 'boolean').join() : '';
+          if (sig === signals && now - drawn < 1000) return;
+          signals = sig;
+        }
+        drawn = now;
+        dirty = false;
+        seen = f ?? undefined;
+        render();
+        return;
+      }
       if (reduced.matches) {
         // 減少動態：只在訊號改變時換到新狀態，不播放連續動畫
         if (!dirty && seen === driveRef.current) return;
@@ -170,7 +198,7 @@ export const IsoStage: React.FC<Props> = ({ scene, drive, className = '' }) => {
       ro.disconnect();
       io.disconnect();
     };
-  }, [def]);
+  }, [def, scene, closedLoop]);
 
   return (
     <div className={`iso-stage ${className}`} style={{ background: def.bg }}>

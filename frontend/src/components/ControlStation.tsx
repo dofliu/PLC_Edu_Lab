@@ -52,6 +52,30 @@ const Control: React.FC<{ ctl: StationControl; on: boolean; sim: PlcSim; latch: 
   );
 };
 
+/** 機台感測器的目前讀值。預設由機台送出；改成手動後，感測器會變成可以切換的開關 */
+const SensorBar: React.FC<{ sim: PlcSim; names: string[]; comments: Map<string, string> }> = ({ sim, names, comments }) => (
+  <div className="cs-sensors" role="group" aria-label="機台感測器">
+    <p>{sim.autoSense ? '感測器由機台送出' : '感測器由你切換'}</p>
+    {sim.autoSense && (
+      <ul>
+        {names.map((name) => {
+          const v = sim.state?.vars[name];
+          return (
+            <li key={name} className={v === true ? 'on' : ''} title={comments.get(name)}>
+              {typeof v === 'boolean' ? <i aria-hidden="true" /> : null}
+              {name}
+              {typeof v === 'boolean' ? <span className="sr-only">{v ? ' TRUE' : ' FALSE'}</span> : <b>{String(v ?? '')}</b>}
+            </li>
+          );
+        })}
+      </ul>
+    )}
+    <button type="button" disabled={!sim.loaded} onClick={() => sim.setAutoSense(!sim.autoSense)}>
+      {sim.autoSense ? '改成手動' : '交還機台'}
+    </button>
+  </div>
+);
+
 export const ControlStation: React.FC<Props> = ({ sim, variables, latch }) => {
   const comments = useMemo(() => new Map(variables.map((v) => [v.name, v.comment || ''])), [variables]);
   // 程式還在編譯時先照點位表畫出按鈕，載入完成才能按，版面不會跳動
@@ -60,11 +84,16 @@ export const ControlStation: React.FC<Props> = ({ sim, variables, latch }) => {
       sim.schema.length > 0 ? sim.schema.filter((v) => v.section === 'input') : variables.filter((v) => v.dir === 'VAR_INPUT'),
     [sim.schema, variables]
   );
-  const controls = useMemo(
-    () => inputs.filter((v) => v.type === 'BOOL').map((v) => describeControl(v.name, comments.get(v.name))),
-    [inputs, comments]
+  const sensors = inputs.filter((v) => sim.sensors.includes(v.name)).map((v) => v.name);
+  const operated = useMemo(
+    () => (sim.autoSense ? inputs.filter((v) => !sim.sensors.includes(v.name)) : inputs),
+    [inputs, sim.autoSense, sim.sensors]
   );
-  const numbers = inputs.filter((v) => v.type !== 'BOOL');
+  const controls = useMemo(
+    () => operated.filter((v) => v.type === 'BOOL').map((v) => describeControl(v.name, comments.get(v.name))),
+    [operated, comments]
+  );
+  const numbers = operated.filter((v) => v.type !== 'BOOL');
   const current = (name: string) => (name in sim.inputs ? sim.inputs[name] : sim.state?.vars[name]);
 
   if (inputs.length === 0) {
@@ -76,27 +105,31 @@ export const ControlStation: React.FC<Props> = ({ sim, variables, latch }) => {
   }
 
   return (
-    <section
-      className={`ws-dock ${inputs.length > 4 ? 'many' : ''}`}
-      style={{ '--n': inputs.length } as React.CSSProperties}
-      aria-label="操作盒"
-    >
-      {controls.map((ctl) => (
-        <Control key={ctl.name} ctl={ctl} on={Boolean(current(ctl.name))} sim={sim} latch={latch} />
-      ))}
-      {numbers.map((v) => (
-        <label key={v.name} className="cs-num">
-          <input
-            type="number"
-            disabled={!sim.loaded}
-            inputMode="decimal"
-            value={Number(current(v.name) ?? 0)}
-            onChange={(e) => sim.setInput(v.name, Number(e.target.value))}
-          />
-          <strong>{v.name}</strong>
-          <span className="cs-label">{(comments.get(v.name) || v.type).replace(/[（(].*$/, '')}</span>
-        </label>
-      ))}
+    <section className="ws-dock" aria-label="操作盒">
+      {sensors.length > 0 && <SensorBar sim={sim} names={sensors} comments={comments} />}
+      {operated.length > 0 && (
+        <div
+          className={`cs-pad ${operated.length > 4 ? 'many' : ''} ${operated.length === 5 || operated.length === 6 ? 'trio' : ''}`}
+          style={{ '--n': operated.length } as React.CSSProperties}
+        >
+          {controls.map((ctl) => (
+            <Control key={ctl.name} ctl={ctl} on={Boolean(current(ctl.name))} sim={sim} latch={latch} />
+          ))}
+          {numbers.map((v) => (
+            <label key={v.name} className="cs-num">
+              <input
+                type="number"
+                disabled={!sim.loaded}
+                inputMode="decimal"
+                value={Number(current(v.name) ?? 0)}
+                onChange={(e) => sim.setInput(v.name, Number(e.target.value))}
+              />
+              <strong>{v.name}</strong>
+              <span className="cs-label">{(comments.get(v.name) || v.type).replace(/[（(].*$/, '')}</span>
+            </label>
+          ))}
+        </div>
+      )}
     </section>
   );
 };

@@ -720,17 +720,28 @@
 .ws-dock {
   grid-area: dock;
   min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   padding: 12px var(--pad) 14px;
   background: #f4b720;
   color: #14191d;
 }
-.ws-dock.many {
+.cs-pad {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  gap: 8px;
+}
+.cs-pad.many {
   grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   max-height: 254px;
   overflow-y: auto;
+}
+@media (min-width: 1180px) {
+  .cs-pad.trio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .ws-dock.empty {
   display: block;
@@ -841,6 +852,72 @@
   font-family: var(--font-code);
   font-size: 16px;
   font-weight: 700;
+}
+
+/* 機台感測器：預設只顯示讀值，不能按 */
+.cs-sensors {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 13px;
+}
+.cs-sensors p {
+  font-weight: 700;
+}
+.cs-sensors ul {
+  grid-column: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-sensors li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: #14191d;
+  color: #ffffff;
+  font-family: var(--font-code);
+  font-size: 13px;
+  font-weight: 700;
+}
+.cs-sensors li i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #5b6a70;
+}
+.cs-sensors li.on i {
+  background: #2bd98f;
+}
+.cs-sensors li b {
+  min-width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cs-sensors button {
+  grid-area: 1 / 2 / span 2;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid #14191d;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.cs-sensors button:hover:not(:disabled) {
+  background: rgba(20, 25, 29, 0.12);
+}
+.cs-sensors button:disabled {
+  opacity: 0.5;
 }
 
 /* ----- 波形 ----- */
@@ -1182,14 +1259,29 @@
     padding: 8px var(--pad);
     gap: 4px;
   }
-  .ws-dock.many {
+  .cs-pad {
+    gap: 4px;
+  }
+  .cs-sensors ul {
+    gap: 4px;
+  }
+  .cs-sensors li {
+    gap: 5px;
+    padding: 3px 7px;
+    font-size: 12px;
+  }
+  .cs-pad.many {
     display: flex;
     max-height: none;
     overflow: auto hidden;
     scrollbar-width: none;
   }
-  .ws-dock.many > * {
-    flex: 0 0 84px;
+  /* 一次露出四個半，看得出來可以往左滑 */
+  .cs-pad.many > * {
+    flex: 0 0 calc((100% - 16px) / 4.5);
+  }
+  .cs-pad.many strong {
+    font-size: 13px;
   }
   .cs-ring {
     margin-bottom: 4px;
