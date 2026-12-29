@@ -16,6 +16,10 @@ export interface Machine<S> {
   sensors: readonly string[];
   /** 兩次掃描之間要補成平滑動作的欄位；其他欄位直接換成新值 */
   smooth: ReadonlySet<string>;
+  /** 操作者輸入的初始值，例如設定溫度；沒有給就是 0 或 FALSE */
+  presets?: Record<string, number | boolean>;
+  /** 時間要快轉的題目：隔多少毫秒更新一次、每次更新跑幾次掃描 */
+  pace?: { tickMs: number; cycles(s: S): number };
   init(): S;
   sense(s: S): SensorValues;
   /** auto 為 false 時，感測器由學生手動切換，機台改成移到感測器所說的位置 */

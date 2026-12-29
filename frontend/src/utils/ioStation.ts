@@ -13,6 +13,8 @@ export interface StationControl {
 }
 
 const SWITCH_WORDS = /開關|選擇|常閉|持續|感測|偵測|感應|光電|繼電器|極限|到位|estop/i;
+/** 名稱已經寫明是按鈕，說明裡就算出現「選擇」也不是旋鈕 */
+const BUTTON_NAME = /(^|_)btn(_|$)/i;
 const PUSH_WORDS = /按鈕|按鍵|鍵|點動|硬幣|脈波|脈衝|請求|呼叫|確認|復歸|歸零|重置/;
 const PUSH_NAMES = /(^|_)(btn|start|stop|reset|rst|ack|abort|refund)(_|$)|^call\d+$/i;
 
@@ -20,7 +22,7 @@ export function describeControl(name: string, comment = ''): StationControl {
   const label = comment.replace(/[（(].*$/, '').replace(/按鈕$|按鍵$/, '').trim();
   const text = `${name} ${comment}`;
 
-  const kind: ControlKind = SWITCH_WORDS.test(text)
+  const kind: ControlKind = !BUTTON_NAME.test(name) && SWITCH_WORDS.test(text)
     ? 'switch'
     : PUSH_WORDS.test(comment) || PUSH_NAMES.test(name)
       ? 'push'
@@ -33,4 +35,17 @@ export function describeControl(name: string, comment = ''): StationControl {
   else if (/啟動|起動|開始/.test(comment) || /(^|_)start(_|$)/i.test(name)) tone = 'go';
 
   return { name, label: label || name, kind, tone };
+}
+
+export const isClock = (type: string) => /^(TOD|TIME_OF_DAY)$/i.test(type);
+
+/** TOD 在執行環境裡是午夜起算的毫秒數，畫面上顯示成 07:36:22 */
+export function clockText(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000)) % 86400;
+  return [total / 3600, (total % 3600) / 60, total % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':');
+}
+
+export function clockMs(text: string): number {
+  const [h = 0, m = 0, s = 0] = text.split(':').map(Number);
+  return ((h * 60 + m) * 60 + s) * 1000 || 0;
 }

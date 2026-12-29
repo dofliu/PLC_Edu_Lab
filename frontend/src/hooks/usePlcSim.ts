@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { SimSchemaVar, SimState, WaveSample } from '../types/plc';
 import type { PlcWorkerClient } from '../worker/plcClient';
-import type { Rig } from '../iso/scenes';
+import type { Rig } from '../iso/rig';
 import type { MachineFrame } from '../iso/machine';
 import { clamp } from '../iso/engine';
 
@@ -57,10 +57,13 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
   const autoRef = useRef(true);
   const inputNames = useRef(new Set<string>());
 
+  /** 機台與操作盒一起回到初始；有些題目的設定值不是從 0 開始 */
   const resetMachine = useCallback(() => {
     const machine = rigRef.current?.machine;
     machineRef.current = machine?.init() ?? null;
     setFrame(machine && machineRef.current ? still(machine, machineRef.current) : null);
+    inputsRef.current = { ...machine?.presets };
+    setInputs(inputsRef.current);
   }, []);
   useEffect(resetMachine, [rig, resetMachine]);
 
@@ -88,8 +91,6 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
     setError(null);
     setWave([]);
     releasing.current.clear();
-    inputsRef.current = {};
-    setInputs({});
     setRunning(true);
     autoRef.current = true;
     setAutoSense(true);
@@ -134,18 +135,20 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
   }, []);
 
   const step = useCallback(
-    async (cycles = 1) => {
+    async (cycles = 1, burst = 1) => {
       const client = clientRef.current;
       if (!client || !loadedRef.current) return;
       const gen = generation.current;
       const machine = rigRef.current?.machine;
       const from = machineRef.current;
       const sent = inputsRef.current;
+      // 預設值可能包含這支程式沒有宣告的點位
+      const given = Object.fromEntries(Object.entries(sent).filter(([k]) => inputNames.current.has(k)));
       try {
         // 有機台時每次掃描都要讓機台前進一格，感測器才跟得上
         const rounds = machine ? cycles : 1;
         for (let i = 0; i < rounds; i++) {
-          const res = await client.simStep(machine ? 1 : cycles, autoRef.current ? { ...sent, ...sensed() } : sent);
+          const res = await client.simStep(machine ? burst : cycles, autoRef.current ? { ...given, ...sensed() } : given);
           if (gen !== generation.current) return;
           if (!res.ok || !res.state) {
             setError(res.error || '掃描時發生錯誤，機台已停下。');
@@ -155,7 +158,7 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
           accept(res.state);
           if (machine && machineRef.current) {
             const next = structuredClone(machineRef.current);
-            machine.advance(next, res.state.scanMs / 1000, res.state.vars, autoRef.current);
+            machine.advance(next, (res.state.scanMs / 1000) * burst, res.state.vars, autoRef.current);
             machineRef.current = next;
           }
         }
@@ -190,8 +193,6 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
     if (!client || !loadedRef.current) return;
     const gen = generation.current;
     releasing.current.clear();
-    inputsRef.current = {};
-    setInputs({});
     const res = await client.simReset('cold');
     if (gen !== generation.current || !res.ok || !res.state) return;
     setError(null);
@@ -238,23 +239,24 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
     [writeInputs, sensed]
   );
 
-  // 依題目的掃描週期推進，讓模擬時間與真實時間一致
-  const scanMs = state?.scanMs ?? 100;
+  // 依題目的掃描週期推進，讓模擬時間與真實時間一致；跨日的題目由機台決定快轉幾倍
+  const pace = rig?.machine.pace;
+  const tickMs = pace?.tickMs ?? state?.scanMs ?? 100;
   useEffect(() => {
     if (!active || !running || !loaded) return;
     let alive = true;
     let timer = 0;
     const loop = async () => {
       const t0 = performance.now();
-      await step(1);
-      if (alive) timer = window.setTimeout(loop, Math.max(MIN_LOOP_MS, scanMs - (performance.now() - t0)));
+      await step(1, pace && machineRef.current ? pace.cycles(machineRef.current) : 1);
+      if (alive) timer = window.setTimeout(loop, Math.max(MIN_LOOP_MS, tickMs - (performance.now() - t0)));
     };
-    timer = window.setTimeout(loop, scanMs);
+    timer = window.setTimeout(loop, tickMs);
     return () => {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [active, running, loaded, scanMs, step]);
+  }, [active, running, loaded, tickMs, pace, step]);
 
   return {
     schema,

@@ -21,6 +21,8 @@ interface CrossingState {
   warned: number;
   /** 預警不到 2 秒就放下柵欄 */
   early: boolean;
+  /** 列車已經到平交道時才重新載入程式，這一班不計對錯 */
+  excused: boolean;
   bell: boolean;
   fa: boolean;
   fb: boolean;
@@ -71,6 +73,7 @@ export const crossingMachine: Machine<CrossingState> = {
     near: false,
     warned: 0,
     early: false,
+    excused: false,
     bell: false,
     fa: false,
     fb: false,
@@ -85,6 +88,13 @@ export const crossingMachine: Machine<CrossingState> = {
     demo: { bl: 0, alt: false },
   }),
   sense: (s) => ({ train_near: s.tr !== null && s.tr < TRAIN_GONE }),
+  // 新程式的計時器從零開始：還沒到的列車退回起點重來
+  reload(s) {
+    s.warned = 0;
+    s.early = false;
+    s.excused = onRoad(s);
+    if (s.tr !== null && s.tr <= 4.5) s.tr = -17;
+  },
   advance(s, dt, vars, auto) {
     const near = isOn(vars, 'train_near');
     const down = isOn(vars, 'gate_down');
@@ -92,7 +102,7 @@ export const crossingMachine: Machine<CrossingState> = {
     s.bell = isOn(vars, 'bell');
     s.fa = isOn(vars, 'flash_a');
     s.fb = isOn(vars, 'flash_b');
-    if (!near) s.early = false;
+    if (!near) s.early = s.excused = false;
     else if (down && !s.down) s.early = s.warned < 1.75;
     s.down = down;
     s.warned = near ? s.warned + dt : 0;
@@ -123,6 +133,7 @@ export const crossingMachine: Machine<CrossingState> = {
       if (s.bell || flash) return { text: '列車走了，警示還沒停', tone: 'warn' };
       return s.gate > 0.05 ? { text: '柵欄升起中', tone: 'off' } : { text: '沒有列車，車輛通行', tone: 'off' };
     }
+    if (s.excused && !s.down) return { text: '程式剛重新載入，這班列車先不計', tone: 'off' };
     if (onRoad(s) && !s.down) return { text: '列車到了，柵欄還沒放下', tone: 'warn' };
     if (s.early && s.down) return { text: '柵欄放得太快，行人來不及離開', tone: 'warn' };
     if (s.fa && s.fb) return { text: '兩盞紅燈同時亮，沒有交替', tone: 'warn' };

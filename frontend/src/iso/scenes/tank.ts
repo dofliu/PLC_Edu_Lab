@@ -48,7 +48,7 @@ export const tankMachine: Machine<TankState> = {
     if (s.pump && !auto) return { text: '自動已關，泵浦卻還在抽', tone: 'warn' };
     if (s.pump && level >= 1000) return { text: '水塔滿了還在抽，水溢出來了', tone: 'warn' };
     if (s.pump && level > 800) return { text: '液位超過 80%，泵浦還在抽', tone: 'warn' };
-    if (!s.pump && level <= 0) return { text: '水塔空了，住戶沒水用', tone: 'warn' };
+    if (!s.pump && level <= 0) return auto ? { text: '水塔空了，住戶沒水用', tone: 'warn' } : { text: '自動沒有開，水塔已經空了', tone: 'off' };
     if (auto && !s.pump && level < 300) return { text: '液位低於 30%，泵浦還沒啟動', tone: 'off' };
     return s.pump ? { text: '泵浦抽水中', tone: 'on' } : { text: '泵浦停止', tone: 'off' };
   },

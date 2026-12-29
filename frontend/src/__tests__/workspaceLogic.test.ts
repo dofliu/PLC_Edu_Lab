@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ExerciseCatalogItem, ExerciseHistorySummary, ExercisePack, LogicNode, SimState, TestRunResult } from '../types/plc';
 import { DEFAULT_TEACHER_CONFIG } from '../utils/teacherConfig';
-import { describeControl } from '../utils/ioStation';
+import { clockMs, clockText, describeControl } from '../utils/ioStation';
 import { conducts, readOperand, rungPower } from '../utils/powerFlow';
 import { exerciseStatus, nextExercise, openExercises, pickResume, shortTitle } from '../utils/progress';
 import { parseBlocks } from '../utils/richText';
@@ -90,6 +90,17 @@ describe('操作盒元件', () => {
     expect(describeControl('call1', '1 樓呼叫').kind).toBe('push');
     expect(describeControl('coin_10', '投入 10 元硬幣').kind).toBe('push');
     expect(describeControl('mystery').label).toBe('mystery');
+    expect(describeControl('buy_btn', '選擇飲料購買鍵').kind, '名稱寫明是按鈕').toBe('push');
+  });
+});
+
+describe('即時時鐘', () => {
+  it('毫秒與時分秒可以互轉', () => {
+    expect(clockText(27_382_000)).toBe('07:36:22');
+    expect(clockText(86_400_000), '午夜回到零點').toBe('00:00:00');
+    expect(clockMs('18:00')).toBe(64_800_000);
+    expect(clockMs(clockText(64_801_000))).toBe(64_801_000);
+    expect(clockMs('')).toBe(0);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blend, type StageStatus, type Vars } from '../iso/machine';
-import { rigFor, SCENES } from '../iso/scenes';
+import { rigFor } from '../iso/rigs';
 
 const DT = 0.1;
 
@@ -29,7 +29,7 @@ function runRig(id: string, program: () => (v: Vars) => Vars) {
         machine.advance(s, DT, vars, auto);
         status = machine.status(s, vars);
         if (status.tone === 'warn') warnings.add(status.text);
-        expect(SCENES[rig.scene].draw(s).faces.length).toBeGreaterThan(20);
+        expect(rig.view.draw(s).faces.length).toBeGreaterThan(20);
       }
     },
   };
