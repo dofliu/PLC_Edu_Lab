@@ -59,6 +59,8 @@ export interface Face {
 }
 
 export interface PlaneText {
+  /** 在第幾個面之後畫，前面的物體才擋得住它 */
+  after: number;
   m: [number, number, number, number, number, number];
   text: string;
   size: number;
@@ -89,6 +91,8 @@ export class Iso {
   readonly faces: Face[] = [];
   readonly texts: PlaneText[] = [];
   readonly tags: Tag[] = [];
+  /** 天色會變的場景可以自己決定背景 */
+  sky: string | null = null;
 
   constructor(readonly k: number, readonly ox: number, readonly oy: number) {}
 
@@ -223,7 +227,7 @@ export class Iso {
   text(plane: Axis, x: number, y: number, z: number, text: string, size: number, fill: string) {
     const [a, b] = this.p(x, y, z);
     const m = plane === 'y' ? [COS30, 0.5, 0, 1] : plane === 'x' ? [COS30, -0.5, 0, 1] : [COS30, 0.5, -COS30, 0.5];
-    this.texts.push({ m: [m[0], m[1], m[2], m[3], a, b], text, size: size * this.k, fill });
+    this.texts.push({ after: this.faces.length, m: [m[0], m[1], m[2], m[3], a, b], text, size: size * this.k, fill });
   }
 
   /** 訊號標籤：從元件位置拉一條引線到標籤 */

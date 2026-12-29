@@ -20,7 +20,7 @@ import { PlcWorkerClient } from './worker/plcClient';
 import { HomePage } from './components/HomePage';
 import type { MenuItem } from './components/MoreMenu';
 import { Workspace } from './components/Workspace';
-import { rigFor } from './iso/scenes';
+import { rigFor } from './iso/rigs';
 import { usePlcSim } from './hooks/usePlcSim';
 import { DEFAULT_TEACHER_CONFIG, decodeTeacherConfig } from './utils/teacherConfig';
 import { isExercisePassed, storageAdapter } from './utils/storageAdapter';

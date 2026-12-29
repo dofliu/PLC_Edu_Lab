@@ -1,7 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { PlcSim } from '../hooks/usePlcSim';
 import type { PlcVariable } from '../types/plc';
-import { describeControl, type StationControl } from '../utils/ioStation';
+import { clockMs, clockText, describeControl, isClock, type StationControl } from '../utils/ioStation';
 
 interface Props {
   sim: PlcSim;
@@ -52,19 +52,38 @@ const Control: React.FC<{ ctl: StationControl; on: boolean; sim: PlcSim; latch: 
   );
 };
 
+/** 24 小時制的時刻，打完整才送出。瀏覽器的 time 欄位會跟著系統變成 12 小時制，和題目寫法對不上 */
+const ClockInput: React.FC<{ ms: number; disabled: boolean; onSet: (ms: number) => void }> = ({ ms, disabled, onSet }) => {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      type="text"
+      maxLength={5}
+      placeholder="18:00"
+      disabled={disabled}
+      value={draft ?? clockText(ms).slice(0, 5)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(e.target.value)) onSet(clockMs(e.target.value));
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+};
+
 /** 機台感測器的目前讀值。預設由機台送出；改成手動後，感測器會變成可以切換的開關 */
-const SensorBar: React.FC<{ sim: PlcSim; names: string[]; comments: Map<string, string> }> = ({ sim, names, comments }) => (
+const SensorBar: React.FC<{ sim: PlcSim; sensors: { name: string; type: string }[]; comments: Map<string, string> }> = ({ sim, sensors, comments }) => (
   <div className="cs-sensors" role="group" aria-label="機台感測器">
     <p>{sim.autoSense ? '感測器由機台送出' : '感測器由你切換'}</p>
     {sim.autoSense && (
       <ul>
-        {names.map((name) => {
+        {sensors.map(({ name, type }) => {
           const v = sim.state?.vars[name];
           return (
             <li key={name} className={v === true ? 'on' : ''} title={comments.get(name)}>
               {typeof v === 'boolean' ? <i aria-hidden="true" /> : null}
               {name}
-              {typeof v === 'boolean' ? <span className="sr-only">{v ? ' TRUE' : ' FALSE'}</span> : <b>{String(v ?? '')}</b>}
+              {typeof v === 'boolean' ? <span className="sr-only">{v ? ' TRUE' : ' FALSE'}</span> : <b>{typeof v === 'number' && isClock(type) ? clockText(v) : String(v ?? '')}</b>}
             </li>
           );
         })}
@@ -84,7 +103,7 @@ export const ControlStation: React.FC<Props> = ({ sim, variables, latch }) => {
       sim.schema.length > 0 ? sim.schema.filter((v) => v.section === 'input') : variables.filter((v) => v.dir === 'VAR_INPUT'),
     [sim.schema, variables]
   );
-  const sensors = inputs.filter((v) => sim.sensors.includes(v.name)).map((v) => v.name);
+  const sensors = inputs.filter((v) => sim.sensors.includes(v.name));
   const operated = useMemo(
     () => (sim.autoSense ? inputs.filter((v) => !sim.sensors.includes(v.name)) : inputs),
     [inputs, sim.autoSense, sim.sensors]
@@ -106,7 +125,7 @@ export const ControlStation: React.FC<Props> = ({ sim, variables, latch }) => {
 
   return (
     <section className="ws-dock" aria-label="操作盒">
-      {sensors.length > 0 && <SensorBar sim={sim} names={sensors} comments={comments} />}
+      {sensors.length > 0 && <SensorBar sim={sim} sensors={sensors} comments={comments} />}
       {operated.length > 0 && (
         <div
           className={`cs-pad ${operated.length > 4 ? 'many' : ''} ${operated.length === 5 || operated.length === 6 ? 'trio' : ''}`}
@@ -117,13 +136,17 @@ export const ControlStation: React.FC<Props> = ({ sim, variables, latch }) => {
           ))}
           {numbers.map((v) => (
             <label key={v.name} className="cs-num">
-              <input
-                type="number"
-                disabled={!sim.loaded}
-                inputMode="decimal"
-                value={Number(current(v.name) ?? 0)}
-                onChange={(e) => sim.setInput(v.name, Number(e.target.value))}
-              />
+              {isClock(v.type) ? (
+                <ClockInput disabled={!sim.loaded} ms={Number(current(v.name) ?? 0)} onSet={(ms) => sim.setInput(v.name, ms)} />
+              ) : (
+                <input
+                  type="number"
+                  disabled={!sim.loaded}
+                  inputMode="decimal"
+                  value={Number(current(v.name) ?? 0)}
+                  onChange={(e) => sim.setInput(v.name, Number(e.target.value))}
+                />
+              )}
               <strong>{v.name}</strong>
               <span className="cs-label">{(comments.get(v.name) || v.type).replace(/[（(].*$/, '')}</span>
             </label>

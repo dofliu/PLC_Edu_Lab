@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import type { ExercisePack, LdIr } from '../types/plc';
 import type { PlcSim } from '../hooks/usePlcSim';
-import { rigFor, type MotorDrive } from '../iso/scenes';
+import { rigFor } from '../iso/rigs';
+import type { MotorDrive } from '../iso/scenes';
 import type { StageStatus } from '../iso/machine';
 import { IsoStage } from './IsoStage';
 import { TwinScene } from './TwinScenes';
@@ -55,7 +56,7 @@ export const MachineStage: React.FC<Props> = ({ exercise, ldIr, sim, enginePhase
       {isMotor ? (
         <IsoStage scene="motor" drive={drive} />
       ) : rig ? (
-        <IsoStage key={rig.scene} scene={rig.scene} frame={sim.frame} />
+        <IsoStage key={exercise?.exercise_id} rig={rig} frame={sim.frame} />
       ) : sim.state ? (
         <div className="ws-twin">
           <TwinScene

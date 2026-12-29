@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { WAVE_LENGTH, type PlcSim } from '../hooks/usePlcSim';
 import type { PlcVariable, WaveSample } from '../types/plc';
-import { describeControl } from '../utils/ioStation';
+import { clockText, describeControl, isClock } from '../utils/ioStation';
 
 interface Props {
   sim: PlcSim;
@@ -119,7 +119,7 @@ export const WavePanel: React.FC<Props> = ({ sim, variables, latch, onToggleLatc
             <svg viewBox={`0 0 ${WAVE_LENGTH} 20`} preserveAspectRatio="none" aria-hidden="true">
               <path className="line" d={numberPath(sim.wave, v.name)} vectorEffect="non-scaling-stroke" />
             </svg>
-            <b>{String(sim.state?.vars[v.name])}</b>
+            <b>{isClock(v.type) ? clockText(Number(sim.state?.vars[v.name])) : String(sim.state?.vars[v.name])}</b>
           </div>
         ))}
         {Object.entries(sim.state?.fbs ?? {}).map(([name, fb]) => (

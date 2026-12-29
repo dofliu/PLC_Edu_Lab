@@ -1,11 +1,16 @@
-"""Playwright E2E smoke test for built static PLC_Edu_Lab frontend with REAL Pyodide."""
+"""Playwright E2E smoke test for built static PLC_Edu_Lab frontend with REAL Pyodide.
+
+不帶參數會全部跑；也可以分成 workspace 與 machines 兩段，同時在兩個終端機執行。
+"""
 
 from __future__ import annotations
 
 import functools
 import http.server
+import json
 import pathlib
 import socketserver
+import sys
 import threading
 
 from playwright.sync_api import sync_playwright
@@ -203,33 +208,86 @@ def run_desktop(page, url: str) -> None:
     assert_layout(page, "1024x768")
 
 
-def run_rigs(page, url: str) -> None:
-    """四座閉迴路機台：載入參考解後，程式推動機台、機台的感測器再回到程式。"""
-    status = lambda text, ms=10000: page.wait_for_selector(f".ws-status:has-text('{text}')", timeout=ms)
-    control = lambda name: page.click(f".cs-btn:has-text('{name}')", delay=250)
+# 每題：[題號, 參考解裡才有的字, 操作, 接著要依序看到的狀態]
+RIG_RUNS = [
+    ("G0-05", "t_delay", ["sw_start"], ["計時中", "風扇運轉中"]),
+    ("B-03", "reset_edge", ["reset", "start"], ["主軸運轉中"]),
+    ("B-04", "t_star", ["start"], ["星形降壓啟動中", "三角形全壓運轉中"]),
+    ("L-02", "ebuy", ["coin_50", "buy_btn"], ["出貨中"]),
+    ("L-06", "t_water", [], ["出水中"]),
+    ("BM-11", "mix_timer", ["start"], ["加 A 料", "加 B 料"]),
+    ("BM-16", "step_t", ["start"], ["B 缸下壓", "兩缸在原點"]),
+    ("BM-18", "hold_t", [], ["有人通過"]),
+    ("BM-20", "push_t", [], ["推桿推出中", "裝箱中"]),
+    ("BM-29", "dark_on_t", [], ["主照明亮"]),
+]
 
-    def open_with_reference(eid: str, done: str) -> None:
+
+DOCK_READY = ".ws-dock button:enabled"
+
+
+def wait_status(page, text: str, ms: int = 10000) -> None:
+    page.wait_for_selector(f".ws-status:has-text('{text}')", timeout=ms)
+
+
+def press_control(page, name: str) -> None:
+    page.click(f".cs-btn:has(strong:text-is('{name}'))", delay=250)
+
+
+def open_with_reference(page, url: str, eid: str, done: str) -> None:
+    go(page, url, f"x/{eid}")
+    page.wait_for_selector(f".ws-top h1:has-text('{eid}')", timeout=10000)
+    page.wait_for_selector(DOCK_READY, timeout=60000)
+    page.click("button:has-text('載入參考解')")
+    wait_st(page, done)
+    page.wait_for_selector(DOCK_READY, timeout=10000)
+
+
+def run_machines(page, url: str) -> None:
+    """每一題都有自己的 2.5D 機台：連續切換不會出錯，抽十題用參考解實際操作。"""
+    catalog = json.loads((DIST_DIR / "exercises" / "catalog.json").read_text(encoding="utf-8"))
+    for item in catalog:
+        eid = item["exercise_id"]
         go(page, url, f"x/{eid}")
         page.wait_for_selector(f".ws-top h1:has-text('{eid}')", timeout=10000)
-        page.wait_for_selector(".cs-sensors button:enabled", timeout=15000)
-        page.click("button:has-text('載入參考解')")
-        wait_st(page, done)
-        page.wait_for_selector(".cs-sensors button:enabled", timeout=10000)
+        page.wait_for_selector(".ws-stage canvas", timeout=10000)
+        page.wait_for_selector(".ws-status:not(:empty)", timeout=10000)
+    print(f"All {len(catalog)} exercises open with their own 2.5D machine!")
+
+    for eid, done, pressed, texts in RIG_RUNS:
+        open_with_reference(page, url, eid, done)
+        for name in pressed:
+            press_control(page, name)
+        for text in texts:
+            wait_status(page, text, 20000)
+    clock = page.inner_text(".cs-sensors li:has-text('rtc_tod') b")
+    assert clock.count(":") == 2, f"BM-29 clock should read as hh:mm:ss, got {clock}"
+    page.click(".cs-sensors button:has-text('改成手動')")
+    page.fill(".cs-num input", "20:15")
+    wait_status(page, "夜間，安全燈亮")
+    shot(page, "bm29")
+    print(f"{len(RIG_RUNS)} machines follow the reference programs!")
+
+
+def run_rigs(page, url: str) -> None:
+    """閉迴路機台的自動／手動感測器、計時顯示與測試按鈕。"""
+    status = lambda text, ms=10000: wait_status(page, text, ms)
+    control = lambda name: press_control(page, name)
 
     page.set_viewport_size({"width": 1440, "height": 900})
-    open_with_reference("BM-06", "push_pulse")
+    open_with_reference(page, url, "BM-06", "push_pulse")
     control("run")
     status("推桿動作中")
     assert page.locator(".cs-btn:has-text('pe_entry')").count() == 0, "machine-driven sensors must not be clickable"
     shot(page, "bm06")
 
-    open_with_reference("BM-13", "door_t")
+    open_with_reference(page, url, "BM-13", "door_t")
     control("call3")
     status("上行中")
     status("3 樓開門中", 15000)
     shot(page, "bm13")
 
-    open_with_reference("BM-05", "sensor_fault")
+    open_with_reference(page, url, "BM-05", "sensor_fault")
     control("auto_on")
     status("泵浦抽水中")
     page.click(".cs-sensors button:has-text('改成手動')")
@@ -239,7 +297,7 @@ def run_rigs(page, url: str) -> None:
     page.wait_for_selector(".ws-status:not(:has-text('故障'))", timeout=5000)
     shot(page, "bm05")
 
-    open_with_reference("L-04", "delay_gate")
+    open_with_reference(page, url, "L-04", "delay_gate")
     status("警示中，準備放柵欄", 15000)
     status("柵欄放下，等列車通過")
     page.wait_for_selector(".wv-fb.on:has-text('已計時 2000 ms')", timeout=3000)
@@ -317,7 +375,11 @@ def run_phone(page, url: str) -> None:
     print("Phone layouts 360x640, 360x740 and 390x844 verified!")
 
 
+PARTS = {"workspace": (run_desktop, run_rigs, run_phone), "machines": (run_machines,)}
+
+
 def main() -> None:
+    parts = sys.argv[1:] or list(PARTS)
     handler = functools.partial(QuietHandler, directory=str(DIST_DIR))
     with socketserver.ThreadingTCPServer(("127.0.0.1", 0), handler) as httpd:
         httpd.daemon_threads = True
@@ -328,12 +390,12 @@ def main() -> None:
         errors: list[str] = []
         with sync_playwright() as p:
             browser = p.chromium.launch()
-            page = browser.new_page(viewport={"width": 1440, "height": 900})
-            page.on("pageerror", lambda e: errors.append(f"PAGEERROR: {e}"))
-            page.on("console", lambda m: errors.append(f"CONSOLE_ERR: {m.text}") if m.type == "error" else None)
-            run_desktop(page, url)
-            run_rigs(page, url)
-            run_phone(page, url)
+            for part in parts:
+                page = browser.new_page(viewport={"width": 1440, "height": 900})
+                page.on("pageerror", lambda e: errors.append(f"PAGEERROR: {e}"))
+                page.on("console", lambda m: errors.append(f"CONSOLE_ERR: {m.text}") if m.type == "error" else None)
+                for check in PARTS[part]:
+                    check(page, url)
             browser.close()
         httpd.shutdown()
 
