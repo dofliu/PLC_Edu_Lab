@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import type { ExercisePack, LdIr } from '../types/plc';
 import type { PlcSim } from '../hooks/usePlcSim';
-import type { MotorDrive } from '../iso/scenes';
+import { rigFor, type MotorDrive } from '../iso/scenes';
+import type { StageStatus } from '../iso/machine';
 import { IsoStage } from './IsoStage';
 import { TwinScene } from './TwinScenes';
 
@@ -14,10 +15,8 @@ interface Props {
   onRestartEngine: () => void;
 }
 
-type Tone = 'on' | 'off' | 'warn';
-
 /** B-01 的機台狀態要看得出「該停卻沒停」，學生才知道程式哪裡還沒擋住 */
-function motorStatus(d: MotorDrive): { text: string; tone: Tone } {
+function motorStatus(d: MotorDrive): StageStatus {
   if (d.motor && d.overload) return { text: '過載了，馬達卻還在轉', tone: 'warn' };
   if (d.motor && d.stop) return { text: '按著停止，馬達卻還在轉', tone: 'warn' };
   if (d.motor && d.fault) return { text: '故障燈亮著，馬達卻還在轉', tone: 'warn' };
@@ -27,6 +26,7 @@ function motorStatus(d: MotorDrive): { text: string; tone: Tone } {
 
 export const MachineStage: React.FC<Props> = ({ exercise, ldIr, sim, enginePhase, engineMsg, onRestartEngine }) => {
   const isMotor = exercise?.exercise_id === 'B-01';
+  const rig = rigFor(exercise?.exercise_id);
   const vars = sim.state?.vars;
 
   const drive = useMemo<MotorDrive>(
@@ -41,11 +41,12 @@ export const MachineStage: React.FC<Props> = ({ exercise, ldIr, sim, enginePhase
     [vars]
   );
 
-  let status: { text: string; tone: Tone } | null = null;
+  let status: StageStatus | null = null;
   if (sim.error) {
     status = { text: sim.loaded ? '程式有錯誤，機台仍執行上一版' : '程式還不能執行，請查看診斷', tone: 'warn' };
   } else if (sim.state) {
-    status = isMotor ? motorStatus(drive) : null;
+    if (isMotor) status = motorStatus(drive);
+    else if (rig && sim.frame) status = rig.machine.status(sim.frame.next, sim.state.vars);
     if (!sim.running) status = { text: status ? `已暫停：${status.text}` : '已暫停', tone: status?.tone ?? 'off' };
   }
 
@@ -53,6 +54,8 @@ export const MachineStage: React.FC<Props> = ({ exercise, ldIr, sim, enginePhase
     <section className="ws-stage" aria-label="機台實景">
       {isMotor ? (
         <IsoStage scene="motor" drive={drive} />
+      ) : rig ? (
+        <IsoStage key={rig.scene} scene={rig.scene} frame={sim.frame} />
       ) : sim.state ? (
         <div className="ws-twin">
           <TwinScene

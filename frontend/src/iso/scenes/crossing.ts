@@ -1,7 +1,10 @@
 /** L-04 鐵路平交道：列車接近時閃燈、2 秒後放下柵欄，車輛自動停讓。 */
 import { Iso, clamp, lighten, type IsoScene } from '../engine';
+import { isOn, substeps, type Machine, type Vars } from '../machine';
 
 interface Car {
+  /** 繞回起點時會換新編號，畫面才不會從頭滑到尾 */
+  id: number;
   y: number;
   dir: 1 | -1;
   c: string;
@@ -11,14 +14,136 @@ interface CrossingState {
   t: number;
   /** 車頭位置；null 代表目前沒有列車 */
   tr: number | null;
-  sp: number;
+  /** 下一班列車還有幾秒 */
+  next: number;
   near: boolean;
+  /** 感測器亮起後過了幾秒 */
+  warned: number;
+  /** 預警不到 2 秒就放下柵欄 */
+  early: boolean;
+  bell: boolean;
+  fa: boolean;
+  fb: boolean;
   down: boolean;
-  d: number;
-  bl: number;
-  alt: boolean;
   gate: number;
   cars: Car[];
+  id: number;
+  demo: { bl: number; alt: boolean };
+}
+
+const TRAIN_SPEED = 5.2;
+/** 車尾完全離開右側隧道口的位置 */
+const TRAIN_GONE = 21.8;
+const TRAIN_EVERY = 15;
+const onRoad = (s: CrossingState) => s.tr !== null && s.tr > 4.5 && s.tr < 18.5;
+
+function driveCars(s: CrossingState, h: number) {
+  const warned = s.bell || s.fa || s.fb || s.down || s.gate > 0.3;
+  // 沒有警示時，駕駛看到火車才煞車
+  const seen = s.tr !== null && s.tr > -6 && s.tr < 18.5;
+  s.cars.forEach((c) => {
+    const stop = c.dir < 0 ? 7.3 : 1.1;
+    let v = 2.6;
+    if ((warned || seen) && (c.dir < 0 ? c.y >= stop - 0.05 : c.y <= stop + 0.05)) v = Math.min(v, Math.abs(c.y - stop) * 2.4);
+    s.cars.forEach((o) => {
+      if (o === c || o.dir !== c.dir) return;
+      const gap = (o.y - c.y) * c.dir;
+      if (gap > 0 && gap < 2.7) v = Math.min(v, Math.max(0, (gap - 2.1) * 2.4));
+    });
+    c.y += v * h * c.dir;
+    if (c.dir < 0 && c.y < -2.2) {
+      c.y = 12.4 + (c.c === '#F7F3E4' ? 2.6 : 0);
+      c.id = s.id++;
+    } else if (c.dir > 0 && c.y > 12.4) {
+      c.y = -3;
+      c.id = s.id++;
+    }
+  });
+}
+
+export const crossingMachine: Machine<CrossingState> = {
+  sensors: ['train_near'],
+  smooth: new Set(['t', 'tr', 'gate', 'y']),
+  init: () => ({
+    t: 0,
+    tr: null,
+    next: 3,
+    near: false,
+    warned: 0,
+    early: false,
+    bell: false,
+    fa: false,
+    fb: false,
+    down: false,
+    gate: 0,
+    cars: [
+      { id: 0, y: 9.6, dir: -1, c: '#F2B21B' },
+      { id: 1, y: 0.4, dir: 1, c: '#7CCDF0' },
+      { id: 2, y: 12.6, dir: -1, c: '#F7F3E4' },
+    ],
+    id: 3,
+    demo: { bl: 0, alt: false },
+  }),
+  sense: (s) => ({ train_near: s.tr !== null && s.tr < TRAIN_GONE }),
+  advance(s, dt, vars, auto) {
+    const near = isOn(vars, 'train_near');
+    const down = isOn(vars, 'gate_down');
+    s.near = near;
+    s.bell = isOn(vars, 'bell');
+    s.fa = isOn(vars, 'flash_a');
+    s.fb = isOn(vars, 'flash_b');
+    if (!near) s.early = false;
+    else if (down && !s.down) s.early = s.warned < 1.75;
+    s.down = down;
+    s.warned = near ? s.warned + dt : 0;
+
+    substeps(dt, (h) => {
+      s.t += h;
+      if (auto) {
+        s.next -= h;
+        if (s.next <= 0 && s.tr === null) {
+          s.tr = -17;
+          s.next = TRAIN_EVERY;
+        } else if (s.tr !== null) s.tr += h * TRAIN_SPEED;
+      } else if (near) {
+        // 手動送出 train_near：列車開進來，停在平交道上等訊號消失
+        if (s.tr === null) s.tr = -6;
+        else if (s.tr > 12) s.tr += h * TRAIN_SPEED * 2;
+        else s.tr = Math.min(11.6, s.tr + h * TRAIN_SPEED);
+      } else if (s.tr !== null) s.tr += h * TRAIN_SPEED * 2;
+      if (s.tr !== null && s.tr > 24) s.tr = null;
+      s.gate = clamp(s.gate + (s.down ? h : -h) / 0.9, 0, 1);
+      driveCars(s, h);
+    });
+  },
+  status(s) {
+    const flash = s.fa || s.fb;
+    if (!s.near) {
+      if (s.down) return { text: '列車走了，柵欄卻沒有升起', tone: 'warn' };
+      if (s.bell || flash) return { text: '列車走了，警示還沒停', tone: 'warn' };
+      return s.gate > 0.05 ? { text: '柵欄升起中', tone: 'off' } : { text: '沒有列車，車輛通行', tone: 'off' };
+    }
+    if (onRoad(s) && !s.down) return { text: '列車到了，柵欄還沒放下', tone: 'warn' };
+    if (s.early && s.down) return { text: '柵欄放得太快，行人來不及離開', tone: 'warn' };
+    if (s.fa && s.fb) return { text: '兩盞紅燈同時亮，沒有交替', tone: 'warn' };
+    if (!s.bell && !flash) return { text: '列車接近，警示還沒響', tone: 'warn' };
+    if (!s.bell) return { text: '紅燈在閃，警鈴還沒響', tone: 'off' };
+    if (!flash) return { text: '警鈴響了，紅燈還沒閃', tone: 'off' };
+    return s.down ? { text: '柵欄放下，等列車通過', tone: 'on' } : { text: '警示中，準備放柵欄', tone: 'on' };
+  },
+};
+
+/** 首頁示範：閃燈每 0.5 秒交替，滿 2 秒放柵欄，等同參考解 */
+function demoControl(s: CrossingState, dt: number): Vars {
+  const near = Boolean(crossingMachine.sense(s).train_near);
+  const d = s.demo;
+  d.bl = near ? d.bl + dt : 0;
+  if (!near) d.alt = false;
+  else if (d.bl > 0.5) {
+    d.bl = 0;
+    d.alt = !d.alt;
+  }
+  return { train_near: near, bell: near, flash_a: near && d.alt, flash_b: near && !d.alt, gate_down: near && s.warned >= 2 };
 }
 
 function drawCar(g: Iso, x: number, c: Car, D: number) {
@@ -62,8 +187,14 @@ function drawSignal(g: Iso, x: number, y: number, s: CrossingState) {
   g.line([[x - 0.6, y + 0.1, 3.75], [x + 0.6, y + 0.1, 2.95]], '#FFFFFF', 0.2, { lc: 'butt' });
   g.line([[x - 0.6, y + 0.1, 2.95], [x + 0.6, y + 0.1, 3.75]], '#FFFFFF', 0.2, { lc: 'butt' });
   g.box(x - 0.62, y + 0.05, 2.05, 1.24, 0.14, 0.5, '#14191D');
-  g.lamp(x - 0.36, y + 0.22, 2.3, 0.17, '#FF3B24', s.near && s.alt);
-  g.lamp(x + 0.36, y + 0.22, 2.3, 0.17, '#FF3B24', s.near && !s.alt);
+  g.lamp(x - 0.36, y + 0.22, 2.3, 0.17, '#FF3B24', s.fa);
+  g.lamp(x + 0.36, y + 0.22, 2.3, 0.17, '#FF3B24', s.fb);
+  // 警鈴
+  g.dot(x, y + 0.12, 4.05, 0.24, s.bell ? '#F2B21B' : '#8A979E');
+  if (s.bell) {
+    const ring = (s.t * 2.4) % 1;
+    g.outline(g.circle('y', x, y + 0.12, 4.05, 0.32 + ring * 0.5, 22), '#F2B21B', 1.6, { so: 1 - ring });
+  }
 }
 
 export const crossing: IsoScene<CrossingState> = {
@@ -71,63 +202,9 @@ export const crossing: IsoScene<CrossingState> = {
   leader: '#FFFFFF',
   warm: 6.1,
   aria: '鐵路平交道警示與柵欄的 2.5D 動畫',
-  init: () => ({
-    t: 0,
-    tr: null,
-    sp: 1.2,
-    near: false,
-    down: false,
-    d: 0,
-    bl: 0,
-    alt: false,
-    gate: 0,
-    cars: [
-      { y: 9.6, dir: -1, c: '#F2B21B' },
-      { y: 0.4, dir: 1, c: '#7CCDF0' },
-      { y: 12.6, dir: -1, c: '#F7F3E4' },
-    ],
-  }),
+  init: () => ({ ...crossingMachine.init(), next: 1.2 }),
   step(s, dt) {
-    s.t += dt;
-    s.sp -= dt;
-    if (s.sp <= 0 && s.tr == null) {
-      s.tr = -17;
-      s.sp = 15;
-    }
-    if (s.tr != null) {
-      s.tr += dt * 5.2;
-      if (s.tr > 13 + 11) s.tr = null;
-    }
-    s.near = s.tr != null && s.tr < 12.4 + 9.4;
-    if (s.near) {
-      s.d += dt;
-      s.bl += dt;
-      if (s.bl > 0.5) {
-        s.bl = 0;
-        s.alt = !s.alt;
-      }
-    } else {
-      s.d = 0;
-      s.bl = 0;
-      s.alt = false;
-    }
-    s.down = s.near && s.d >= 2;
-    s.gate = clamp(s.gate + (s.down ? dt / 0.9 : -dt / 0.9), 0, 1);
-    s.cars.forEach((c) => {
-      const stop = c.dir < 0 ? 7.3 : 1.1,
-        clear = !s.near && s.gate < 0.3;
-      let v = 2.6;
-      if (!clear && (c.dir < 0 ? c.y >= stop - 0.05 : c.y <= stop + 0.05)) v = Math.min(v, Math.abs(c.y - stop) * 2.4);
-      s.cars.forEach((o) => {
-        if (o !== c && o.dir === c.dir) {
-          const g = (o.y - c.y) * c.dir;
-          if (g > 0 && g < 2.7) v = Math.min(v, Math.max(0, (g - 2.1) * 2.4));
-        }
-      });
-      c.y += v * dt * c.dir;
-      if (c.dir < 0 && c.y < -2.2) c.y = 12.4 + (c.c === '#F7F3E4' ? 2.6 : 0);
-      if (c.dir > 0 && c.y > 12.4) c.y = -3;
-    });
+    crossingMachine.advance(s, dt, demoControl(s, dt), true);
   },
   draw(s) {
     const D = 9.4,
@@ -186,7 +263,8 @@ export const crossing: IsoScene<CrossingState> = {
       g.cyl('z', x, y, 1.05, 0.38, 0.55, '#4F957F', { n: 8 });
     });
     g.tag(1.95, 4.1, 2.7, -72, -64, 'train_near', s.near);
-    g.tag(9.6, 1.9, 2.4, 84, -34, s.alt ? 'flash_a' : 'flash_b', s.near, 'warn');
+    g.tag(9.96, 1.92, 2.3, 96, 4, s.fa && s.fb ? 'flash_a + flash_b' : s.fa ? 'flash_a' : 'flash_b', s.fa || s.fb, 'warn');
+    g.tag(9.6, 1.82, 4.05, 74, -38, 'bell', s.bell);
     g.tag(9.3, 6.1, 1.2, 92, 54, 'gate_down', s.down);
     return g;
   },
