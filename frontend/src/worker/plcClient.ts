@@ -79,6 +79,18 @@ export class PlcWorkerClient {
     );
   }
 
+  /** 逾時或載入失敗後，換一個乾淨的 Worker 重新載入引擎 */
+  restart() {
+    this.ready = false;
+    this.pending.forEach((p) => {
+      window.clearTimeout(p.timer);
+      p.reject(new Error('引擎重新啟動中'));
+    });
+    this.pending.clear();
+    this.spawn();
+    return this.init();
+  }
+
   isReady() {
     return this.ready;
   }

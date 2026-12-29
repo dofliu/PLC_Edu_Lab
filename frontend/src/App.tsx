@@ -7,7 +7,6 @@ import type {
   ExerciseHistorySummary,
   ExercisePack,
   LdIr,
-  LogicNode,
   PlcVariable,
   SimSchemaVar,
   SimState,
@@ -15,19 +14,14 @@ import type {
   TeacherConfig,
   TestRunResult,
   ViewMode,
-  WaveSample,
+  WorkTab,
 } from './types/plc';
 import { PlcWorkerClient } from './worker/plcClient';
-import { LadderEditor } from './components/LadderEditor';
-import { StEditor, type StEditorHandle } from './components/StEditor';
-import { GuidedPanel } from './components/GuidedPanel';
-import { SimPanel } from './components/SimPanel';
-import { LiveTwinView } from './components/LiveTwinView';
-import {
-  DEFAULT_TEACHER_CONFIG,
-  decodeTeacherConfig,
-  getDueDateBadge,
-} from './utils/teacherConfig';
+import { HomePage } from './components/HomePage';
+import type { MenuItem } from './components/MoreMenu';
+import { Workspace } from './components/Workspace';
+import { usePlcSim } from './hooks/usePlcSim';
+import { DEFAULT_TEACHER_CONFIG, decodeTeacherConfig } from './utils/teacherConfig';
 import { isExercisePassed, storageAdapter } from './utils/storageAdapter';
 import {
   buildPortfolioFilename,
@@ -35,13 +29,9 @@ import {
   buildStudentCsv,
   buildStudentPortfolio,
 } from './utils/portfolio';
-
-const ExerciseDrawer = lazy(() => import('./components/ExerciseDrawer'));
-const TutorDrawer = lazy(() => import('./components/TutorDrawer'));
-const ShowcaseStage = lazy(() => import('./components/ShowcaseStage'));
-const StudentProfileModal = lazy(() => import('./components/StudentProfileModal'));
-const TeacherAdminDrawer = lazy(() => import('./components/TeacherAdminDrawer'));
-const HelpModal = lazy(() => import('./components/HelpModal'));
+import { nextExercise, openExercises, shortTitle } from './utils/progress';
+import { SANDBOX_ID, parseRoute, routeHash, type Route } from './utils/route';
+import { explainFailure } from './utils/testText';
 import {
   EMPTY_STUDENT_PROFILE,
   clearStudentProfile,
@@ -55,8 +45,13 @@ import {
   saveStudentProfile,
 } from './utils/studentStorage';
 
-type MobileTab = 'live' | 'guide' | 'ld' | 'st' | 'test';
-const ST_SNIPPETS = [':= ', 'AND ', 'OR ', 'NOT ', ';', '(', ')', 'IF ', 'THEN\n  ', 'ELSE\n  ', 'END_IF;', 'TRUE', 'FALSE', 'T#1s'];
+const TutorDrawer = lazy(() => import('./components/TutorDrawer'));
+const ShowcaseStage = lazy(() => import('./components/ShowcaseStage'));
+const StudentProfileModal = lazy(() => import('./components/StudentProfileModal'));
+const TeacherAdminDrawer = lazy(() => import('./components/TeacherAdminDrawer'));
+const HelpModal = lazy(() => import('./components/HelpModal'));
+
+const IMPORT_TYPES = '.st,.txt,.json';
 
 function loadInitialTeacherConfig(): { cfg: TeacherConfig; fromUrl: boolean } {
   try {
@@ -168,19 +163,16 @@ function makeEmptyLdFromVars(program: string, vars: PlcVariable[]): LdIr {
 
 export default function App() {
   const clientRef = useRef<PlcWorkerClient | null>(null);
-  const stEditorRef = useRef<StEditorHandle | null>(null);
   const [enginePhase, setEnginePhase] = useState('loading');
   const [engineMsg, setEngineMsg] = useState('準備載入模擬引擎...');
   const [engineVersion, setEngineVersion] = useState('');
 
   const [catalog, setCatalog] = useState<ExerciseCatalogItem[]>([]);
   const [exercise, setExercise] = useState<ExercisePack | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [tutorOpen, setTutorOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [studentProfile, setStudentProfile] = useState<StudentProfile>(() => loadStudentProfile());
   const [drafts, setDrafts] = useState<Record<string, ExerciseDraft>>(() => loadAllDrafts());
   const initCfgRef = useRef<{ cfg: TeacherConfig; fromUrl: boolean } | null>(null);
@@ -192,9 +184,18 @@ export default function App() {
   catalogRef.current = catalog;
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
-  const [mobileTab, setMobileTab] = useState<MobileTab>('live');
-  const [simTab, setSimTab] = useState<'sim' | 'test'>('sim');
-  const [showStInLive, setShowStInLive] = useState(true);
+  const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  const [catalogState, setCatalogState] = useState<'loading' | 'ready' | 'error'>('loading');
+  /** 工作台目前載入的是哪一題（或沙盒）；null 代表還沒載入過 */
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const loadedIdRef = useRef(loadedId);
+  loadedIdRef.current = loadedId;
+  /** 每次載入程式加一，內容相同也要重新編譯並重啟虛擬 PLC */
+  const [loadSeq, setLoadSeq] = useState(0);
+  const homeScrollRef = useRef(0);
+  const [tab, setTab] = useState<WorkTab>('ld');
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = document.documentElement.dataset.theme;
     if (saved === 'light' || saved === 'dark') return saved;
@@ -203,7 +204,7 @@ export default function App() {
 
   // Authoring state: which side is the live source of truth?
   const [authorMode, setAuthorMode] = useState<'LD' | 'ST'>('LD');
-  const [viewMode, setViewMode] = useState<ViewMode>('SPLIT');
+  const [view, setView] = useState<ViewMode>('SPLIT');
   const [ldIr, setLdIr] = useState<LdIr>(SANDBOX_LD);
   const [ldUndoStack, setLdUndoStack] = useState<LdIr[]>([]);
   const [ldRedoStack, setLdRedoStack] = useState<LdIr[]>([]);
@@ -218,18 +219,12 @@ export default function App() {
   const [stLineToRung, setStLineToRung] = useState<Record<string, { rungId: string }>>({});
   const [hlRungId, setHlRungId] = useState<string | null>(null);
 
-  // Simulation state
-  const [simSchema, setSimSchema] = useState<SimSchemaVar[]>([]);
-  const [simState, setSimState] = useState<SimState | null>(null);
-  const [simError, setSimError] = useState<string | null>(null);
-  const [pendingInputs, setPendingInputs] = useState<Record<string, boolean | number | string>>({});
-  const pendingRef = useRef(pendingInputs);
-  pendingRef.current = pendingInputs;
-  const [running, setRunning] = useState(false);
-  const [wave, setWave] = useState<WaveSample[]>([]);
-
   // Test & guided step state
   const [testResult, setTestResult] = useState<TestRunResult | null>(null);
+  /** 完整情境測試的結果；步驟驗證的結果只給助教參考，不會蓋掉它 */
+  const [fullResult, setFullResult] = useState<TestRunResult | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [stepFailure, setStepFailure] = useState<{ id: string; text: string } | null>(null);
   const [testing, setTesting] = useState(false);
   const [stepPassed, setStepPassed] = useState<Record<string, boolean>>({});
   const [checkingStepId, setCheckingStepId] = useState<string | null>(null);
@@ -257,6 +252,9 @@ export default function App() {
   const [showcaseSimState, setShowcaseSimState] = useState<SimState | null>(null);
   const [showcaseSchema, setShowcaseSchema] = useState<SimSchemaVar[]>([]);
 
+  const onWork = route.page === 'work' && loadedId === route.id;
+  const sim = usePlcSim(clientRef, onWork && !showcaseMode && enginePhase === 'ready');
+
   const showToast = useCallback((msg: string) => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
@@ -274,7 +272,7 @@ export default function App() {
       draftTimerRef.current = null;
     }
     if (!draftDirtyRef.current) return;
-    const key = exerciseRef.current?.exercise_id || 'SANDBOX';
+    const key = exerciseRef.current?.exercise_id || SANDBOX_ID;
     const nextDraft: ExerciseDraft = {
       exerciseId: key,
       authorMode: authorModeRef.current,
@@ -346,29 +344,8 @@ export default function App() {
     storageAdapter.saveTheme(next);
   };
 
-  const appendWave = useCallback((state: SimState) => {
-    setWave((prev) => {
-      const vals: Record<string, number | boolean> = {};
-      Object.entries(state.vars).forEach(([k, v]) => {
-        if (typeof v === 'boolean' || typeof v === 'number') vals[k] = v;
-      });
-      return [...prev.slice(-49), { cycle: state.cycle, timeMs: state.timeMs, vals }];
-    });
-  }, []);
-
-  // Init Pyodide worker + fetch catalog
-  useEffect(() => {
-    if (initCfgRef.current?.fromUrl) {
-      showToast('已套用老師分享的課堂開放設定');
-    }
-    const client = new PlcWorkerClient((phase, msg) => {
-      setEnginePhase(phase);
-      setEngineMsg(msg);
-    });
-    clientRef.current = client;
-
-    client
-      .init()
+  const startEngine = useCallback((boot: Promise<{ plcStVersion: string }>) => {
+    boot
       .then((info) => {
         setEngineVersion(`plc-st ${info.plcStVersion}`);
         setEnginePhase('ready');
@@ -376,176 +353,191 @@ export default function App() {
       })
       .catch((err) => {
         setEnginePhase('error');
-        setEngineMsg(err?.message || '引擎載入失敗');
+        const detail = String(err?.message || '');
+        setEngineMsg(
+          !detail || /fetch|import|network|load/i.test(detail)
+            ? '模擬引擎沒有下載成功，請檢查網路後重新啟動。你的程式都還在。'
+            : detail
+        );
       });
+  }, []);
 
+  const restartEngine = () => {
+    if (!clientRef.current) return;
+    setEnginePhase('loading');
+    setEngineMsg('重新載入模擬引擎…');
+    sim.suspend();
+    startEngine(clientRef.current.restart());
+  };
+
+  const fetchCatalog = useCallback(() => {
+    setCatalogState('loading');
     fetch('./exercises/catalog.json')
-      .then((r) => r.json())
-      .then(async (items: ExerciseCatalogItem[]) => {
-        setCatalog(items);
-        const cfg = teacherConfigRef.current;
-        const disabled = new Set(cfg.disabledIds || []);
-        const openItems = items.filter((i) => cfg.enabledTiers[i.tier] && !disabled.has(i.exercise_id));
-        const initial = openItems.find((i) => i.exercise_id === 'B-01') || openItems[0];
-        if (initial) {
-          const ex: ExercisePack = await fetch(`./exercises/${initial.file}`).then((r) => r.json());
-          const restored = loadExercisePack(ex, cfg);
-          if (restored) {
-            showToast(`已恢復 ${ex.exercise_id} 上次自動存檔草稿`);
-          }
-        }
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
       })
-      .catch(() => {});
+      .then((items: ExerciseCatalogItem[]) => {
+        setCatalog(items);
+        setCatalogState('ready');
+      })
+      .catch(() => setCatalogState('error'));
+  }, []);
 
+  // 進首頁就在背景載入引擎，學生打開題目時通常已經好了
+  useEffect(() => {
+    if (initCfgRef.current?.fromUrl) {
+      showToast('已套用老師分享的課堂設定');
+    }
+    const client = new PlcWorkerClient((phase, msg) => {
+      setEnginePhase(phase);
+      setEngineMsg(msg);
+    });
+    clientRef.current = client;
+    startEngine(client.init());
+    fetchCatalog();
     return () => {
       client.dispose();
     };
   }, []);
 
-  const loadExercisePack = (ex: ExercisePack, cfgOverride?: TeacherConfig, ignoreDraft = false): boolean => {
-    const cfg = cfgOverride ?? teacherConfigRef.current;
+  const goHome = useCallback(() => {
+    window.location.hash = routeHash({ page: 'home' });
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = parseRoute(window.location.hash);
+      if (routeRef.current.page === 'home') homeScrollRef.current = window.scrollY;
+      flushDraftNow();
+      setSheetOpen(false);
+      setTutorOpen(false);
+      setRoute(next);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [flushDraftNow]);
+
+  // 回到題庫時停在原本捲到的位置
+  useEffect(() => {
+    if (route.page === 'home') window.scrollTo(0, homeScrollRef.current);
+  }, [route.page]);
+
+  // 網址指到哪一題，就載入哪一題；已經載入的不重來，學生的進度才不會被洗掉
+  useEffect(() => {
+    if (route.page !== 'work' || loadedIdRef.current === route.id) return;
+    const id = route.id;
+    if (id === SANDBOX_ID) {
+      openSandbox();
+      return;
+    }
+    if (catalogState === 'loading') return;
+    if (catalogState === 'error') {
+      goHome();
+      return;
+    }
+    const item = openExercises(catalog, teacherConfigRef.current).find((x) => x.exercise_id === id);
+    if (!item) {
+      showToast(catalog.some((x) => x.exercise_id === id) ? `老師目前沒有開放 ${id}` : `題庫裡沒有 ${id}`);
+      goHome();
+      return;
+    }
+    let cancelled = false;
+    fetch(`./exercises/${item.file}`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((ex: ExercisePack) => {
+        if (cancelled) return;
+        if (loadExercisePack(ex)) showToast(`已接續 ${ex.exercise_id} 上次的進度`);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        showToast(`${id} 沒有載入成功，請檢查網路後再試一次`);
+        goHome();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [route, catalogState]);
+
+  const setProgram = (next: { mode: 'LD' | 'ST'; ld: LdIr; st: string; steps?: Record<string, boolean> }) => {
+    setAuthorMode(next.mode);
+    authorModeRef.current = next.mode;
+    setLdIr(next.ld);
+    ldIrRef.current = next.ld;
+    setStCode(next.st);
+    stCodeRef.current = next.st;
+    setStepPassed(next.steps || {});
+    stepPassedRef.current = next.steps || {};
+  };
+
+  /** 換題或還原前的共同清理 */
+  const beginLoad = (ex: ExercisePack | null) => {
     if (draftTimerRef.current !== null) {
       window.clearTimeout(draftTimerRef.current);
       draftTimerRef.current = null;
     }
     draftDirtyRef.current = false;
-    setRunning(false);
+    sim.clear();
     setExercise(ex);
     exerciseRef.current = ex;
     setTestResult(null);
-    setWave([]);
-    setPendingInputs({});
-    pendingRef.current = {};
-    setSimSchema([]);
-    setSimState(null);
+    setFullResult(null);
+    setSheetOpen(false);
+    setStepFailure(null);
+    setDiagnostics([]);
     setStParseStale(false);
+    setHlRungId(null);
     setLdUndoStack([]);
     setLdRedoStack([]);
+    setView('SPLIT');
+    const id = ex?.exercise_id || SANDBOX_ID;
+    setLoadedId(id);
+    loadedIdRef.current = id;
+    setLoadSeq((n) => n + 1);
+  };
 
-    const saved = !ignoreDraft ? draftsRef.current[ex.exercise_id] : undefined;
+  /** 載入題目；有草稿就接續草稿，回傳是否用了草稿 */
+  const loadExercisePack = (ex: ExercisePack, ignoreDraft = false): boolean => {
+    const cfg = teacherConfigRef.current;
+    beginLoad(ex);
+    const emptyLd = () => ex.starter_ld || makeEmptyLdFromVars(ex.exercise_id, ex.variables);
+    const emptySt = () => ex.starter_st || makeEmptyStFromVars(ex.exercise_id, ex.variables);
+
+    const saved = ignoreDraft ? undefined : draftsRef.current[ex.exercise_id];
     if (saved) {
-      const nextMode: 'LD' | 'ST' =
-        cfg.lockedMode || (saved.authorMode === 'ST' ? 'ST' : ex.starter_ld || saved.ldIr ? 'LD' : 'ST');
-      setAuthorMode(nextMode);
-      authorModeRef.current = nextMode;
-      setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
-      setLdIr(saved.ldIr);
-      ldIrRef.current = saved.ldIr;
-      setStCode(saved.stCode);
-      stCodeRef.current = saved.stCode;
-      setStepPassed(saved.stepPassed || {});
-      stepPassedRef.current = saved.stepPassed || {};
+      const mode = cfg.lockedMode || (saved.authorMode === 'ST' ? 'ST' : ex.starter_ld || saved.ldIr ? 'LD' : 'ST');
+      setProgram({ mode, ld: saved.ldIr || emptyLd(), st: saved.stCode, steps: saved.stepPassed });
+      setTab(mode === 'ST' ? 'st' : 'ld');
       return true;
     }
 
-    setStepPassed({});
-    stepPassedRef.current = {};
-    const preferMode = cfg.lockedMode || ex.default_mode;
-    if (preferMode === 'LD' && ex.starter_ld) {
-      setAuthorMode('LD');
-      authorModeRef.current = 'LD';
-      setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
-      setLdIr(ex.starter_ld);
-      ldIrRef.current = ex.starter_ld;
-      setStCode('');
-      stCodeRef.current = '';
-    } else if (preferMode === 'ST') {
-      const initSt = ex.starter_st || makeEmptyStFromVars(ex.exercise_id, ex.variables);
-      const initLd = ex.starter_ld || makeEmptyLdFromVars(ex.exercise_id, ex.variables);
-      setAuthorMode('ST');
-      authorModeRef.current = 'ST';
-      setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
-      setStCode(initSt);
-      stCodeRef.current = initSt;
-      setLdIr(initLd);
-      ldIrRef.current = initLd;
-    } else if (ex.starter_ld) {
-      setAuthorMode('LD');
-      authorModeRef.current = 'LD';
-      setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
-      setLdIr(ex.starter_ld);
-      ldIrRef.current = ex.starter_ld;
-      setStCode('');
-      stCodeRef.current = '';
-    } else {
-      const initSt = ex.starter_st || makeEmptyStFromVars(ex.exercise_id, ex.variables);
-      setAuthorMode('ST');
-      authorModeRef.current = 'ST';
-      setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
-      setStCode(initSt);
-      stCodeRef.current = initSt;
-    }
+    const mode = (cfg.lockedMode || ex.default_mode) === 'LD' && ex.starter_ld ? 'LD' : 'ST';
+    setProgram({ mode, ld: emptyLd(), st: mode === 'LD' ? '' : emptySt() });
+    // 第一次打開先看步驟；沒有導引的題目先看題目要求
+    setTab('steps');
     return false;
   };
 
-  const openExercise = async (item: ExerciseCatalogItem) => {
-    flushDraftNow();
-    const ex: ExercisePack = await fetch(`./exercises/${item.file}`).then((r) => r.json());
-    const restored = loadExercisePack(ex);
-    showToast(restored ? `已載入：${ex.exercise_id}（恢復自動存檔草稿）` : `已載入：${ex.exercise_id} ${ex.title}`);
-  };
-
   const openSandbox = (ignoreDraft = false) => {
-    flushDraftNow();
-    if (draftTimerRef.current !== null) {
-      window.clearTimeout(draftTimerRef.current);
-      draftTimerRef.current = null;
-    }
-    draftDirtyRef.current = false;
     const cfg = teacherConfigRef.current;
-    setRunning(false);
-    setExercise(null);
-    exerciseRef.current = null;
-    setTestResult(null);
-    setWave([]);
-    setPendingInputs({});
-    pendingRef.current = {};
-    setSimSchema([]);
-    setSimState(null);
-    setLdUndoStack([]);
-    setLdRedoStack([]);
-    const saved = !ignoreDraft ? draftsRef.current.SANDBOX : undefined;
+    beginLoad(null);
+    const saved = ignoreDraft ? undefined : draftsRef.current[SANDBOX_ID];
     if (saved) {
-      const nextMode: 'LD' | 'ST' = cfg.lockedMode || saved.authorMode;
-      setAuthorMode(nextMode);
-      authorModeRef.current = nextMode;
-      setLdIr(saved.ldIr);
-      ldIrRef.current = saved.ldIr;
-      setStCode(saved.stCode);
-      stCodeRef.current = saved.stCode;
-      setStepPassed({});
-      stepPassedRef.current = {};
-      setViewMode('SPLIT');
-      showToast('已開啟自由沙盒（恢復上次草稿）');
+      setProgram({ mode: cfg.lockedMode || saved.authorMode, ld: saved.ldIr, st: saved.stCode });
+      setTab((cfg.lockedMode || saved.authorMode) === 'ST' ? 'st' : 'ld');
+      showToast('已接續沙盒上次的內容');
       return;
     }
-    setStepPassed({});
-    stepPassedRef.current = {};
-    if (cfg.lockedMode === 'ST') {
-      const initSt = makeEmptyStFromVars('SandboxMain', SANDBOX_LD.variables);
-      setAuthorMode('ST');
-      authorModeRef.current = 'ST';
-      setStCode(initSt);
-      stCodeRef.current = initSt;
-    } else {
-      setAuthorMode('LD');
-      authorModeRef.current = 'LD';
-      setStCode('');
-      stCodeRef.current = '';
-    }
-    setViewMode('SPLIT');
-    setLdIr(SANDBOX_LD);
-    ldIrRef.current = SANDBOX_LD;
-    showToast('已開啟自由沙盒模式');
+    const mode = cfg.lockedMode === 'ST' ? 'ST' : 'LD';
+    setProgram({ mode, ld: SANDBOX_LD, st: mode === 'ST' ? makeEmptyStFromVars('SandboxMain', SANDBOX_LD.variables) : '' });
+    setTab(mode === 'ST' ? 'st' : 'ld');
   };
 
   const handleResetTemplate = () => {
-    if (draftTimerRef.current !== null) {
-      window.clearTimeout(draftTimerRef.current);
-      draftTimerRef.current = null;
-    }
-    draftDirtyRef.current = false;
-    const key = exerciseRef.current?.exercise_id || 'SANDBOX';
+    const key = exerciseRef.current?.exercise_id || SANDBOX_ID;
     removeDraft(key);
     setDrafts((prev) => {
       if (!(key in prev)) return prev;
@@ -554,23 +546,31 @@ export default function App() {
       return next;
     });
     if (exerciseRef.current) {
-      loadExercisePack(exerciseRef.current, undefined, true);
+      loadExercisePack(exerciseRef.current, true);
     } else {
       openSandbox(true);
     }
-    showToast('已清除草稿並還原為預設範本');
+    showToast('已還原為預設範本');
   };
 
-  // Real-time LD -> ST compile + live simulation reload
+  const scanMs = exercise?.scan_ms || 100;
+
+  // 程式一改，上一次的驗證結果就不算數了
   useEffect(() => {
-    if (enginePhase !== 'ready' || authorMode !== 'LD') return;
+    setStepFailure(null);
+  }, [ldIr, authorMode]);
+
+  // 階梯圖 → ST：即時編譯，成功就換上新程式
+  useEffect(() => {
+    if (enginePhase !== 'ready' || authorMode !== 'LD' || loadSeq === 0) return;
+    let stale = false;
     const t = window.setTimeout(async () => {
       const client = clientRef.current;
       if (!client) return;
       try {
         const res = await client.compileLd(ldIr);
-        const allDiags = [...(res.diagnostics || []), ...(res.issues || [])];
-        setDiagnostics(allDiags);
+        if (stale) return;
+        setDiagnostics([...(res.diagnostics || []), ...(res.issues || [])]);
         setRungToStLines(res.rungToStLines || {});
         setStLineToRung(res.stLineToRung || {});
         setLdConvMode(res.mode || 'native');
@@ -580,34 +580,30 @@ export default function App() {
           setInstSt(res.instrumentedSt);
           setPfIds(res.pfIds || []);
           setStParseStale(false);
-          const loadRes = await client.simLoad(res.instrumentedSt, exercise?.scan_ms || 100, res.pfIds || []);
-          if (loadRes.ok && loadRes.state) {
-            setSimError(null);
-            setSimSchema(loadRes.schema || []);
-            setSimState(loadRes.state);
-            setWave([]);
-            appendWave(loadRes.state);
-          } else {
-            setSimError(loadRes.error || '載入模擬失敗');
-          }
+          await sim.load(res.instrumentedSt, scanMs, res.pfIds || []);
         } else {
-          setSimError('階梯圖有錯誤，請查看左側診斷區。');
+          sim.setError('階梯圖還有錯誤');
         }
       } catch (err: any) {
-        setSimError(err?.message || String(err));
+        if (!stale) sim.setError(err?.message || String(err));
       }
     }, 160);
-    return () => window.clearTimeout(t);
-  }, [ldIr, authorMode, enginePhase, exercise?.scan_ms, appendWave]);
+    return () => {
+      stale = true;
+      window.clearTimeout(t);
+    };
+  }, [ldIr, authorMode, enginePhase, scanMs, loadSeq, sim.load, sim.setError]);
 
-  // Real-time ST -> LD compile + live simulation reload
+  // ST → 階梯圖：即時編譯，成功就換上新程式
   useEffect(() => {
-    if (enginePhase !== 'ready' || authorMode !== 'ST' || !stCode.trim()) return;
+    if (enginePhase !== 'ready' || authorMode !== 'ST' || loadSeq === 0 || !stCode.trim()) return;
+    let stale = false;
     const t = window.setTimeout(async () => {
       const client = clientRef.current;
       if (!client) return;
       try {
         const res = await client.compileSt(stCode, true);
+        if (stale) return;
         setDiagnostics(res.issues || []);
         if (res.ldResult?.ok && res.ldResult.ldIr) {
           setLdIr(res.ldResult.ldIr);
@@ -621,72 +617,19 @@ export default function App() {
         if (res.ok) {
           setInstSt(stCode);
           setPfIds([]);
-          const loadRes = await client.simLoad(stCode, exercise?.scan_ms || 100, []);
-          if (loadRes.ok && loadRes.state) {
-            setSimError(null);
-            setSimSchema(loadRes.schema || []);
-            setSimState(loadRes.state);
-            setWave([]);
-            appendWave(loadRes.state);
-          } else {
-            setSimError(loadRes.error || '載入模擬失敗');
-          }
+          await sim.load(stCode, scanMs, []);
         } else {
-          setSimError('ST 程式尚有語法或型別錯誤，請看診斷區。');
+          sim.setError('ST 還有語法或型別錯誤');
         }
       } catch (err: any) {
-        setSimError(err?.message || String(err));
+        if (!stale) sim.setError(err?.message || String(err));
       }
     }, 240);
-    return () => window.clearTimeout(t);
-  }, [stCode, authorMode, enginePhase, exercise?.scan_ms, appendWave]);
-
-  // Continuous scan loop
-  const stepOnce = useCallback(
-    async (cycles = 1) => {
-      const client = clientRef.current;
-      if (!client || enginePhase !== 'ready') return;
-      const res = await client.simStep(cycles, pendingRef.current);
-      if (res.ok && res.state) {
-        setSimState(res.state);
-        appendWave(res.state);
-      }
-    },
-    [enginePhase, appendWave]
-  );
-
-  useEffect(() => {
-    if (!running || enginePhase !== 'ready') return;
-    let alive = true;
-    const loop = async () => {
-      if (!alive) return;
-      await stepOnce(1);
-      if (alive) timer = window.setTimeout(loop, 140);
-    };
-    let timer = window.setTimeout(loop, 140);
     return () => {
-      alive = false;
-      window.clearTimeout(timer);
+      stale = true;
+      window.clearTimeout(t);
     };
-  }, [running, enginePhase, stepOnce]);
-
-  const handleSetInput = (name: string, val: boolean | number | string) => {
-    const next = { ...pendingRef.current, [name]: val };
-    pendingRef.current = next;
-    setPendingInputs(next);
-  };
-
-  const handleReset = async (restart: 'cold' | 'warm') => {
-    setRunning(false);
-    pendingRef.current = {};
-    setPendingInputs({});
-    const res = await clientRef.current?.simReset(restart);
-    if (res?.ok && res.state) {
-      setSimState(res.state);
-      setWave([]);
-      appendWave(res.state);
-    }
-  };
+  }, [stCode, authorMode, enginePhase, scanMs, loadSeq, sim.load, sim.setError]);
 
   const handleUserLdChange = useCallback(
     (next: LdIr) => {
@@ -709,7 +652,7 @@ export default function App() {
       setLdIr(prev);
       ldIrRef.current = prev;
       scheduleDraftSave();
-      showToast('↶ 已復原上一步階梯圖變更');
+      showToast('已復原上一步');
       return stack.slice(0, -1);
     });
   }, [scheduleDraftSave, showToast]);
@@ -723,7 +666,7 @@ export default function App() {
       setLdIr(next);
       ldIrRef.current = next;
       scheduleDraftSave();
-      showToast('↷ 已重做階梯圖變更');
+      showToast('已重做');
       return redo.slice(0, -1);
     });
   }, [scheduleDraftSave, showToast]);
@@ -732,6 +675,7 @@ export default function App() {
     (next: string) => {
       setStCode(next);
       stCodeRef.current = next;
+      setStepFailure(null);
       scheduleDraftSave();
     },
     [scheduleDraftSave]
@@ -740,44 +684,67 @@ export default function App() {
   const convertToStAuthor = () => {
     const cfg = teacherConfigRef.current;
     if (cfg.lockedMode === 'LD' || !cfg.allowModeSwitch) {
-      showToast('教師目前已鎖定題型模式，無法切換為 ST');
+      showToast('老師限定用階梯圖作答');
       return;
     }
     if (authorMode === 'ST') return;
     setAuthorMode('ST');
     authorModeRef.current = 'ST';
     scheduleDraftSave();
-    showToast('已轉成可編輯 ST（保留原 LD 編譯結果）');
+    setTab('st');
+    showToast('現在用 ST 作答，階梯圖會跟著更新');
   };
 
-  const convertToLdAuthor = async () => {
+  const convertToLdAuthor = () => {
     const cfg = teacherConfigRef.current;
     if (cfg.lockedMode === 'ST' || !cfg.allowModeSwitch) {
-      showToast('教師目前已鎖定題型模式，無法切換為 Ladder');
+      showToast('老師限定用 ST 作答');
       return;
     }
     if (authorMode === 'LD') return;
     if (stParseStale) {
-      showToast('目前 ST 尚有語法錯誤，請先修正再轉換回 Ladder。');
+      showToast('ST 還有語法錯誤，先修正才能轉成階梯圖');
       return;
     }
     setAuthorMode('LD');
     authorModeRef.current = 'LD';
     scheduleDraftSave();
+    setTab('ld');
     showToast(
       ldConvMode === 'hybrid'
-        ? '已轉為 Ladder（部分進階語法保留於 ST 內嵌方塊中）'
-        : '已完整轉換為可編輯 IEC Ladder！'
+        ? '現在用階梯圖作答，進階語法保留成 ST 方塊'
+        : '現在用階梯圖作答，ST 會跟著更新'
     );
   };
 
+  /**
+   * 測試一律針對畫面上這一版程式。
+   * 階梯圖剛改完就按測試時，自動編譯可能還沒跑完，所以這裡重編一次。
+   */
+  const compileCurrent = async (): Promise<string | null> => {
+    const client = clientRef.current;
+    if (!client) return null;
+    if (authorModeRef.current === 'ST') return stCodeRef.current;
+    const res = await client.compileLd(ldIrRef.current);
+    if (res.ok) return res.displaySt;
+    setDiagnostics([...(res.diagnostics || []), ...(res.issues || [])]);
+    return null;
+  };
+
   const handleRunTest = async () => {
-    if (!exercise || !clientRef.current) return;
+    if (!exercise || !clientRef.current || testing || enginePhase !== 'ready') return;
     setTesting(true);
     try {
-      const codeToRun = stCode;
+      const codeToRun = await compileCurrent();
+      if (codeToRun === null) {
+        showToast('階梯圖還有錯誤，先修正再測試');
+        return;
+      }
       const res = await clientRef.current.runTest(codeToRun, exercise.scenario);
+      if (exerciseRef.current?.exercise_id !== exercise.exercise_id) return;
       setTestResult(res);
+      setFullResult(res);
+      setSheetOpen(true);
       const eid = exercise.exercise_id;
       const stepsTotal = res.steps.length;
       const stepsPassedCount = res.steps.filter((s) => s.passed).length;
@@ -802,15 +769,9 @@ export default function App() {
           storageAdapter.saveUnlocked(next);
           return next;
         });
-        const hasDoubleCoil = diagnostics.some((d) => d.code === 'LD-W01');
-        if (hasDoubleCoil) {
-          showToast('情境通過！建議修復 LD-W01 雙線圈警告（已解鎖 2.5D 獎勵動畫）');
-        } else {
-          showToast(`🎉 ${eid} 通過！已解鎖 2.5D 閉迴路過關動畫`);
-        }
-      } else {
-        showToast(`${eid} 測試未完全通過（${stepsPassedCount}/${stepsTotal} 步驟），已記錄本次練習`);
       }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '測試沒有完成，請再執行一次');
     } finally {
       setTesting(false);
     }
@@ -819,45 +780,40 @@ export default function App() {
   const openShowcase = async () => {
     const client = clientRef.current;
     if (!client || !exercise) return;
-    setRunning(false);
+    setSheetOpen(false);
+    sim.suspend();
     const code = instSt || stCode;
     const loadRes = await client.simLoad(code, exercise.scan_ms || 100, authorMode === 'LD' ? pfIds : []);
     if (loadRes.ok && loadRes.state) {
-      setShowcaseSchema(loadRes.schema || simSchema);
+      setShowcaseSchema(loadRes.schema || sim.schema);
       setShowcaseSimState(loadRes.state);
       setShowcaseMode('student');
     } else {
-      showToast('目前程式尚有錯誤，無法啟動過關動畫。');
+      showToast('程式還有錯誤，沒辦法播放過關動畫');
+      setLoadSeq((n) => n + 1);
     }
   };
 
   const openRefPreview = async () => {
     const client = clientRef.current;
     if (!client || !exercise) return;
-    setRunning(false);
+    sim.suspend();
     const loadRes = await client.simLoad(exercise.reference_st, exercise.scan_ms || 100, []);
     if (loadRes.ok && loadRes.state) {
-      setShowcaseSchema(loadRes.schema || simSchema);
+      setShowcaseSchema(loadRes.schema || sim.schema);
       setShowcaseSimState(loadRes.state);
       setShowcaseMode('ref_preview');
     } else {
-      showToast('載入參考解示範失敗。');
+      showToast('參考解示範沒有載入成功');
+      setLoadSeq((n) => n + 1);
     }
   };
 
-  const exitShowcase = async () => {
-    const wasRef = showcaseMode === 'ref_preview';
+  const exitShowcase = () => {
     setShowcaseMode(null);
     setShowcaseSimState(null);
-    const client = clientRef.current;
-    if (client && wasRef && (instSt || stCode)) {
-      // Restore student's own compiled program cleanly inside VirtualPLC!
-      const loadRes = await client.simLoad(instSt || stCode, exercise?.scan_ms || 100, authorMode === 'LD' ? pfIds : []);
-      if (loadRes.ok && loadRes.state) {
-        setSimSchema(loadRes.schema || []);
-        setSimState(loadRes.state);
-      }
-    }
+    // 動畫借用了同一台虛擬 PLC，離開時把學生的程式重新載回去
+    setLoadSeq((n) => n + 1);
   };
 
   const stepShowcaseWithInputs = useCallback(async (inputs: Record<string, boolean | number | string>) => {
@@ -885,22 +841,34 @@ export default function App() {
   const handleCheckStep = async (stepId: string, scenario: Record<string, unknown>) => {
     if (!clientRef.current) return;
     setCheckingStepId(stepId);
+    setStepFailure(null);
+    const mark = (ok: boolean) => {
+      const next = { ...stepPassedRef.current, [stepId]: ok };
+      setStepPassed(next);
+      stepPassedRef.current = next;
+      scheduleDraftSave();
+    };
     try {
-      const res = await clientRef.current.runTest(stCode, scenario);
+      const code = await compileCurrent();
+      if (code === null) {
+        setStepFailure({ id: stepId, text: '階梯圖還有錯誤，先依編輯器上方的提示修正。' });
+        return;
+      }
+      const res = await clientRef.current.runTest(code, scenario);
       setTestResult(res);
       const hasDoubleCoil = diagnostics.some((d) => d.code === 'LD-W01');
-      if (res.passed && !(exercise?.exercise_id === 'G0-03' && hasDoubleCoil)) {
-        const nextSteps = { ...stepPassedRef.current, [stepId]: true };
-        setStepPassed(nextSteps);
-        stepPassedRef.current = nextSteps;
-        scheduleDraftSave();
-        showToast('✔ 本步驟驗證通過！');
+      if (!res.passed) {
+        mark(false);
+        setStepFailure({ id: stepId, text: explainFailure(res) || '這一步還沒有通過。' });
+      } else if (exercise?.exercise_id === 'G0-03' && hasDoubleCoil) {
+        mark(false);
+        setStepFailure({ id: stepId, text: '結果對了，但同一個輸出還是寫了兩個線圈（LD-W01）。把兩條迴路合併成並聯。' });
       } else {
-        const nextSteps = { ...stepPassedRef.current, [stepId]: false };
-        setStepPassed(nextSteps);
-        stepPassedRef.current = nextSteps;
-        showToast('尚未完全通過，請查看「即時測試」或開啟引導助教');
+        mark(true);
+        showToast('這一步通過了');
       }
+    } catch (err) {
+      setStepFailure({ id: stepId, text: err instanceof Error ? err.message : '驗證沒有完成，請再試一次。' });
     } finally {
       setCheckingStepId(null);
     }
@@ -908,13 +876,11 @@ export default function App() {
 
   const handleLoadReference = () => {
     if (!exercise) return;
-    setAuthorMode('ST');
-    authorModeRef.current = 'ST';
-    setStCode(exercise.reference_st);
-    stCodeRef.current = exercise.reference_st;
-    setViewMode('SPLIT');
+    setProgram({ mode: 'ST', ld: ldIrRef.current, st: exercise.reference_st, steps: stepPassedRef.current });
+    setView('SPLIT');
+    setTab('ld');
     scheduleDraftSave();
-    showToast('已載入參考解（可即時觀察 ST → Ladder 轉換結果）');
+    showToast('已載入參考解，階梯圖由 ST 自動產生');
   };
 
   const handleExportJson = () => {
@@ -933,7 +899,7 @@ export default function App() {
       author_mode: authorMode,
       ld_ir: ldIr,
       st_code: stCode,
-      test_passed: testResult?.passed ?? null,
+      test_passed: fullResult?.passed ?? null,
       guided_passed: stepPassed,
       history_summary: hist
         ? {
@@ -953,7 +919,7 @@ export default function App() {
     a.download = `${(exercise?.exercise_id || 'sandbox').toLowerCase()}.plcedu.json`;
     a.click();
     URL.revokeObjectURL(a.href);
-    showToast('已匯出練習紀錄 JSON');
+    showToast('已下載這一題的備份檔');
   };
 
   const getCurrentPortfolioSnapshot = () => {
@@ -976,7 +942,7 @@ export default function App() {
     a.download = buildPortfolioFilename(studentProfile, 'plcedu-portfolio.json');
     a.click();
     URL.revokeObjectURL(a.href);
-    showToast(`已匯出學習歷程包（含 ${portfolio.exercises.length} 題紀錄）`);
+    showToast(`已下載學習歷程檔，共 ${portfolio.exercises.length} 題`);
   };
 
   const handleExportPortfolioCsv = () => {
@@ -988,7 +954,7 @@ export default function App() {
     a.download = buildPortfolioFilename(studentProfile, 'csv');
     a.click();
     URL.revokeObjectURL(a.href);
-    showToast('已匯出個人 CSV 成績單（UTF-8 BOM）');
+    showToast('已下載 CSV 成績單');
   };
 
   const handleOpenPrintableReport = () => {
@@ -999,14 +965,14 @@ export default function App() {
     const win = window.open(url, '_blank', 'noopener,noreferrer');
     if (win) {
       window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-      showToast('已開啟可列印學習歷程摘要（可按列印／另存 PDF）');
+      showToast('已在新分頁開啟學習摘要，可以列印或存成 PDF');
     } else {
       const a = document.createElement('a');
       a.href = url;
       a.download = buildPortfolioFilename(studentProfile, 'html');
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast('瀏覽器攔截新分頁，已改為下載 HTML 學習摘要報告');
+      showToast('瀏覽器擋住了新分頁，已改為下載學習摘要');
     }
   };
 
@@ -1020,7 +986,7 @@ export default function App() {
     a.download = `${(exercise?.exercise_id || 'sandbox').toLowerCase()}.st`;
     a.click();
     URL.revokeObjectURL(a.href);
-    showToast('已匯出 IEC 61131-3 .st 程式碼');
+    showToast('已下載 .st 程式碼');
   };
 
   const handleCopySt = async () => {
@@ -1029,93 +995,78 @@ export default function App() {
       : makeEmptyStFromVars(exercise?.exercise_id || 'SandboxMain', currentVariables);
     try {
       await navigator.clipboard.writeText(content);
-      showToast('已複製 ST 程式碼至剪貼簿');
+      showToast('已複製 ST 程式碼');
     } catch {
-      showToast('複製失敗，請手動選取複製');
+      showToast('瀏覽器不允許複製，請到 ST 分頁手動選取');
     }
+  };
+
+  /** 換上匯入的內容，並讓網址對到那一題（不經過路由載入，匯入的內容才不會被草稿蓋掉） */
+  const showImported = (ex: ExercisePack | null) => {
+    const hash = routeHash({ page: 'work', id: ex?.exercise_id || SANDBOX_ID });
+    if (window.location.hash !== hash) window.location.hash = hash;
   };
 
   const handleImportFile = async (file: File) => {
     const text = await file.text();
-    const name = file.name.toLowerCase();
     const cfg = teacherConfigRef.current;
+    flushDraftNow();
 
-    if (name.endsWith('.json')) {
+    if (file.name.toLowerCase().endsWith('.json')) {
+      let parsed: any;
       try {
-        const parsed = JSON.parse(text);
-        if (!parsed || typeof parsed !== 'object' || (!parsed.ld_ir && !parsed.st_code)) {
-          showToast('JSON 檔案缺少 ld_ir 或 st_code 欄位');
+        parsed = JSON.parse(text);
+      } catch {
+        showToast('這個 JSON 檔讀不出來，請確認是從這裡匯出的備份檔');
+        return;
+      }
+      if (!parsed || typeof parsed !== 'object' || (!parsed.ld_ir && !parsed.st_code)) {
+        showToast('這個檔案裡沒有階梯圖或 ST 程式');
+        return;
+      }
+      const item = catalogRef.current.find((c) => c.exercise_id === parsed.exercise_id);
+      let ex: ExercisePack | null = null;
+      if (item) {
+        try {
+          ex = await fetch(`./exercises/${item.file}`).then((r) => r.json());
+        } catch {
+          showToast(`${item.exercise_id} 沒有載入成功，請檢查網路後再匯入一次`);
           return;
         }
-        setRunning(false);
-        setTestResult(null);
-        setWave([]);
-        setPendingInputs({});
-        pendingRef.current = {};
-        const targetId = typeof parsed.exercise_id === 'string' ? parsed.exercise_id : null;
-        if (targetId && targetId !== 'SANDBOX') {
-          const item = catalogRef.current.find((c) => c.exercise_id === targetId);
-          if (item) {
-            const ex: ExercisePack = await fetch(`./exercises/${item.file}`).then((r) => r.json());
-            setExercise(ex);
-            exerciseRef.current = ex;
-          }
-        } else {
-          setExercise(null);
-          exerciseRef.current = null;
-        }
-        const nextMode: 'LD' | 'ST' =
-          cfg.lockedMode ||
-          (parsed.author_mode === 'ST' || (parsed.st_code && !parsed.ld_ir) ? 'ST' : 'LD');
-        if (parsed.ld_ir) {
-          setLdIr(parsed.ld_ir as LdIr);
-          ldIrRef.current = parsed.ld_ir as LdIr;
-        }
-        if (typeof parsed.st_code === 'string') {
-          setStCode(parsed.st_code);
-          stCodeRef.current = parsed.st_code;
-        }
-        if (parsed.guided_passed && typeof parsed.guided_passed === 'object') {
-          const gp = parsed.guided_passed as Record<string, boolean>;
-          setStepPassed(gp);
-          stepPassedRef.current = gp;
-        } else {
-          setStepPassed({});
-          stepPassedRef.current = {};
-        }
-        setAuthorMode(nextMode);
-        authorModeRef.current = nextMode;
-        setViewMode('SPLIT');
-        setMobileTab(nextMode === 'ST' ? 'st' : 'ld');
-        scheduleDraftSave();
-        showToast(`已匯入備份檔：${file.name}`);
-      } catch {
-        showToast('無法解析 JSON 檔案，請確認格式');
       }
+      beginLoad(ex);
+      const mode: 'LD' | 'ST' =
+        cfg.lockedMode || (parsed.author_mode === 'ST' || (parsed.st_code && !parsed.ld_ir) ? 'ST' : 'LD');
+      const steps = parsed.guided_passed && typeof parsed.guided_passed === 'object' ? parsed.guided_passed : {};
+      setProgram({
+        mode,
+        ld: parsed.ld_ir || (ex ? makeEmptyLdFromVars(ex.exercise_id, ex.variables) : SANDBOX_LD),
+        st: typeof parsed.st_code === 'string' ? parsed.st_code : '',
+        steps,
+      });
+      setTab(mode === 'ST' ? 'st' : 'ld');
+      scheduleDraftSave();
+      showImported(ex);
+      showToast(`已匯入 ${file.name}`);
       return;
     }
 
     if (cfg.lockedMode === 'LD') {
-      showToast('教師目前已鎖定 Ladder 模式，無法直接匯入 .st 覆蓋');
+      showToast('老師限定用階梯圖作答，不能匯入 ST 程式');
       return;
     }
     if (!text.trim()) {
-      showToast('匯入的程式碼檔案是空的');
+      showToast('這個檔案是空的');
       return;
     }
-    setRunning(false);
-    setTestResult(null);
-    setWave([]);
-    setPendingInputs({});
-    pendingRef.current = {};
-    setAuthorMode('ST');
-    authorModeRef.current = 'ST';
-    setStCode(text);
-    stCodeRef.current = text;
-    setViewMode('SPLIT');
-    setMobileTab('st');
+    // 在題庫首頁匯入時沒有「目前這一題」，放進沙盒
+    const ex = routeRef.current.page === 'work' ? exerciseRef.current : null;
+    beginLoad(ex);
+    setProgram({ mode: 'ST', ld: ldIrRef.current, st: text });
+    setTab('st');
     scheduleDraftSave();
-    showToast(`已匯入 ${file.name}（自動執行 ST → LD 轉換）`);
+    showImported(ex);
+    showToast(`已匯入 ${file.name}`);
   };
 
   const handleAskOfflineCoach = async (stage: number): Promise<CoachHint> => {
@@ -1149,51 +1100,12 @@ export default function App() {
 
   const currentVariables: PlcVariable[] = authorMode === 'LD' ? ldIr.variables : exercise?.variables || ldIr.variables;
 
-  const errCount = diagnostics.filter((d) => d.severity === 'error').length;
-  const guidedDone = Object.values(stepPassed).filter(Boolean).length;
-  const guidedTotal = exercise?.guided_steps?.length || 0;
-
-  const toggleContactInLd = (rungId: string, nodeId: string) => {
-    const NEXT_OP: Record<'NO' | 'NC' | 'P' | 'N', 'NO' | 'NC' | 'P' | 'N'> = { NO: 'NC', NC: 'P', P: 'N', N: 'NO' };
-    const flip = (n: LogicNode): LogicNode => {
-      if (n.kind === 'contact' && n.id === nodeId) return { ...n, op: NEXT_OP[n.op] };
-      if (n.kind === 'series') return { ...n, items: n.items.map(flip) };
-      if (n.kind === 'parallel') return { ...n, branches: n.branches.map(flip) };
-      return n;
-    };
-    const prev = ldIrRef.current;
-    handleUserLdChange({
-      ...prev,
-      rungs: prev.rungs.map((r) => (r.id === rungId ? { ...r, logic: flip(r.logic) } : r)),
-    });
-  };
-
-  const quickAddRungInLd = () => {
-    const prev = ldIrRef.current;
-    const boolIn = prev.variables.find((v) => v.dir === 'VAR_INPUT' && v.type.toUpperCase() === 'BOOL')?.name || 'start';
-    const boolOut = prev.variables.find((v) => v.dir !== 'VAR_INPUT' && v.dir !== 'VAR_CONSTANT' && v.type.toUpperCase() === 'BOOL')?.name || 'motor';
-    const suf = Date.now().toString(36).slice(-4);
-    handleUserLdChange({
-      ...prev,
-      rungs: [
-        ...prev.rungs,
-        {
-          id: `r_${suf}`,
-          comment: '新增階梯迴路（點 ✎ 編輯元件）',
-          logic: { kind: 'contact' as const, id: `n_${suf}`, op: 'NO' as const, var: boolIn },
-          outputs: [{ kind: 'coil' as const, id: `c_${suf}`, op: 'NORMAL' as const, var: boolOut }],
-        },
-      ],
-    });
-    showToast('已新增 Rung（可點 ✎ 進入完整編輯器新增並聯/計時器）');
-  };
-
   const runTestRef = useRef(handleRunTest);
   runTestRef.current = handleRunTest;
   const exportStRef = useRef(handleExportSt);
   exportStRef.current = handleExportSt;
 
-  // Global keyboard shortcuts: Ctrl/Cmd+Z (Undo), Ctrl/Cmd+Y or Shift+Z (Redo), Ctrl/Cmd+Enter (Test), Ctrl/Cmd+S (Export .st), Esc (Close modals)
+  // 快捷鍵：Ctrl/Cmd+Z 復原、Ctrl/Cmd+Y 重做、Ctrl/Cmd+Enter 測試、Ctrl/Cmd+S 下載 .st、Esc 關閉視窗
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -1201,12 +1113,12 @@ export default function App() {
         else if (profileOpen) setProfileOpen(false);
         else if (adminOpen) setAdminOpen(false);
         else if (tutorOpen) setTutorOpen(false);
-        else if (drawerOpen) setDrawerOpen(false);
+        else if (sheetOpen) setSheetOpen(false);
         return;
       }
 
       const mod = e.ctrlKey || e.metaKey;
-      if (!mod) return;
+      if (!mod || routeRef.current.page !== 'work') return;
 
       const target = e.target as HTMLElement | null;
       const inEditable = Boolean(
@@ -1219,7 +1131,6 @@ export default function App() {
 
       if (e.key === 'Enter' && exerciseRef.current && !showcaseMode) {
         e.preventDefault();
-        setSimTab('test');
         void runTestRef.current();
         return;
       }
@@ -1242,448 +1153,134 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [helpOpen, profileOpen, adminOpen, tutorOpen, drawerOpen, showcaseMode, handleUndoLd, handleRedoLd]);
+  }, [helpOpen, profileOpen, adminOpen, tutorOpen, sheetOpen, showcaseMode, handleUndoLd, handleRedoLd]);
 
-  const openLdEditorFromLive = async (rungId?: string) => {
-    if (authorMode === 'ST') {
-      if (stParseStale) {
-        showToast('目前 ST 尚有語法錯誤，已切至 ST 編輯器供修正');
-        setViewMode('SPLIT');
-        setMobileTab('st');
-        return;
-      }
-      await convertToLdAuthor();
-    }
-    if (rungId) setHlRungId(rungId);
-    setViewMode('SPLIT');
-    setMobileTab('ld');
-  };
+  const progress = useMemo(
+    () => ({ drafts, history: historyMap, unlocked: unlockedRewards }),
+    [drafts, historyMap, unlockedRewards]
+  );
+  const upNext = useMemo(
+    () => (exercise ? nextExercise(openExercises(catalog, teacherConfig), exercise.exercise_id, progress) : null),
+    [exercise, catalog, teacherConfig, progress]
+  );
+  const unlocked = Boolean(exercise && isExercisePassed(exercise.exercise_id, unlockedRewards, historyMap));
 
-  const openStViewFromLive = () => {
-    if (window.innerWidth <= 900) {
-      setMobileTab('st');
-    } else {
-      setShowStInLive((v) => !v);
-    }
-  };
+  useEffect(() => {
+    if (route.page === 'home') return;
+    document.title = exercise ? `${exercise.exercise_id} ${shortTitle(exercise.title)}｜PLC Edu Lab` : '自由沙盒｜PLC Edu Lab';
+  }, [route.page, exercise]);
 
-  const hasClassroomBanner =
-    !bannerDismissed &&
-    Boolean(teacherConfig.courseName || teacherConfig.assignmentNote || teacherConfig.dueDate);
-  const classroomDue = getDueDateBadge(teacherConfig.dueDate);
+  const appMenu: MenuItem[] = [
+    { label: '教師管理', hint: '開放題目、課堂設定、學生紀錄', onSelect: () => setAdminOpen(true) },
+    { label: '使用說明', hint: '練習流程與快捷鍵', onSelect: () => setHelpOpen(true) },
+    { label: theme === 'dark' ? '改用淺色畫面' : '改用深色畫面', onSelect: toggleTheme },
+  ];
+  const importItem: MenuItem = { label: '匯入檔案', hint: '.st 程式或 .plcedu.json 備份', accept: IMPORT_TYPES, onFile: handleImportFile };
+  const homeMenu: MenuItem[][] = [[importItem], appMenu];
+  const workMenu: MenuItem[][] = [
+    exercise
+      ? [
+          ...(unlocked ? [{ label: '看過關動畫', hint: '由你的程式驅動', onSelect: openShowcase, disabled: enginePhase !== 'ready' }] : []),
+          ...(teacherConfig.allowRefPreview
+            ? [{ label: '看參考解示範', hint: '不會動到你的程式', onSelect: openRefPreview, disabled: enginePhase !== 'ready' }]
+            : []),
+        ]
+      : [],
+    [
+      importItem,
+      { label: '下載 .st 程式', hint: 'Ctrl+S', onSelect: handleExportSt },
+      { label: '下載備份檔', hint: '階梯圖、ST 與進度', onSelect: handleExportJson },
+      { label: '複製 ST 程式', onSelect: handleCopySt },
+    ],
+    [
+      {
+        label: '學生身分',
+        hint: hasStudentIdentity(studentProfile) ? formatStudentLabel(studentProfile) : '還沒填寫',
+        onSelect: () => setProfileOpen(true),
+      },
+      ...appMenu,
+    ],
+  ];
 
   return (
-    <div className="app-shell" data-mobile-tab={mobileTab}>
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-dot">LD</div>
-          <span className="brand-name">PLC Edu Lab</span>
-          <span className="brand-sub desktop-only">IEC 61131-3</span>
-        </div>
-
-        <div className="topbar-sep desktop-only" />
-
-        <button className="btn btn-sm ex-picker-btn" onClick={() => setDrawerOpen(true)}>
-          <span className="ex-picker-text">
-            📚 {exercise ? `${exercise.exercise_id} · ${exercise.title}` : '自由沙盒'}
-          </span>
-          <span>▾</span>
-        </button>
-
-        <div className="seg desktop-only" role="group" aria-label="檢視模式">
-          <button className={viewMode === 'LD' ? 'active' : ''} onClick={() => setViewMode('LD')}>Ladder</button>
-          <button className={viewMode === 'SPLIT' ? 'active' : ''} onClick={() => setViewMode('SPLIT')}>雙視圖</button>
-          <button className={viewMode === 'ST' ? 'active' : ''} onClick={() => setViewMode('ST')}>ST</button>
-          <button className={viewMode === 'LIVE' ? 'active' : ''} onClick={() => setViewMode('LIVE')}>實景</button>
-        </div>
-
-        {teacherConfig.lockedMode || !teacherConfig.allowModeSwitch ? (
-          <span className="pill wn desktop-only" title="教師管理設定已鎖定作答模式">
-            🔒 限定 {teacherConfig.lockedMode || authorMode}
-          </span>
-        ) : authorMode === 'LD' ? (
-          <button className="btn btn-sm btn-primary desktop-only" onClick={convertToStAuthor} title="將目前 Ladder 編譯結果轉為 ST 自由編輯">
-            LD → 轉成 ST 編輯
-          </button>
-        ) : (
-          <button className="btn btn-sm btn-primary desktop-only" onClick={convertToLdAuthor} title="將目前 ST AST 轉成 Ladder 圖形編輯">
-            ST → 轉成 LD 編輯
-          </button>
-        )}
-
-        <div className="topbar-spacer" />
-
-        <span
-          className={`pill ${enginePhase === 'ready' ? 'ok' : enginePhase === 'error' ? 'er' : 'wn'}`}
-          title={engineMsg}
-        >
-          <span className="dot" />
-          <span className="desktop-only">
-            {enginePhase === 'ready' ? engineVersion || '引擎就緒' : enginePhase === 'error' ? '引擎異常' : '載入引擎中...'}
-          </span>
-        </span>
-
-        <button
-          className={`btn btn-sm btn-ghost topbar-icon-btn profile-topbar-btn ${hasStudentIdentity(studentProfile) ? 'has-profile' : ''}`}
-          onClick={() => setProfileOpen(true)}
-          title={
-            hasStudentIdentity(studentProfile)
-              ? `學生身分：${formatStudentLabel(studentProfile)}${studentProfile.className ? `（${studentProfile.className}）` : ''}`
-              : '設定學生身分（學號／姓名／班級）'
-          }
-          aria-label="學生身分卡"
-        >
-          <span aria-hidden="true">👤</span>
-          <span className="desktop-only profile-topbar-label">
-            {hasStudentIdentity(studentProfile) ? formatStudentLabel(studentProfile) : '學生身分'}
-          </span>
-          {hasStudentIdentity(studentProfile) && <span className="profile-dot mobile-only" aria-hidden="true" />}
-        </button>
-
-        <button className="btn btn-sm btn-ghost topbar-icon-btn" onClick={() => setTutorOpen(true)} title="引導助教" aria-label="引導助教">
-          <span aria-hidden="true">🤖</span>
-          <span className="desktop-only">引導助教</span>
-        </button>
-        <button
-          className="btn btn-sm btn-ghost topbar-icon-btn"
-          onClick={() => setAdminOpen(true)}
-          title="教師管理介面（開放關卡與題型）"
-          aria-label="教師管理介面"
-        >
-          <span aria-hidden="true">⚙</span>
-          <span className="desktop-only">管理</span>
-        </button>
-        <button
-          className="btn btn-sm btn-ghost topbar-icon-btn desktop-only"
-          onClick={() => setHelpOpen(true)}
-          title="快速上手與快捷鍵（Ctrl+Enter 測試 / Ctrl+Z 復原）"
-          aria-label="使用指南與快捷鍵"
-        >
-          <span aria-hidden="true">?</span>
-        </button>
-        <button className="btn btn-sm btn-ghost topbar-icon-btn" onClick={toggleTheme} title="切換深淺色主題" aria-label="切換深淺色主題">
-          {theme === 'dark' ? (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-            </svg>
-          ) : (
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-            </svg>
-          )}
-        </button>
-      </header>
-
-      {hasClassroomBanner && (
-        <div className="classroom-banner" role="region" aria-label="課堂作業通知">
-          <div className="classroom-banner-main">
-            <span className="classroom-banner-course">
-              📣 {teacherConfig.courseName || '教師指定課堂任務'}
-            </span>
-            {teacherConfig.assignmentNote && (
-              <span className="classroom-banner-note">{teacherConfig.assignmentNote}</span>
-            )}
-            {classroomDue && (
-              <span className={`pill ${classroomDue.tone}`}>{classroomDue.text}</span>
-            )}
-          </div>
-          <div className="classroom-banner-actions">
-            <button type="button" className="btn btn-sm" onClick={() => setDrawerOpen(true)}>
-              查看指定題目
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              onClick={() => setBannerDismissed(true)}
-              aria-label="關閉課堂橫幅"
-              title="暫時收合橫幅"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-      )}
-
-      <main className="workspace">
-        <GuidedPanel
-          exercise={exercise}
-          viewMode={viewMode}
-          diagnostics={diagnostics}
+    <>
+      {route.page === 'home' ? (
+        <HomePage
+          catalog={catalog}
+          catalogState={catalogState}
+          config={teacherConfig}
+          progress={progress}
+          profile={studentProfile}
+          menu={homeMenu}
+          onRetry={fetchCatalog}
+          onOpenExercise={(id) => {
+            window.location.hash = routeHash({ page: 'work', id });
+          }}
+          onOpenSandbox={() => {
+            window.location.hash = routeHash({ page: 'work', id: SANDBOX_ID });
+          }}
+          onOpenProfile={() => setProfileOpen(true)}
+          onExportJson={handleExportPortfolioJson}
+          onExportCsv={handleExportPortfolioCsv}
+          onPrintReport={handleOpenPrintableReport}
+        />
+      ) : (
+        <Workspace
+          loading={!onWork}
+          exercise={onWork ? exercise : null}
+          config={teacherConfig}
+          menu={workMenu}
+          engine={{ phase: enginePhase, msg: engineMsg, version: engineVersion, restart: restartEngine }}
+          sim={sim}
+          view={view}
+          onView={setView}
+          tab={tab}
+          onTab={setTab}
+          authorMode={authorMode}
+          ldIr={ldIr}
+          stCode={stCode}
+          ldConvMode={ldConvMode}
+          stParseStale={stParseStale}
           variables={currentVariables}
+          diagnostics={diagnostics}
+          highlightedRungId={hlRungId}
+          highlightedStLines={highlightedStLines}
+          onHighlightRung={setHlRungId}
+          onCursorLine={(ln) => {
+            const hit = stLineToRung[String(ln)];
+            if (hit) setHlRungId(hit.rungId);
+          }}
+          onLdChange={handleUserLdChange}
+          onStChange={handleUserStChange}
+          onToLd={convertToLdAuthor}
+          onToSt={convertToStAuthor}
+          canUndo={ldUndoStack.length > 0}
+          canRedo={ldRedoStack.length > 0}
+          onUndo={handleUndoLd}
+          onRedo={handleRedoLd}
           stepPassed={stepPassed}
           checkingStepId={checkingStepId}
-          hideReferenceBtn={teacherConfig.hideReferenceBtn}
-          draftSavedAt={formatShortTime(drafts[exercise?.exercise_id || 'SANDBOX']?.updatedAt || '')}
+          stepFailure={stepFailure}
+          draftSavedAt={formatShortTime(drafts[exercise?.exercise_id || SANDBOX_ID]?.updatedAt || '')}
+          onCheckStep={handleCheckStep}
+          onLoadReference={handleLoadReference}
           onResetTemplate={handleResetTemplate}
-          onCheckStep={(stepId, scenario) => {
-            handleCheckStep(stepId, scenario);
-          }}
-          onLoadReference={() => {
-            handleLoadReference();
-            setMobileTab('live');
-          }}
-          onAddVariable={(v) => {
-            setLdIr((prev) => {
-              const next = {
-                ...prev,
-                variables: prev.variables.some((x) => x.name === v.name) ? prev.variables : [...prev.variables, v],
-              };
-              ldIrRef.current = next;
-              return next;
-            });
-            scheduleDraftSave();
-          }}
-          onJumpRung={(rid) => {
-            setHlRungId(rid);
-            setMobileTab('ld');
-          }}
-        />
-
-        <section className="pane-center">
-          <div className={`editor-split ${viewMode === 'SPLIT' ? 'side-by-side' : viewMode === 'LIVE' && showStInLive ? 'live-with-st' : ''}`}>
-            <div className={`editor-card card-live ${viewMode !== 'LIVE' ? 'desktop-hide' : ''}`}>
-              <LiveTwinView
-                exercise={exercise}
-                ldIr={ldIr}
-                authorMode={authorMode}
-                simState={simState}
-                schema={simSchema}
-                running={running}
-                pendingInputs={pendingInputs}
-                stVisibleDesktop={showStInLive}
-                enginePhase={enginePhase}
-                engineMsg={engineMsg}
-                onToggleRun={() => setRunning((r) => !r)}
-                onStep={stepOnce}
-                onReset={handleReset}
-                onSetInput={handleSetInput}
-                onOpenLdEditor={openLdEditorFromLive}
-                onOpenStView={openStViewFromLive}
-                onToggleContact={toggleContactInLd}
-                onAddRung={quickAddRungInLd}
-                rewardUnlocked={Boolean(exercise && isExercisePassed(exercise.exercise_id, unlockedRewards, historyMap))}
-                onOpenShowcase={openShowcase}
-                onOpenRefPreview={teacherConfig.allowRefPreview ? openRefPreview : undefined}
-                lockedMode={teacherConfig.lockedMode}
-              />
-            </div>
-
-            <div className={`editor-card card-ld ${viewMode === 'ST' || viewMode === 'LIVE' ? 'desktop-hide' : ''}`}>
-              <div className="editor-header">
-                <button
-                  type="button"
-                  className="btn btn-sm mobile-only"
-                  onClick={() => setMobileTab('live')}
-                  title="返回實景模擬測試"
-                >
-                  ← 實景
-                </button>
-                <span className="desktop-only" style={{ whiteSpace: 'nowrap' }}>Ladder 階梯圖</span>
-                <span className="mobile-only" style={{ whiteSpace: 'nowrap' }}>編輯 LD</span>
-                <span className={`pill ${authorMode === 'LD' ? 'ac' : ''}`}>
-                  {authorMode === 'LD' ? '主檔' : stParseStale ? '語法未完' : `預覽·${ldConvMode === 'hybrid' ? '混合' : '純LD'}`}
-                </span>
-                <div className="editor-header-spacer" />
-                {authorMode === 'LD' && (
-                  <div className="ld-undo-group" role="group" aria-label="階梯圖復原與重做">
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-ghost ld-undo-btn"
-                      disabled={ldUndoStack.length === 0}
-                      onClick={handleUndoLd}
-                      title="復原上一步（Ctrl+Z）"
-                      aria-label="復原"
-                    >
-                      ↶
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-ghost ld-undo-btn"
-                      disabled={ldRedoStack.length === 0}
-                      onClick={handleRedoLd}
-                      title="重做下一步（Ctrl+Y）"
-                      aria-label="重做"
-                    >
-                      ↷
-                    </button>
-                  </div>
-                )}
-                <span className="desktop-only" style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>
-                  {authorMode === 'LD' ? '綠線 = 掃描即時能流' : '即時 AST 結構預覽'}
-                </span>
-                {teacherConfig.lockedMode || !teacherConfig.allowModeSwitch ? null : authorMode === 'LD' ? (
-                  <button
-                    className="btn btn-sm btn-primary mobile-only"
-                    onClick={() => {
-                      convertToStAuthor();
-                      setMobileTab('st');
-                    }}
-                  >
-                    轉成 ST →
-                  </button>
-                ) : (
-                  <button className="btn btn-sm btn-primary mobile-only" onClick={convertToLdAuthor}>
-                    改用 LD
-                  </button>
-                )}
-              </div>
-              <LadderEditor
-                ldIr={ldIr}
-                readOnly={authorMode !== 'LD'}
-                pf={simState?.pf}
-                fbs={simState?.fbs}
-                diagnostics={diagnostics}
-                highlightedRungId={hlRungId}
-                onHighlightRung={setHlRungId}
-                onChange={handleUserLdChange}
-              />
-            </div>
-
-            <div className={`editor-card card-st ${viewMode === 'LD' || (viewMode === 'LIVE' && !showStInLive) ? 'desktop-hide' : ''}`}>
-              <div className="editor-header">
-                <button
-                  type="button"
-                  className="btn btn-sm mobile-only"
-                  onClick={() => setMobileTab('live')}
-                  title="返回實景模擬測試"
-                >
-                  ← 實景
-                </button>
-                <span className="desktop-only" style={{ whiteSpace: 'nowrap' }}>IEC ST 程式碼</span>
-                <span className="mobile-only" style={{ whiteSpace: 'nowrap' }}>ST 碼</span>
-                <span className={`pill ${authorMode === 'ST' ? 'ac' : ''}`}>
-                  {authorMode === 'ST' ? '主檔' : '預覽'}
-                </span>
-                <div className="editor-header-spacer" />
-                {errCount > 0 && <span className="pill er">錯誤 {errCount}</span>}
-                <label className="btn btn-sm desktop-only" style={{ cursor: 'pointer' }} title="匯入 .st / .txt 或 .plcedu.json 備份檔">
-                  匯入
-                  <input
-                    type="file"
-                    accept=".st,.txt,.json"
-                    hidden
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleImportFile(f);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
-                <button type="button" className="btn btn-sm desktop-only" onClick={handleExportSt} title="下載純 IEC .st 檔案">
-                  匯出 .st
-                </button>
-                {teacherConfig.lockedMode || !teacherConfig.allowModeSwitch ? null : authorMode === 'ST' ? (
-                  <button
-                    className="btn btn-sm btn-primary mobile-only"
-                    onClick={() => {
-                      convertToLdAuthor();
-                      if (!stParseStale) setMobileTab('ld');
-                    }}
-                  >
-                    ← 轉成 LD
-                  </button>
-                ) : (
-                  <button className="btn btn-sm btn-primary mobile-only" onClick={convertToStAuthor}>
-                    改用 ST
-                  </button>
-                )}
-              </div>
-              <StEditor
-                ref={stEditorRef}
-                value={stCode}
-                readOnly={authorMode !== 'ST'}
-                onChange={handleUserStChange}
-                highlightLines={highlightedStLines}
-                diagnostics={diagnostics}
-                onCursorLine={(ln) => {
-                  const hit = stLineToRung[String(ln)];
-                  if (hit) setHlRungId(hit.rungId);
-                }}
-              />
-              {authorMode === 'ST' && (
-                <div className="st-snippet-bar mobile-only" aria-label="ST 快捷符號列">
-                  {ST_SNIPPETS.map((sn) => (
-                    <button
-                      key={sn}
-                      type="button"
-                      className="btn btn-sm mono"
-                      onClick={() => stEditorRef.current?.insertSnippet(sn)}
-                    >
-                      {sn.replace('\n  ', '↵').trim()}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <SimPanel
-          exercise={exercise}
-          ldIr={ldIr}
-          simState={simState}
-          schema={simSchema}
-          running={running}
-          simError={simError}
-          pendingInputs={pendingInputs}
-          wave={wave}
-          testResult={testResult}
+          onAddVariable={(v) =>
+            handleUserLdChange({ ...ldIrRef.current, variables: [...ldIrRef.current.variables, v] })
+          }
           testing={testing}
-          exerciseHistory={exercise ? historyMap[exercise.exercise_id] || null : null}
-          activeTab={simTab}
-          onTabChange={(t) => {
-            setSimTab(t);
-            if (mobileTab === 'test') setMobileTab('test');
-          }}
-          onOpenLiveView={() => setViewMode('LIVE')}
-          rewardUnlocked={Boolean(exercise && isExercisePassed(exercise.exercise_id, unlockedRewards, historyMap))}
-          onOpenShowcase={openShowcase}
-          onOpenRefPreview={teacherConfig.allowRefPreview ? openRefPreview : undefined}
-          onToggleRun={() => setRunning((r) => !r)}
-          onStep={stepOnce}
-          onReset={handleReset}
-          onSetInput={handleSetInput}
+          sheet={sheetOpen ? fullResult : null}
+          history={exercise ? historyMap[exercise.exercise_id] || null : null}
+          nextTitle={upNext ? `${upNext.exercise_id} ${shortTitle(upNext.title)}` : null}
           onRunTest={handleRunTest}
-          onExportJson={handleExportJson}
-          onExportSt={handleExportSt}
-          onCopySt={handleCopySt}
-          onImportFile={handleImportFile}
-        />
-      </main>
-
-      <nav className="mobile-tabs mobile-only" aria-label="手機主切換列">
-        <button className={mobileTab === 'live' ? 'active' : ''} onClick={() => setMobileTab('live')}>
-          <span className="mt-icon">{running ? '🟢' : '⚡'}</span>
-          <span>實景</span>
-        </button>
-        <button className={mobileTab === 'guide' ? 'active' : ''} onClick={() => setMobileTab('guide')}>
-          <span className="mt-icon">📋</span>
-          <span>步驟</span>
-          {guidedTotal > 0 && <em className="mt-badge">{guidedDone}/{guidedTotal}</em>}
-        </button>
-        <button className={mobileTab === 'ld' ? 'active' : ''} onClick={() => setMobileTab('ld')}>
-          <span className="mt-icon">┤├</span>
-          <span>編輯 LD</span>
-          {authorMode === 'LD' && <em className="mt-dot ac" />}
-        </button>
-        <button className={mobileTab === 'st' ? 'active' : ''} onClick={() => setMobileTab('st')}>
-          <span className="mt-icon">&lt;/&gt;</span>
-          <span>ST 碼</span>
-          {errCount > 0 ? <em className="mt-dot er" /> : authorMode === 'ST' ? <em className="mt-dot ac" /> : null}
-        </button>
-        <button
-          className={mobileTab === 'test' ? 'active' : ''}
-          onClick={() => {
-            setSimTab('test');
-            setMobileTab('test');
+          onCloseSheet={() => setSheetOpen(false)}
+          onNext={() => {
+            if (upNext) window.location.hash = routeHash({ page: 'work', id: upNext.exercise_id });
           }}
-        >
-          <span className="mt-icon">✓</span>
-          <span>測試</span>
-          {testResult && <em className={`mt-dot ${testResult.passed ? 'ok' : 'er'}`} />}
-        </button>
-      </nav>
+          onShowcase={openShowcase}
+          onOpenTutor={() => setTutorOpen(true)}
+        />
+      )}
 
       {toast && (
         <div className="toast-float" role="status" aria-live="polite">
@@ -1692,33 +1289,7 @@ export default function App() {
         </div>
       )}
 
-      <footer className="disclaimer-bar">
-        <span className="desktop-only">⚠ 非安全等級教學模擬空間（真實急停與安全防護須用認證安全 PLC）。</span>
-        <span className="mobile-only">⚠ 非安全等級教學模擬，勿用於真實急停 / 安全控制</span>
-        <span className="desktop-only" style={{ opacity: 0.85 }}>核心：plc-st-auto (Pyodide 純網頁免後端)</span>
-      </footer>
-
       <Suspense fallback={null}>
-        {drawerOpen && (
-          <ExerciseDrawer
-            open={drawerOpen}
-            catalog={catalog}
-            currentId={exercise?.exercise_id ?? null}
-            unlockedMap={unlockedRewards}
-            historyMap={historyMap}
-            draftIds={Object.fromEntries(Object.entries(drafts).map(([k, v]) => [k, v.updatedAt]))}
-            studentProfile={studentProfile}
-            teacherConfig={teacherConfig}
-            onClose={() => setDrawerOpen(false)}
-            onSelectExercise={openExercise}
-            onOpenSandbox={() => openSandbox(false)}
-            onOpenProfile={() => setProfileOpen(true)}
-            onExportPortfolioJson={handleExportPortfolioJson}
-            onExportPortfolioCsv={handleExportPortfolioCsv}
-            onOpenPrintableReport={handleOpenPrintableReport}
-          />
-        )}
-
         {profileOpen && (
           <StudentProfileModal
             open={profileOpen}
@@ -1776,7 +1347,7 @@ export default function App() {
           <HelpModal
             open={helpOpen}
             onClose={() => setHelpOpen(false)}
-            onOpenExercises={() => setDrawerOpen(true)}
+            onOpenExercises={goHome}
             onOpenAdmin={() => setAdminOpen(true)}
             onOpenProfile={() => setProfileOpen(true)}
           />
@@ -1796,6 +1367,6 @@ export default function App() {
           />
         )}
       </Suspense>
-    </div>
+    </>
   );
 }

@@ -1,0 +1,740 @@
+/* ===== 題庫首頁 ===== */
+.home {
+  --gutter: 32px;
+  font-size: 15px;
+  line-height: 1.6;
+  min-height: 100dvh;
+}
+.home h1,
+.home h2,
+.home h3,
+.home p {
+  margin: 0;
+}
+.home button {
+  cursor: pointer;
+}
+
+/* 機台場景的底色一路鋪滿整個首屏 */
+.hm-hero {
+  --ink: #14191d;
+  color: var(--ink);
+}
+.hm-hero.dark {
+  --ink: #ffffff;
+}
+.hero-motor { background: #1b5660; }
+.hero-conveyor { background: #f4b720; }
+.hero-elevator { background: #a8c6d8; }
+.hero-tank { background: #14506b; }
+.hero-crossing { background: #3a3663; }
+
+.hm-top,
+.hm-lead-in,
+.hm-scenes,
+.hm-main {
+  max-width: 1320px;
+  margin: 0 auto;
+}
+.hm-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 14px var(--gutter);
+}
+.hm-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-right: 16px;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 19px;
+}
+.hm-top nav {
+  display: flex;
+  gap: 4px;
+  flex: 1 1 auto;
+}
+.hm-top nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+}
+.hm-top nav a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 8px;
+}
+.hm-top nav a[aria-current] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 8px;
+}
+.hm-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 240px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  font-weight: 700;
+}
+.hm-profile span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hm-profile svg {
+  flex: none;
+}
+
+.hm-lead-in {
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  align-items: center;
+  gap: 12px 24px;
+  padding: 0 var(--gutter) 8px;
+}
+.hm-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  min-width: 0;
+}
+.hm-copy h1 {
+  font-weight: 900;
+  font-size: clamp(38px, 4.5vw, 62px);
+  line-height: 1.16;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.hm-copy p {
+  max-width: 25em;
+  font-size: 17px;
+  line-height: 1.75;
+}
+.hm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.hm-primary,
+.hm-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 22px;
+  border: 1.5px solid transparent;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 16px;
+}
+.hm-primary {
+  background: #14191d;
+  color: #ffffff;
+}
+.hm-primary:hover {
+  background: #2b343a;
+}
+.hm-primary svg {
+  color: #2bd98f;
+}
+.hm-hero.dark .hm-primary {
+  background: #f4b720;
+  color: #14191d;
+}
+.hm-hero.dark .hm-primary:hover {
+  background: #ffc940;
+}
+.hm-hero.dark .hm-primary svg {
+  color: inherit;
+}
+.hm-secondary {
+  border-color: currentColor;
+  background: transparent;
+}
+.hm-secondary:hover {
+  background: rgba(20, 25, 29, 0.1);
+}
+.hm-stage {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1.42;
+}
+.iso-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.iso-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hm-scenes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(112px, 1fr));
+  gap: 0 12px;
+  padding: 0 var(--gutter) 24px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.hm-scenes button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 60px;
+  padding: 10px 0 8px;
+  border: 0;
+  border-top: 2px solid currentColor;
+  background: transparent;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.hm-scenes button[aria-pressed="true"] {
+  padding-top: 6px;
+  border-top-width: 6px;
+}
+.hm-scenes button[aria-pressed="true"] span {
+  font-weight: 700;
+}
+.hm-hero :focus-visible {
+  outline-color: var(--ink);
+}
+
+/* ----- 練習階梯 ----- */
+.hm-main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 40px var(--gutter) 48px;
+}
+.hm-class {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+}
+.hm-class > div {
+  flex: 1 1 260px;
+}
+.hm-class h2 {
+  font-size: 17px;
+  font-weight: 700;
+}
+.hm-class p {
+  color: var(--fg-muted);
+}
+.hm-class .pill {
+  font-size: 13px;
+  padding: 4px 12px;
+}
+.hm-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px 32px;
+}
+.hm-list-head > div:first-child {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.hm-list-head h2 {
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+.hm-list-head p {
+  margin-top: 6px;
+  color: var(--fg-muted);
+}
+.hm-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 0 1 auto;
+}
+.hm-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--surface);
+  border: 1px solid var(--bd-strong);
+  border-radius: 6px;
+}
+.hm-search:focus-within {
+  outline: 3px solid var(--link);
+  outline-offset: 1px;
+}
+.hm-search svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+.hm-search input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+.hm-filter {
+  display: flex;
+  flex: 1 1 auto;
+  background: var(--surface);
+  border: 1px solid var(--bd-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.hm-filter button {
+  flex: 1 1 auto;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.hm-filter button:hover {
+  background: var(--surface-3);
+}
+.hm-filter button[aria-pressed="true"] {
+  background: var(--ac);
+  color: var(--ac-fg);
+}
+.hm-filter button:focus-visible {
+  outline-offset: -4px;
+}
+.hm-note {
+  padding: 28px 20px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  color: var(--fg-muted);
+}
+.hm-note p {
+  margin-bottom: 12px;
+}
+.hm-plain,
+.btn-plain {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--bd-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}
+.hm-plain:hover,
+.btn-plain:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+/* 每一級是一條階梯：左側母線、一排接點、右端線圈 */
+.hm-tier {
+  position: relative;
+  padding-left: 28px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.hm-tier::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 8px;
+  background: var(--pf);
+}
+.hm-tier-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 18px 20px 14px 0;
+}
+.hm-tier-head h3 {
+  font-size: 20px;
+  font-weight: 900;
+}
+.hm-tier-head .note {
+  flex: 1 1 160px;
+  color: var(--fg-muted);
+}
+.hm-tier-head .count {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.hm-tier-head .hm-plain {
+  margin-left: auto;
+}
+.hm-coil path {
+  fill: none;
+  stroke: var(--wire);
+  stroke-width: 4;
+}
+.hm-coil circle {
+  fill: transparent;
+}
+.hm-coil.on path {
+  stroke: var(--pf);
+}
+.hm-coil.on circle {
+  fill: var(--pf);
+}
+.hm-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  margin-left: -20px;
+  padding: 0 20px 14px 0;
+}
+.hm-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 0 14px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.hm-cell:hover {
+  background: var(--surface-3);
+}
+.hm-cell[aria-pressed="true"] {
+  background: var(--ac-bg);
+}
+.hm-cell:focus-visible {
+  outline-offset: -3px;
+}
+.hm-wire {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 40px;
+  --in: var(--wire);
+  --out: var(--wire);
+}
+.hm-wire.in-on {
+  --in: var(--pf);
+}
+.hm-wire.out-on {
+  --out: var(--pf);
+}
+.hm-lead {
+  flex: 0 0 20px;
+  height: 4px;
+  background: var(--in);
+}
+.hm-tail {
+  flex: 1 1 0;
+  height: 4px;
+  background: var(--out);
+}
+.hm-wire svg {
+  flex: none;
+}
+.hm-wire path {
+  stroke-width: 4;
+}
+.hm-wire .w-in {
+  stroke: var(--in);
+}
+.hm-wire .w-out {
+  stroke: var(--out);
+}
+.hm-wire rect {
+  fill: transparent;
+}
+.hm-wire .bars {
+  stroke: var(--fg);
+}
+.hm-wire.out-on rect {
+  fill: var(--pf-fill);
+}
+.hm-wire.out-on .bars {
+  stroke: var(--pf);
+}
+.hm-wire.current rect {
+  fill: var(--mark);
+}
+.hm-cell .txt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px 12px 0 20px;
+}
+.hm-cell b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+}
+.hm-cell.passed b {
+  color: var(--ok);
+}
+.hm-cell .txt > span {
+  font-size: 14px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.hm-filler {
+  height: 4px;
+  margin-top: 26px;
+  background: var(--wire);
+}
+.hm-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin-left: -20px;
+  padding: 14px 20px;
+  background: #14191d;
+  color: #ffffff;
+}
+.hm-detail > div {
+  display: flex;
+  flex: 1 1 280px;
+  flex-direction: column;
+  min-width: 0;
+}
+.hm-detail strong {
+  font-size: 16px;
+}
+.hm-detail span {
+  color: #c5d0ce;
+  font-size: 14px;
+}
+.hm-detail button {
+  min-height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 6px;
+  background: #f4b720;
+  color: #14191d;
+  font-weight: 700;
+}
+.hm-detail button:hover {
+  background: #ffc940;
+}
+.hm-detail button:focus-visible {
+  outline-color: #ffffff;
+}
+
+.hm-record {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--bd-strong);
+}
+.hm-record > div:first-child {
+  flex: 1 1 320px;
+}
+.hm-record h2 {
+  font-size: 20px;
+  font-weight: 900;
+}
+.hm-record p {
+  color: var(--fg-muted);
+}
+.hm-record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hm-safety {
+  border-radius: 8px;
+  padding: 10px 0 0;
+  overflow: hidden;
+  background: repeating-linear-gradient(-45deg, #14191d 0 14px, #f4b720 14px 28px);
+}
+.hm-safety p {
+  padding: 14px 20px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+/* ----- 更多選單（首頁與工作台共用） ----- */
+.more-menu {
+  position: relative;
+  flex: none;
+}
+.more-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.more-trigger:hover {
+  background: rgba(127, 140, 145, 0.25);
+}
+.more-panel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 268px;
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  box-shadow: var(--shadow-2);
+}
+.more-group + .more-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--bd);
+}
+.more-group button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.more-group button:hover:not(:disabled),
+.more-group button:focus-visible {
+  background: var(--surface-3);
+}
+.more-group button:focus-visible {
+  outline-color: var(--link);
+  outline-offset: -3px;
+}
+.more-group button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.more-group small {
+  color: var(--fg-muted);
+  font-weight: 500;
+  font-size: 13px;
+}
+
+@media (max-width: 859px) {
+  .hm-lead-in {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 8px;
+  }
+  .hm-copy h1 {
+    font-size: clamp(36px, 10.6vw, 56px);
+  }
+}
+@media (max-width: 719px) {
+  .home {
+    --gutter: 16px;
+  }
+  .hm-brand {
+    flex: 1 1 auto;
+    margin-right: 0;
+  }
+  .hm-top {
+    gap: 0 4px;
+    padding-top: 8px;
+    padding-bottom: 4px;
+  }
+  .hm-top nav {
+    order: 5;
+    flex: 1 0 100%;
+    margin-left: -14px;
+  }
+  .hm-profile {
+    padding: 0 11px;
+    max-width: 132px;
+  }
+  .hm-copy {
+    gap: 14px;
+  }
+  .hm-copy p {
+    font-size: 16px;
+    line-height: 1.65;
+  }
+  .hm-actions > button {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 16px;
+  }
+  .hm-stage {
+    margin: 0 -16px;
+    aspect-ratio: 1.3;
+  }
+  .hm-scenes {
+    padding-bottom: 16px;
+  }
+  .hm-main {
+    gap: 18px;
+    padding-top: 28px;
+  }
+  .hm-tools {
+    flex: 1 1 100%;
+  }
+  .hm-search input {
+    font-size: 16px;
+  }
+  .hm-filter button {
+    padding: 0 8px;
+  }
+  .hm-tier-head {
+    padding-right: 16px;
+  }
+  .hm-tier-head .note {
+    flex-basis: 100%;
+    order: 3;
+  }
+  .hm-coil {
+    display: none;
+  }
+  .hm-grid {
+    padding-right: 12px;
+  }
+  .hm-record-actions > button {
+    flex: 1 1 140px;
+  }
+}

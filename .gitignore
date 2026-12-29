@@ -16,6 +16,9 @@ build/
 # Bundled runtime artifacts generated during build
 frontend/public/py_runtime/
 
+# Screenshots written by tests/smoke_e2e.py
+tests/_smoke_*.png
+
 # Environment & secrets
 .env
 .env.*
