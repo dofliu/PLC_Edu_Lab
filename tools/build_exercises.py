@@ -92,7 +92,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     "id": "s1",
                     "title": "第 1 步：完成串聯（AND）條件",
                     "concept": "兩個接點串聯在同一條線上，代表兩者必須同時為 TRUE 能流才會通過。",
-                    "instruction_ld": "在 Rung 1 的 sw1 右側點擊「＋串聯 NO」，選擇 sw2。",
+                    "instruction_ld": "按下階梯圖下方工具列的「＋串聯 NO」，將新接點選為 `sw2`。",
                     "instruction_st": "寫成 `lamp := sw1 AND sw2;`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -107,7 +107,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     "id": "s2",
                     "title": "第 2 步：加入並聯（OR）強制點燈",
                     "concept": "並聯分支提供另一條通電路徑，只要任一分支導通，右側線圈就會激磁。",
-                    "instruction_ld": "先確認目標是「整條迴路」，按下 Rung 1 下方藍色按鈕「＋並聯整條 (OR)」，再將新出現的接點選為 `override`（NO）。",
+                    "instruction_ld": "先確認目標是「整條迴路」，按下階梯圖下方工具列的「＋並聯整條 (OR)」，再將新出現的接點選為 `override`（NO）。",
                     "instruction_st": "改成 `lamp := (sw1 AND sw2) OR override;`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -306,7 +306,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                 ],
             },
             "hints": [
-                "注意右側的黃色警告 LD-W01：Rung 2 把 Rung 1 的結果覆蓋成 FALSE 了！",
+                "注意編輯器上方的黃色警告 LD-W01：Rung 2 把 Rung 1 的結果覆蓋成 FALSE 了！",
                 "把 Rung 2 刪掉，將 btn_b 並聯到 Rung 1 的 btn_a 上即可解決。",
             ],
         },

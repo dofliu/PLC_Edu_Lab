@@ -209,7 +209,11 @@ export interface CoachHint {
   question: string;
 }
 
-export type ViewMode = 'LD' | 'SPLIT' | 'ST' | 'LIVE';
+/** 寬螢幕的檢視：只看階梯圖、並排、只看 ST */
+export type ViewMode = 'LD' | 'SPLIT' | 'ST';
+
+/** 中、窄螢幕一次顯示一個分頁 */
+export type WorkTab = 'ld' | 'steps' | 'st' | 'wave';
 
 export interface WaveSample {
   cycle: number;

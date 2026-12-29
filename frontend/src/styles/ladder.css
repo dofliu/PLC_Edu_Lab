@@ -1,0 +1,675 @@
+/* ===== 階梯圖編輯器 =====
+   所有元件的接線都落在離頂端 43px 的同一條水平線上：
+   名稱 26px ＋ 符號一半 17px。改高度時三個數字要一起改。 */
+.ld-editor {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ld-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 16px var(--pad);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ld-rung {
+  flex: none;
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+}
+.ld-rung.highlighted {
+  border-color: var(--bd-strong);
+}
+.ld-rung.active {
+  border-color: var(--fg);
+}
+.ld-rung.has-warn {
+  border-color: var(--er);
+}
+
+.ld-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 6px 0 16px;
+}
+.ld-no {
+  font-family: var(--font-code);
+  font-size: 14px;
+}
+.ld-note {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+input.ld-note:hover {
+  border-color: var(--bd);
+}
+input.ld-note:focus {
+  border-color: var(--bd-strong);
+  background: var(--surface-2);
+}
+.ld-head-acts {
+  display: flex;
+  visibility: hidden;
+}
+.ld-rung.active .ld-head-acts,
+.ld-rung:focus-within .ld-head-acts {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .ld-rung:hover .ld-head-acts {
+    visibility: visible;
+  }
+}
+.ld-head-acts button {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-weight: 700;
+  font-size: 14px;
+}
+.ld-head-acts button:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+.ld-head-acts button:disabled {
+  opacity: 0.3;
+}
+.ld-head-acts .del {
+  color: var(--er);
+}
+
+/* ----- 迴路本體 ----- */
+.ld-grid {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 0 12px;
+}
+.ld-body {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  min-width: max-content;
+  padding: 10px 7px 12px;
+}
+/* 左右母線 */
+.ld-body::before,
+.ld-body::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 10px;
+  width: 7px;
+  background: var(--wire);
+}
+.ld-body::before {
+  left: 0;
+  background: var(--pf);
+}
+.ld-body::after {
+  right: 0;
+}
+
+.ld-wire {
+  position: relative;
+  flex: 0 0 8px;
+  height: 4px;
+  margin-top: 41px;
+  background: var(--wire);
+}
+.ld-wire.grow {
+  flex: 1 1 8px;
+  min-width: 6px;
+}
+.ld-wire.on {
+  background: var(--pf);
+}
+.ld-line .ld-wire {
+  margin-top: 0;
+}
+@keyframes ld-flow {
+  to {
+    background-position-x: 24px;
+  }
+}
+.ld-wire.on::after {
+  content: '';
+  position: absolute;
+  inset: 1px 0;
+  background: linear-gradient(90deg, var(--pf-flow) 0 6px, transparent 6px) 0 0 / 24px 2px repeat-x;
+  animation: ld-flow 0.7s linear infinite;
+}
+.ws[data-running="false"] .ld-wire.on::after {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-wire.on::after {
+    display: none;
+  }
+}
+
+.ld-series {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: flex-start;
+}
+.ld-cell {
+  display: flex;
+  align-items: flex-start;
+}
+.ld-parallel {
+  --in: var(--wire);
+  --out: var(--wire);
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px;
+}
+.ld-parallel.in-on {
+  --in: var(--pf);
+}
+.ld-parallel.out-on {
+  --out: var(--pf);
+}
+.ld-branch {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+}
+.ld-branch::before,
+.ld-branch::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+}
+.ld-branch::before {
+  left: 0;
+  background: var(--in);
+}
+.ld-branch::after {
+  right: 0;
+  background: var(--out);
+}
+.ld-branch:first-child::before,
+.ld-branch:first-child::after {
+  top: 41px;
+}
+.ld-branch:last-child::before,
+.ld-branch:last-child::after {
+  bottom: auto;
+  height: 45px;
+}
+
+/* ----- 接點與線圈 ----- */
+.ld-node {
+  position: relative;
+  flex: 1 1 104px;
+  min-width: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border-radius: 6px;
+}
+.ld-node.selected,
+.ld-parallel.selected,
+.ld-cell.selected {
+  background: var(--ac-bg);
+}
+.ld-name {
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font-code);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+  text-align-last: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  appearance: none;
+  -webkit-appearance: none;
+}
+select.ld-name {
+  cursor: pointer;
+}
+select.ld-name:hover {
+  border-color: var(--bd-strong);
+  background: var(--surface);
+}
+.ld-name option {
+  color: var(--fg);
+  background: var(--surface);
+}
+.ld-line {
+  display: flex;
+  align-items: center;
+  height: 34px;
+}
+.ld-sym {
+  flex: none;
+  display: block;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.ld-sym:disabled {
+  cursor: default !important;
+}
+.ld-sym svg {
+  display: block;
+  margin: 0 -7px;
+  overflow: visible;
+  color: var(--fg);
+}
+.ld-sym.coil svg {
+  margin: 0 -4px;
+}
+.ld-sym rect {
+  fill: var(--surface);
+}
+.ld-sym path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+}
+.ld-sym.coil path {
+  stroke-linecap: round;
+}
+.ld-sym text {
+  fill: currentColor;
+  font: 700 15px var(--font-ui);
+}
+.ld-sym.on svg {
+  color: var(--pf);
+}
+.ld-sym.on rect {
+  fill: var(--pf-fill);
+}
+.ld-sym.on text {
+  fill: var(--ok);
+}
+.ld-sym:hover:not(:disabled) svg {
+  color: var(--link);
+}
+.ld-val {
+  height: 24px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--fg-muted);
+}
+.ld-val.on {
+  color: var(--ok);
+}
+.ld-mini {
+  position: absolute;
+  z-index: 2;
+  top: -12px;
+  right: -2px;
+  display: none;
+  border: 1px solid var(--bd-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+.ld-node.selected .ld-mini,
+.ld-node:focus-within .ld-mini {
+  display: flex;
+}
+@media (hover: hover) {
+  .ld-node:hover .ld-mini {
+    display: flex;
+  }
+}
+.ld-mini button {
+  width: 30px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1;
+}
+.ld-mini button:hover {
+  background: var(--surface-3);
+}
+.ld-mini .del {
+  color: var(--er);
+}
+
+/* ----- 輸出：多個輸出以左側直線接在同一條迴路上 ----- */
+.ld-outputs {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.ld-out {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+}
+.ld-out:not(:only-child)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--wire);
+}
+.ld-out.on:not(:only-child)::before {
+  background: var(--pf);
+}
+.ld-out:first-child::before {
+  top: 41px !important;
+}
+.ld-out:last-child::before {
+  bottom: auto !important;
+  height: 45px;
+}
+.ld-out .ld-node {
+  min-width: 108px;
+}
+
+/* ----- 功能塊 ----- */
+.ld-box {
+  position: relative;
+  flex: none;
+  min-width: 132px;
+  margin: 24px 0 6px;
+  padding: 0 10px 8px;
+  border: 3px solid var(--fg);
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.ld-box.on {
+  border-color: var(--pf);
+  background: var(--pf-bg);
+}
+.ld-box b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-family: var(--font-code);
+  font-size: 14px;
+}
+.ld-box em {
+  flex: 1 1 auto;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+.ld-box > span {
+  font-family: var(--font-code);
+  font-weight: 700;
+}
+.ld-box label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 26px;
+  font-family: var(--font-code);
+}
+.ld-box input {
+  width: 78px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--bd-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  font-family: var(--font-code);
+  font-weight: 700;
+}
+.ld-box .live {
+  font-weight: 700;
+}
+.ld-box.on .live {
+  color: var(--ok);
+}
+.ld-box-del {
+  width: 28px;
+  height: 28px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--er);
+  font-weight: 700;
+}
+.ld-box-del:hover {
+  background: var(--er-bg);
+}
+.ld-st {
+  max-width: 420px;
+  margin: 8px 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--bd-strong);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.ld-st pre {
+  margin: 6px 0 0;
+  overflow-x: auto;
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ld-empty {
+  max-width: 24em;
+  margin: auto !important;
+  padding: 24px 0;
+  text-align: center;
+  color: var(--fg-muted);
+}
+
+/* ----- 新增迴路與元件工具列 ----- */
+.ld-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.ld-add > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-muted);
+  font-size: 14px;
+}
+.ld-add button,
+.ld-tools > button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--bd-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.ld-add button:hover,
+.ld-tools > button:hover {
+  background: var(--surface-3);
+}
+.ld-tools {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px var(--pad);
+  border-top: 1px solid var(--bd-strong);
+  background: var(--surface-2);
+}
+.ld-target {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-right: 4px;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.ld-target button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-weight: 700;
+}
+.ld-target button:hover {
+  background: var(--surface-3);
+}
+.ld-tools > .hot {
+  border-color: var(--ac);
+  background: var(--ac);
+  color: var(--ac-fg);
+}
+.ld-tools > .hot:hover {
+  background: var(--ac-hover);
+}
+.ld-tools > .del {
+  color: var(--er);
+}
+
+/* ===== ST 編輯器 ===== */
+.st-editor-host {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+.st-editor-host .cm-editor {
+  height: 100%;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 14px;
+}
+.st-editor-host .cm-editor.cm-focused {
+  outline: none;
+}
+.st-editor-host .cm-scroller {
+  overflow: auto;
+  scrollbar-width: thin;
+  font-family: var(--font-code);
+  line-height: 1.8;
+}
+.st-editor-host .cm-gutters {
+  border: 0;
+  background: var(--surface);
+  color: var(--syn-cm);
+}
+.st-editor-host .cm-cursor {
+  border-left: 2px solid var(--fg);
+}
+.st-editor-host .cm-rung-highlight {
+  background: var(--ac-bg);
+}
+.st-editor-host .cm-live-true {
+  border-radius: 3px;
+  background: var(--pf-fill);
+  font-weight: 700;
+}
+.st-editor-host .cm-live-true * {
+  color: var(--ok) !important;
+}
+.st-snippets {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  padding: 8px var(--pad);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-top: 1px solid var(--bd-strong);
+  background: var(--surface-2);
+}
+.st-snippets button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--bd-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  font-family: var(--font-code);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+@media (max-width: 719px) {
+  .ld-scroll {
+    padding: 10px 10px 14px;
+    gap: 10px;
+  }
+  .ld-grid {
+    padding: 0 6px;
+  }
+  .ld-node,
+  .ld-out .ld-node {
+    flex-basis: 78px;
+    min-width: 78px;
+  }
+  .ld-name {
+    padding: 0;
+    font-size: 13px;
+  }
+  .ld-mini button {
+    width: 36px;
+    height: 30px;
+  }
+  .ld-tools {
+    flex-wrap: nowrap;
+    padding: 6px 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ld-tools > * {
+    flex: none;
+  }
+  .ld-tools > .hot {
+    order: -1;
+  }
+  .ld-tools > .ld-target {
+    order: -2;
+  }
+  .ld-add button {
+    flex: 1 1 auto;
+  }
+}

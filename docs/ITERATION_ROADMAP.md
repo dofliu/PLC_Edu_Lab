@@ -10,7 +10,7 @@
 1. **禁止修改唯讀核心**：`/home/antigravity/dofliu/PLC_ST_Auto` 保持原狀。
 2. **保留工控安全警語**：ISO 13849 / IEC 61508 非安全等級教學模擬警語須維持可見。
 3. **禁止硬編碼金鑰**：前端靜態包不得包含任何 API key / token。
-4. **手機優先相容**：每次改動 UI 須維持 `360×640`、`360×740`、`390×844` 無溢出（頂欄、底部 `mobile-tabs`、警語列完整顯示，`100dvh` 與 mobile `position: fixed; inset: 0;` 不可遺失）。
+4. **手機優先相容**：每次改動 UI 須維持 `360×640`、`360×740`、`390×844` 無溢出（工作台的頂列 `ws-top`、機台 `ws-stage`、分頁列 `ws-bar`、操作盒 `ws-dock`、警語列 `ws-safety` 都要完整顯示；`.ws` 的 `position: fixed; inset: 0;` 不可遺失）。
 5. **完整驗證才部署**：`npm --prefix frontend run typecheck && npm --prefix frontend run build` → `python3 tests/smoke_e2e.py`（若動到題庫則加跑 `python3 tools/build_exercises.py --verify`）→ 新功能 Playwright + 截圖視覺檢查 → `git push` → `gh run watch` 確認綠燈。
 6. **單檔避免平行修改**：同一檔案不做多次平行編輯。
 
@@ -68,7 +68,9 @@
 - [ ] **F1. 新增 `L-05`～`L-08` 閉迴路 2.5D 過關獎勵舞台**（雙抽水機輪替水塔、無接觸洗手烘乾站、大樓防災排煙灑水模型、5 格立體停車場 LED 閘門，推進至 18 座閉迴路舞台）。
 - [ ] **F2. PLCopen XML / TIA Portal 匯出預覽**：支援將 IEC ST / LD IR 匯出為標準 PLCopen XML（`.xml`）檔案，方便高年級銜接實機軟體。
 - [ ] **F3. 實作 `RemoteStorageSyncAdapter`（選配雲端帳號／班級同步）**：在保留 Local-First 離線模式的前提下，提供選配 Firebase / 自架 REST API 設定介面，讓同班學生可跨手機與電腦同步進度。
-- [ ] **F4. 互動時序波形圖（Timing Diagram / Logic Analyzer）**：在模擬面板新增簡易波形檢視，即時繪製最近 30 個掃描週期的 `BOOL`/`INT` 訊號變化，強化邊緣觸發（`R_TRIG`/`F_TRIG`）與計時器教學直覺。
+- [x] **F4. 互動時序波形圖（Timing Diagram / Logic Analyzer）**：在模擬面板新增簡易波形檢視，即時繪製最近 30 個掃描週期的 `BOOL`/`INT` 訊號變化，強化邊緣觸發（`R_TRIG`/`F_TRIG`）與計時器教學直覺。（隨 UI 改版完成：`WavePanel` 顯示最近 80 次掃描）
+- [x] **F6. 「工控盤面」UI 改版第一階段**：題庫首頁（`HomePage`，練習階梯＋5 座 2.5D 動畫）、實作工作台（`Workspace`）、`B-01` 可用自己程式驅動的 2.5D 馬達機台、按住才導通的操作盒、逐段能流階梯圖；桌面／平板／手機三種版面。
+- [ ] **F7. 「工控盤面」UI 改版第二階段**：其餘題目的實景改成 `src/iso` 2.5D 場景（輸送帶、電梯、水塔、平交道已有場景可接），案例舞台與過關動畫、教師管理介面套用新版面。
 - [ ] **F5. Android TWA / Capacitor APK 打包範本**：依據已完成的 PWA 設定，補齊 `docs/android_apk_packaging.md` 與 Bubblewrap / Capacitor 建置腳本，方便教師產出校內發放用 `.apk`。
 
 ---
@@ -81,4 +83,4 @@
 | 2026-12-29 14:06 | `cade9ac` | B1 + A2（PR #2）：統一 `storageAdapter.ts`（含 `RemoteStorageSyncAdapter` 預留介面）、`plcedu.history.v1` 練習歷程、`ExerciseDrawer` 完成進度儀表板與篩選、`SimPanel` 最近 4 筆測試紀錄 | 已合併並通過 Actions `52472501769`（unittest / pack_core / build_exercises / npm ci / typecheck / build / deploy-pages 全綠） | A3 + B2（Portfolio 彙整匯出、`TeacherAdminDrawer` 分頁化＋批次匯入） |
 | 2026-12-29 20:08 | `1c75e7f` | A3 + B2（PR #3）：`portfolio.ts`（Portfolio JSON / UTF-8 BOM CSV / 可列印 HTML）、`TeacherAdminDrawer` 分頁化＋多檔拖放批次匯入與學生×關卡矩陣 | 已合併至 `main` 並通過 Actions CI 部署 | B3 + A4 |
 | 2026-12-29 21:25 | `v1.0.0` | **商業級 v1.0 一次到位（A4, B3–B5, C1–C5, D2–D5, E1–E4 全數完成）**：題庫擴充至 45 題（`L-05`～`L-08`＋31 組分步導引）、閉迴路 2.5D 舞台增至 14 座（`B-01`/`L-01`～`L-04`/`B-06`）、教師 4 分頁班級名單與未繳比對成績冊＋多組課堂範本＋`?cfg=` 作業橫幅截止提醒、編輯器 40 步 Undo/Redo＋Rung 排序複製＋IEC 範本＋全域快捷鍵＋`HelpModal`＋`ErrorBoundary`、PWA 離線快取、Code Splitting（主包 677 kB → 168 kB）、Vitest CI（15/15）與深淺色／360px 視覺體檢修正 | `unittest` 7/7、`build_exercises --verify` 45/45（31 分步全過）、`vitest` 15/15、`typecheck` + `build` 0 錯誤 0 警告、`smoke_e2e.py` + 10 張商業級截圖全過 | F4（即時波形圖）或 F1（`L-05`～`L-08` 閉迴路 2.5D 舞台） |
-
+| 2026-12-29 22:54 | （本次 PR） | F6 + F4：UI 改版第一階段。新增網址路由（`#/`、`#/x/<題號>`、`#/sandbox`）、題庫首頁、工作台、2.5D 場景引擎 `src/iso`、波形面板；移除 `ExerciseDrawer` / `GuidedPanel` / `SimPanel` / `LiveTwinView`。順帶修正：未編輯就存草稿、沙盒還原後不重新執行、測試沿用尚未更新的 ST、點選接點誤切成常閉 | `unittest` 7/7、`vitest` 30/30、45 題參考解驗證、`typecheck` + `build` + 新版 `smoke_e2e.py` 全綠 | F7 |

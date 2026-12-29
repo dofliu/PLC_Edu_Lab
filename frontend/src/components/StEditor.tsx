@@ -1,5 +1,5 @@
 import React, { useEffect, useImperativeHandle, useRef } from 'react';
-import { EditorState, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state';
+import { Annotation, EditorState, StateEffect, StateField, Transaction, type Range } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { StreamLanguage, HighlightStyle, syntaxHighlighting } from '@codemirror/language';
@@ -18,6 +18,9 @@ const ST_TYPES = new Set([
   'TIME', 'DATE', 'TOD', 'DT', 'STRING', 'WSTRING', 'ARRAY',
 ]);
 const ST_FBS = new Set(['TON', 'TOF', 'TP', 'CTU', 'CTD', 'CTUD', 'R_TRIG', 'F_TRIG', 'RS', 'SR', 'LIMIT', 'MIN', 'MAX', 'ABS']);
+
+/** 由外部（階梯圖編譯、換題）寫進來的內容，不算使用者編輯 */
+const externalSync = Annotation.define<boolean>();
 
 const stLanguage = StreamLanguage.define<{ inComment: boolean }>({
   startState: () => ({ inComment: false }),
@@ -72,23 +75,6 @@ const stHighlight = HighlightStyle.define([
 
 const setHighlightLines = StateEffect.define<[number, number] | null>();
 const setErrorLines = StateEffect.define<Diagnostic[]>();
-
-const decoField = StateField.define<{ hl: [number, number] | null; errs: Diagnostic[] }>({
-  create: () => ({ hl: null, errs: [] }),
-  update(val, tr) {
-    let { hl, errs } = val;
-    for (const e of tr.effects) {
-      if (e.is(setHighlightLines)) hl = e.value;
-      if (e.is(setErrorLines)) errs = e.value;
-    }
-    return { hl, errs };
-  },
-  provide: (f) =>
-    EditorView.decorations.from(f, () => {
-      const builder = new RangeSetBuilder<Decoration>();
-      return builder.finish();
-    }),
-});
 
 function buildLineDecos(state: EditorState, hl: [number, number] | null, errs: Diagnostic[]): DecorationSet {
   const errLines = new Map<number, string>();
@@ -148,8 +134,35 @@ const lineDecoPlugin = StateField.define<{ hl: [number, number] | null; errs: Di
   provide: (f) => EditorView.decorations.from(f, (v) => v.decos),
 });
 
+const setLiveVars = StateEffect.define<Set<string>>();
+const liveMark = Decoration.mark({ class: 'cm-live-true' });
+// 註解與變數宣告區不標示，只標邏輯本身
+const LIVE_SCAN = /\(\*[\s\S]*?\*\)|\/\/.*|\bVAR(?:_\w+)?\b[\s\S]*?\bEND_VAR\b|[A-Za-z_]\w*(?:\.\w+)?/gi;
+
+function buildLiveDecos(state: EditorState, live: Set<string>): DecorationSet {
+  if (live.size === 0) return Decoration.none;
+  const marks: Range<Decoration>[] = [];
+  for (const m of state.doc.toString().matchAll(LIVE_SCAN)) {
+    if (live.has(m[0].toLowerCase())) marks.push(liveMark.range(m.index, m.index + m[0].length));
+  }
+  return Decoration.set(marks);
+}
+
+/** 目前為 TRUE 的變數亮起來，和階梯圖上的能流一起看 */
+const liveField = StateField.define<{ live: Set<string>; decos: DecorationSet }>({
+  create: () => ({ live: new Set(), decos: Decoration.none }),
+  update(val, tr) {
+    let live = val.live;
+    for (const e of tr.effects) if (e.is(setLiveVars)) live = e.value;
+    if (live === val.live && !tr.docChanged) return val;
+    return { live, decos: buildLiveDecos(tr.state, live) };
+  },
+  provide: (f) => EditorView.decorations.from(f, (v) => v.decos),
+});
+
 export interface StEditorHandle {
   insertSnippet: (text: string) => void;
+  goToLine: (line: number) => void;
 }
 
 interface Props {
@@ -158,6 +171,8 @@ interface Props {
   onChange?: (val: string) => void;
   highlightLines?: [number, number] | null;
   diagnostics?: Diagnostic[];
+  /** 目前為 TRUE 的變數名稱，以空白分隔（字串才能直接比較有沒有變） */
+  liveTrue?: string;
   onCursorLine?: (line: number) => void;
 }
 
@@ -167,6 +182,7 @@ export const StEditor = React.forwardRef<StEditorHandle, Props>(({
   onChange,
   highlightLines = null,
   diagnostics = [],
+  liveTrue = '',
   onCursorLine,
 }, ref) => {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -187,6 +203,13 @@ export const StEditor = React.forwardRef<StEditorHandle, Props>(({
       });
       view.focus();
     },
+    goToLine: (line: number) => {
+      const view = viewRef.current;
+      if (!view) return;
+      const pos = view.state.doc.line(Math.max(1, Math.min(view.state.doc.lines, line))).from;
+      view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
+      view.focus();
+    },
   }));
 
   useEffect(() => {
@@ -199,8 +222,8 @@ export const StEditor = React.forwardRef<StEditorHandle, Props>(({
         keymap.of([...defaultKeymap, ...historyKeymap]),
         stLanguage,
         syntaxHighlighting(stHighlight),
-        decoField,
         lineDecoPlugin,
+        liveField,
         EditorView.lineWrapping,
         EditorState.readOnly.of(readOnly),
         EditorView.theme({
@@ -210,7 +233,7 @@ export const StEditor = React.forwardRef<StEditorHandle, Props>(({
           '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--surface-2) 55%, transparent)' },
         }),
         EditorView.updateListener.of((u) => {
-          if (u.docChanged && onChangeRef.current) {
+          if (u.docChanged && onChangeRef.current && !u.transactions.some((tr) => tr.annotation(externalSync))) {
             onChangeRef.current(u.state.doc.toString());
           }
           if (u.selectionSet && onCursorRef.current) {
@@ -235,6 +258,7 @@ export const StEditor = React.forwardRef<StEditorHandle, Props>(({
     if (cur !== value) {
       view.dispatch({
         changes: { from: 0, to: cur.length, insert: value },
+        annotations: [externalSync.of(true), Transaction.addToHistory.of(false)],
       });
     }
   }, [value]);
@@ -254,6 +278,11 @@ export const StEditor = React.forwardRef<StEditorHandle, Props>(({
     if (!view) return;
     view.dispatch({ effects: setErrorLines.of(diagnostics) });
   }, [diagnostics]);
+
+  useEffect(() => {
+    const names = liveTrue.toLowerCase().split(' ').filter(Boolean);
+    viewRef.current?.dispatch({ effects: setLiveVars.of(new Set(names)) });
+  }, [liveTrue, readOnly]);
 
   return <div className="st-editor-host" ref={hostRef} />;
 });

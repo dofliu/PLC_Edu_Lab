@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Diagnostic, LdIr, LogicNode, OutputNode, PlcVariable, Rung, SimFbState } from '../types/plc';
+import type { Diagnostic, LdIr, LogicNode, OutputNode, PlcVariable, Rung, SimState } from '../types/plc';
+import { conducts, outputActive, readOperand, rungPower } from '../utils/powerFlow';
 
 interface Props {
   ldIr: LdIr;
   readOnly?: boolean;
-  pf?: Record<string, boolean>;
-  fbs?: Record<string, SimFbState>;
+  /** 目前掃描結果；沒有時只畫迴路，不畫能流 */
+  sim?: SimState | null;
   diagnostics?: Diagnostic[];
   highlightedRungId?: string | null;
   onHighlightRung?: (rungId: string | null) => void;
@@ -20,27 +21,15 @@ interface Selection {
 let seq = 100;
 const uid = (p: string) => `${p}${Date.now().toString(36).slice(-3)}${++seq}`;
 
-function san(s: string) {
-  return String(s || 'x').replace(/[^A-Za-z0-9_]/g, '_');
-}
+const CONTACT_NAME = { NO: '常開', NC: '常閉', P: '正緣', N: '負緣' } as const;
+const COIL_NAME = { NORMAL: '一般線圈', NEG: '反相線圈', SET: '置位線圈（SET）', RESET: '復位線圈（RESET）' } as const;
+const COIL_MARK = { NORMAL: '', NEG: '/', SET: 'S', RESET: 'R' } as const;
 
-const CONTACT_SYMBOL: Record<string, string> = {
-  NO: '| |',
-  NC: '|/|',
-  P: '|P|',
-  N: '|N|',
-};
 const NEXT_CONTACT_OP: Record<'NO' | 'NC' | 'P' | 'N', 'NO' | 'NC' | 'P' | 'N'> = {
   NO: 'NC',
   NC: 'P',
   P: 'N',
   N: 'NO',
-};
-const COIL_SYMBOL: Record<string, string> = {
-  NORMAL: '( )',
-  NEG: '(/)',
-  SET: '(S)',
-  RESET: '(R)',
 };
 const NEXT_COIL_OP: Record<'NORMAL' | 'NEG' | 'SET' | 'RESET', 'NORMAL' | 'NEG' | 'SET' | 'RESET'> = {
   NORMAL: 'SET',
@@ -56,12 +45,6 @@ const CMP_SYM: Record<string, string> = {
   LT: '<',
   LE: '≤',
 };
-
-function getPf(pf: Record<string, boolean>, rungId: string, nodeId?: string): boolean {
-  if (!nodeId) return false;
-  const k = `__pf_${san(rungId)}_${san(nodeId)}`;
-  return Boolean(pf[k]);
-}
 
 function collectUsedVars(node: LogicNode, out = new Set<string>()): Set<string> {
   if (node.kind === 'contact') out.add(node.var);
@@ -144,8 +127,7 @@ function insertParallelAt(root: LogicNode, targetId: string, newNode: LogicNode)
 export const LadderEditor: React.FC<Props> = ({
   ldIr,
   readOnly = false,
-  pf = {},
-  fbs = {},
+  sim = null,
   diagnostics = [],
   highlightedRungId = null,
   onHighlightRung,
@@ -157,7 +139,7 @@ export const LadderEditor: React.FC<Props> = ({
   useEffect(() => {
     if (!selected || selected.nodeId === 'ROOT') return;
     const raf = window.requestAnimationFrame(() => {
-      const el = containerRef.current?.querySelector('.ld-node.selected, .ld-parallel.selected, .ld-fb-box.selected');
+      const el = containerRef.current?.querySelector('.ld-node.selected, .ld-parallel.selected, .ld-box.selected');
       el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
     });
     return () => window.cancelAnimationFrame(raf);
@@ -319,7 +301,7 @@ export const LadderEditor: React.FC<Props> = ({
     const rid = uid('r');
     const copy: Rung = {
       id: rid,
-      comment: src.comment ? `${src.comment} (複本)` : '複製迴路',
+      comment: src.comment ? `${src.comment}（複本）` : '複製的迴路',
       logic: cloneLogicFresh(src.logic),
       outputs: src.outputs.map(cloneOutputFresh),
     };
@@ -339,7 +321,7 @@ export const LadderEditor: React.FC<Props> = ({
     if (tpl === 'latch') {
       const rung: Rung = {
         id: rid,
-        comment: '自保持迴路模板（啟動並聯輸出＋停止優先）',
+        comment: '啟動、自保持、停止優先',
         logic: {
           kind: 'series',
           id: uid('s'),
@@ -367,7 +349,7 @@ export const LadderEditor: React.FC<Props> = ({
     let nextVars: PlcVariable[] = ldIr.variables;
     if (!inst) {
       inst = ftype === 'TON' ? `t_${uid('')}` : `c_${uid('')}`;
-      nextVars = [...ldIr.variables, { name: inst, type: ftype, dir: 'VAR', comment: `${ftype} 模板實例` }];
+      nextVars = [...ldIr.variables, { name: inst, type: ftype, dir: 'VAR', comment: `${ftype} 實例` }];
     }
     const fbOut: OutputNode =
       ftype === 'TON'
@@ -389,7 +371,7 @@ export const LadderEditor: React.FC<Props> = ({
           };
     const rung: Rung = {
       id: rid,
-      comment: ftype === 'TON' ? 'TON 延時啟動模板（2 秒後輸出）' : 'CTU 計數模板（計滿 3 次輸出）',
+      comment: ftype === 'TON' ? '成立 2 秒後才輸出' : '計滿 3 次輸出',
       logic: { kind: 'contact', id: uid('n'), op: ftype === 'CTU' ? 'P' : 'NO', var: in1 },
       outputs: [fbOut],
     };
@@ -397,113 +379,149 @@ export const LadderEditor: React.FC<Props> = ({
     setSelected({ rungId: rid, nodeId: 'ROOT' });
   };
 
-  const renderLogic = (node: LogicNode, rung: Rung, incomingOn: boolean): React.ReactNode => {
+  /** 接點或線圈下方的現值；沒有掃描結果時留白，保持線路對齊 */
+  const renderValue = (name: string) => {
+    if (!sim) return <span className="ld-val" />;
+    const v = readOperand(name, sim);
+    const text = typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v);
+    return <span className={`ld-val ${v === true ? 'on' : ''}`}>{text}</span>;
+  };
+
+  const renderVarPicker = (value: string, options: PlcVariable[], label: string, onPick: (name: string) => void) =>
+    readOnly ? (
+      <span className="ld-name" title={value}>
+        {value}
+      </span>
+    ) : (
+      <select
+        className="ld-name"
+        value={value}
+        aria-label={label}
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => onPick(e.target.value)}
+      >
+        {!options.some((v) => v.name === value) && <option value={value}>{value}</option>}
+        {options.map((v) => (
+          <option key={v.name} value={v.name}>
+            {v.name}
+          </option>
+        ))}
+      </select>
+    );
+
+  /**
+   * live 代表電流已經走到這個元件的左側。
+   * 每個元件的接線高度都固定在 --ld-y，串聯、並聯與方塊才會對齊在同一條線上。
+   */
+  const renderLogic = (node: LogicNode, rung: Rung, live: boolean): React.ReactNode => {
     const rid = rung.id;
     const isSel = !readOnly && selected?.rungId === rid && selected?.nodeId === node.id;
+    const select = (e: React.MouseEvent) => {
+      if (readOnly || !node.id) return;
+      e.stopPropagation();
+      setSelected({ rungId: rid, nodeId: node.id });
+    };
 
-    if (node.kind === 'true') {
-      return <div className={`ld-wire ld-wire-grow ${incomingOn ? 'on' : ''}`} />;
-    }
+    if (node.kind === 'true') return <i className={`ld-wire grow ${live ? 'on' : ''}`} />;
+
     if (node.kind === 'series') {
+      let on = live;
       return (
         <div className="ld-series">
-          {node.items.map((it, i) => (
-            <React.Fragment key={it.id || i}>
-              {i > 0 && <div className={`ld-wire ${getPf(pf, rid, node.items[i - 1].id) ? 'on' : ''}`} />}
-              {renderLogic(it, rung, i === 0 ? incomingOn : getPf(pf, rid, node.items[i - 1].id))}
-            </React.Fragment>
-          ))}
+          {node.items.map((it, i) => {
+            const cell = renderLogic(it, rung, on);
+            on = on && conducts(it, rid, sim);
+            return <React.Fragment key={it.id || i}>{cell}</React.Fragment>;
+          })}
+          <i className={`ld-wire grow ${on ? 'on' : ''}`} />
         </div>
       );
     }
+
     if (node.kind === 'parallel') {
-      const anyOn = node.branches.some((b) => getPf(pf, rid, b.id));
+      const out = live && conducts(node, rid, sim);
       return (
-        <div
-          className={`ld-parallel ${anyOn ? 'on' : ''} ${isSel ? 'selected' : ''}`}
-          onClick={(e) => {
-            if (readOnly || !node.id) return;
-            e.stopPropagation();
-            setSelected({ rungId: rid, nodeId: node.id });
-          }}
-        >
+        <div className={`ld-parallel ${live ? 'in-on' : ''} ${out ? 'out-on' : ''} ${isSel ? 'selected' : ''}`} onClick={select}>
           {node.branches.map((br, i) => (
-            <div key={br.id || i} className={`ld-branch-row ${getPf(pf, rid, br.id) ? 'on' : ''}`}>
-              <div className="ld-wire-pad" />
-              {renderLogic(br, rung, incomingOn)}
-              <div className="ld-wire-pad" />
+            <div key={br.id || i} className="ld-branch">
+              <i className={`ld-wire ${live ? 'on' : ''}`} />
+              {renderLogic(br, rung, live)}
+              <i className={`ld-wire grow ${live && conducts(br, rid, sim) ? 'on' : ''}`} />
             </div>
           ))}
         </div>
       );
     }
-    if (node.kind === 'contact') {
-      const isOn = getPf(pf, rid, node.id);
+
+    const closed = conducts(node, rid, sim);
+    const out = live && closed;
+
+    if (node.kind === 'compare') {
       return (
-        <div
-          className={`ld-node ${isSel ? 'selected' : ''}`}
-          onClick={(e) => {
-            if (readOnly) return;
-            e.stopPropagation();
-            setSelected({ rungId: rid, nodeId: node.id });
-          }}
-          title={readOnly ? node.var : '點擊選取此接點，可指定串聯或並聯位置'}
-        >
-          {!readOnly && (
-            <div className="ld-mini-actions">
-              <button
-                className="ld-mini-act"
-                title={`與「${node.var}」並聯 (OR)`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  addParallelBranch(rung, node.id);
-                }}
-              >
-                ∥
-              </button>
-              <button
-                className="ld-mini-act del"
-                title="刪除此接點"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  updateRung(rid, (r) => ({ ...r, logic: mapLogic(r.logic, (n) => (n.id === node.id ? null : n)) }));
-                  if (selected?.nodeId === node.id) setSelected({ rungId: rid, nodeId: 'ROOT' });
-                }}
-              >
-                ×
-              </button>
-            </div>
-          )}
-          {readOnly ? (
-            <span className="ld-node-label">{node.var}</span>
-          ) : (
-            <select
-              className="ld-node-sel"
-              value={node.var}
-              aria-label="接點變數"
-              onClick={(e) => e.stopPropagation()}
-              onChange={(e) =>
-                updateRung(rid, (r) => ({
-                  ...r,
-                  logic: mapLogic(r.logic, (n) => (n.id === node.id && n.kind === 'contact' ? { ...n, var: e.target.value } : n)),
-                }))
-              }
+        <div className={`ld-cell ${isSel ? 'selected' : ''}`} onClick={select}>
+          <i className={`ld-wire ${live ? 'on' : ''}`} />
+          <div className={`ld-box ${closed ? 'on' : ''} ${isSel ? 'selected' : ''}`}>
+            <b>比較</b>
+            <span>
+              {node.left} {CMP_SYM[node.op] || node.op} {node.right}
+            </span>
+          </div>
+          <i className={`ld-wire ${out ? 'on' : ''}`} />
+        </div>
+      );
+    }
+
+    return (
+      <div className={`ld-node ${isSel ? 'selected' : ''}`} onClick={select}>
+        {!readOnly && (
+          <div className="ld-mini">
+            <button
+              type="button"
+              title={`與「${node.var}」並聯（OR）`}
+              aria-label={`與「${node.var}」並聯`}
+              onClick={(e) => {
+                e.stopPropagation();
+                addParallelBranch(rung, node.id);
+              }}
             >
-              {!boolVars.some((v) => v.name === node.var) && <option value={node.var}>{node.var}</option>}
-              {boolVars.map((v) => (
-                <option key={v.name} value={v.name}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
-          )}
+              ∥
+            </button>
+            <button
+              type="button"
+              className="del"
+              title="刪除此接點"
+              aria-label={`刪除接點「${node.var}」`}
+              onClick={(e) => {
+                e.stopPropagation();
+                updateRung(rid, (r) => ({ ...r, logic: mapLogic(r.logic, (n) => (n.id === node.id ? null : n)) }));
+                if (selected?.nodeId === node.id) setSelected({ rungId: rid, nodeId: 'ROOT' });
+              }}
+            >
+              ×
+            </button>
+          </div>
+        )}
+        {renderVarPicker(node.var, boolVars, '接點變數', (name) =>
+          updateRung(rid, (r) => ({
+            ...r,
+            logic: mapLogic(r.logic, (n) => (n.id === node.id && n.kind === 'contact' ? { ...n, var: name } : n)),
+          }))
+        )}
+        <div className="ld-line">
+          <i className={`ld-wire grow ${live ? 'on' : ''}`} />
           <button
-            className="ld-sym-btn"
+            type="button"
+            className={`ld-sym ${closed ? 'on' : ''}`}
             disabled={readOnly}
-            title={readOnly ? node.op : '點擊切換 NO / NC / P / N'}
+            aria-label={`${node.var} ${CONTACT_NAME[node.op]}接點`}
+            title={readOnly ? `${CONTACT_NAME[node.op]}接點` : `${CONTACT_NAME[node.op]}接點，先點選，再點一下切換常開／常閉／正緣／負緣`}
             onClick={(e) => {
               e.stopPropagation();
-              setSelected({ rungId: rid, nodeId: node.id });
+              // 第一下只選取；已經選到的接點再點才換型式，照步驟點接點時才不會誤改成常閉
+              if (selected?.nodeId !== node.id) {
+                setSelected({ rungId: rid, nodeId: node.id });
+                return;
+              }
               updateRung(rid, (r) => ({
                 ...r,
                 logic: mapLogic(r.logic, (n) =>
@@ -512,374 +530,352 @@ export const LadderEditor: React.FC<Props> = ({
               }));
             }}
           >
-            <div className={`ld-sym-contact ${isOn ? 'on' : ''}`}>{CONTACT_SYMBOL[node.op]}</div>
+            <svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true">
+              <rect x="7" y="0" width="18" height="34" />
+              <path d="M7 0v34M25 0v34" />
+              {node.op === 'NC' && <path d="M2 30L30 4" />}
+              {(node.op === 'P' || node.op === 'N') && (
+                <text x="16" y="22.5" textAnchor="middle">
+                  {node.op}
+                </text>
+              )}
+            </svg>
           </button>
+          <i className={`ld-wire grow ${out ? 'on' : ''}`} />
         </div>
-      );
-    }
-    if (node.kind === 'compare') {
-      const isOn = getPf(pf, rid, node.id);
-      return (
-        <div
-          className={`ld-fb-box ${isOn ? 'on' : ''} ${isSel ? 'selected' : ''}`}
-          onClick={(e) => {
-            if (readOnly) return;
-            e.stopPropagation();
-            setSelected({ rungId: rid, nodeId: node.id });
-          }}
-        >
-          <div className="ld-fb-title">CMP {CMP_SYM[node.op] || node.op}</div>
-          <div className="ld-fb-row">
-            <span>{node.left}</span>
-            <span>{node.right}</span>
-          </div>
-        </div>
-      );
-    }
-    return null;
+        {renderValue(node.var)}
+      </div>
+    );
   };
 
-  const renderOutput = (out: OutputNode, rid: string, pwrOn: boolean): React.ReactNode => {
-    if (out.kind === 'coil') {
-      const isOn = getPf(pf, rid, out.id) || pwrOn;
-      return (
-        <div key={out.id} className="ld-node">
-          {!readOnly && (
-            <div className="ld-mini-actions">
-              <button
-                className="ld-mini-act del"
-                title="刪除此輸出"
-                onClick={() =>
-                  updateRung(rid, (r) => ({ ...r, outputs: r.outputs.filter((o) => o.id !== out.id) }))
-                }
-              >
-                ×
-              </button>
-            </div>
-          )}
-          {readOnly ? (
-            <span className="ld-node-label">{out.var}</span>
-          ) : (
-            <select
-              className="ld-node-sel"
-              value={out.var}
-              aria-label="線圈變數"
-              onChange={(e) =>
-                updateRung(rid, (r) => ({
-                  ...r,
-                  outputs: r.outputs.map((o) => (o.id === out.id && o.kind === 'coil' ? { ...o, var: e.target.value } : o)),
-                }))
-              }
-            >
-              {!writableBoolVars.some((v) => v.name === out.var) && <option value={out.var}>{out.var}</option>}
-              {writableBoolVars.map((v) => (
-                <option key={v.name} value={v.name}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <button
-            className="ld-sym-btn"
-            disabled={readOnly}
-            title={readOnly ? out.op : '點擊切換 一般( ) / SET(S) / RESET(R) / 反相(/)'}
-            onClick={() =>
-              updateRung(rid, (r) => ({
-                ...r,
-                outputs: r.outputs.map((o) =>
-                  o.id === out.id && o.kind === 'coil' ? { ...o, op: NEXT_COIL_OP[o.op] } : o
-                ),
-              }))
-            }
-          >
-            <div className={`ld-sym-coil ${isOn ? 'on' : ''}`}>{COIL_SYMBOL[out.op]}</div>
+  const renderCoil = (
+    out: Extract<OutputNode, { kind: 'coil' }>,
+    live: boolean,
+    edit: { change: (patch: Partial<typeof out>) => void; remove: () => void } | null
+  ) => (
+    <div className="ld-node coil">
+      {edit && (
+        <div className="ld-mini">
+          <button type="button" className="del" title="刪除此輸出" aria-label={`刪除線圈「${out.var}」`} onClick={edit.remove}>
+            ×
           </button>
         </div>
-      );
-    }
+      )}
+      {edit ? (
+        renderVarPicker(out.var, writableBoolVars, '線圈變數', (name) => edit.change({ var: name }))
+      ) : (
+        <span className="ld-name" title={out.var}>
+          {out.var}
+        </span>
+      )}
+      <div className="ld-line">
+        <i className={`ld-wire grow ${live ? 'on' : ''}`} />
+        <button
+          type="button"
+          className={`ld-sym coil ${live ? 'on' : ''}`}
+          disabled={!edit}
+          aria-label={`${out.var} ${COIL_NAME[out.op]}`}
+          title={edit ? `${COIL_NAME[out.op]}，點一下切換一般／SET／RESET／反相` : COIL_NAME[out.op]}
+          onClick={() => edit?.change({ op: NEXT_COIL_OP[out.op] })}
+        >
+          <svg width="40" height="34" viewBox="0 0 40 34" aria-hidden="true">
+            <path d="M11 1a20 20 0 0 0 0 32M29 1a20 20 0 0 1 0 32" />
+            <text x="20" y="22.5" textAnchor="middle">
+              {COIL_MARK[out.op]}
+            </text>
+          </svg>
+        </button>
+        <i className={`ld-wire grow ${live ? 'on' : ''}`} />
+      </div>
+      {renderValue(out.var)}
+    </div>
+  );
 
-    if (out.kind === 'fb') {
-      const fbState = fbs[out.instance];
-      const qOn = Boolean(fbState?.Q ?? fbState?.Q1 ?? getPf(pf, rid, out.id));
-      return (
-        <div key={out.id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div className={`ld-fb-box ${qOn ? 'on' : ''}`}>
-            <div className="ld-fb-title">
-              <span>{out.fb_type}</span>
-              <span>{out.instance}</span>
-            </div>
-            {Object.entries(out.params || {}).map(([k, v]) => (
-              <div key={k} className="ld-fb-row">
-                <span>{k}</span>
-                {readOnly ? (
-                  <span>{v}</span>
-                ) : (
-                  <input
-                    style={{ width: 62, fontSize: 10, fontFamily: 'var(--font-code)', padding: '0 3px', border: '1px solid var(--bd)', borderRadius: 3 }}
-                    value={v}
-                    onChange={(e) =>
-                      updateRung(rid, (r) => ({
-                        ...r,
-                        outputs: r.outputs.map((o) =>
-                          o.id === out.id && o.kind === 'fb' ? { ...o, params: { ...o.params, [k]: e.target.value } } : o
-                        ),
-                      }))
-                    }
-                  />
-                )}
-              </div>
-            ))}
-            {fbState && (
-              <div className="ld-fb-row" style={{ color: qOn ? 'var(--pf)' : 'var(--fg-muted)', fontWeight: 700 }}>
-                <span>Q={qOn ? '1' : '0'}</span>
-                {fbState.ET !== undefined && <span>ET={fbState.ET}ms</span>}
-                {fbState.CV !== undefined && <span>CV={fbState.CV}</span>}
-              </div>
-            )}
-          </div>
-          {out.eno_outputs && out.eno_outputs.length > 0 && (
-            <>
-              <div className={`ld-wire ${qOn ? 'on' : ''}`} />
-              {out.eno_outputs.map((sub) => renderOutput(sub, rid, qOn))}
-            </>
-          )}
-        </div>
-      );
-    }
+  const renderOutput = (out: OutputNode, rid: string, live: boolean, nested = false): React.ReactNode => {
+    const patch = (next: Partial<OutputNode>) =>
+      updateRung(rid, (r) => ({
+        ...r,
+        outputs: r.outputs.map((o) => (o.id === out.id ? ({ ...o, ...next } as OutputNode) : o)),
+      }));
+    const remove = () => updateRung(rid, (r) => ({ ...r, outputs: r.outputs.filter((o) => o.id !== out.id) }));
+    const editable = !readOnly && !nested;
 
-    if (out.kind === 'box') {
-      return (
-        <div key={out.id} className={`ld-fb-box ${pwrOn ? 'on' : ''}`}>
-          <div className="ld-fb-title">
-            <span>{out.op}</span>
-            <span>→ {out.output}</span>
-          </div>
-          {Object.entries(out.inputs || {}).map(([k, v]) => (
-            <div key={k} className="ld-fb-row">
-              <span>{k}</span>
-              <span>{v}</span>
-            </div>
-          ))}
-        </div>
-      );
-    }
+    if (out.kind === 'coil') return renderCoil(out, live, editable ? { change: patch, remove } : null);
 
     if (out.kind === 'st_block') {
       return (
-        <div key={out.id} className="ld-st-block">
-          <div className="ld-st-block-title">ST 內嵌方塊：{out.title}</div>
+        <div className="ld-st">
+          <b>ST 內嵌方塊：{out.title}</b>
           <pre>{out.code}</pre>
         </div>
       );
     }
-    return null;
+
+    const active = outputActive(out, live, sim);
+    const fb = out.kind === 'fb' ? sim?.fbs[out.instance] : undefined;
+    const pins = Object.entries(out.kind === 'fb' ? out.params || {} : out.inputs || {});
+    return (
+      <div className="ld-series">
+        <i className={`ld-wire ${live ? 'on' : ''}`} />
+        <div className={`ld-box ${active ? 'on' : ''}`}>
+          <b>
+            {out.kind === 'fb' ? out.fb_type : out.op}
+            <em>{out.kind === 'fb' ? out.instance : `→ ${out.output}`}</em>
+            {editable && (
+              <button type="button" className="ld-box-del" aria-label={`刪除${out.kind === 'fb' ? out.instance : out.op}`} title="刪除此輸出" onClick={remove}>
+                ×
+              </button>
+            )}
+          </b>
+          {pins.map(([k, v]) => (
+            <label key={k}>
+              {k}
+              {out.kind === 'fb' && editable ? (
+                <input
+                  value={v}
+                  aria-label={`${out.instance} 的 ${k}`}
+                  onChange={(e) => patch({ params: { ...out.params, [k]: e.target.value } })}
+                />
+              ) : (
+                <span>{v}</span>
+              )}
+            </label>
+          ))}
+          {fb && (
+            <label className="live">
+              Q {active ? 'TRUE' : 'FALSE'}
+              {fb.ET !== undefined && <span>ET {fb.ET} ms</span>}
+              {fb.CV !== undefined && <span>CV {fb.CV}</span>}
+            </label>
+          )}
+        </div>
+        {out.eno_outputs && out.eno_outputs.length > 0 ? (
+          <div className="ld-outputs">
+            {out.eno_outputs.map((sub, i) => (
+              <div key={sub.id || i} className={`ld-out ${active ? 'on' : ''}`}>
+                {renderOutput(sub, rid, active, true)}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <i className={`ld-wire grow ${active ? 'on' : ''}`} />
+        )}
+      </div>
+    );
   };
 
+  // 工具列固定在面板底部，永遠作用在「目前這條」迴路：選到的那條，沒選時是第一條
+  const activeRung = readOnly ? null : ldIr.rungs.find((r) => r.id === selected?.rungId) || ldIr.rungs[0] || null;
+  const target = activeRung ? getActiveTarget(activeRung) : null;
+  const isNodeTarget = Boolean(target && target.nodeId !== 'ROOT');
+  const findContact = (n: LogicNode): Extract<LogicNode, { kind: 'contact' }> | null => {
+    if (n.kind === 'contact') return n.id === target?.nodeId ? n : null;
+    const kids = n.kind === 'series' ? n.items : n.kind === 'parallel' ? n.branches : [];
+    for (const k of kids) {
+      const hit = findContact(k);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const activeContact = isNodeTarget && activeRung ? findContact(activeRung.logic) : null;
+  const activeNo = activeRung ? `R${String(ldIr.rungs.indexOf(activeRung) + 1).padStart(2, '0')}` : '';
+
   return (
-    <div ref={containerRef} className="ld-scroll" onClick={() => setSelected(null)}>
-      {ldIr.rungs.map((rung, idx) => {
-        const rungPwr = getPf(pf, rung.id, 'pwr');
-        const hasWarn = warnRungs.has(rung.id);
-        const active = getActiveTarget(rung);
-        const isNodeTarget = active.nodeId !== 'ROOT';
-        return (
-          <div
-            key={rung.id}
-            className={`ld-rung ${highlightedRungId === rung.id ? 'highlighted' : ''} ${hasWarn ? 'has-warn' : ''}`}
-            onMouseEnter={() => onHighlightRung?.(rung.id)}
-            onMouseLeave={() => onHighlightRung?.(null)}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (!readOnly) setSelected({ rungId: rung.id, nodeId: 'ROOT' });
-            }}
-          >
-            <div className="ld-rung-head">
-              <span className="ld-rung-num">R{String(idx + 1).padStart(2, '0')}</span>
-              {readOnly ? (
-                <span style={{ flex: 1, color: 'var(--fg-muted)' }}>{rung.comment || '(無註解)'}</span>
-              ) : (
-                <input
-                  className="ld-rung-comment"
-                  value={rung.comment || ''}
-                  placeholder="輸入這個 Rung 的說明註解..."
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => updateRung(rung.id, (r) => ({ ...r, comment: e.target.value }))}
-                />
-              )}
-              {hasWarn && <span className="pill wn">⚠ 警示</span>}
-              {rungPwr && <span className="pill ok">● 通電</span>}
-              {!readOnly && (
-                <div className="ld-rung-head-actions" onClick={(e) => e.stopPropagation()}>
-                  {ldIr.rungs.length > 1 && (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-ghost ld-head-icon-btn"
-                        disabled={idx === 0}
-                        title="上移此 Rung"
-                        aria-label="上移此 Rung"
-                        onClick={() => moveRung(idx, -1)}
-                      >
-                        ↑
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-ghost ld-head-icon-btn"
-                        disabled={idx === ldIr.rungs.length - 1}
-                        title="下移此 Rung"
-                        aria-label="下移此 Rung"
-                        onClick={() => moveRung(idx, 1)}
-                      >
-                        ↓
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-ghost ld-head-icon-btn"
-                    title="複製此 Rung"
-                    aria-label="複製此 Rung"
-                    onClick={() => duplicateRung(idx)}
-                  >
-                    ⧉
-                  </button>
-                  {ldIr.rungs.length > 1 && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-ghost btn-danger"
-                      onClick={() => {
-                        onChange?.({ ...ldIr, rungs: ldIr.rungs.filter((r) => r.id !== rung.id) });
-                      }}
-                    >
-                      刪除
+    <div className="ld-editor">
+      <div ref={containerRef} className="ld-scroll" onClick={() => setSelected(null)}>
+        {ldIr.rungs.map((rung, idx) => {
+          const power = rungPower(rung, sim);
+          const isActive = activeRung?.id === rung.id;
+          return (
+            <div
+              key={rung.id}
+              className={`ld-rung ${highlightedRungId === rung.id ? 'highlighted' : ''} ${warnRungs.has(rung.id) ? 'has-warn' : ''} ${
+                isActive && selected ? 'active' : ''
+              }`}
+              data-rung={rung.id}
+              onMouseEnter={() => onHighlightRung?.(rung.id)}
+              onMouseLeave={() => onHighlightRung?.(null)}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!readOnly) setSelected({ rungId: rung.id, nodeId: 'ROOT' });
+              }}
+            >
+              <div className="ld-head">
+                <strong className="ld-no">R{String(idx + 1).padStart(2, '0')}</strong>
+                {readOnly ? (
+                  <span className="ld-note">{rung.comment}</span>
+                ) : (
+                  <input
+                    className="ld-note"
+                    value={rung.comment || ''}
+                    placeholder="這條迴路在做什麼？"
+                    aria-label={`R${String(idx + 1).padStart(2, '0')} 的說明`}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => updateRung(rung.id, (r) => ({ ...r, comment: e.target.value }))}
+                  />
+                )}
+                {!readOnly && (
+                  <div className="ld-head-acts" onClick={(e) => e.stopPropagation()}>
+                    {ldIr.rungs.length > 1 && (
+                      <>
+                        <button type="button" disabled={idx === 0} title="上移此迴路" aria-label="上移此迴路" onClick={() => moveRung(idx, -1)}>
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === ldIr.rungs.length - 1}
+                          title="下移此迴路"
+                          aria-label="下移此迴路"
+                          onClick={() => moveRung(idx, 1)}
+                        >
+                          ↓
+                        </button>
+                      </>
+                    )}
+                    <button type="button" className="txt" onClick={() => duplicateRung(idx)}>
+                      複製
                     </button>
-                  )}
-                </div>
-              )}
-            </div>
-            <div className="ld-rung-grid">
-              <div className="ld-rail-l" title="電源軌 L" />
-              <div className="ld-logic-area">
-                <div className="ld-wire on" />
-                {renderLogic(rung.logic, rung, true)}
-                <div className={`ld-wire ld-wire-grow ${rungPwr ? 'on' : ''}`} />
-              </div>
-              <div className="ld-outputs-area">
-                {rung.outputs.map((out) => (
-                  <div key={out.id} className="ld-output-item">
-                    {renderOutput(out, rung.id, rungPwr)}
-                    <div className={`ld-wire ${getPf(pf, rung.id, out.id) ? 'on' : ''}`} />
+                    {ldIr.rungs.length > 1 && (
+                      <button
+                        type="button"
+                        className="txt del"
+                        onClick={() => onChange?.({ ...ldIr, rungs: ldIr.rungs.filter((r) => r.id !== rung.id) })}
+                      >
+                        刪除
+                      </button>
+                    )}
                   </div>
-                ))}
+                )}
               </div>
-              <div className="ld-rail-r" title="中性軌 N" />
+              <div className="ld-grid">
+                <div className="ld-body">
+                  <i className={`ld-wire ${sim ? 'on' : ''}`} />
+                  {renderLogic(rung.logic, rung, Boolean(sim))}
+                  <i className={`ld-wire grow ${power ? 'on' : ''}`} />
+                  <div className="ld-outputs">
+                    {rung.outputs.map((out) => (
+                      <div key={out.id} className={`ld-out ${power ? 'on' : ''}`}>
+                        {renderOutput(out, rung.id, power)}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
-            {!readOnly && (
-              <div className="ld-rung-tools" onClick={(e) => e.stopPropagation()}>
-                <span className="pill ac" style={{ fontSize: 10.5 }}>
-                  目標：{active.label}
-                  {isNodeTarget && (
-                    <button
-                      onClick={() => setSelected({ rungId: rung.id, nodeId: 'ROOT' })}
-                      style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: '0 0 0 3px', color: 'inherit', fontWeight: 700 }}
-                      title="切換回整條迴路"
-                    >
-                      ×
-                    </button>
-                  )}
-                </span>
-                <button className="btn btn-sm" onClick={() => addSeriesContact(rung, 'NO')}>
-                  {isNodeTarget ? '＋後方串聯 NO' : '＋串聯 NO'}
-                </button>
-                <button className="btn btn-sm" onClick={() => addSeriesContact(rung, 'NC')}>
-                  {isNodeTarget ? '＋後方串聯 NC' : '＋串聯 NC'}
-                </button>
-                <button className="btn btn-sm" onClick={() => addSeriesContact(rung, 'P')}>
-                  ＋正緣 P
-                </button>
-                {isNodeTarget && (
-                  <button
-                    className="btn btn-sm btn-primary"
-                    onClick={() => addParallelBranch(rung, active.nodeId)}
-                    title={`只針對「${active.label}」建立並聯分支`}
-                  >
-                    ＋與「{active.label}」並聯
-                  </button>
-                )}
-                <button
-                  className={`btn btn-sm ${isNodeTarget ? '' : 'btn-primary'}`}
-                  onClick={() => addParallelBranch(rung, 'ROOT')}
-                  title="對這整條 Rung 的所有串並聯條件外層加上 OR 並聯分支"
-                >
-                  ＋並聯整條 (OR)
-                </button>
-                {isNodeTarget && (
-                  <button
-                    className="btn btn-sm btn-danger"
-                    onClick={() => {
-                      updateRung(rung.id, (r) => ({
-                        ...r,
-                        logic: mapLogic(r.logic, (n) => (n.id === active.nodeId ? null : n)),
-                      }));
-                      setSelected({ rungId: rung.id, nodeId: 'ROOT' });
-                    }}
-                  >
-                    刪除「{active.label}」
-                  </button>
-                )}
-                <button className="btn btn-sm" onClick={() => addTimerOutput(rung.id, 'TON')}>＋TON</button>
-                <button className="btn btn-sm" onClick={() => addTimerOutput(rung.id, 'CTU')}>＋CTU</button>
-                <button
-                  className="btn btn-sm"
-                  onClick={() =>
-                    updateRung(rung.id, (r) => ({
-                      ...r,
-                      outputs: [
-                        ...r.outputs,
-                        { kind: 'coil', id: uid('c'), op: 'SET', var: writableBoolVars[0]?.name || 'motor' },
-                      ],
-                    }))
-                  }
-                >
-                  ＋線圈
-                </button>
-              </div>
+          );
+        })}
+        {readOnly && ldIr.rungs.length === 0 && (
+          <p className="ld-empty">還沒有迴路。在 ST 寫下第一行邏輯，這裡就會畫出對應的階梯圖。</p>
+        )}
+        {!readOnly && (
+          <div className="ld-add" onClick={(e) => e.stopPropagation()}>
+            <button type="button" onClick={addRung}>
+              ＋ 新增階梯迴路
+            </button>
+            <div role="group" aria-label="常用迴路模板">
+              <span>套用模板</span>
+              <button type="button" onClick={() => addTemplateRung('latch')} title="啟動並聯輸出，再串聯停止常閉">
+                自保持
+              </button>
+              <button type="button" onClick={() => addTemplateRung('ton')} title="接點成立 2 秒後才輸出">
+                TON 延時
+              </button>
+              <button type="button" onClick={() => addTemplateRung('ctu')} title="正緣計數，滿 3 次輸出">
+                CTU 計數
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {activeRung && target && (
+        <div className="ld-tools" role="toolbar" aria-label="階梯圖元件工具列">
+          <span className="ld-target">
+            {activeNo}　目標：{target.label}
+            {isNodeTarget && (
+              <button
+                type="button"
+                aria-label="改回整條迴路"
+                title="改回整條迴路"
+                onClick={() => setSelected({ rungId: activeRung.id, nodeId: 'ROOT' })}
+              >
+                ×
+              </button>
             )}
-          </div>
-        );
-      })}
-      {!readOnly && (
-        <div className="ld-bottom-bar" onClick={(e) => e.stopPropagation()}>
-          <button type="button" className="btn btn-primary ld-add-rung-btn" onClick={addRung}>
-            ＋ 新增階梯迴路（Rung）
+          </span>
+          {isNodeTarget && (
+            <button
+              type="button"
+              className="hot"
+              onClick={() => addParallelBranch(activeRung, target.nodeId)}
+              title={`只針對「${target.label}」建立並聯分支`}
+            >
+              ＋與「{target.label}」並聯
+            </button>
+          )}
+          {activeContact && (activeContact.op === 'NO' || activeContact.op === 'NC') && (
+            <button
+              type="button"
+              onClick={() => {
+                const op = activeContact.op === 'NO' ? 'NC' : 'NO';
+                updateRung(activeRung.id, (r) => ({
+                  ...r,
+                  logic: mapLogic(r.logic, (n) => (n.id === activeContact.id && n.kind === 'contact' ? { ...n, op } : n)),
+                }));
+              }}
+            >
+              改成{activeContact.op === 'NO' ? '常閉 NC' : '常開 NO'}
+            </button>
+          )}
+          <button type="button" onClick={() => addSeriesContact(activeRung, 'NO')}>
+            ＋串聯 NO
           </button>
-          <div className="ld-template-row" role="group" aria-label="常用 IEC 階梯圖模板">
-            <span className="ld-template-lbl">快速模板：</span>
+          <button type="button" onClick={() => addSeriesContact(activeRung, 'NC')}>
+            ＋串聯 NC
+          </button>
+          <button
+            type="button"
+            className={isNodeTarget ? '' : 'hot'}
+            onClick={() => addParallelBranch(activeRung, 'ROOT')}
+            title="在整條迴路的條件外層加上 OR 分支"
+          >
+            ＋並聯整條 (OR)
+          </button>
+          <button type="button" onClick={() => addSeriesContact(activeRung, 'P')}>
+            ＋正緣 P
+          </button>
+          <button type="button" onClick={() => addTimerOutput(activeRung.id, 'TON')}>
+            ＋TON
+          </button>
+          <button type="button" onClick={() => addTimerOutput(activeRung.id, 'CTU')}>
+            ＋CTU
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              updateRung(activeRung.id, (r) => ({
+                ...r,
+                outputs: [...r.outputs, { kind: 'coil', id: uid('c'), op: 'SET', var: writableBoolVars[0]?.name || 'motor' }],
+              }))
+            }
+          >
+            ＋線圈
+          </button>
+          {isNodeTarget && (
             <button
               type="button"
-              className="btn btn-sm"
-              onClick={() => addTemplateRung('latch')}
-              title="插入標準自保持迴路（啟動並聯輸出＋停止常閉）"
+              className="del"
+              onClick={() => {
+                updateRung(activeRung.id, (r) => ({
+                  ...r,
+                  logic: mapLogic(r.logic, (n) => (n.id === target.nodeId ? null : n)),
+                }));
+                setSelected({ rungId: activeRung.id, nodeId: 'ROOT' });
+              }}
             >
-              ⚡ 自保持
+              刪除「{target.label}」
             </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => addTemplateRung('ton')}
-              title="插入 TON 2 秒延時啟動迴路"
-            >
-              ⏱ TON 延時
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => addTemplateRung('ctu')}
-              title="插入 CTU 正緣計數（滿 3 次觸發）迴路"
-            >
-              🔢 CTU 計數
-            </button>
-          </div>
+          )}
         </div>
       )}
     </div>

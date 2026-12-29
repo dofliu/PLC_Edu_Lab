@@ -1,0 +1,281 @@
+import React, { useEffect, useState } from 'react';
+import type { ExercisePack, PlcVariable, VarDir } from '../types/plc';
+import { RichText, renderInline } from '../utils/richText';
+import { CheckIcon } from './Icons';
+
+interface Props {
+  exercise: ExercisePack | null;
+  authorMode: 'LD' | 'ST';
+  variables: PlcVariable[];
+  stepPassed: Record<string, boolean>;
+  checkingStepId: string | null;
+  stepFailure: { id: string; text: string } | null;
+  engineReady: boolean;
+  testing: boolean;
+  draftSavedAt: string;
+  hideReference: boolean;
+  onCheckStep: (stepId: string, scenario: Record<string, unknown>) => void;
+  onRunTest: () => void;
+  onLoadReference: () => void;
+  onResetTemplate: () => void;
+  onAddVariable: (v: PlcVariable) => void;
+}
+
+const DIR_TEXT: Record<VarDir, string> = {
+  VAR_INPUT: '輸入',
+  VAR_OUTPUT: '輸出',
+  VAR_IN_OUT: '雙向',
+  VAR: '內部',
+  VAR_CONSTANT: '常數',
+};
+
+const NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+const AddVariable: React.FC<{ variables: PlcVariable[]; onAdd: (v: PlcVariable) => void }> = ({ variables, onAdd }) => {
+  const [name, setName] = useState('');
+  const [type, setType] = useState('BOOL');
+  const [dir, setDir] = useState<VarDir>('VAR_INPUT');
+  const [error, setError] = useState('');
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const nm = name.trim();
+    if (!NAME_PATTERN.test(nm)) {
+      setError('名稱要以英文字母或底線開頭，只能用英文、數字和底線。');
+      return;
+    }
+    if (variables.some((v) => v.name.toLowerCase() === nm.toLowerCase())) {
+      setError(`已經有「${nm}」了，換一個名稱。`);
+      return;
+    }
+    const isFb = type === 'TON' || type === 'CTU';
+    onAdd({ name: nm, type, dir: isFb ? 'VAR' : dir, comment: '' });
+    setName('');
+    setError('');
+  };
+
+  return (
+    <form className="st-addvar" onSubmit={submit}>
+      <h3>新增點位</h3>
+      <label>
+        名稱
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="例如 sensor1"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-invalid={Boolean(error)}
+        />
+      </label>
+      <label>
+        型別
+        <select value={type} onChange={(e) => setType(e.target.value)}>
+          {['BOOL', 'INT', 'REAL', 'TON', 'CTU'].map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        用途
+        <select value={dir} onChange={(e) => setDir(e.target.value as VarDir)} disabled={type === 'TON' || type === 'CTU'}>
+          <option value="VAR_INPUT">輸入</option>
+          <option value="VAR_OUTPUT">輸出</option>
+          <option value="VAR">內部</option>
+        </select>
+      </label>
+      {error && (
+        <p className="st-fail" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="btn-plain">
+        加入點位
+      </button>
+    </form>
+  );
+};
+
+export const StepsPanel: React.FC<Props> = ({
+  exercise,
+  authorMode,
+  variables,
+  stepPassed,
+  checkingStepId,
+  stepFailure,
+  engineReady,
+  testing,
+  draftSavedAt,
+  hideReference,
+  onCheckStep,
+  onRunTest,
+  onLoadReference,
+  onResetTemplate,
+  onAddVariable,
+}) => {
+  const steps = exercise?.guided_steps ?? [];
+  const nowIndex = steps.findIndex((s) => !stepPassed[s.id]);
+  const allDone = steps.length > 0 && nowIndex === -1;
+  const [opened, setOpened] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    setOpened(null);
+    setConfirmReset(false);
+  }, [exercise?.exercise_id]);
+
+  // 通過一步就自動展開下一步
+  useEffect(() => setOpened(null), [nowIndex]);
+
+  useEffect(() => {
+    if (!confirmReset) return;
+    const t = window.setTimeout(() => setConfirmReset(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmReset]);
+
+  const openId = opened ?? steps[nowIndex]?.id ?? null;
+
+  return (
+    <aside className="ws-steps" aria-label="步驟與題目">
+      {exercise ? (
+        <details className="st-spec" open={steps.length === 0} key={exercise.exercise_id}>
+          <summary>題目要求</summary>
+          <div className="st-spec-body">
+            <RichText source={exercise.description} />
+          </div>
+        </details>
+      ) : (
+        <div className="st-intro">
+          <h2>自由沙盒</h2>
+          <p>沒有題目，也不會評分。加入點位，用階梯圖或 ST 寫任何邏輯，機台會照著跑。</p>
+        </div>
+      )}
+
+      {exercise && steps.length === 0 && (
+        <p className="st-note">這題沒有分步導引。先讀題目要求，再直接動手寫；卡住時打開引導助教。</p>
+      )}
+
+      {steps.length > 0 && (
+        <ol className="st-list">
+          {steps.map((s, i) => {
+            const done = Boolean(stepPassed[s.id]);
+            const now = i === nowIndex;
+            const open = s.id === openId;
+            const busy = checkingStepId === s.id;
+            const failed = stepFailure?.id === s.id ? stepFailure.text : null;
+            return (
+              <li key={s.id} className={`st-step ${done ? 'done' : now ? 'now' : ''}`}>
+                <span className="st-rail" aria-hidden="true">
+                  <i>{done ? <CheckIcon size={16} /> : i + 1}</i>
+                </span>
+                <div className="st-body">
+                  <button
+                    type="button"
+                    className="st-title"
+                    aria-expanded={open}
+                    aria-current={now ? 'step' : undefined}
+                    onClick={() => setOpened(open && !now ? null : s.id)}
+                  >
+                    {s.title.replace(/^第\s*\d+\s*步[：:]\s*/, '')}
+                    <span className="sr-only">
+                      ，第 {i + 1} 步{done ? '，已通過' : ''}
+                    </span>
+                  </button>
+                  {open && (
+                    <>
+                      <p>{renderInline(s.concept)}</p>
+                      <p className="st-how">{renderInline(authorMode === 'LD' ? s.instruction_ld : s.instruction_st)}</p>
+                      <button
+                        type="button"
+                        className={done ? 'btn-plain' : 'btn-ink'}
+                        disabled={busy || !engineReady}
+                        onClick={() => onCheckStep(s.id, s.check_scenario)}
+                      >
+                        {busy ? '驗證中…' : done ? '重新驗證' : '驗證此步驟'}
+                      </button>
+                      {failed && !busy && (
+                        <p className="st-fail" role="alert">
+                          {failed}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      {allDone && (
+        <div className="st-finish">
+          <p>{steps.length} 個步驟都完成了。執行完整測試，把每個情境都跑過一遍。</p>
+          <button type="button" className="btn-ink" disabled={testing || !engineReady} onClick={onRunTest}>
+            {testing ? '測試中…' : '執行完整測試'}
+          </button>
+        </div>
+      )}
+
+      <details className="st-spec" open={!exercise}>
+        <summary>點位表</summary>
+        <div className="st-vars">
+          <table>
+            <thead>
+              <tr>
+                <th>名稱</th>
+                <th>型別</th>
+                <th>說明</th>
+              </tr>
+            </thead>
+            <tbody>
+              {variables.map((v) => (
+                <tr key={v.name}>
+                  <td>
+                    <b>{v.name}</b>
+                    <small>{DIR_TEXT[v.dir]}{v.retain ? '，斷電保持' : ''}</small>
+                  </td>
+                  <td>{v.type}</td>
+                  <td>{v.comment}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      {!exercise && authorMode === 'LD' && <AddVariable variables={variables} onAdd={onAddVariable} />}
+      {!exercise && authorMode === 'ST' && <p className="st-note">用 ST 作答時，點位直接寫在程式開頭的 VAR 區塊。</p>}
+
+      <div className="st-foot">
+        {draftSavedAt && <p className="st-saved">已自動存檔 {draftSavedAt}</p>}
+        <div>
+          {exercise &&
+            (hideReference ? (
+              <p className="st-note">老師目前關閉了參考解。</p>
+            ) : (
+              <button type="button" className="btn-plain" onClick={onLoadReference}>
+                載入參考解
+              </button>
+            ))}
+          {confirmReset ? (
+            <button
+              type="button"
+              className="btn-plain danger"
+              onClick={() => {
+                setConfirmReset(false);
+                onResetTemplate();
+              }}
+            >
+              確認還原，清掉目前的程式
+            </button>
+          ) : (
+            <button type="button" className="btn-plain" onClick={() => setConfirmReset(true)}>
+              還原預設範本
+            </button>
+          )}
+        </div>
+      </div>
+    </aside>
+  );
+};

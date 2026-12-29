@@ -1,4 +1,4 @@
-const CACHE_NAME = 'plcedu-shell-v1';
+const CACHE_NAME = 'plcedu-shell-v2';
 const CORE_PRECACHE = [
   './',
   './index.html',
