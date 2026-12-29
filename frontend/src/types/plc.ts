@@ -275,3 +275,67 @@ export interface RosterStudent {
   note?: string;
 }
 
+export interface PortfolioExerciseRecord {
+  exercise_id: string;
+  title?: string;
+  tier?: 'warmup' | 'basic' | 'intermediate' | 'advanced';
+  passed: boolean;
+  attempts: number;
+  passedCount: number;
+  bestStepsPassed: number;
+  bestStepsTotal: number;
+  bestCoveragePercent: number | null;
+  lastAttemptAt: string;
+  lastMode: 'LD' | 'ST';
+  authorMode: 'LD' | 'ST';
+  st_code: string;
+  ld_ir: LdIr | null;
+  guided_passed: Record<string, boolean>;
+  updatedAt: string;
+  recent: PracticeAttempt[];
+}
+
+export interface StudentPortfolioExport {
+  format: 'plcedu-portfolio';
+  version: 1;
+  exported_at: string;
+  student_profile: {
+    studentId: string;
+    name: string;
+    className: string;
+  } | null;
+  summary: {
+    totalCatalog: number;
+    passedCount: number;
+    attemptedCount: number;
+    totalAttempts: number;
+    completionPercent: number;
+  };
+  exercises: PortfolioExerciseRecord[];
+}
+
+export interface ImportedExerciseSubmission {
+  exerciseId: string;
+  passed: boolean;
+  attempts: number;
+  passedCount: number;
+  bestStepsPassed: number;
+  bestStepsTotal: number;
+  bestCoveragePercent: number | null;
+  authorMode: 'LD' | 'ST';
+  stCode: string;
+  ldIr: LdIr | null;
+  guidedPassed: Record<string, boolean>;
+  submittedAt: string;
+  sourceFile: string;
+}
+
+export interface ImportedStudentRecord {
+  studentKey: string;
+  studentId: string;
+  name: string;
+  className: string;
+  sourceFiles: string[];
+  lastSubmittedAt: string;
+  exercises: Record<string, ImportedExerciseSubmission>;
+}

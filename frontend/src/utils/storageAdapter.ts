@@ -1,6 +1,7 @@
 import type {
   ExerciseDraft,
   ExerciseHistorySummary,
+  ImportedStudentRecord,
   PracticeAttempt,
   RosterStudent,
   StudentProfile,
@@ -19,6 +20,7 @@ export const STORAGE_KEYS = {
   unlocked: 'plcedu.unlocked.v1',
   adminConfig: 'plcedu.adminConfig.v1',
   roster: 'plcedu.roster.v1',
+  teacherSubmissions: 'plcedu.teacherSubmissions.v1',
   theme: 'plcedu.theme',
 } as const;
 
@@ -74,6 +76,10 @@ export interface StorageAdapter {
   loadRoster(): RosterStudent[];
   saveRoster(roster: RosterStudent[]): boolean;
 
+  loadTeacherSubmissions(): ImportedStudentRecord[];
+  saveTeacherSubmissions(records: ImportedStudentRecord[]): boolean;
+  clearTeacherSubmissions(): void;
+
   loadTheme(): 'light' | 'dark' | null;
   saveTheme(theme: 'light' | 'dark'): void;
 }
@@ -95,6 +101,7 @@ export interface LocalDataSnapshot {
   unlocked: Record<string, boolean>;
   adminConfig: TeacherConfig | null;
   roster: RosterStudent[];
+  teacherSubmissions: ImportedStudentRecord[];
 }
 
 export function normalizeTeacherConfig(raw: unknown, fallbackPin = ''): TeacherConfig | null {
@@ -266,6 +273,54 @@ function normalizeRoster(raw: unknown): RosterStudent[] {
   return items;
 }
 
+function normalizeTeacherSubmissions(raw: unknown): ImportedStudentRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ImportedStudentRecord[] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== 'object') continue;
+    const r = row as Partial<ImportedStudentRecord>;
+    const studentKey = typeof r.studentKey === 'string' ? r.studentKey.trim() : '';
+    if (!studentKey) continue;
+    const rawEx = r.exercises && typeof r.exercises === 'object' ? r.exercises : {};
+    const exercises: ImportedStudentRecord['exercises'] = {};
+    for (const [eid, subRaw] of Object.entries(rawEx)) {
+      if (!subRaw || typeof subRaw !== 'object') continue;
+      const s = subRaw as Partial<ImportedStudentRecord['exercises'][string]>;
+      const exerciseId = typeof s.exerciseId === 'string' && s.exerciseId ? s.exerciseId : eid;
+      exercises[eid] = {
+        exerciseId,
+        passed: Boolean(s.passed),
+        attempts: typeof s.attempts === 'number' && Number.isFinite(s.attempts) ? Math.max(0, Math.round(s.attempts)) : 0,
+        passedCount: typeof s.passedCount === 'number' && Number.isFinite(s.passedCount) ? Math.max(0, Math.round(s.passedCount)) : 0,
+        bestStepsPassed: typeof s.bestStepsPassed === 'number' && Number.isFinite(s.bestStepsPassed) ? Math.max(0, Math.round(s.bestStepsPassed)) : 0,
+        bestStepsTotal: typeof s.bestStepsTotal === 'number' && Number.isFinite(s.bestStepsTotal) ? Math.max(0, Math.round(s.bestStepsTotal)) : 0,
+        bestCoveragePercent:
+          typeof s.bestCoveragePercent === 'number' && Number.isFinite(s.bestCoveragePercent)
+            ? Math.max(0, Math.min(100, Math.round(s.bestCoveragePercent)))
+            : null,
+        authorMode: s.authorMode === 'ST' ? 'ST' : 'LD',
+        stCode: typeof s.stCode === 'string' ? s.stCode : '',
+        ldIr: s.ldIr && typeof s.ldIr === 'object' ? s.ldIr : null,
+        guidedPassed: s.guidedPassed && typeof s.guidedPassed === 'object' ? s.guidedPassed : {},
+        submittedAt: typeof s.submittedAt === 'string' ? s.submittedAt : '',
+        sourceFile: typeof s.sourceFile === 'string' ? s.sourceFile : '',
+      };
+    }
+    out.push({
+      studentKey,
+      studentId: typeof r.studentId === 'string' ? r.studentId.trim().slice(0, 32) : '',
+      name: typeof r.name === 'string' ? r.name.trim().slice(0, 32) : '',
+      className: typeof r.className === 'string' ? r.className.trim().slice(0, 40) : '',
+      sourceFiles: Array.isArray(r.sourceFiles)
+        ? r.sourceFiles.filter((f): f is string => typeof f === 'string')
+        : [],
+      lastSubmittedAt: typeof r.lastSubmittedAt === 'string' ? r.lastSubmittedAt : '',
+      exercises,
+    });
+  }
+  return out;
+}
+
 function getBrowserStorage(): KeyValueStore | null {
   try {
     return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
@@ -423,6 +478,20 @@ export class LocalStorageAdapter implements StorageAdapter {
     return this.writeJson(STORAGE_KEYS.roster, normalizeRoster(roster));
   }
 
+  loadTeacherSubmissions(): ImportedStudentRecord[] {
+    return normalizeTeacherSubmissions(this.readJson(STORAGE_KEYS.teacherSubmissions));
+  }
+
+  saveTeacherSubmissions(records: ImportedStudentRecord[]): boolean {
+    return this.writeJson(STORAGE_KEYS.teacherSubmissions, normalizeTeacherSubmissions(records));
+  }
+
+  clearTeacherSubmissions(): void {
+    try {
+      this.store?.removeItem(STORAGE_KEYS.teacherSubmissions);
+    } catch {}
+  }
+
   loadTheme(): 'light' | 'dark' | null {
     if (!this.store) return null;
     try {
@@ -447,6 +516,7 @@ export class LocalStorageAdapter implements StorageAdapter {
       unlocked: this.loadUnlocked(),
       adminConfig: this.loadAdminConfig(),
       roster: this.loadRoster(),
+      teacherSubmissions: this.loadTeacherSubmissions(),
     };
   }
 }

@@ -31,13 +31,13 @@
 
 ### Track A — 學生練習、自動存檔與紀錄保存
 - [x] **A1. 學生個人檔案與自動存檔草稿**：在頂欄或側欄新增輕量「學生身分卡」（學號／姓名／班級，存 `plcedu.profile.v1`），並為每題自動保存最新 `LD/ST` 草稿（`plcedu.drafts.v1`）與提供「還原預設範本」按鈕。（PR #1 `77410a1` 已合併部署）
-- [ ] **A2. 練習歷程與過關儀表板**：記錄每次「執行即時測試」時間、通過狀態、模式（LD/ST）、覆蓋率（`plcedu.history.v1`）；在 `ExerciseDrawer` 顯示完成進度條、`全部 / 未完成 / 已通過` 篩選與各題最佳紀錄徽章。（已於 Draft PR `feat/b1-a2-storage-adapter-history` 實作，待補 `typecheck`/`build`/Playwright 驗證後勾選）
-- [ ] **A3. 學習歷程彙整匯出（Portfolio）**：一鍵匯出 `.plcedu-portfolio.json`（含學號姓名、所有過關題目、時間與最新程式）、個人 `.csv` 成績單（UTF-8 BOM）與可列印 HTML 學習摘要檢視。
+- [x] **A2. 練習歷程與過關儀表板**：記錄每次「執行即時測試」時間、通過狀態、模式（LD/ST）、覆蓋率（`plcedu.history.v1`）；在 `ExerciseDrawer` 顯示完成進度條、`全部 / 未完成 / 已通過` 篩選與各題最佳紀錄徽章。（PR #2 `cade9ac` / Actions `52472501769` 已驗證通過並部署）
+- [x] **A3. 學習歷程彙整匯出（Portfolio）**：一鍵匯出 `.plcedu-portfolio.json`（含學號姓名、所有過關題目、時間與最新程式）、個人 `.csv` 成績單（UTF-8 BOM）與可列印 HTML 學習摘要檢視。（`portfolio.ts` + `ExerciseDrawer` 匯出列）
 - [ ] **A4. 離線快取與安裝體驗（PWA）**：加入 `manifest.webmanifest`、圖示與 Service Worker（快取靜態資源與題庫 JSON），方便學生用手機「加入主畫面」當 App 開啟練習。
 
 ### Track B — 教師帳戶・學生紀錄・班級與關卡管理
-- [ ] **B1. 儲存層抽象 `storageAdapter.ts`**：抽離 `LocalStorageAdapter` 統一讀寫 `profile` / `drafts` / `history` / `unlocked` / `adminConfig` / `roster`，預留 `RemoteApiAdapter` 介面（供未來選配 Firebase / 後端 API）。（已於 Draft PR `feat/b1-a2-storage-adapter-history` 實作並通過 10/10 Node 22 單元測試，待補 `typecheck`/`build` 驗證後勾選）
-- [ ] **B2. `TeacherAdminDrawer` 分頁化＋學生繳交批次匯入**：將管理抽屜升級為「關卡開放｜班級與學生紀錄｜帳戶與課堂資訊」分頁，支援教師一次選擇多個學生 `.plcedu.json` 或 `.plcedu-portfolio.json` 檔案，自動彙整成「學生 × 關卡」矩陣表格、查看個別學生程式碼與通過時間。
+- [x] **B1. 儲存層抽象 `storageAdapter.ts`**：抽離 `LocalStorageAdapter` 統一讀寫 `profile` / `drafts` / `history` / `unlocked` / `adminConfig` / `roster` / `teacherSubmissions`，預留 `RemoteStorageSyncAdapter` 介面（供未來選配 Firebase / 後端 API）。（PR #2 `cade9ac` / Actions `52472501769` 已驗證通過並部署）
+- [x] **B2. `TeacherAdminDrawer` 分頁化＋學生繳交批次匯入**：將管理抽屜升級為「關卡開放｜學生紀錄｜帳戶與資訊」分頁，支援教師一次多選或拖放學生 `.plcedu.json` / `.plcedu-portfolio.json` 檔案，自動彙整成「學生 × 關卡」矩陣表格、查看個別學生程式碼與通過時間，並支援匯出矩陣 CSV（UTF-8 BOM）。
 - [ ] **B3. 本機班級名單與帳戶管理 + CSV 成績冊**：新增教師端班級名單（學號、姓名、組別、備註）匯入 CSV／手動增刪，比對「未繳交」名單並一鍵匯出 Excel 可開的 UTF-8 BOM `.csv` 成績總表。
 - [ ] **B4. 課堂標籤與截止日期提醒**：在 `?cfg=` 網址設定擴充選填「課程／班級名稱」與「作業提示／截止時間」，學生開啟連結後頂部或題庫顯示課堂橫幅與指定作業題目清單。
 - [ ] **B5. 教師本機多組「課堂範本」管理**：允許教師在本機儲存／切換多份開放設定檔（例：第1週暖身、期中測驗、專題開放），不用每次重新勾選 41 題。
@@ -69,4 +69,5 @@
 | --- | --- | --- | --- | --- |
 | 2026-12-28 17:18 | `7246f78` | Baseline：教師管理抽屜、`.st`/JSON 匯入匯出、`G0-04~06`/`B-06`/`L-01~04`、3 套生活 2.5D 場景 | `typecheck` + `build` + `smoke_e2e.py` + 新功能測試全綠；Actions `52264548058` success；線上 41 題 | A1 + D1（學生檔案自動存檔 + 手機浮動 Toast） |
 | 2026-12-29 13:45 | `77410a1` | A1 + D1（PR #1）：學生身分卡、草稿自動存檔與還原範本、手機底部浮動 Toast | Actions `52458933183` success（已部署至 GitHub Pages）；已於本輪補勾選 | B1 + A2（`storageAdapter.ts` + 練習歷程與過關儀表板） |
-| 2026-12-29 14:06 | Draft PR (`feat/b1-a2-storage-adapter-history`) | B1 + A2：統一 `storageAdapter.ts`（含 `RemoteApiAdapter` 預留介面）、`plcedu.history.v1` 練習歷程、`ExerciseDrawer` 完成進度儀表板與篩選、`SimPanel` 最近 4 筆測試紀錄 | Python unittest `7/7` OK；`build_exercises.py --verify` 41/41 OK；Node 22 `storageAdapter.ts` 單元測試 `10/10` OK；Prettier 語法檢查通過。⚠️ 沙盒無法連線 `registry.npmjs.org` / `cdn.jsdelivr.net` / `dofliu.github.io`，維持 Draft PR 待補 `typecheck`/`build`/Playwright 截圖驗證 | 待 B1+A2 合併驗證後推進 B2 + A3（教師管理抽屜分頁化＋學生繳交批次匯入、Portfolio 彙整匯出） |
+| 2026-12-29 14:06 | `cade9ac` | B1 + A2（PR #2）：統一 `storageAdapter.ts`（含 `RemoteStorageSyncAdapter` 預留介面）、`plcedu.history.v1` 練習歷程、`ExerciseDrawer` 完成進度儀表板與篩選、`SimPanel` 最近 4 筆測試紀錄 | 已合併並通過 Actions `52472501769`（unittest / pack_core / build_exercises / npm ci / typecheck / build / deploy-pages 全綠） | A3 + B2（Portfolio 彙整匯出、`TeacherAdminDrawer` 分頁化＋批次匯入） |
+| 2026-12-29 20:08 | `feat(portfolio,teacher)` | A3 + B2：新增 `portfolio.ts`（`.plcedu-portfolio.json`、UTF-8 BOM 個人 `.csv` 含防公式注入、可列印 HTML 摘要含 XSS 跳脫與 RWD 表格）；`ExerciseDrawer` 加入匯出列；`TeacherAdminDrawer` 升級 3 分頁（關卡開放｜學生紀錄｜帳戶與資訊），支援多選/拖放批次匯入、學生×關卡矩陣、ST 檢視下載、矩陣 CSV 匯出、`teacherSubmissions` 本機保存 | `build_exercises --verify` 41/41 OK；Python unittest 7/7 OK；Node 22 `portfolio.ts` + `storageAdapter.ts` 10/10 OK；Prettier 語法檢查 7/7 OK；Chromium Playwright 9 張截圖檢視（桌面 1440×900 / 手機 360×640 & 390×844 / 深淺色）並修復報告表格手機換行；`typecheck`/`build`/部署交由 Actions CI 驗證（沙盒無法連 `registry.npmjs.org` / `cdn.jsdelivr.net` / `dofliu.github.io`） | B3 + A4（本機班級名單管理＋未繳交比對成績冊、PWA 離線安裝） |

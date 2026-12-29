@@ -1,5 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import type { ExerciseCatalogItem, TeacherConfig } from '../types/plc';
+import type {
+  ExerciseCatalogItem,
+  ImportedStudentRecord,
+  TeacherConfig,
+} from '../types/plc';
+import {
+  buildSubmissionMatrix,
+  buildTeacherMatrixCsv,
+  formatReportTimestamp,
+  mergeImportedSubmissions,
+  parseSubmissionPayload,
+} from '../utils/portfolio';
+import { storageAdapter } from '../utils/storageAdapter';
 import { SCENE_LABELS } from './TwinScenes';
 
 export const DEFAULT_TEACHER_CONFIG: TeacherConfig = {
@@ -18,6 +30,8 @@ const TIERS: { key: 'warmup' | 'basic' | 'intermediate' | 'advanced'; label: str
   { key: 'intermediate', label: '進階控制' },
   { key: 'advanced', label: '實戰挑戰' },
 ];
+
+type AdminTab = 'levels' | 'submissions' | 'account';
 
 export function encodeTeacherConfig(cfg: TeacherConfig): string {
   const safe = {
@@ -57,10 +71,20 @@ export function decodeTeacherConfig(raw: string): TeacherConfig | null {
   }
 }
 
+export interface LocalStorageSummary {
+  hasProfile: boolean;
+  profileLabel: string;
+  draftCount: number;
+  historyCount: number;
+  passedCount: number;
+  rosterCount: number;
+}
+
 interface Props {
   open: boolean;
   catalog: ExerciseCatalogItem[];
   config: TeacherConfig;
+  localSummary?: LocalStorageSummary;
   onChange: (next: TeacherConfig) => void;
   onToast: (msg: string) => void;
   onClose: () => void;
@@ -70,14 +94,33 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
   open,
   catalog,
   config,
+  localSummary,
   onChange,
   onToast,
   onClose,
 }) => {
+  const [tab, setTab] = useState<AdminTab>('levels');
   const [pinInput, setPinInput] = useState('');
   const [unlocked, setUnlocked] = useState(!config.pin);
   const [newPin, setNewPin] = useState(config.pin || '');
   const [q, setQ] = useState('');
+
+  // Batch submission import state (B2)
+  const [submissions, setSubmissions] = useState<ImportedStudentRecord[]>(() =>
+    storageAdapter.loadTeacherSubmissions()
+  );
+  const [subQuery, setSubQuery] = useState('');
+  const [onlySubmittedCols, setOnlySubmittedCols] = useState(true);
+  const [dragOver, setDragOver] = useState(false);
+  const [importNote, setImportNote] = useState<string | null>(null);
+  const [confirmClearSubs, setConfirmClearSubs] = useState(false);
+  const [selectedCell, setSelectedCell] = useState<{ studentKey: string; exerciseId: string } | null>(null);
+
+  const catalogById = useMemo(() => {
+    const map = new Map<string, ExerciseCatalogItem>();
+    for (const it of catalog) map.set(it.exercise_id, it);
+    return map;
+  }, [catalog]);
 
   const filtered = useMemo(() => {
     const ql = q.trim().toLowerCase();
@@ -87,13 +130,48 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
     });
   }, [catalog, q]);
 
+  const disabledSet = useMemo(() => new Set(config.disabledIds), [config.disabledIds]);
+
+  const openCatalog = useMemo(
+    () => catalog.filter((it) => config.enabledTiers[it.tier] && !disabledSet.has(it.exercise_id)),
+    [catalog, config.enabledTiers, disabledSet]
+  );
+
+  const matrix = useMemo(
+    () =>
+      buildSubmissionMatrix(
+        submissions,
+        onlySubmittedCols ? catalog : openCatalog,
+        onlySubmittedCols
+      ),
+    [submissions, catalog, openCatalog, onlySubmittedCols]
+  );
+
+  const filteredStudents = useMemo(() => {
+    const ql = subQuery.trim().toLowerCase();
+    if (!ql) return submissions;
+    return submissions.filter(
+      (s) =>
+        s.studentId.toLowerCase().includes(ql) ||
+        s.name.toLowerCase().includes(ql) ||
+        s.className.toLowerCase().includes(ql) ||
+        s.sourceFiles.some((f) => f.toLowerCase().includes(ql))
+    );
+  }, [submissions, subQuery]);
+
+  const selectedDetail = useMemo(() => {
+    if (!selectedCell) return null;
+    const student = submissions.find((s) => s.studentKey === selectedCell.studentKey);
+    if (!student) return null;
+    const sub = student.exercises[selectedCell.exerciseId];
+    if (!sub) return null;
+    return { student, sub, meta: catalogById.get(selectedCell.exerciseId) };
+  }, [selectedCell, submissions, catalogById]);
+
   if (!open) return null;
 
   const isLockedByPin = Boolean(config.pin) && !unlocked;
-  const disabledSet = new Set(config.disabledIds);
-  const openCount = catalog.filter(
-    (it) => config.enabledTiers[it.tier] && !disabledSet.has(it.exercise_id)
-  ).length;
+  const openCount = openCatalog.length;
 
   const toggleExercise = (id: string) => {
     const next = new Set(config.disabledIds);
@@ -176,13 +254,162 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
     e.target.value = '';
   };
 
+  const handleBatchFiles = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+
+    const incoming: ImportedStudentRecord[] = [];
+    const errors: string[] = [];
+    let portfolioFiles = 0;
+    let singleFiles = 0;
+
+    for (const file of files) {
+      try {
+        const txt = await file.text();
+        const res = parseSubmissionPayload(txt, file.name);
+        if (res.ok) {
+          incoming.push(res.record);
+          if (res.format === 'portfolio') portfolioFiles += 1;
+          else singleFiles += 1;
+        } else {
+          errors.push(res.error);
+        }
+      } catch {
+        errors.push(`${file.name}：讀取檔案失敗`);
+      }
+    }
+
+    if (incoming.length > 0) {
+      const merged = mergeImportedSubmissions(submissions, incoming);
+      setSubmissions(merged);
+      storageAdapter.saveTeacherSubmissions(merged);
+      setConfirmClearSubs(false);
+
+      const first = incoming[0];
+      const firstEx = Object.keys(first.exercises)[0];
+      if (!selectedCell && firstEx) {
+        setSelectedCell({ studentKey: first.studentKey, exerciseId: firstEx });
+      }
+
+      const parts: string[] = [];
+      if (portfolioFiles > 0) parts.push(`歷程包 ${portfolioFiles} 份`);
+      if (singleFiles > 0) parts.push(`單題檔 ${singleFiles} 份`);
+      const summaryMsg =
+        errors.length > 0
+          ? `已匯入 ${incoming.length} 份（${parts.join('、')}），略過 ${errors.length} 份：${errors[0]}`
+          : `已成功匯入 ${incoming.length} 份（${parts.join('、')}），目前共 ${merged.length} 位學生`;
+      setImportNote(summaryMsg);
+      onToast(`已匯入 ${incoming.length} 份學生紀錄（共 ${merged.length} 位學生）`);
+    } else if (errors.length > 0) {
+      setImportNote(`未匯入任何檔案：${errors[0]}`);
+      onToast('匯入失敗，請確認為 .plcedu.json 或 .plcedu-portfolio.json');
+    }
+  };
+
+  const handleExportMatrixCsv = () => {
+    if (submissions.length === 0) {
+      onToast('目前尚無已匯入的學生紀錄');
+      return;
+    }
+    const csv = buildTeacherMatrixCsv(filteredStudents, matrix.exerciseIds);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    a.download = `plcedu-submissions-${stamp}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    onToast('已匯出學生紀錄矩陣 CSV（UTF-8 BOM，Excel 可直接開啟）');
+  };
+
+  const handleClearSubmissions = () => {
+    storageAdapter.clearTeacherSubmissions();
+    setSubmissions([]);
+    setSelectedCell(null);
+    setConfirmClearSubs(false);
+    setImportNote('已清除本機暫存的學生繳交紀錄');
+    onToast('已清除匯入的學生繳交紀錄');
+  };
+
+  const copySelectedSt = async () => {
+    if (!selectedDetail?.sub.stCode) {
+      onToast('此繳交檔未包含 ST 程式碼');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(selectedDetail.sub.stCode);
+      onToast(`已複製 ${selectedDetail.sub.exerciseId} 的 ST 程式碼`);
+    } catch {
+      onToast('複製失敗，請手動選取程式碼');
+    }
+  };
+
+  const downloadSelectedSt = () => {
+    if (!selectedDetail?.sub.stCode) {
+      onToast('此繳交檔未包含 ST 程式碼');
+      return;
+    }
+    const sid = (selectedDetail.student.studentId || selectedDetail.student.name || 'student').replace(
+      /[\\/:*?"<>|\s]/g,
+      '_'
+    );
+    const blob = new Blob([selectedDetail.sub.stCode], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${sid}-${selectedDetail.sub.exerciseId.toLowerCase()}.st`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    onToast(`已下載 ${sid}-${selectedDetail.sub.exerciseId.toLowerCase()}.st`);
+  };
+
+  const studentDisplayName = (s: ImportedStudentRecord) => {
+    if (s.studentId && s.name) return `${s.studentId} ${s.name}`;
+    return s.name || s.studentId || s.sourceFiles[0] || '未具名';
+  };
+
   return (
     <div className="backdrop" onClick={onClose}>
-      <div className="drawer-right" style={{ width: 'min(520px, 96vw)' }} onClick={(e) => e.stopPropagation()}>
+      <div className="drawer-right drawer-admin" onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
-          <span>⚙ 教師管理介面（關卡與題型開放）</span>
-          <button className="btn btn-sm" onClick={onClose}>關閉</button>
+          <span>⚙ 教師管理介面</span>
+          <button type="button" className="btn btn-sm" onClick={onClose}>關閉</button>
         </div>
+
+        {!isLockedByPin && (
+          <div className="admin-tabs" role="tablist" aria-label="教師管理分頁">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'levels'}
+              className={`admin-tab-btn ${tab === 'levels' ? 'active' : ''}`}
+              onClick={() => setTab('levels')}
+            >
+              關卡開放
+              <span className="admin-tab-badge">{openCount}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'submissions'}
+              className={`admin-tab-btn ${tab === 'submissions' ? 'active' : ''}`}
+              onClick={() => setTab('submissions')}
+            >
+              學生紀錄
+              {submissions.length > 0 && (
+                <span className="admin-tab-badge ok">{submissions.length}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'account'}
+              className={`admin-tab-btn ${tab === 'account' ? 'active' : ''}`}
+              onClick={() => setTab('account')}
+            >
+              帳戶與資訊
+            </button>
+          </div>
+        )}
 
         <div className="drawer-body">
           {isLockedByPin ? (
@@ -193,10 +420,21 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
                   type="password"
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      if (pinInput === config.pin) {
+                        setUnlocked(true);
+                        setPinInput('');
+                      } else {
+                        onToast('PIN 不正確');
+                      }
+                    }
+                  }}
                   placeholder="輸入設定的 PIN..."
                   style={{ flex: 1, padding: '6px 8px', borderRadius: 6, border: '1px solid var(--bd)', background: 'var(--surface)' }}
                 />
                 <button
+                  type="button"
                   className="btn btn-primary"
                   onClick={() => {
                     if (pinInput === config.pin) {
@@ -214,17 +452,17 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
                 ※ 純靜態前端版本，PIN 僅存於本機瀏覽器避免學生誤改。
               </div>
             </div>
-          ) : (
+          ) : tab === 'levels' ? (
             <>
               <div className="step-card" style={{ background: 'var(--ac-bg)', borderColor: 'var(--ac)' }}>
                 <div style={{ fontWeight: 700, marginBottom: 6 }}>
                   目前開放：{openCount} / {catalog.length} 題
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button className="btn btn-sm btn-primary" onClick={copyShareUrl}>
+                  <button type="button" className="btn btn-sm btn-primary" onClick={copyShareUrl}>
                     🔗 複製課堂開放連結
                   </button>
-                  <button className="btn btn-sm" onClick={exportCfgJson}>匯出設定</button>
+                  <button type="button" className="btn btn-sm" onClick={exportCfgJson}>匯出設定</button>
                   <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
                     匯入設定
                     <input type="file" accept=".json" hidden onChange={importCfgJson} />
@@ -237,9 +475,9 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
 
               {/* Presets */}
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-                <button className="btn btn-sm" onClick={() => applyPreset('all')}>🌐 全題庫開放</button>
-                <button className="btn btn-sm" onClick={() => applyPreset('intro')}>🌱 入門課堂</button>
-                <button className="btn btn-sm" onClick={() => applyPreset('quiz')}>📝 測驗鎖定</button>
+                <button type="button" className="btn btn-sm" onClick={() => applyPreset('all')}>🌐 全題庫開放</button>
+                <button type="button" className="btn btn-sm" onClick={() => applyPreset('intro')}>🌱 入門課堂</button>
+                <button type="button" className="btn btn-sm" onClick={() => applyPreset('quiz')}>📝 測驗鎖定</button>
               </div>
 
               {/* Tier toggles */}
@@ -284,7 +522,7 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
                     />
                     允許未過關前「預覽示範」參考動畫
                   </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <span>限定題型模式：</span>
                     <select
                       value={config.lockedMode || 'ANY'}
@@ -306,37 +544,14 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* Optional local PIN */}
-              <div className="step-card">
-                <div className="step-title">本機管理 PIN（選填）</div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <input
-                    type="password"
-                    value={newPin}
-                    onChange={(e) => setNewPin(e.target.value)}
-                    placeholder="留空表示不設密碼"
-                    style={{ flex: 1, padding: '5px 8px', borderRadius: 6, border: '1px solid var(--bd)', background: 'var(--surface)' }}
-                  />
-                  <button
-                    className="btn btn-sm"
-                    onClick={() => {
-                      onChange({ ...config, pin: newPin.trim() });
-                      setUnlocked(true);
-                      onToast(newPin.trim() ? '已設定本機管理 PIN' : '已清除管理 PIN');
-                    }}
-                  >
-                    儲存
-                  </button>
-                </div>
-              </div>
-
               {/* Per-exercise checkboxes */}
               <div className="step-card">
                 <div className="step-title">
                   <span>逐題開放清單</span>
                   <span style={{ display: 'flex', gap: 4 }}>
-                    <button className="btn btn-sm" onClick={() => onChange({ ...config, disabledIds: [] })}>全開</button>
+                    <button type="button" className="btn btn-sm" onClick={() => onChange({ ...config, disabledIds: [] })}>全開</button>
                     <button
+                      type="button"
                       className="btn btn-sm"
                       onClick={() => onChange({ ...config, disabledIds: catalog.map((c) => c.exercise_id) })}
                     >
@@ -383,6 +598,334 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
                     );
                   })}
                 </div>
+              </div>
+            </>
+          ) : tab === 'submissions' ? (
+            <>
+              <div
+                className={`teacher-dropzone ${dragOver ? 'drag-over' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  void handleBatchFiles(e.dataTransfer.files);
+                }}
+              >
+                <div className="teacher-dropzone-title">📥 批次匯入學生繳交檔</div>
+                <div className="teacher-dropzone-sub">
+                  可一次多選或拖放學生的 <code>.plcedu.json</code>（單題）與 <code>.plcedu-portfolio.json</code>（完整歷程包），自動合併成班級檢核矩陣。
+                </div>
+                <div className="teacher-dropzone-actions">
+                  <label className="btn btn-sm btn-primary" style={{ cursor: 'pointer' }}>
+                    選擇多個 JSON 檔
+                    <input
+                      type="file"
+                      accept=".json"
+                      multiple
+                      hidden
+                      onChange={(e) => {
+                        if (e.target.files) void handleBatchFiles(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={submissions.length === 0}
+                    onClick={handleExportMatrixCsv}
+                  >
+                    匯出矩陣 CSV
+                  </button>
+                  {submissions.length > 0 && !confirmClearSubs && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      onClick={() => setConfirmClearSubs(true)}
+                    >
+                      清除紀錄
+                    </button>
+                  )}
+                  {submissions.length > 0 && confirmClearSubs && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      onClick={handleClearSubmissions}
+                    >
+                      確認清除？
+                    </button>
+                  )}
+                </div>
+                {importNote && <div className="teacher-import-note">{importNote}</div>}
+              </div>
+
+              {submissions.length === 0 ? (
+                <div className="teacher-empty">
+                  <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>尚未匯入任何學生繳交紀錄</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--fg-muted)', lineHeight: 1.55 }}>
+                    請學生在「練習題庫 → 學習進度總覽」點選「匯出歷程」，或在「即時測試」點選「匯出 JSON」後繳交，即可在此批次彙整並檢視每位學生的程式碼與通過狀態。
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="progress-dash-chips" style={{ marginBottom: 10 }}>
+                    <div className="progress-chip">
+                      <strong>{matrix.stats.studentCount}</strong>
+                      <span>學生數</span>
+                    </div>
+                    <div className="progress-chip">
+                      <strong>{matrix.stats.fileCount}</strong>
+                      <span>匯入檔數</span>
+                    </div>
+                    <div className="progress-chip ok">
+                      <strong>{matrix.stats.avgPassedPerStudent}</strong>
+                      <span>平均通過</span>
+                    </div>
+                    <div className="progress-chip wn">
+                      <strong>{matrix.stats.completionPercent}%</strong>
+                      <span>矩陣通過率</span>
+                    </div>
+                  </div>
+
+                  <div className="teacher-filter-row">
+                    <input
+                      value={subQuery}
+                      onChange={(e) => setSubQuery(e.target.value)}
+                      placeholder="搜尋學號、姓名或班級..."
+                      className="teacher-search-input"
+                    />
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${onlySubmittedCols ? 'btn-primary' : ''}`}
+                      onClick={() => setOnlySubmittedCols((v) => !v)}
+                    >
+                      {onlySubmittedCols ? '僅有繳交題目' : '顯示全部開放題'}
+                    </button>
+                  </div>
+
+                  <div className="teacher-matrix-wrap">
+                    <table className="teacher-matrix" aria-label="學生與關卡繳交矩陣">
+                      <thead>
+                        <tr>
+                          <th className="sticky-col">學生</th>
+                          <th className="center-col">通過</th>
+                          {matrix.exerciseIds.map((eid) => (
+                            <th key={eid} className="mono center-col" title={catalogById.get(eid)?.title || eid}>
+                              {eid}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredStudents.length === 0 ? (
+                          <tr>
+                            <td colSpan={matrix.exerciseIds.length + 2} style={{ textAlign: 'center', padding: 14, color: 'var(--fg-muted)' }}>
+                              找不到符合搜尋條件的學生。
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredStudents.map((stu) => {
+                            const passedCnt = matrix.exerciseIds.filter((eid) => stu.exercises[eid]?.passed).length;
+                            return (
+                              <tr key={stu.studentKey}>
+                                <td className="sticky-col">
+                                  <div className="matrix-stu-name">{studentDisplayName(stu)}</div>
+                                  <div className="matrix-stu-sub">
+                                    {stu.className || '未填班級'} · {stu.sourceFiles.length} 檔
+                                  </div>
+                                </td>
+                                <td className="center-col mono" style={{ fontWeight: 700 }}>
+                                  {passedCnt}/{matrix.exerciseIds.length}
+                                </td>
+                                {matrix.exerciseIds.map((eid) => {
+                                  const sub = stu.exercises[eid];
+                                  const isSel =
+                                    selectedCell?.studentKey === stu.studentKey &&
+                                    selectedCell?.exerciseId === eid;
+                                  if (!sub) {
+                                    return (
+                                      <td key={eid} className="center-col">
+                                        <span className="matrix-cell-empty" title="未繳交">—</span>
+                                      </td>
+                                    );
+                                  }
+                                  return (
+                                    <td key={eid} className="center-col">
+                                      <button
+                                        type="button"
+                                        className={`matrix-cell-btn ${sub.passed ? 'ok' : 'wn'} ${isSel ? 'selected' : ''}`}
+                                        onClick={() => setSelectedCell({ studentKey: stu.studentKey, exerciseId: eid })}
+                                        title={`${studentDisplayName(stu)} · ${eid}（${sub.passed ? '已通過' : '進行中'}，點此檢視程式）`}
+                                      >
+                                        {sub.passed ? '✓' : '△'}
+                                      </button>
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {selectedDetail && (
+                    <div className="teacher-detail-card">
+                      <div className="teacher-detail-head">
+                        <div>
+                          <div className="teacher-detail-title">
+                            <span className="mono">{selectedDetail.sub.exerciseId}</span>
+                            <span>{selectedDetail.meta?.title || ''}</span>
+                            <span className={`pill ${selectedDetail.sub.passed ? 'ok' : 'wn'}`}>
+                              {selectedDetail.sub.passed ? '已通過' : '進行中'}
+                            </span>
+                          </div>
+                          <div className="teacher-detail-meta">
+                            {studentDisplayName(selectedDetail.student)}
+                            {selectedDetail.student.className ? ` · ${selectedDetail.student.className}` : ''}
+                            {` · ${selectedDetail.sub.authorMode}`}
+                            {selectedDetail.sub.bestStepsTotal > 0
+                              ? ` · 最佳 ${selectedDetail.sub.bestStepsPassed}/${selectedDetail.sub.bestStepsTotal} 步`
+                              : ''}
+                            {selectedDetail.sub.bestCoveragePercent !== null
+                              ? ` · 覆蓋 ${selectedDetail.sub.bestCoveragePercent}%`
+                              : ''}
+                            {` · ${formatReportTimestamp(selectedDetail.sub.submittedAt)}`}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setSelectedCell(null)}
+                        >
+                          收合
+                        </button>
+                      </div>
+
+                      <div className="teacher-detail-actions">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          disabled={!selectedDetail.sub.stCode}
+                          onClick={copySelectedSt}
+                        >
+                          複製 ST
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={!selectedDetail.sub.stCode}
+                          onClick={downloadSelectedSt}
+                        >
+                          下載 .st
+                        </button>
+                        <span className="teacher-src-file" title={selectedDetail.sub.sourceFile}>
+                          來源：{selectedDetail.sub.sourceFile}
+                        </span>
+                      </div>
+
+                      {selectedDetail.sub.stCode.trim() ? (
+                        <pre className="teacher-code-pre">{selectedDetail.sub.stCode}</pre>
+                      ) : (
+                        <div className="teacher-code-empty">
+                          此檔案未含 ST 程式碼（{selectedDetail.sub.ldIr ? '僅含 Ladder JSON 結構' : '空白草稿'}）。
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="step-card" style={{ borderColor: 'var(--ac)', background: 'var(--ac-bg)' }}>
+                <div className="step-title">🌐 目前架構：GitHub Pages 純靜態（Local-First）</div>
+                <div style={{ fontSize: 12, lineHeight: 1.6, color: 'var(--fg)' }}>
+                  本教學空間目前無後端伺服器，所有學生身分、練習草稿、歷程與教師匯入紀錄皆保存在<strong>本機瀏覽器</strong>（透過統一 <code>storageAdapter.ts</code> 抽象層）。
+                </div>
+                <div style={{ fontSize: 11.5, lineHeight: 1.55, color: 'var(--fg-muted)', marginTop: 6 }}>
+                  ※ 程式架構已預留 <code>RemoteStorageSyncAdapter</code> 介面，未來若要升級為跨裝置學生帳戶／雲端班級成績冊，可直接選配接入 Firebase、Google Cloud 或自架 FastAPI，無需重寫前端介面。
+                </div>
+              </div>
+
+              {/* Optional local PIN */}
+              <div className="step-card">
+                <div className="step-title">🔑 本機管理 PIN（選填）</div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    type="password"
+                    value={newPin}
+                    onChange={(e) => setNewPin(e.target.value)}
+                    placeholder="留空表示不設密碼"
+                    style={{ flex: 1, padding: '6px 8px', borderRadius: 6, border: '1px solid var(--bd)', background: 'var(--surface)' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => {
+                      onChange({ ...config, pin: newPin.trim() });
+                      setUnlocked(true);
+                      onToast(newPin.trim() ? '已設定本機管理 PIN' : '已清除管理 PIN');
+                    }}
+                  >
+                    儲存
+                  </button>
+                  {config.pin && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setNewPin('');
+                        onChange({ ...config, pin: '' });
+                        setUnlocked(true);
+                        onToast('已清除管理 PIN');
+                      }}
+                    >
+                      清除
+                    </button>
+                  )}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--fg-muted)', marginTop: 6 }}>
+                  僅供防止課堂公用電腦誤觸修改開放設定，非伺服器級安全驗證。
+                </div>
+              </div>
+
+              <div className="step-card">
+                <div className="step-title">💾 本機儲存狀態總覽</div>
+                <div className="info-kv-grid">
+                  <div className="info-kv-cell">
+                    <span>學生身分</span>
+                    <strong>{localSummary?.hasProfile ? localSummary.profileLabel : '未設定'}</strong>
+                  </div>
+                  <div className="info-kv-cell">
+                    <span>自動存檔草稿</span>
+                    <strong className="mono">{localSummary?.draftCount ?? 0} 題</strong>
+                  </div>
+                  <div className="info-kv-cell">
+                    <span>已過關／有紀錄</span>
+                    <strong className="mono">
+                      {localSummary?.passedCount ?? 0} / {localSummary?.historyCount ?? 0} 題
+                    </strong>
+                  </div>
+                  <div className="info-kv-cell">
+                    <span>已匯入繳交學生</span>
+                    <strong className="mono">{submissions.length} 位</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="step-card">
+                <div className="step-title">📌 課堂工作流程建議</div>
+                <ol style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 12, lineHeight: 1.65, color: 'var(--fg-muted)' }}>
+                  <li>在「關卡開放」勾選本週題目與測驗限制，複製 <code>?cfg=</code> 連結發送給學生。</li>
+                  <li>學生練習完成後，可至「題庫 → 學習進度總覽」匯出 <code>.plcedu-portfolio.json</code> 或 CSV 成績單繳交。</li>
+                  <li>教師在「學生紀錄」一次多選所有繳交檔，即可自動產生矩陣表格、檢視程式碼並匯出總表 CSV。</li>
+                </ol>
               </div>
             </>
           )}
