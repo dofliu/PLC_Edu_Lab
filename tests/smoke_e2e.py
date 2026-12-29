@@ -153,9 +153,17 @@ def main() -> None:
             page.wait_for_selector("nav.mobile-tabs", timeout=5000)
             page.click("nav.mobile-tabs button:has-text('實景')")
 
-            # Mobile B-01 starter LD (live -> edit LD -> add stop -> back to live!)
+            # Mobile B-01 draft restore -> reset back to starter LD -> edit LD -> add stop -> back to live!
             page.click("button.ex-picker-btn")
+            page.wait_for_selector(".ex-card:has-text('B-01') .pill.wn:has-text('草稿')", timeout=5000)
             page.click(".ex-card:has-text('B-01')")
+            page.wait_for_selector(".lt-io-cell:has-text('start')", timeout=10000)
+            page.click("nav.mobile-tabs button:has-text('步驟')")
+            page.wait_for_selector(".draft-strip:has-text('已自動存檔')", timeout=5000)
+            page.click(".draft-strip button:has-text('還原預設範本')")
+            page.click(".draft-strip button:has-text('確認還原')")
+            page.wait_for_selector(".toast-float:has-text('還原為預設範本')", timeout=5000)
+            page.click("nav.mobile-tabs button:has-text('實景')")
             page.wait_for_selector(".lt-io-cell:has-text('start')", timeout=10000)
             time.sleep(0.35)
             assert_mobile_chrome("360x640-live", 360, 640)

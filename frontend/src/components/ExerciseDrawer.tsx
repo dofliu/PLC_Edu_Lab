@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import type { ExerciseCatalogItem, TeacherConfig } from '../types/plc';
+import type { ExerciseCatalogItem, StudentProfile, TeacherConfig } from '../types/plc';
 import { CLOSED_LOOP_EXERCISES } from '../sim/plantSim';
+import { formatStudentLabel, hasStudentIdentity } from '../utils/studentStorage';
 import { SCENE_LABELS } from './TwinScenes';
 
 interface Props {
@@ -8,10 +9,13 @@ interface Props {
   catalog: ExerciseCatalogItem[];
   currentId: string | null;
   unlockedMap?: Record<string, boolean>;
+  draftIds?: Record<string, string>;
+  studentProfile?: StudentProfile;
   teacherConfig?: TeacherConfig;
   onClose: () => void;
   onSelectExercise: (item: ExerciseCatalogItem) => void;
   onOpenSandbox: () => void;
+  onOpenProfile?: () => void;
 }
 
 const TIERS = [
@@ -27,10 +31,13 @@ export const ExerciseDrawer: React.FC<Props> = ({
   catalog,
   currentId,
   unlockedMap = {},
+  draftIds = {},
+  studentProfile,
   teacherConfig,
   onClose,
   onSelectExercise,
   onOpenSandbox,
+  onOpenProfile,
 }) => {
   const [tier, setTier] = useState('all');
   const [q, setQ] = useState('');
@@ -59,6 +66,7 @@ export const ExerciseDrawer: React.FC<Props> = ({
   if (!open) return null;
 
   const isRestricted = openCatalog.length < catalog.length;
+  const hasProfile = studentProfile ? hasStudentIdentity(studentProfile) : false;
 
   return (
     <div className="backdrop" onClick={onClose}>
@@ -72,6 +80,32 @@ export const ExerciseDrawer: React.FC<Props> = ({
           <button className="btn btn-sm" onClick={onClose}>關閉</button>
         </div>
         <div className="drawer-body">
+          {studentProfile && onOpenProfile && (
+            <button
+              type="button"
+              className={`profile-drawer-card ${hasProfile ? 'filled' : ''}`}
+              onClick={() => {
+                onClose();
+                onOpenProfile();
+              }}
+            >
+              <div className="profile-drawer-avatar" aria-hidden="true">
+                {hasProfile ? '✓' : '👤'}
+              </div>
+              <div className="profile-drawer-info">
+                <div className="profile-drawer-title">
+                  {hasProfile ? formatStudentLabel(studentProfile) : '設定學生身分（學號／姓名／班級）'}
+                </div>
+                <div className="profile-drawer-sub">
+                  {hasProfile
+                    ? `${studentProfile.className || '未填班級'} · 匯出 JSON 時自動附加身分`
+                    : '本機自動存檔練習草稿，點此填寫方便繳交紀錄'}
+                </div>
+              </div>
+              <span className="pill ac">{hasProfile ? '編輯' : '填寫'}</span>
+            </button>
+          )}
+
           <div
             className={`ex-card ${currentId === null ? 'current' : ''}`}
             style={{ background: 'var(--ac-bg)', borderColor: 'var(--ac)' }}
@@ -80,7 +114,10 @@ export const ExerciseDrawer: React.FC<Props> = ({
               onClose();
             }}
           >
-            <div style={{ fontWeight: 700, color: 'var(--ac)' }}>🧪 開啟自由沙盒（Sandbox）</div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+              <div style={{ fontWeight: 700, color: 'var(--ac)' }}>🧪 開啟自由沙盒（Sandbox）</div>
+              {draftIds.SANDBOX && <span className="pill wn">有草稿</span>}
+            </div>
             <div style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>
               不限題目，自由新增變數、撰寫 LD/ST 並即時雙向轉換與模擬測試。
             </div>
@@ -124,6 +161,9 @@ export const ExerciseDrawer: React.FC<Props> = ({
                   {item.exercise_id}
                 </strong>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  {draftIds[item.exercise_id] && (
+                    <span className="pill wn">草稿</span>
+                  )}
                   {CLOSED_LOOP_EXERCISES.has(item.exercise_id) && (
                     <span className="pill ok">2.5D 閉迴路</span>
                   )}

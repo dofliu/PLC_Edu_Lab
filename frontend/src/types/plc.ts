@@ -227,3 +227,18 @@ export interface TeacherConfig {
   pin?: string;
 }
 
+export interface StudentProfile {
+  studentId: string;
+  name: string;
+  className: string;
+  updatedAt: string;
+}
+
+export interface ExerciseDraft {
+  exerciseId: string;
+  authorMode: 'LD' | 'ST';
+  ldIr: LdIr;
+  stCode: string;
+  stepPassed: Record<string, boolean>;
+  updatedAt: string;
+}

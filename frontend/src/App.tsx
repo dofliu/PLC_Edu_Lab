@@ -3,12 +3,14 @@ import type {
   CoachHint,
   Diagnostic,
   ExerciseCatalogItem,
+  ExerciseDraft,
   ExercisePack,
   LdIr,
   LogicNode,
   PlcVariable,
   SimSchemaVar,
   SimState,
+  StudentProfile,
   TeacherConfig,
   TestRunResult,
   ViewMode,
@@ -23,11 +25,24 @@ import { ExerciseDrawer } from './components/ExerciseDrawer';
 import { TutorDrawer } from './components/TutorDrawer';
 import { LiveTwinView } from './components/LiveTwinView';
 import { ShowcaseStage } from './components/ShowcaseStage';
+import { StudentProfileModal } from './components/StudentProfileModal';
 import {
   DEFAULT_TEACHER_CONFIG,
   TeacherAdminDrawer,
   decodeTeacherConfig,
 } from './components/TeacherAdminDrawer';
+import {
+  EMPTY_STUDENT_PROFILE,
+  clearStudentProfile,
+  formatShortTime,
+  formatStudentLabel,
+  hasStudentIdentity,
+  loadAllDrafts,
+  loadStudentProfile,
+  removeDraft,
+  saveDraft,
+  saveStudentProfile,
+} from './utils/studentStorage';
 
 type MobileTab = 'live' | 'guide' | 'ld' | 'st' | 'test';
 const ST_SNIPPETS = [':= ', 'AND ', 'OR ', 'NOT ', ';', '(', ')', 'IF ', 'THEN\n  ', 'ELSE\n  ', 'END_IF;', 'TRUE', 'FALSE', 'T#1s'];
@@ -174,6 +189,9 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [tutorOpen, setTutorOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [studentProfile, setStudentProfile] = useState<StudentProfile>(() => loadStudentProfile());
+  const [drafts, setDrafts] = useState<Record<string, ExerciseDraft>>(() => loadAllDrafts());
   const initCfgRef = useRef<{ cfg: TeacherConfig; fromUrl: boolean } | null>(null);
   if (!initCfgRef.current) initCfgRef.current = loadInitialTeacherConfig();
   const [teacherConfig, setTeacherConfig] = useState<TeacherConfig>(() => initCfgRef.current!.cfg);
@@ -181,6 +199,8 @@ export default function App() {
   teacherConfigRef.current = teacherConfig;
   const catalogRef = useRef(catalog);
   catalogRef.current = catalog;
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
   const [mobileTab, setMobileTab] = useState<MobileTab>('live');
   const [simTab, setSimTab] = useState<'sim' | 'test'>('sim');
   const [showStInLive, setShowStInLive] = useState(true);
@@ -221,6 +241,19 @@ export default function App() {
   const [stepPassed, setStepPassed] = useState<Record<string, boolean>>({});
   const [checkingStepId, setCheckingStepId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const draftTimerRef = useRef<number | null>(null);
+  const draftDirtyRef = useRef(false);
+  const exerciseRef = useRef<ExercisePack | null>(exercise);
+  exerciseRef.current = exercise;
+  const authorModeRef = useRef<'LD' | 'ST'>(authorMode);
+  authorModeRef.current = authorMode;
+  const ldIrRef = useRef<LdIr>(ldIr);
+  ldIrRef.current = ldIr;
+  const stCodeRef = useRef<string>(stCode);
+  stCodeRef.current = stCode;
+  const stepPassedRef = useRef<Record<string, boolean>>(stepPassed);
+  stepPassedRef.current = stepPassed;
   const [unlockedRewards, setUnlockedRewards] = useState<Record<string, boolean>>(() => {
     try {
       return JSON.parse(localStorage.getItem('plcedu.unlocked.v1') || '{}') || {};
@@ -232,10 +265,76 @@ export default function App() {
   const [showcaseSimState, setShowcaseSimState] = useState<SimState | null>(null);
   const [showcaseSchema, setShowcaseSchema] = useState<SimSchemaVar[]>([]);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToast(msg);
-    window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 2800);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((t) => (t === msg ? null : t));
+      toastTimerRef.current = null;
+    }, 3000);
+  }, []);
+
+  const flushDraftNow = useCallback(() => {
+    if (draftTimerRef.current !== null) {
+      window.clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
+    if (!draftDirtyRef.current) return;
+    const key = exerciseRef.current?.exercise_id || 'SANDBOX';
+    const nextDraft: ExerciseDraft = {
+      exerciseId: key,
+      authorMode: authorModeRef.current,
+      ldIr: ldIrRef.current,
+      stCode: stCodeRef.current,
+      stepPassed: stepPassedRef.current,
+      updatedAt: new Date().toISOString(),
+    };
+    draftDirtyRef.current = false;
+    if (saveDraft(nextDraft)) {
+      setDrafts((prev) => ({ ...prev, [key]: nextDraft }));
+    }
+  }, []);
+
+  const scheduleDraftSave = useCallback(() => {
+    draftDirtyRef.current = true;
+    if (draftTimerRef.current !== null) {
+      window.clearTimeout(draftTimerRef.current);
+    }
+    draftTimerRef.current = window.setTimeout(() => {
+      draftTimerRef.current = null;
+      flushDraftNow();
+    }, 450);
+  }, [flushDraftNow]);
+
+  const handleSaveProfile = (next: StudentProfile) => {
+    if (saveStudentProfile(next)) {
+      const saved = loadStudentProfile();
+      setStudentProfile(saved);
+      showToast(hasStudentIdentity(saved) ? `已儲存學生身分：${formatStudentLabel(saved)}` : '已清除學生身分資訊');
+    } else {
+      showToast('瀏覽器儲存空間不足，無法儲存身分');
+    }
   };
+
+  const handleClearProfile = () => {
+    clearStudentProfile();
+    setStudentProfile(EMPTY_STUDENT_PROFILE);
+    showToast('已清除本機學生身分資訊');
+  };
+
+  useEffect(() => {
+    const onBeforeUnload = () => {
+      flushDraftNow();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      flushDraftNow();
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, [flushDraftNow]);
 
   const updateTeacherConfig = (next: TeacherConfig) => {
     setTeacherConfig(next);
@@ -302,7 +401,10 @@ export default function App() {
         const initial = openItems.find((i) => i.exercise_id === 'B-01') || openItems[0];
         if (initial) {
           const ex: ExercisePack = await fetch(`./exercises/${initial.file}`).then((r) => r.json());
-          loadExercisePack(ex, cfg);
+          const restored = loadExercisePack(ex, cfg);
+          if (restored) {
+            showToast(`已恢復 ${ex.exercise_id} 上次自動存檔草稿`);
+          }
         }
       })
       .catch(() => {});
@@ -312,11 +414,16 @@ export default function App() {
     };
   }, []);
 
-  const loadExercisePack = (ex: ExercisePack, cfgOverride?: TeacherConfig) => {
+  const loadExercisePack = (ex: ExercisePack, cfgOverride?: TeacherConfig, ignoreDraft = false): boolean => {
     const cfg = cfgOverride ?? teacherConfigRef.current;
+    if (draftTimerRef.current !== null) {
+      window.clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
+    draftDirtyRef.current = false;
     setRunning(false);
     setExercise(ex);
-    setStepPassed({});
+    exerciseRef.current = ex;
     setTestResult(null);
     setWave([]);
     setPendingInputs({});
@@ -324,54 +431,142 @@ export default function App() {
     setSimSchema([]);
     setSimState(null);
     setStParseStale(false);
+
+    const saved = !ignoreDraft ? draftsRef.current[ex.exercise_id] : undefined;
+    if (saved) {
+      const nextMode: 'LD' | 'ST' =
+        cfg.lockedMode || (saved.authorMode === 'ST' ? 'ST' : ex.starter_ld || saved.ldIr ? 'LD' : 'ST');
+      setAuthorMode(nextMode);
+      authorModeRef.current = nextMode;
+      setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
+      setLdIr(saved.ldIr);
+      ldIrRef.current = saved.ldIr;
+      setStCode(saved.stCode);
+      stCodeRef.current = saved.stCode;
+      setStepPassed(saved.stepPassed || {});
+      stepPassedRef.current = saved.stepPassed || {};
+      return true;
+    }
+
+    setStepPassed({});
+    stepPassedRef.current = {};
     const preferMode = cfg.lockedMode || ex.default_mode;
     if (preferMode === 'LD' && ex.starter_ld) {
       setAuthorMode('LD');
+      authorModeRef.current = 'LD';
       setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
       setLdIr(ex.starter_ld);
+      ldIrRef.current = ex.starter_ld;
       setStCode('');
+      stCodeRef.current = '';
     } else if (preferMode === 'ST') {
+      const initSt = ex.starter_st || makeEmptyStFromVars(ex.exercise_id, ex.variables);
+      const initLd = ex.starter_ld || makeEmptyLdFromVars(ex.exercise_id, ex.variables);
       setAuthorMode('ST');
+      authorModeRef.current = 'ST';
       setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
-      setStCode(ex.starter_st || makeEmptyStFromVars(ex.exercise_id, ex.variables));
-      setLdIr(ex.starter_ld || makeEmptyLdFromVars(ex.exercise_id, ex.variables));
+      setStCode(initSt);
+      stCodeRef.current = initSt;
+      setLdIr(initLd);
+      ldIrRef.current = initLd;
     } else if (ex.starter_ld) {
       setAuthorMode('LD');
+      authorModeRef.current = 'LD';
       setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
       setLdIr(ex.starter_ld);
+      ldIrRef.current = ex.starter_ld;
+      setStCode('');
+      stCodeRef.current = '';
     } else {
+      const initSt = ex.starter_st || makeEmptyStFromVars(ex.exercise_id, ex.variables);
       setAuthorMode('ST');
+      authorModeRef.current = 'ST';
       setViewMode((v) => (v === 'LIVE' ? 'LIVE' : 'SPLIT'));
-      setStCode(ex.starter_st || makeEmptyStFromVars(ex.exercise_id, ex.variables));
+      setStCode(initSt);
+      stCodeRef.current = initSt;
     }
+    return false;
   };
 
   const openExercise = async (item: ExerciseCatalogItem) => {
+    flushDraftNow();
     const ex: ExercisePack = await fetch(`./exercises/${item.file}`).then((r) => r.json());
-    loadExercisePack(ex);
-    showToast(`已載入：${ex.exercise_id} ${ex.title}`);
+    const restored = loadExercisePack(ex);
+    showToast(restored ? `已載入：${ex.exercise_id}（恢復自動存檔草稿）` : `已載入：${ex.exercise_id} ${ex.title}`);
   };
 
-  const openSandbox = () => {
+  const openSandbox = (ignoreDraft = false) => {
+    flushDraftNow();
+    if (draftTimerRef.current !== null) {
+      window.clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
+    draftDirtyRef.current = false;
     const cfg = teacherConfigRef.current;
     setRunning(false);
     setExercise(null);
-    setStepPassed({});
+    exerciseRef.current = null;
     setTestResult(null);
     setWave([]);
     setPendingInputs({});
     pendingRef.current = {};
     setSimSchema([]);
     setSimState(null);
+    const saved = !ignoreDraft ? draftsRef.current.SANDBOX : undefined;
+    if (saved) {
+      const nextMode: 'LD' | 'ST' = cfg.lockedMode || saved.authorMode;
+      setAuthorMode(nextMode);
+      authorModeRef.current = nextMode;
+      setLdIr(saved.ldIr);
+      ldIrRef.current = saved.ldIr;
+      setStCode(saved.stCode);
+      stCodeRef.current = saved.stCode;
+      setStepPassed({});
+      stepPassedRef.current = {};
+      setViewMode('SPLIT');
+      showToast('已開啟自由沙盒（恢復上次草稿）');
+      return;
+    }
+    setStepPassed({});
+    stepPassedRef.current = {};
     if (cfg.lockedMode === 'ST') {
+      const initSt = makeEmptyStFromVars('SandboxMain', SANDBOX_LD.variables);
       setAuthorMode('ST');
-      setStCode(makeEmptyStFromVars('SandboxMain', SANDBOX_LD.variables));
+      authorModeRef.current = 'ST';
+      setStCode(initSt);
+      stCodeRef.current = initSt;
     } else {
       setAuthorMode('LD');
+      authorModeRef.current = 'LD';
+      setStCode('');
+      stCodeRef.current = '';
     }
     setViewMode('SPLIT');
     setLdIr(SANDBOX_LD);
+    ldIrRef.current = SANDBOX_LD;
     showToast('已開啟自由沙盒模式');
+  };
+
+  const handleResetTemplate = () => {
+    if (draftTimerRef.current !== null) {
+      window.clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
+    draftDirtyRef.current = false;
+    const key = exerciseRef.current?.exercise_id || 'SANDBOX';
+    removeDraft(key);
+    setDrafts((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    if (exerciseRef.current) {
+      loadExercisePack(exerciseRef.current, undefined, true);
+    } else {
+      openSandbox(true);
+    }
+    showToast('已清除草稿並還原為預設範本');
   };
 
   // Real-time LD -> ST compile + live simulation reload
@@ -389,6 +584,7 @@ export default function App() {
         setLdConvMode(res.mode || 'native');
         if (res.ok) {
           setStCode(res.displaySt);
+          stCodeRef.current = res.displaySt;
           setInstSt(res.instrumentedSt);
           setPfIds(res.pfIds || []);
           setStParseStale(false);
@@ -423,6 +619,7 @@ export default function App() {
         setDiagnostics(res.issues || []);
         if (res.ldResult?.ok && res.ldResult.ldIr) {
           setLdIr(res.ldResult.ldIr);
+          ldIrRef.current = res.ldResult.ldIr;
           setStLineToRung(res.ldResult.stLineToRung || {});
           setLdConvMode(res.ldResult.mode || 'native');
           setStParseStale(false);
@@ -499,6 +696,24 @@ export default function App() {
     }
   };
 
+  const handleUserLdChange = useCallback(
+    (next: LdIr) => {
+      setLdIr(next);
+      ldIrRef.current = next;
+      scheduleDraftSave();
+    },
+    [scheduleDraftSave]
+  );
+
+  const handleUserStChange = useCallback(
+    (next: string) => {
+      setStCode(next);
+      stCodeRef.current = next;
+      scheduleDraftSave();
+    },
+    [scheduleDraftSave]
+  );
+
   const convertToStAuthor = () => {
     const cfg = teacherConfigRef.current;
     if (cfg.lockedMode === 'LD' || !cfg.allowModeSwitch) {
@@ -507,6 +722,8 @@ export default function App() {
     }
     if (authorMode === 'ST') return;
     setAuthorMode('ST');
+    authorModeRef.current = 'ST';
+    scheduleDraftSave();
     showToast('已轉成可編輯 ST（保留原 LD 編譯結果）');
   };
 
@@ -522,6 +739,8 @@ export default function App() {
       return;
     }
     setAuthorMode('LD');
+    authorModeRef.current = 'LD';
+    scheduleDraftSave();
     showToast(
       ldConvMode === 'hybrid'
         ? '已轉為 Ladder（部分進階語法保留於 ST 內嵌方塊中）'
@@ -631,10 +850,15 @@ export default function App() {
       setTestResult(res);
       const hasDoubleCoil = diagnostics.some((d) => d.code === 'LD-W01');
       if (res.passed && !(exercise?.exercise_id === 'G0-03' && hasDoubleCoil)) {
-        setStepPassed((p) => ({ ...p, [stepId]: true }));
+        const nextSteps = { ...stepPassedRef.current, [stepId]: true };
+        setStepPassed(nextSteps);
+        stepPassedRef.current = nextSteps;
+        scheduleDraftSave();
         showToast('✔ 本步驟驗證通過！');
       } else {
-        setStepPassed((p) => ({ ...p, [stepId]: false }));
+        const nextSteps = { ...stepPassedRef.current, [stepId]: false };
+        setStepPassed(nextSteps);
+        stepPassedRef.current = nextSteps;
         showToast('尚未完全通過，請查看「即時測試」或開啟引導助教');
       }
     } finally {
@@ -645,14 +869,24 @@ export default function App() {
   const handleLoadReference = () => {
     if (!exercise) return;
     setAuthorMode('ST');
+    authorModeRef.current = 'ST';
     setStCode(exercise.reference_st);
+    stCodeRef.current = exercise.reference_st;
     setViewMode('SPLIT');
+    scheduleDraftSave();
     showToast('已載入參考解（可即時觀察 ST → Ladder 轉換結果）');
   };
 
   const handleExportJson = () => {
     const payload = {
       exported_at: new Date().toISOString(),
+      student_profile: hasStudentIdentity(studentProfile)
+        ? {
+            studentId: studentProfile.studentId,
+            name: studentProfile.name,
+            className: studentProfile.className,
+          }
+        : null,
       exercise_id: exercise?.exercise_id || 'SANDBOX',
       author_mode: authorMode,
       ld_ir: ldIr,
@@ -717,23 +951,36 @@ export default function App() {
           if (item) {
             const ex: ExercisePack = await fetch(`./exercises/${item.file}`).then((r) => r.json());
             setExercise(ex);
+            exerciseRef.current = ex;
           }
         } else {
           setExercise(null);
+          exerciseRef.current = null;
         }
         const nextMode: 'LD' | 'ST' =
           cfg.lockedMode ||
           (parsed.author_mode === 'ST' || (parsed.st_code && !parsed.ld_ir) ? 'ST' : 'LD');
-        if (parsed.ld_ir) setLdIr(parsed.ld_ir as LdIr);
-        if (typeof parsed.st_code === 'string') setStCode(parsed.st_code);
+        if (parsed.ld_ir) {
+          setLdIr(parsed.ld_ir as LdIr);
+          ldIrRef.current = parsed.ld_ir as LdIr;
+        }
+        if (typeof parsed.st_code === 'string') {
+          setStCode(parsed.st_code);
+          stCodeRef.current = parsed.st_code;
+        }
         if (parsed.guided_passed && typeof parsed.guided_passed === 'object') {
-          setStepPassed(parsed.guided_passed as Record<string, boolean>);
+          const gp = parsed.guided_passed as Record<string, boolean>;
+          setStepPassed(gp);
+          stepPassedRef.current = gp;
         } else {
           setStepPassed({});
+          stepPassedRef.current = {};
         }
         setAuthorMode(nextMode);
+        authorModeRef.current = nextMode;
         setViewMode('SPLIT');
         setMobileTab(nextMode === 'ST' ? 'st' : 'ld');
+        scheduleDraftSave();
         showToast(`已匯入備份檔：${file.name}`);
       } catch {
         showToast('無法解析 JSON 檔案，請確認格式');
@@ -755,9 +1002,12 @@ export default function App() {
     setPendingInputs({});
     pendingRef.current = {};
     setAuthorMode('ST');
+    authorModeRef.current = 'ST';
     setStCode(text);
+    stCodeRef.current = text;
     setViewMode('SPLIT');
     setMobileTab('st');
+    scheduleDraftSave();
     showToast(`已匯入 ${file.name}（自動執行 ST → LD 轉換）`);
   };
 
@@ -804,28 +1054,38 @@ export default function App() {
       if (n.kind === 'parallel') return { ...n, branches: n.branches.map(flip) };
       return n;
     };
-    setLdIr((prev) => ({
-      ...prev,
-      rungs: prev.rungs.map((r) => (r.id === rungId ? { ...r, logic: flip(r.logic) } : r)),
-    }));
+    setLdIr((prev) => {
+      const next = {
+        ...prev,
+        rungs: prev.rungs.map((r) => (r.id === rungId ? { ...r, logic: flip(r.logic) } : r)),
+      };
+      ldIrRef.current = next;
+      return next;
+    });
+    scheduleDraftSave();
   };
 
   const quickAddRungInLd = () => {
     const boolIn = ldIr.variables.find((v) => v.dir === 'VAR_INPUT' && v.type.toUpperCase() === 'BOOL')?.name || 'start';
     const boolOut = ldIr.variables.find((v) => v.dir !== 'VAR_INPUT' && v.dir !== 'VAR_CONSTANT' && v.type.toUpperCase() === 'BOOL')?.name || 'motor';
     const suf = Date.now().toString(36).slice(-4);
-    setLdIr((prev) => ({
-      ...prev,
-      rungs: [
-        ...prev.rungs,
-        {
-          id: `r_${suf}`,
-          comment: '新增階梯迴路（點 ✎ 編輯元件）',
-          logic: { kind: 'contact', id: `n_${suf}`, op: 'NO', var: boolIn },
-          outputs: [{ kind: 'coil', id: `c_${suf}`, op: 'NORMAL', var: boolOut }],
-        },
-      ],
-    }));
+    setLdIr((prev) => {
+      const next = {
+        ...prev,
+        rungs: [
+          ...prev.rungs,
+          {
+            id: `r_${suf}`,
+            comment: '新增階梯迴路（點 ✎ 編輯元件）',
+            logic: { kind: 'contact' as const, id: `n_${suf}`, op: 'NO' as const, var: boolIn },
+            outputs: [{ kind: 'coil' as const, id: `c_${suf}`, op: 'NORMAL' as const, var: boolOut }],
+          },
+        ],
+      };
+      ldIrRef.current = next;
+      return next;
+    });
+    scheduleDraftSave();
     showToast('已新增 Rung（可點 ✎ 進入完整編輯器新增並聯/計時器）');
   };
 
@@ -903,8 +1163,25 @@ export default function App() {
           </span>
         </span>
 
-        <button className="btn btn-sm" onClick={() => setTutorOpen(true)} title="引導助教">
-          <span>🤖</span>
+        <button
+          className={`btn btn-sm btn-ghost topbar-icon-btn profile-topbar-btn ${hasStudentIdentity(studentProfile) ? 'has-profile' : ''}`}
+          onClick={() => setProfileOpen(true)}
+          title={
+            hasStudentIdentity(studentProfile)
+              ? `學生身分：${formatStudentLabel(studentProfile)}${studentProfile.className ? `（${studentProfile.className}）` : ''}`
+              : '設定學生身分（學號／姓名／班級）'
+          }
+          aria-label="學生身分卡"
+        >
+          <span aria-hidden="true">👤</span>
+          <span className="desktop-only profile-topbar-label">
+            {hasStudentIdentity(studentProfile) ? formatStudentLabel(studentProfile) : '學生身分'}
+          </span>
+          {hasStudentIdentity(studentProfile) && <span className="profile-dot mobile-only" aria-hidden="true" />}
+        </button>
+
+        <button className="btn btn-sm btn-ghost topbar-icon-btn" onClick={() => setTutorOpen(true)} title="引導助教" aria-label="引導助教">
+          <span aria-hidden="true">🤖</span>
           <span className="desktop-only">引導助教</span>
         </button>
         <button
@@ -913,7 +1190,7 @@ export default function App() {
           title="教師管理介面（開放關卡與題型）"
           aria-label="教師管理介面"
         >
-          <span>⚙</span>
+          <span aria-hidden="true">⚙</span>
           <span className="desktop-only">管理</span>
         </button>
         <button className="btn btn-sm btn-ghost topbar-icon-btn" onClick={toggleTheme} title="切換深淺色主題" aria-label="切換深淺色主題">
@@ -939,6 +1216,8 @@ export default function App() {
           stepPassed={stepPassed}
           checkingStepId={checkingStepId}
           hideReferenceBtn={teacherConfig.hideReferenceBtn}
+          draftSavedAt={formatShortTime(drafts[exercise?.exercise_id || 'SANDBOX']?.updatedAt || '')}
+          onResetTemplate={handleResetTemplate}
           onCheckStep={(stepId, scenario) => {
             handleCheckStep(stepId, scenario);
           }}
@@ -946,12 +1225,17 @@ export default function App() {
             handleLoadReference();
             setMobileTab('live');
           }}
-          onAddVariable={(v) =>
-            setLdIr((prev) => ({
-              ...prev,
-              variables: prev.variables.some((x) => x.name === v.name) ? prev.variables : [...prev.variables, v],
-            }))
-          }
+          onAddVariable={(v) => {
+            setLdIr((prev) => {
+              const next = {
+                ...prev,
+                variables: prev.variables.some((x) => x.name === v.name) ? prev.variables : [...prev.variables, v],
+              };
+              ldIrRef.current = next;
+              return next;
+            });
+            scheduleDraftSave();
+          }}
           onJumpRung={(rid) => {
             setHlRungId(rid);
             setMobileTab('ld');
@@ -1030,7 +1314,7 @@ export default function App() {
                 diagnostics={diagnostics}
                 highlightedRungId={hlRungId}
                 onHighlightRung={setHlRungId}
-                onChange={setLdIr}
+                onChange={handleUserLdChange}
               />
             </div>
 
@@ -1087,7 +1371,7 @@ export default function App() {
                 ref={stEditorRef}
                 value={stCode}
                 readOnly={authorMode !== 'ST'}
-                onChange={setStCode}
+                onChange={handleUserStChange}
                 highlightLines={highlightedStLines}
                 diagnostics={diagnostics}
                 onCursorLine={(ln) => {
@@ -1178,6 +1462,13 @@ export default function App() {
         </button>
       </nav>
 
+      {toast && (
+        <div className="toast-float" role="status" aria-live="polite">
+          <span className="toast-float-dot" aria-hidden="true" />
+          <span>{toast}</span>
+        </div>
+      )}
+
       <footer className="disclaimer-bar">
         <span className="desktop-only">⚠ 非安全等級教學模擬空間（真實急停與安全防護須用認證安全 PLC）。</span>
         <span className="mobile-only">⚠ 非安全等級教學模擬，勿用於真實急停 / 安全控制</span>
@@ -1189,10 +1480,23 @@ export default function App() {
         catalog={catalog}
         currentId={exercise?.exercise_id ?? null}
         unlockedMap={unlockedRewards}
+        draftIds={Object.fromEntries(Object.entries(drafts).map(([k, v]) => [k, v.updatedAt]))}
+        studentProfile={studentProfile}
         teacherConfig={teacherConfig}
         onClose={() => setDrawerOpen(false)}
         onSelectExercise={openExercise}
-        onOpenSandbox={openSandbox}
+        onOpenSandbox={() => openSandbox(false)}
+        onOpenProfile={() => setProfileOpen(true)}
+      />
+
+      <StudentProfileModal
+        open={profileOpen}
+        profile={studentProfile}
+        draftCount={Object.keys(drafts).length}
+        unlockedCount={Object.values(unlockedRewards).filter(Boolean).length}
+        onSave={handleSaveProfile}
+        onClear={handleClearProfile}
+        onClose={() => setProfileOpen(false)}
       />
 
       <TutorDrawer
