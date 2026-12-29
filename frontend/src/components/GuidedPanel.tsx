@@ -13,6 +13,8 @@ interface Props {
   onAddVariable: (v: PlcVariable) => void;
   onJumpRung?: (rungId: string) => void;
   hideReferenceBtn?: boolean;
+  draftSavedAt?: string;
+  onResetTemplate?: () => void;
 }
 
 const renderCodeText = (text: string): React.ReactNode => {
@@ -40,15 +42,25 @@ export const GuidedPanel: React.FC<Props> = ({
   onAddVariable,
   onJumpRung,
   hideReferenceBtn = false,
+  draftSavedAt,
+  onResetTemplate,
 }) => {
   const [tab, setTab] = useState<'guide' | 'spec' | 'diag'>(exercise?.guided_steps?.length ? 'guide' : 'spec');
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState('BOOL');
   const [newDir, setNewDir] = useState<VarDir>('VAR_INPUT');
+  const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
     setTab(exercise?.guided_steps?.length ? 'guide' : 'spec');
+    setConfirmReset(false);
   }, [exercise?.exercise_id, exercise?.guided_steps?.length]);
+
+  useEffect(() => {
+    if (!confirmReset) return;
+    const t = window.setTimeout(() => setConfirmReset(false), 3800);
+    return () => window.clearTimeout(t);
+  }, [confirmReset]);
 
   const errCount = diagnostics.filter((d) => d.severity === 'error').length;
   const warnCount = diagnostics.filter((d) => d.severity === 'warning').length;
@@ -59,6 +71,41 @@ export const GuidedPanel: React.FC<Props> = ({
     if (!nm) return;
     onAddVariable({ name: nm, type: newType, dir: newDir, comment: '' });
     setNewName('');
+  };
+
+  const renderDraftStrip = () => {
+    if (!draftSavedAt) return null;
+    return (
+      <div className="draft-strip">
+        <span className="draft-status">
+          <span className="draft-dot" />
+          已自動存檔 {draftSavedAt}
+        </span>
+        {onResetTemplate && (
+          confirmReset ? (
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              onClick={() => {
+                setConfirmReset(false);
+                onResetTemplate();
+              }}
+            >
+              確認還原？
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setConfirmReset(true)}
+              title="清除本題自動存檔草稿並還原為預設範本"
+            >
+              ↺ 還原預設範本
+            </button>
+          )
+        )}
+      </div>
+    );
   };
 
   return (
@@ -83,6 +130,7 @@ export const GuidedPanel: React.FC<Props> = ({
       <div className="pane-body">
         {tab === 'guide' && exercise && (
           <div>
+            {renderDraftStrip()}
             <div style={{ marginBottom: 10 }}>
               <span className="pill ac">{exercise.tier_label}</span>
               <h3 style={{ margin: '6px 0 4px', fontSize: 14 }}>{exercise.exercise_id} {exercise.title}</h3>
@@ -125,6 +173,7 @@ export const GuidedPanel: React.FC<Props> = ({
 
         {tab === 'spec' && (
           <div>
+            {renderDraftStrip()}
             {exercise ? (
               <div style={{ marginBottom: 12 }}>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
@@ -137,15 +186,27 @@ export const GuidedPanel: React.FC<Props> = ({
                 <div style={{ fontSize: 12, whiteSpace: 'pre-wrap', color: 'var(--fg-muted)', marginBottom: 10 }}>
                   {renderCodeText(exercise.description)}
                 </div>
-                {hideReferenceBtn ? (
-                  <div style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>
-                    🔒 教師目前設定隱藏參考解（測驗模式）
-                  </div>
-                ) : (
-                  <button className="btn btn-sm" onClick={onLoadReference}>
-                    載入參考解（學習對照）
-                  </button>
-                )}
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {hideReferenceBtn ? (
+                    <div style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>
+                      🔒 教師目前設定隱藏參考解（測驗模式）
+                    </div>
+                  ) : (
+                    <button className="btn btn-sm" onClick={onLoadReference}>
+                      載入參考解（學習對照）
+                    </button>
+                  )}
+                  {onResetTemplate && !draftSavedAt && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={onResetTemplate}
+                      title="還原為題目初始範本"
+                    >
+                      ↺ 還原預設範本
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <div style={{ marginBottom: 12 }}>
