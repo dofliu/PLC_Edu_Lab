@@ -242,3 +242,36 @@ export interface ExerciseDraft {
   stepPassed: Record<string, boolean>;
   updatedAt: string;
 }
+
+export interface PracticeAttempt {
+  id: string;
+  exerciseId: string;
+  timestamp: string;
+  mode: 'LD' | 'ST';
+  passed: boolean;
+  stepsPassed: number;
+  stepsTotal: number;
+  coveragePercent: number | null;
+}
+
+export interface ExerciseHistorySummary {
+  exerciseId: string;
+  attempts: number;
+  passedCount: number;
+  everPassed: boolean;
+  bestStepsPassed: number;
+  bestStepsTotal: number;
+  bestCoveragePercent: number | null;
+  lastAttemptAt: string;
+  lastPassed: boolean;
+  lastMode: 'LD' | 'ST';
+  recent: PracticeAttempt[];
+}
+
+export interface RosterStudent {
+  studentId: string;
+  name: string;
+  group?: string;
+  note?: string;
+}
+

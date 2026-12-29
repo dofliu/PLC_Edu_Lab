@@ -2430,3 +2430,237 @@ button, select, input, textarea {
     animation: toastSlideUp 0.18s ease-out;
   }
 }
+
+/* ===== Practice History & Progress Dashboard (A2) ===== */
+.profile-stats-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.profile-stat-chip.ac {
+  background: var(--ac-bg);
+  border-color: color-mix(in srgb, var(--ac) 35%, transparent);
+}
+.profile-stat-chip.ac .profile-stat-num {
+  color: var(--ac);
+}
+
+.progress-dash {
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.progress-dash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.progress-dash-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fg);
+}
+.progress-dash-pct {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ac);
+}
+.progress-bar-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  border: 1px solid var(--bd);
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.progress-bar-fill {
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: linear-gradient(90deg, var(--ac), var(--pf));
+  transition: width 0.28s ease;
+}
+.progress-dash-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.progress-chip {
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-sm);
+  padding: 5px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+.progress-chip strong {
+  font-family: var(--font-code);
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--fg);
+}
+.progress-chip span {
+  font-size: 10px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.progress-chip.ok {
+  background: var(--ok-bg);
+  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+}
+.progress-chip.ok strong {
+  color: var(--ok);
+}
+.progress-chip.wn {
+  background: var(--wn-bg);
+  border-color: color-mix(in srgb, var(--wn) 30%, transparent);
+}
+.progress-chip.wn strong {
+  color: var(--wn);
+}
+
+.status-filter-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+.status-filter-btn {
+  border: 1px solid var(--bd);
+  background: var(--surface);
+  color: var(--fg-muted);
+  border-radius: var(--r-pill);
+  padding: 5px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s;
+}
+.status-filter-btn:hover {
+  border-color: var(--bd-strong);
+  color: var(--fg);
+}
+.status-filter-btn.active {
+  background: var(--ac);
+  border-color: var(--ac);
+  color: var(--ac-fg);
+}
+.status-filter-btn.ok.active {
+  background: var(--pf);
+  border-color: var(--pf);
+  color: #ffffff;
+}
+
+.ex-card.passed {
+  border-left: 3px solid var(--pf);
+}
+.ex-card.current.passed {
+  box-shadow: inset 3px 0 0 var(--ac);
+}
+
+.ex-hist-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 10.5px;
+  color: var(--fg-muted);
+}
+.ex-hist-pill {
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-code);
+  font-size: 10px;
+  font-weight: 700;
+}
+.ex-hist-pill.ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.ex-hist-pill.er {
+  background: var(--er-bg);
+  color: var(--er);
+}
+.ex-hist-pill.ac {
+  background: var(--ac-bg);
+  color: var(--ac);
+}
+
+.hist-panel {
+  margin-top: 10px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  padding: 8px 10px;
+}
+.hist-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--fg);
+  margin-bottom: 6px;
+}
+.hist-panel-summary {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+.hist-attempt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hist-attempt-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  font-size: 10.5px;
+  color: var(--fg);
+}
+.hist-mode {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  color: var(--fg-muted);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+.hist-cov {
+  color: var(--ac);
+  font-size: 10px;
+  font-weight: 600;
+}
+.hist-time {
+  margin-left: auto;
+  color: var(--fg-muted);
+  font-size: 10px;
+}
+
+@media (max-width: 900px) {
+  .progress-dash-chips {
+    gap: 4px;
+  }
+  .progress-chip {
+    padding: 4px 2px;
+  }
+  .status-filter-btn {
+    padding: 6px 4px;
+    font-size: 11px;
+  }
+}
+
