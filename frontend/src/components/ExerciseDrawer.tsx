@@ -1,6 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import type { ExerciseCatalogItem, StudentProfile, TeacherConfig } from '../types/plc';
+import type {
+  ExerciseCatalogItem,
+  ExerciseHistorySummary,
+  StudentProfile,
+  TeacherConfig,
+} from '../types/plc';
 import { CLOSED_LOOP_EXERCISES } from '../sim/plantSim';
+import { formatShortDateTime, isExercisePassed } from '../utils/storageAdapter';
 import { formatStudentLabel, hasStudentIdentity } from '../utils/studentStorage';
 import { SCENE_LABELS } from './TwinScenes';
 
@@ -9,6 +15,7 @@ interface Props {
   catalog: ExerciseCatalogItem[];
   currentId: string | null;
   unlockedMap?: Record<string, boolean>;
+  historyMap?: Record<string, ExerciseHistorySummary>;
   draftIds?: Record<string, string>;
   studentProfile?: StudentProfile;
   teacherConfig?: TeacherConfig;
@@ -19,18 +26,21 @@ interface Props {
 }
 
 const TIERS = [
-  { key: 'all', label: '全部' },
+  { key: 'all', label: '全部難度' },
   { key: 'warmup', label: '入門暖身' },
   { key: 'basic', label: '基礎核心' },
   { key: 'intermediate', label: '進階控制' },
   { key: 'advanced', label: '實戰挑戰' },
 ];
 
+type StatusFilter = 'all' | 'todo' | 'passed';
+
 export const ExerciseDrawer: React.FC<Props> = ({
   open,
   catalog,
   currentId,
   unlockedMap = {},
+  historyMap = {},
   draftIds = {},
   studentProfile,
   teacherConfig,
@@ -40,6 +50,7 @@ export const ExerciseDrawer: React.FC<Props> = ({
   onOpenProfile,
 }) => {
   const [tier, setTier] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [q, setQ] = useState('');
 
   const openCatalog = useMemo(() => {
@@ -50,10 +61,30 @@ export const ExerciseDrawer: React.FC<Props> = ({
     );
   }, [catalog, teacherConfig]);
 
+  const progressStats = useMemo(() => {
+    let passed = 0;
+    let draftOnly = 0;
+    let totalAttempts = 0;
+    for (const item of openCatalog) {
+      const done = isExercisePassed(item.exercise_id, unlockedMap, historyMap);
+      const hist = historyMap[item.exercise_id];
+      if (hist) totalAttempts += hist.attempts;
+      if (done) passed += 1;
+      else if (draftIds[item.exercise_id] || (hist && hist.attempts > 0)) draftOnly += 1;
+    }
+    const total = openCatalog.length;
+    const pct = total > 0 ? Math.round((passed / total) * 100) : 0;
+    const remaining = Math.max(0, total - passed);
+    return { passed, draftOnly, totalAttempts, total, pct, remaining };
+  }, [openCatalog, unlockedMap, historyMap, draftIds]);
+
   const filtered = useMemo(() => {
     const ql = q.trim().toLowerCase();
     return openCatalog.filter((item) => {
       if (tier !== 'all' && item.tier !== tier) return false;
+      const done = isExercisePassed(item.exercise_id, unlockedMap, historyMap);
+      if (statusFilter === 'passed' && !done) return false;
+      if (statusFilter === 'todo' && done) return false;
       if (!ql) return true;
       return (
         item.title.toLowerCase().includes(ql) ||
@@ -61,7 +92,7 @@ export const ExerciseDrawer: React.FC<Props> = ({
         item.tags.some((t) => t.toLowerCase().includes(ql))
       );
     });
-  }, [openCatalog, tier, q]);
+  }, [openCatalog, tier, statusFilter, q, unlockedMap, historyMap]);
 
   if (!open) return null;
 
@@ -106,6 +137,44 @@ export const ExerciseDrawer: React.FC<Props> = ({
             </button>
           )}
 
+          {/* Practice progress dashboard (A2) */}
+          <div className="progress-dash" aria-label="練習完成進度">
+            <div className="progress-dash-head">
+              <span className="progress-dash-title">學習進度總覽</span>
+              <span className="progress-dash-pct mono">
+                {progressStats.passed} / {progressStats.total} 題（{progressStats.pct}%）
+              </span>
+            </div>
+            <div
+              className="progress-bar-track"
+              role="progressbar"
+              aria-valuenow={progressStats.pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`已完成 ${progressStats.pct}%`}
+            >
+              <div className="progress-bar-fill" style={{ width: `${progressStats.pct}%` }} />
+            </div>
+            <div className="progress-dash-chips">
+              <div className="progress-chip ok">
+                <strong>{progressStats.passed}</strong>
+                <span>已通過</span>
+              </div>
+              <div className="progress-chip wn">
+                <strong>{progressStats.draftOnly}</strong>
+                <span>進行中</span>
+              </div>
+              <div className="progress-chip">
+                <strong>{progressStats.totalAttempts}</strong>
+                <span>累計測試</span>
+              </div>
+              <div className="progress-chip">
+                <strong>{progressStats.remaining}</strong>
+                <span>未完成</span>
+              </div>
+            </div>
+          </div>
+
           <div
             className={`ex-card ${currentId === null ? 'current' : ''}`}
             style={{ background: 'var(--ac-bg)', borderColor: 'var(--ac)' }}
@@ -123,7 +192,38 @@ export const ExerciseDrawer: React.FC<Props> = ({
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 6, margin: '12px 0 8px', flexWrap: 'wrap' }}>
+          {/* Status filter pills (A2) */}
+          <div className="status-filter-row" role="tablist" aria-label="依過關狀態篩選">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === 'all'}
+              className={`status-filter-btn ${statusFilter === 'all' ? 'active' : ''}`}
+              onClick={() => setStatusFilter('all')}
+            >
+              全部 ({progressStats.total})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === 'todo'}
+              className={`status-filter-btn ${statusFilter === 'todo' ? 'active' : ''}`}
+              onClick={() => setStatusFilter('todo')}
+            >
+              未完成 ({progressStats.remaining})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === 'passed'}
+              className={`status-filter-btn ok ${statusFilter === 'passed' ? 'active' : ''}`}
+              onClick={() => setStatusFilter('passed')}
+            >
+              已通過 ({progressStats.passed})
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', gap: 6, margin: '8px 0', flexWrap: 'wrap' }}>
             {TIERS.map((t) => (
               <button
                 key={t.key}
@@ -143,48 +243,69 @@ export const ExerciseDrawer: React.FC<Props> = ({
 
           {filtered.length === 0 ? (
             <div style={{ padding: '18px 12px', textAlign: 'center', color: 'var(--fg-muted)', fontSize: 12 }}>
-              目前此篩選條件下沒有開放的題目。
+              目前此篩選條件下沒有符合的題目。
             </div>
           ) : (
-            filtered.map((item) => (
-            <div
-              key={item.exercise_id}
-              className={`ex-card ${currentId === item.exercise_id ? 'current' : ''}`}
-              onClick={() => {
-                onSelectExercise(item);
-                onClose();
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-                <strong className="mono">
-                  {unlockedMap[item.exercise_id] ? '🏆 ' : ''}
-                  {item.exercise_id}
-                </strong>
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                  {draftIds[item.exercise_id] && (
-                    <span className="pill wn">草稿</span>
+            filtered.map((item) => {
+              const passed = isExercisePassed(item.exercise_id, unlockedMap, historyMap);
+              const hist = historyMap[item.exercise_id];
+              const lastTime = hist?.lastAttemptAt ? formatShortDateTime(hist.lastAttemptAt) : '';
+              return (
+                <div
+                  key={item.exercise_id}
+                  className={`ex-card ${currentId === item.exercise_id ? 'current' : ''} ${passed ? 'passed' : ''}`}
+                  onClick={() => {
+                    onSelectExercise(item);
+                    onClose();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                    <strong className="mono">
+                      {passed ? '🏆 ' : ''}
+                      {item.exercise_id}
+                    </strong>
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                      {passed && (
+                        <span className="pill ok">已通過</span>
+                      )}
+                      {draftIds[item.exercise_id] && (
+                        <span className="pill wn">草稿</span>
+                      )}
+                      {CLOSED_LOOP_EXERCISES.has(item.exercise_id) && (
+                        <span className="pill ok">2.5D 閉迴路</span>
+                      )}
+                      {item.widget && SCENE_LABELS[item.widget] && (
+                        <span className="pill">{SCENE_LABELS[item.widget]}</span>
+                      )}
+                      {item.guided_count > 0 && <span className="pill ok">導引 {item.guided_count} 步</span>}
+                      <span className="pill">{item.tier_label}</span>
+                      <span className="pill ac">{item.default_mode}</span>
+                    </div>
+                  </div>
+                  <div style={{ fontWeight: 600, marginTop: 4 }}>{item.title}</div>
+                  {hist && hist.attempts > 0 && (
+                    <div className="ex-hist-meta">
+                      <span className={`ex-hist-pill ${hist.everPassed ? 'ok' : 'er'}`}>
+                        最佳 {hist.bestStepsPassed}/{hist.bestStepsTotal || '-'} 步
+                      </span>
+                      {hist.bestCoveragePercent !== null && (
+                        <span className="ex-hist-pill ac">覆蓋 {hist.bestCoveragePercent}%</span>
+                      )}
+                      <span>測試 {hist.attempts} 次</span>
+                      <span className="mono">{hist.lastMode}</span>
+                      {lastTime && <span className="mono">{lastTime}</span>}
+                    </div>
                   )}
-                  {CLOSED_LOOP_EXERCISES.has(item.exercise_id) && (
-                    <span className="pill ok">2.5D 閉迴路</span>
-                  )}
-                  {item.widget && SCENE_LABELS[item.widget] && (
-                    <span className="pill">{SCENE_LABELS[item.widget]}</span>
-                  )}
-                  {item.guided_count > 0 && <span className="pill ok">導引 {item.guided_count} 步</span>}
-                  <span className="pill">{item.tier_label}</span>
-                  <span className="pill ac">{item.default_mode}</span>
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 5 }}>
+                    {item.tags.map((tg) => (
+                      <span key={tg} style={{ fontSize: 10.5, color: 'var(--fg-muted)', background: 'var(--surface-2)', padding: '1px 6px', borderRadius: 4 }}>
+                        {tg}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
-              <div style={{ fontWeight: 600, marginTop: 4 }}>{item.title}</div>
-              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 5 }}>
-                {item.tags.map((tg) => (
-                  <span key={tg} style={{ fontSize: 10.5, color: 'var(--fg-muted)', background: 'var(--surface-2)', padding: '1px 6px', borderRadius: 4 }}>
-                    {tg}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))
+              );
+            })
           )}
         </div>
       </div>

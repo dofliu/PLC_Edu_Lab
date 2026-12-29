@@ -30,13 +30,13 @@
 ## 持續推進待辦清單（依優先序挑選）
 
 ### Track A — 學生練習、自動存檔與紀錄保存
-- [ ] **A1. 學生個人檔案與自動存檔草稿**：在頂欄或側欄新增輕量「學生身分卡」（學號／姓名／班級，存 `plcedu.profile.v1`），並為每題自動保存最新 `LD/ST` 草稿（`plcedu.drafts.v1`）與提供「還原預設範本」按鈕。
-- [ ] **A2. 練習歷程與過關儀表板**：記錄每次「執行即時測試」時間、通過狀態、模式（LD/ST）、覆蓋率（`plcedu.history.v1`）；在 `ExerciseDrawer` 顯示完成進度條、`全部 / 未完成 / 已通過` 篩選與各題最佳紀錄徽章。
+- [x] **A1. 學生個人檔案與自動存檔草稿**：在頂欄或側欄新增輕量「學生身分卡」（學號／姓名／班級，存 `plcedu.profile.v1`），並為每題自動保存最新 `LD/ST` 草稿（`plcedu.drafts.v1`）與提供「還原預設範本」按鈕。（PR #1 `77410a1` 已合併部署）
+- [ ] **A2. 練習歷程與過關儀表板**：記錄每次「執行即時測試」時間、通過狀態、模式（LD/ST）、覆蓋率（`plcedu.history.v1`）；在 `ExerciseDrawer` 顯示完成進度條、`全部 / 未完成 / 已通過` 篩選與各題最佳紀錄徽章。（已於 Draft PR `feat/b1-a2-storage-adapter-history` 實作，待補 `typecheck`/`build`/Playwright 驗證後勾選）
 - [ ] **A3. 學習歷程彙整匯出（Portfolio）**：一鍵匯出 `.plcedu-portfolio.json`（含學號姓名、所有過關題目、時間與最新程式）、個人 `.csv` 成績單（UTF-8 BOM）與可列印 HTML 學習摘要檢視。
 - [ ] **A4. 離線快取與安裝體驗（PWA）**：加入 `manifest.webmanifest`、圖示與 Service Worker（快取靜態資源與題庫 JSON），方便學生用手機「加入主畫面」當 App 開啟練習。
 
 ### Track B — 教師帳戶・學生紀錄・班級與關卡管理
-- [ ] **B1. 儲存層抽象 `storageAdapter.ts`**：抽離 `LocalStorageAdapter` 統一讀寫 `profile` / `drafts` / `history` / `unlocked` / `adminConfig` / `roster`，預留 `RemoteApiAdapter` 介面（供未來選配 Firebase / 後端 API）。
+- [ ] **B1. 儲存層抽象 `storageAdapter.ts`**：抽離 `LocalStorageAdapter` 統一讀寫 `profile` / `drafts` / `history` / `unlocked` / `adminConfig` / `roster`，預留 `RemoteApiAdapter` 介面（供未來選配 Firebase / 後端 API）。（已於 Draft PR `feat/b1-a2-storage-adapter-history` 實作並通過 10/10 Node 22 單元測試，待補 `typecheck`/`build` 驗證後勾選）
 - [ ] **B2. `TeacherAdminDrawer` 分頁化＋學生繳交批次匯入**：將管理抽屜升級為「關卡開放｜班級與學生紀錄｜帳戶與課堂資訊」分頁，支援教師一次選擇多個學生 `.plcedu.json` 或 `.plcedu-portfolio.json` 檔案，自動彙整成「學生 × 關卡」矩陣表格、查看個別學生程式碼與通過時間。
 - [ ] **B3. 本機班級名單與帳戶管理 + CSV 成績冊**：新增教師端班級名單（學號、姓名、組別、備註）匯入 CSV／手動增刪，比對「未繳交」名單並一鍵匯出 Excel 可開的 UTF-8 BOM `.csv` 成績總表。
 - [ ] **B4. 課堂標籤與截止日期提醒**：在 `?cfg=` 網址設定擴充選填「課程／班級名稱」與「作業提示／截止時間」，學生開啟連結後頂部或題庫顯示課堂橫幅與指定作業題目清單。
@@ -50,7 +50,7 @@
 - [ ] **C5. `L-01` 感應走廊燈 & `B-06` 雙控樓梯燈動態互動舞台**：人物走過觸發 PIR 感應波紋與 3 秒倒數進度環，燈光柔和漸變。
 
 ### Track D — 介面精美度與操作友善度
-- [ ] **D1. 手機版浮動 Toast 通知**：目前 `toast` 僅在桌面版 `disclaimer-bar` 顯示，手機操作（存檔／匯入／過關／切換模式）缺少明顯回饋，加入不遮擋 `mobile-tabs` 的輕量底部浮動 Toast。
+- [x] **D1. 手機版浮動 Toast 通知**：目前 `toast` 僅在桌面版 `disclaimer-bar` 顯示，手機操作（存檔／匯入／過關／切換模式）缺少明顯回饋，加入不遮擋 `mobile-tabs` 的輕量底部浮動 Toast。（PR #1 `77410a1` 已合併部署）
 - [ ] **D2. 快捷鍵與編輯器復原／重做（Undo/Redo）**：`LadderEditor` 加入 `Ctrl+Z` / `Ctrl+Y` 復原重做堆疊與手機可點的復原按鈕；全域支援 `Ctrl+Enter`（立即測試）、`Ctrl+S`（下載 `.st`）。
 - [ ] **D3. 深淺色主題對比度全面體檢與視覺微調**：以 Playwright 截圖檢查深色與淺色模式下 `TeacherAdminDrawer`、`ExerciseDrawer`、`ShowcaseStage`、`LifeScenes`、`GuidedPanel` 的對比度、字級、間距與陰影層次，提升現代工控儀表質感。
 - [ ] **D4. 程式碼拆分（Code Splitting）優化載入速度**：解決 Vite build > 500 kB 警告（將 `ShowcaseStage`、`TeacherAdminDrawer`、`TutorDrawer`、`CodeMirror` 做 lazy chunk 拆分），縮短手機初次載入時間。
@@ -68,3 +68,5 @@
 | 時間 (Asia/Taipei) | Commit | 完成項目 | 驗證結果 | 下次建議項目 |
 | --- | --- | --- | --- | --- |
 | 2026-12-28 17:18 | `7246f78` | Baseline：教師管理抽屜、`.st`/JSON 匯入匯出、`G0-04~06`/`B-06`/`L-01~04`、3 套生活 2.5D 場景 | `typecheck` + `build` + `smoke_e2e.py` + 新功能測試全綠；Actions `52264548058` success；線上 41 題 | A1 + D1（學生檔案自動存檔 + 手機浮動 Toast） |
+| 2026-12-29 13:45 | `77410a1` | A1 + D1（PR #1）：學生身分卡、草稿自動存檔與還原範本、手機底部浮動 Toast | Actions `52458933183` success（已部署至 GitHub Pages）；已於本輪補勾選 | B1 + A2（`storageAdapter.ts` + 練習歷程與過關儀表板） |
+| 2026-12-29 14:06 | Draft PR (`feat/b1-a2-storage-adapter-history`) | B1 + A2：統一 `storageAdapter.ts`（含 `RemoteApiAdapter` 預留介面）、`plcedu.history.v1` 練習歷程、`ExerciseDrawer` 完成進度儀表板與篩選、`SimPanel` 最近 4 筆測試紀錄 | Python unittest `7/7` OK；`build_exercises.py --verify` 41/41 OK；Node 22 `storageAdapter.ts` 單元測試 `10/10` OK；Prettier 語法檢查通過。⚠️ 沙盒無法連線 `registry.npmjs.org` / `cdn.jsdelivr.net` / `dofliu.github.io`，維持 Draft PR 待補 `typecheck`/`build`/Playwright 截圖驗證 | 待 B1+A2 合併驗證後推進 B2 + A3（教師管理抽屜分頁化＋學生繳交批次匯入、Portfolio 彙整匯出） |

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import type { ExercisePack, LdIr, SimSchemaVar, SimState, TestRunResult, WaveSample } from '../types/plc';
+import type { ExerciseHistorySummary, ExercisePack, LdIr, SimSchemaVar, SimState, TestRunResult, WaveSample } from '../types/plc';
+import { formatShortDateTime } from '../utils/storageAdapter';
 import { SCENE_LABELS, TwinScene } from './TwinScenes';
 
 interface Props {
@@ -13,6 +14,7 @@ interface Props {
   wave: WaveSample[];
   testResult: TestRunResult | null;
   testing: boolean;
+  exerciseHistory?: ExerciseHistorySummary | null;
   onToggleRun: () => void;
   onStep: (cycles: number) => void;
   onReset: (restart: 'cold' | 'warm') => void;
@@ -41,6 +43,7 @@ export const SimPanel: React.FC<Props> = ({
   wave,
   testResult,
   testing,
+  exerciseHistory,
   onToggleRun,
   onStep,
   onReset,
@@ -359,6 +362,36 @@ export const SimPanel: React.FC<Props> = ({
                             ))}
                       </div>
                     ))}
+                  </div>
+                )}
+                {exerciseHistory && exerciseHistory.attempts > 0 && (
+                  <div className="hist-panel" aria-label="本題測試歷程">
+                    <div className="hist-panel-head">
+                      <span>📈 本題練習歷程</span>
+                      <span className="mono hist-panel-summary">
+                        {exerciseHistory.everPassed ? '已過關 · ' : ''}
+                        最佳 {exerciseHistory.bestStepsPassed}/{exerciseHistory.bestStepsTotal || '-'}
+                        {exerciseHistory.bestCoveragePercent !== null
+                          ? ` · 覆蓋 ${exerciseHistory.bestCoveragePercent}%`
+                          : ''}
+                        {` · 共 ${exerciseHistory.attempts} 次`}
+                      </span>
+                    </div>
+                    <div className="hist-attempt-list">
+                      {exerciseHistory.recent.slice(0, 4).map((at) => (
+                        <div key={at.id} className="hist-attempt-row">
+                          <span className={`pill ${at.passed ? 'ok' : 'er'}`} style={{ padding: '1px 6px', fontSize: 10 }}>
+                            {at.passed ? 'PASS' : 'FAIL'}
+                          </span>
+                          <span className="mono">{at.stepsPassed}/{at.stepsTotal || '-'}</span>
+                          <span className="mono hist-mode">{at.mode}</span>
+                          {at.coveragePercent !== null && (
+                            <span className="mono hist-cov">{at.coveragePercent}%</span>
+                          )}
+                          <span className="mono hist-time">{formatShortDateTime(at.timestamp)}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </>

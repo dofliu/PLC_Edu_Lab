@@ -4,6 +4,7 @@ import type {
   Diagnostic,
   ExerciseCatalogItem,
   ExerciseDraft,
+  ExerciseHistorySummary,
   ExercisePack,
   LdIr,
   LogicNode,
@@ -31,6 +32,7 @@ import {
   TeacherAdminDrawer,
   decodeTeacherConfig,
 } from './components/TeacherAdminDrawer';
+import { isExercisePassed, storageAdapter } from './utils/storageAdapter';
 import {
   EMPTY_STUDENT_PROFILE,
   clearStudentProfile,
@@ -46,7 +48,6 @@ import {
 
 type MobileTab = 'live' | 'guide' | 'ld' | 'st' | 'test';
 const ST_SNIPPETS = [':= ', 'AND ', 'OR ', 'NOT ', ';', '(', ')', 'IF ', 'THEN\n  ', 'ELSE\n  ', 'END_IF;', 'TRUE', 'FALSE', 'T#1s'];
-const ADMIN_CFG_KEY = 'plcedu.adminConfig.v1';
 
 function loadInitialTeacherConfig(): { cfg: TeacherConfig; fromUrl: boolean } {
   try {
@@ -54,34 +55,13 @@ function loadInitialTeacherConfig(): { cfg: TeacherConfig; fromUrl: boolean } {
     if (raw) {
       const decoded = decodeTeacherConfig(raw);
       if (decoded) {
-        try {
-          localStorage.setItem(ADMIN_CFG_KEY, JSON.stringify(decoded));
-        } catch {}
+        storageAdapter.saveAdminConfig(decoded);
         return { cfg: decoded, fromUrl: true };
       }
     }
-    const saved = localStorage.getItem(ADMIN_CFG_KEY);
+    const saved = storageAdapter.loadAdminConfig();
     if (saved) {
-      const p = JSON.parse(saved);
-      if (p && typeof p === 'object') {
-        return {
-          cfg: {
-            enabledTiers: {
-              warmup: p.enabledTiers?.warmup ?? true,
-              basic: p.enabledTiers?.basic ?? true,
-              intermediate: p.enabledTiers?.intermediate ?? true,
-              advanced: p.enabledTiers?.advanced ?? true,
-            },
-            disabledIds: Array.isArray(p.disabledIds) ? p.disabledIds : [],
-            allowRefPreview: p.allowRefPreview !== false,
-            hideReferenceBtn: Boolean(p.hideReferenceBtn),
-            allowModeSwitch: p.allowModeSwitch !== false,
-            lockedMode: p.lockedMode === 'LD' || p.lockedMode === 'ST' ? p.lockedMode : null,
-            pin: typeof p.pin === 'string' ? p.pin : '',
-          },
-          fromUrl: false,
-        };
-      }
+      return { cfg: saved, fromUrl: false };
     }
   } catch {}
   return { cfg: DEFAULT_TEACHER_CONFIG, fromUrl: false };
@@ -254,13 +234,12 @@ export default function App() {
   stCodeRef.current = stCode;
   const stepPassedRef = useRef<Record<string, boolean>>(stepPassed);
   stepPassedRef.current = stepPassed;
-  const [unlockedRewards, setUnlockedRewards] = useState<Record<string, boolean>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('plcedu.unlocked.v1') || '{}') || {};
-    } catch {
-      return {};
-    }
-  });
+  const [unlockedRewards, setUnlockedRewards] = useState<Record<string, boolean>>(() =>
+    storageAdapter.loadUnlocked()
+  );
+  const [historyMap, setHistoryMap] = useState<Record<string, ExerciseHistorySummary>>(() =>
+    storageAdapter.loadHistory()
+  );
   const [showcaseMode, setShowcaseMode] = useState<null | 'student' | 'ref_preview'>(null);
   const [showcaseSimState, setShowcaseSimState] = useState<SimState | null>(null);
   const [showcaseSchema, setShowcaseSchema] = useState<SimSchemaVar[]>([]);
@@ -339,9 +318,7 @@ export default function App() {
   const updateTeacherConfig = (next: TeacherConfig) => {
     setTeacherConfig(next);
     teacherConfigRef.current = next;
-    try {
-      localStorage.setItem(ADMIN_CFG_KEY, JSON.stringify(next));
-    } catch {}
+    storageAdapter.saveAdminConfig(next);
     if (next.lockedMode === 'LD' && authorMode !== 'LD') {
       setAuthorMode('LD');
     } else if (next.lockedMode === 'ST' && authorMode !== 'ST') {
@@ -353,9 +330,7 @@ export default function App() {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
     document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem('plcedu.theme', next);
-    } catch {}
+    storageAdapter.saveTheme(next);
   };
 
   const appendWave = useCallback((state: SimState) => {
@@ -752,16 +727,31 @@ export default function App() {
     if (!exercise || !clientRef.current) return;
     setTesting(true);
     try {
-      const codeToRun = authorMode === 'LD' ? stCode : stCode;
+      const codeToRun = stCode;
       const res = await clientRef.current.runTest(codeToRun, exercise.scenario);
       setTestResult(res);
+      const eid = exercise.exercise_id;
+      const stepsTotal = res.steps.length;
+      const stepsPassedCount = res.steps.filter((s) => s.passed).length;
+      const coveragePercent =
+        res.coverage && res.coverage.total > 0 && typeof res.coverage.percent === 'number'
+          ? res.coverage.percent
+          : null;
+      const nextHistory = storageAdapter.recordAttempt({
+        exerciseId: eid,
+        timestamp: new Date().toISOString(),
+        mode: authorMode,
+        passed: Boolean(res.passed),
+        stepsPassed: stepsPassedCount,
+        stepsTotal,
+        coveragePercent,
+      });
+      setHistoryMap(nextHistory);
+
       if (res.passed) {
-        const eid = exercise.exercise_id;
         setUnlockedRewards((prev) => {
           const next = { ...prev, [eid]: true };
-          try {
-            localStorage.setItem('plcedu.unlocked.v1', JSON.stringify(next));
-          } catch {}
+          storageAdapter.saveUnlocked(next);
           return next;
         });
         const hasDoubleCoil = diagnostics.some((d) => d.code === 'LD-W01');
@@ -770,6 +760,8 @@ export default function App() {
         } else {
           showToast(`🎉 ${eid} 通過！已解鎖 2.5D 閉迴路過關動畫`);
         }
+      } else {
+        showToast(`${eid} 測試未完全通過（${stepsPassedCount}/${stepsTotal} 步驟），已記錄本次練習`);
       }
     } finally {
       setTesting(false);
@@ -878,6 +870,8 @@ export default function App() {
   };
 
   const handleExportJson = () => {
+    const eid = exercise?.exercise_id || 'SANDBOX';
+    const hist = exercise ? historyMap[eid] : undefined;
     const payload = {
       exported_at: new Date().toISOString(),
       student_profile: hasStudentIdentity(studentProfile)
@@ -887,12 +881,23 @@ export default function App() {
             className: studentProfile.className,
           }
         : null,
-      exercise_id: exercise?.exercise_id || 'SANDBOX',
+      exercise_id: eid,
       author_mode: authorMode,
       ld_ir: ldIr,
       st_code: stCode,
       test_passed: testResult?.passed ?? null,
       guided_passed: stepPassed,
+      history_summary: hist
+        ? {
+            attempts: hist.attempts,
+            passedCount: hist.passedCount,
+            everPassed: hist.everPassed,
+            bestStepsPassed: hist.bestStepsPassed,
+            bestStepsTotal: hist.bestStepsTotal,
+            bestCoveragePercent: hist.bestCoveragePercent,
+            lastAttemptAt: hist.lastAttemptAt,
+          }
+        : null,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -1408,13 +1413,14 @@ export default function App() {
           wave={wave}
           testResult={testResult}
           testing={testing}
+          exerciseHistory={exercise ? historyMap[exercise.exercise_id] || null : null}
           activeTab={simTab}
           onTabChange={(t) => {
             setSimTab(t);
             if (mobileTab === 'test') setMobileTab('test');
           }}
           onOpenLiveView={() => setViewMode('LIVE')}
-          rewardUnlocked={Boolean(exercise && unlockedRewards[exercise.exercise_id])}
+          rewardUnlocked={Boolean(exercise && isExercisePassed(exercise.exercise_id, unlockedRewards, historyMap))}
           onOpenShowcase={openShowcase}
           onOpenRefPreview={teacherConfig.allowRefPreview ? openRefPreview : undefined}
           onToggleRun={() => setRunning((r) => !r)}
@@ -1480,6 +1486,7 @@ export default function App() {
         catalog={catalog}
         currentId={exercise?.exercise_id ?? null}
         unlockedMap={unlockedRewards}
+        historyMap={historyMap}
         draftIds={Object.fromEntries(Object.entries(drafts).map(([k, v]) => [k, v.updatedAt]))}
         studentProfile={studentProfile}
         teacherConfig={teacherConfig}
@@ -1493,7 +1500,13 @@ export default function App() {
         open={profileOpen}
         profile={studentProfile}
         draftCount={Object.keys(drafts).length}
-        unlockedCount={Object.values(unlockedRewards).filter(Boolean).length}
+        unlockedCount={
+          new Set([
+            ...Object.keys(unlockedRewards).filter((k) => unlockedRewards[k]),
+            ...Object.keys(historyMap).filter((k) => isExercisePassed(k, unlockedRewards, historyMap)),
+          ]).size
+        }
+        totalAttempts={Object.values(historyMap).reduce((sum, h) => sum + h.attempts, 0)}
         onSave={handleSaveProfile}
         onClear={handleClearProfile}
         onClose={() => setProfileOpen(false)}

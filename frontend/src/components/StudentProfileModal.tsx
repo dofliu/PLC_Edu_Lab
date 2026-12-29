@@ -7,6 +7,7 @@ interface Props {
   profile: StudentProfile;
   draftCount: number;
   unlockedCount: number;
+  totalAttempts?: number;
   onSave: (next: StudentProfile) => void;
   onClear: () => void;
   onClose: () => void;
@@ -17,6 +18,7 @@ export const StudentProfileModal: React.FC<Props> = ({
   profile,
   draftCount,
   unlockedCount,
+  totalAttempts = 0,
   onSave,
   onClear,
   onClose,
@@ -76,14 +78,18 @@ export const StudentProfileModal: React.FC<Props> = ({
         </div>
 
         <form className="drawer-body profile-form" onSubmit={handleSubmit}>
-          <div className="profile-stats">
+          <div className="profile-stats profile-stats-3">
             <div className="profile-stat-chip">
               <span className="profile-stat-num">{draftCount}</span>
               <span className="profile-stat-lbl">自動存檔草稿</span>
             </div>
             <div className="profile-stat-chip ok">
               <span className="profile-stat-num">{unlockedCount}</span>
-              <span className="profile-stat-lbl">已過關解鎖</span>
+              <span className="profile-stat-lbl">已過關題數</span>
+            </div>
+            <div className="profile-stat-chip ac">
+              <span className="profile-stat-num">{totalAttempts}</span>
+              <span className="profile-stat-lbl">累計測試次數</span>
             </div>
           </div>
 
