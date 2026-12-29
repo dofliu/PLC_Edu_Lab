@@ -1,5 +1,6 @@
 /** B-01 馬達啟停：電控箱、三相馬達、負載輪與操作盒。有 drive 時完全由學生程式驅動；沒有時自動示範一輪。 */
 import { Iso, TAU, darken, lighten, mix, type IsoScene, type Vec3 } from '../engine';
+import { isOn, substeps, type Machine, type StageStatus, type Vars } from '../machine';
 
 export interface MotorDrive {
   start: boolean;
@@ -122,5 +123,35 @@ export const motor: IsoScene<MotorState, MotorDrive> = {
     g.tag(8.2, 2.1, 1.75, 118, 30, 'overload', s.overload, 'warn');
     g.tag(8.5, 1.1, 5.4, 88, -14, 'fault_lamp', s.fault, 'warn');
     return g;
+  },
+};
+
+const readDrive = (vars: Vars): MotorDrive => ({
+  start: isOn(vars, 'start'),
+  stop: isOn(vars, 'stop'),
+  overload: isOn(vars, 'overload'),
+  reset: isOn(vars, 'reset'),
+  motor: isOn(vars, 'motor'),
+  fault: isOn(vars, 'fault_lamp'),
+});
+
+/** 工作台與過關動畫用的機台：這一題沒有感測器，按鈕全由學生操作 */
+export const motorMachine: Machine<MotorState> = {
+  sensors: [],
+  smooth: new Set(['t', 'a', 'v']),
+  init: motor.init,
+  sense: () => ({}),
+  advance(s, dt, vars) {
+    const drive = readDrive(vars);
+    substeps(dt, (h) => motor.step(s, h, drive));
+  },
+  status(_, vars): StageStatus {
+    const d = readDrive(vars);
+    if (d.motor && d.overload) return { text: '過載了，馬達卻還在轉', tone: 'warn' };
+    if (d.motor && d.stop) return { text: '按著停止，馬達卻還在轉', tone: 'warn' };
+    if (d.motor && d.fault) return { text: '故障燈亮著，馬達卻還在轉', tone: 'warn' };
+    if (d.fault) return { text: d.overload ? '過載跳脫，馬達停止' : '過載已排除，等待復歸', tone: 'off' };
+    if (d.overload) return { text: '過載跳脫，故障燈還沒亮', tone: 'off' };
+    return d.motor ? { text: '馬達運轉中', tone: 'on' } : { text: '馬達停止', tone: 'off' };
   },
 };

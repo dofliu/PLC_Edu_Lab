@@ -1,0 +1,486 @@
+/* ===== 過關動畫：上面是舞台，下面是像紀錄器一樣的控制台 ===== */
+.show {
+  --pad: 20px;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: minmax(340px, 34%) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) clamp(214px, 30dvh, 290px) auto;
+  grid-template-areas: 'top top' 'stage stage' 'desk trace' 'safe safe';
+  background: #14191d;
+  color: #ffffff;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.show h1,
+.show h3,
+.show p,
+.show dl,
+.show dd {
+  margin: 0;
+}
+.show button {
+  cursor: pointer;
+}
+.show :focus-visible {
+  outline-color: #f4b720;
+}
+
+/* ----- 頂列 ----- */
+.show-top {
+  grid-area: top;
+}
+.show-top h1:focus {
+  outline: none;
+}
+.show-kind {
+  flex: none;
+  color: #c5d0ce;
+  font-size: 14px;
+}
+.show-exit {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid #5b6a70;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  font-size: 14px;
+}
+.show-exit:hover {
+  background: #2b343a;
+}
+
+/* ----- 舞台 ----- */
+.show-stage {
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.show-stage .iso-stage {
+  position: absolute;
+  inset: 0;
+}
+.show-title {
+  position: absolute;
+  left: 28px;
+  bottom: 24px;
+  max-width: min(720px, calc(100% - 56px));
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  animation: show-title 0.7s 0.25s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.show-title b {
+  font-size: 26px;
+  font-weight: 700;
+}
+.show-title span {
+  font-size: clamp(30px, 4.4vw, 56px);
+  font-weight: 900;
+  text-wrap: balance;
+}
+@keyframes show-title {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.show-rate {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: #f4b720;
+  color: #14191d;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ----- 銘牌：跑完一輪，釘在機台上 ----- */
+.show-plate {
+  --rivet: radial-gradient(circle, #14191d 0 3.5px, transparent 4px);
+  position: absolute;
+  top: 50%;
+  right: clamp(16px, 5vw, 72px);
+  width: min(340px, calc(100% - 32px));
+  padding: 26px 30px 24px;
+  border: 2px solid #14191d;
+  border-radius: 8px;
+  background:
+    var(--rivet) 6px 6px / 14px 14px no-repeat,
+    var(--rivet) calc(100% - 6px) 6px / 14px 14px no-repeat,
+    var(--rivet) 6px calc(100% - 6px) / 14px 14px no-repeat,
+    var(--rivet) calc(100% - 6px) calc(100% - 6px) / 14px 14px no-repeat,
+    #f4b720;
+  color: #14191d;
+  transform: translateY(-50%);
+  animation: show-plate 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes show-plate {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) scale(1.25);
+  }
+}
+.show-plate strong {
+  display: block;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #14191d;
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.show-plate strong b {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+}
+.show-plate dl {
+  padding-top: 10px;
+}
+.show-plate dl div {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 8px;
+  padding: 2px 0;
+}
+.show-plate dd {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* ----- 旁白與控制 ----- */
+.show-desk {
+  grid-area: desk;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px var(--pad) 16px;
+}
+.show-steps {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+.show-steps i {
+  flex: 1 1 0;
+  height: 5px;
+  border-radius: 2px;
+  background: #36434a;
+}
+.show-steps i.done {
+  background: #8c9a9f;
+}
+.show-steps i.now {
+  background: #f4b720;
+}
+.show .show-say {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.show-say code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #2b343a;
+  font-family: var(--font-code);
+  font-size: 0.86em;
+}
+.show-acts {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.show-acts button {
+  flex: 1 1 auto;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1.5px solid #5b6a70;
+  border-radius: 6px;
+  background: transparent;
+  color: #ffffff;
+  font-weight: 700;
+}
+.show-acts button:hover:not(:disabled) {
+  background: #2b343a;
+}
+.show-acts button[aria-pressed='true'] {
+  border-color: #f4b720;
+  color: #f4b720;
+}
+.show-acts button.main {
+  border-color: #f4b720;
+  background: #f4b720;
+  color: #14191d;
+}
+.show-acts button.main:hover:not(:disabled) {
+  background: #ffc940;
+}
+.show-acts button:disabled {
+  border-color: #36434a;
+  background: transparent;
+  color: #8c9a9f;
+  cursor: not-allowed;
+}
+
+/* ----- 時序圖 ----- */
+.show-trace {
+  grid-area: trace;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px var(--pad) 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: #46545a transparent;
+}
+.show-trace h3 {
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #a3b1b5;
+}
+.show-trace h3:not(:first-child) {
+  margin-top: 6px;
+}
+.st-row {
+  --c: #7ccdf0;
+  flex: none;
+  height: 22px;
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 1;
+}
+.st-row.output {
+  --c: #2bd98f;
+}
+.st-row.bad {
+  --c: #ff7a62;
+}
+.st-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 0;
+  font-weight: 700;
+}
+.st-row > b {
+  text-align: right;
+  color: #8c9a9f;
+  font-weight: 700;
+  font-size: 12px;
+}
+.st-row.on > b,
+.st-row.on > span,
+.st-row.num > b {
+  color: var(--c);
+}
+.st-lane {
+  position: relative;
+  height: 100%;
+  background: #1d2429;
+  overflow: hidden;
+}
+.st-lane i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #46545a;
+}
+.st-lane svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.st-lane .fill {
+  fill: var(--c);
+  fill-opacity: 0.28;
+}
+.st-lane .line {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+}
+.show .ws-safety {
+  grid-area: safe;
+  border-top: 1px solid #2c373c;
+}
+
+/* ----- 平板與手機：銘牌釘在舞台底部，機台往上讓出位置 ----- */
+@media (max-width: 1179px), (max-height: 520px) {
+  .show-stage .iso-stage {
+    transition: transform 0.4s;
+  }
+  .show-stage.done .iso-stage {
+    transform: translateY(-9%);
+  }
+  .show-plate {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+    max-width: 460px;
+    margin: 0 auto;
+    padding: 12px 24px 11px;
+    transform: none;
+    font-size: 14px;
+    animation-name: show-plate-low;
+  }
+  .show-plate strong {
+    padding-bottom: 6px;
+    font-size: 17px;
+  }
+  .show-plate strong b {
+    display: inline;
+    margin-right: 0.5em;
+    font-size: 1em;
+  }
+  .show-plate dl {
+    padding-top: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 20px;
+  }
+  .show-plate dl div {
+    display: flex;
+    gap: 8px;
+    padding: 0;
+  }
+  .show-plate dt {
+    flex: none;
+  }
+}
+@keyframes show-plate-low {
+  from {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
+/* ----- 手機直拿：舞台、旁白、時序圖由上往下 ----- */
+@media (max-width: 719px) {
+  .show {
+    --pad: 16px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(200px, 42dvh) auto minmax(0, 1fr) auto;
+    grid-template-areas: 'top' 'stage' 'desk' 'trace' 'safe';
+  }
+  .show-top {
+    padding-left: var(--pad);
+  }
+  .show-kind {
+    display: none;
+  }
+  .show-exit {
+    padding: 0;
+    border-color: transparent;
+  }
+  .show-exit span {
+    display: none;
+  }
+  .show-title {
+    left: 16px;
+    bottom: 14px;
+    max-width: calc(100% - 32px);
+  }
+  .show-title b {
+    font-size: 18px;
+  }
+  .show-title span {
+    font-size: 28px;
+  }
+  .show-rate {
+    right: 10px;
+    bottom: auto;
+    top: 10px;
+    padding: 3px 10px;
+    font-size: 13px;
+  }
+  .show-desk {
+    gap: 10px;
+    padding: 12px var(--pad) 10px;
+  }
+  /* 最長的旁白是兩行；先留好位置，按鈕才不會跟著跳 */
+  .show .show-say {
+    flex: none;
+    height: 3em;
+    font-size: 17px;
+  }
+  .show-trace {
+    padding: 4px var(--pad) 8px;
+  }
+  .st-row {
+    grid-template-columns: 92px minmax(0, 1fr) 44px;
+    gap: 8px;
+    font-size: 12px;
+  }
+}
+
+/* ----- 手機橫拿：高度不夠，舞台放左邊 ----- */
+@media (max-height: 520px) and (min-width: 560px) {
+  .show {
+    grid-template-columns: minmax(0, 56%) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: 'top top' 'stage desk' 'stage trace' 'safe safe';
+  }
+  .show-desk {
+    gap: 8px;
+    padding: 10px 14px;
+  }
+  .show .show-say {
+    flex: none;
+    height: 3em;
+    font-size: 16px;
+  }
+  .show-acts button {
+    min-height: 44px;
+    padding: 0 10px;
+  }
+  .show-trace {
+    padding: 0 14px 8px;
+  }
+  .st-row {
+    grid-template-columns: 84px minmax(0, 1fr) 44px;
+    gap: 8px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .show-title,
+  .show-plate {
+    animation: none;
+  }
+  .show-stage .iso-stage {
+    transition: none;
+  }
+}

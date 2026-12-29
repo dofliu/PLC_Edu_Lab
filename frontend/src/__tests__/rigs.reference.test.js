@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blend } from '../iso/machine';
 import { RIGS } from '../iso/rigs';
-import { closedLoop, startPlc } from './closedLoop';
+import { BLAME, closedLoop, startPlc } from './closedLoop';
 
 const press = (name, hold = 0.3) => [[hold, { [name]: true }], [0.2, { [name]: false }]];
 const hands = (seconds, inputs) => [seconds, inputs, 'manual'];
@@ -19,6 +19,7 @@ const PLANS = {
   'G0-04': { run: [...press('btn_jog', 1), ...press('btn_latch'), [1, {}], ...press('btn_off')], expects: ['點動中', '兩盞燈都熄著', '自保持中', '兩盞燈都熄著'] },
   'G0-05': { run: [[1, { sw_start: true }], [0.5, { sw_start: false }], [4, { sw_start: true }], [1, { sw_start: false }]], expects: ['計時中', '風扇停止', '計時中', '風扇運轉中', '風扇停止'] },
   'G0-06': { run: [...press('pulse_in'), ...press('pulse_in', 1.2), ...press('pulse_in'), ...press('pulse_in'), ...press('rst')], expects: ['等待計數脈波', '計數中', '滿 3 次，完成燈亮', '等待計數脈波'] },
+  'B-01': { run: [...press('start'), [2, {}], ...press('stop'), ...press('start'), [1, { overload: true }], [1, { overload: false }], ...press('start'), ...press('reset'), ...press('start')], expects: ['馬達停止', '馬達運轉中', '馬達停止', '馬達運轉中', '過載跳脫', '等待復歸', '馬達停止', '馬達運轉中'] },
   'B-02': { run: [...press('fwd_btn'), [2, {}], ...press('rev_btn'), ...press('stop'), ...press('rev_btn'), [2.2, {}], ...press('rev_btn'), [2, {}], ...press('stop'), [3, {}]], expects: ['正轉中', '停止後等待 2 秒', '馬達停止', '逆轉中', '停止後等待'] },
   'B-03': { run: [[0.5, {}], ...press('reset'), ...press('start'), [2, {}], [1, { door_closed: false }], [1, { door_closed: true }], ...press('start'), [1, { estop_ok: false }], [2, { estop_ok: true }], ...press('reset'), ...press('start'), ...press('stop')], expects: ['按 reset 復歸', '按 start 啟動', '主軸運轉中', '安全門開著', '按 start 啟動', '主軸運轉中', '急停觸發', '按 reset 復歸', '主軸運轉中'] },
   'B-04': { run: [...press('start'), [8, {}], ...press('stop'), [2, {}], ...press('start'), [2, {}], [1, { overload: true }]], expects: ['馬達停止', '星形降壓啟動中', '切換空檔', '三角形全壓運轉中', '馬達慣性減速中', '星形降壓啟動中', '過載跳脫'] },
@@ -65,7 +66,7 @@ beforeAll(() => {
 });
 afterAll(() => plc?.stop());
 
-describe('44 座機台都能和參考解跑完閉迴路', () => {
+describe('每一座機台都能和參考解跑完閉迴路', () => {
   it('每一座登記的機台都有劇本', () => {
     expect(Object.keys(PLANS).sort()).toEqual(Object.keys(RIGS).sort());
   });
@@ -90,8 +91,10 @@ describe('44 座機台都能和參考解跑完閉迴路', () => {
     };
     for (const [seconds, patch, mode] of [[1, {}], ...plan.run]) await loop.scan(seconds, patch, mode === 'manual');
 
+    if (process.env.RIG_LOG) console.log(id, loop.log.map(([t, x]) => `${t} ${x}`).join(' | '));
     if (process.env.RIG_DUMP) writeFileSync(`${process.env.RIG_DUMP}/${id}.json`, JSON.stringify({ texts, shots: pick(shots) }));
     expect([...warnings], texts.join(' → ')).toEqual(plan.alarms ?? []);
+    expect(texts.filter((t) => BLAME.test(t)), '參考解沒有錯，機台不能怪它').toEqual([]);
     let k = 0;
     for (const want of plan.expects) {
       const hit = texts.findIndex((t, i) => i >= k && t.includes(want));

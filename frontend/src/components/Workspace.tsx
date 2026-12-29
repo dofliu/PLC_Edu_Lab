@@ -73,7 +73,10 @@ export interface WorkspaceProps {
   onRunTest: () => void;
   onCloseSheet: () => void;
   onNext: () => void;
-  onShowcase: () => void;
+  /** 沒有 2.5D 機台的題目為 null */
+  onShowcase: (() => void) | null;
+  /** 過關動畫蓋在上面時，底下不能操作，也不必繼續畫機台 */
+  covered: boolean;
   onOpenTutor: () => void;
 }
 
@@ -163,7 +166,7 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
   );
 
   return (
-    <div className="ws" data-running={sim.running}>
+    <div className="ws" data-running={sim.running} {...(p.covered ? { inert: '' } : {})}>
       <header className="ws-top">
         <a className="ws-back" href="#/" aria-label="回題庫">
           <BackIcon />
@@ -311,6 +314,7 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
           exercise={exercise}
           ldIr={p.ldIr}
           sim={sim}
+          covered={p.covered}
           enginePhase={p.engine.phase}
           engineMsg={p.engine.msg}
           onRestartEngine={p.engine.restart}

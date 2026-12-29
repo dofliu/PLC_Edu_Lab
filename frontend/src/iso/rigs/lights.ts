@@ -209,8 +209,8 @@ export const corridor = defineRig({
     const on = io.on('hall_lamp');
     if (io.on('manual_on')) return on ? ['on', '手動長亮'] : ['off', 'manual_on 已開，燈還沒亮'];
     if (io.on('pir')) return on ? ['on', '有人經過，燈亮'] : ['off', '有人經過，燈還沒亮'];
-    if (s.since > 3.3) return on ? ['warn', '人離開超過 3 秒，燈還亮著'] : ['off', '走廊沒有人，燈熄'];
-    return on ? ['on', '人剛離開，延時 3 秒後熄燈'] : ['off', '人一離開燈就熄了，應該再亮 3 秒'];
+    if (on) return s.since > 3.3 ? ['warn', '人離開超過 3 秒，燈還亮著'] : ['on', '人剛離開，延時 3 秒後熄燈'];
+    return ['off', s.since > 2.8 ? '走廊沒有人，燈熄' : '人一離開燈就熄了，應該再亮 3 秒'];
   },
   draw(s, io) {
     const on = io.on('hall_lamp');
@@ -273,7 +273,7 @@ export const siteLighting = defineRig({
   },
   scan(s, io, dt) {
     s.rate = dt;
-    s.man = rising(s.e, 'man', io.on('manual')) ? 1800 : Math.max(0, s.man - dt);
+    s.man = Math.max(0, (rising(s.e, 'man', io.on('manual')) ? 1801 : s.man) - dt);
     s.dark = io.on('lux_low') ? Math.max(0, s.dark) + dt : Math.min(0, s.dark) - dt;
   },
   reload(s) {
@@ -296,7 +296,8 @@ export const siteLighting = defineRig({
     if (!io.on('light_night') && night) return ['off', '夜間了，安全燈還沒亮'];
     if (main && s.man <= 0 && !work) return ['warn', '不在工作時段，主照明卻亮著'];
     if (main && s.man <= 0 && s.dark > 0 && s.dark < 50) return ['on', '主照明亮，照度不足計時中'];
-    if (s.man > 5 && !main) return ['off', '手動延長 30 分鐘內，主照明沒有亮'];
+    // 快轉時一次更新就過了好幾十秒，快到時間的那一格不能算錯
+    if (s.man > Math.max(5, s.rate * 2) && !main) return ['off', '手動延長 30 分鐘內，主照明沒有亮'];
     if (work && s.dark > 70 && !main) return ['off', '照度不足超過 60 秒，主照明還沒亮'];
     if (main) return ['on', s.man > 0 ? '手動延長照明中' : '工作時段照度不足，主照明亮'];
     return night ? ['on', '夜間，安全燈亮'] : ['off', '白天光線充足，主照明熄'];

@@ -145,12 +145,17 @@ def run_desktop(page, url: str) -> None:
 
     # 過關動畫借用同一台虛擬 PLC，離開後學生的程式要接著跑
     page.click(".sh-actions button:has-text('看過關動畫')")
-    page.wait_for_selector(".sc-backdrop", timeout=10000)
-    page.click(".sc-backdrop button:has-text('返回編輯')")
-    page.wait_for_selector(".sc-backdrop", state="detached", timeout=5000)
+    page.wait_for_selector(".show .show-title", timeout=10000)
+    page.click(".show button:has-text('2 倍速')")
+    page.wait_for_selector(".show-plate:has-text('18 / 18 通過')", timeout=40000)
+    assert page.locator(".show-trace .st-row").count() == 6, "the timing chart must list every I/O point"
+    assert page.locator(".show .ws-safety").is_visible(), "the safety notice must stay visible"
+    shot(page, "b01_show")
+    page.keyboard.press("Escape")
+    page.wait_for_selector(".show", state="detached", timeout=5000)
     press_start(page)
     page.wait_for_selector(".ws-status:has-text('馬達運轉中')", timeout=10000)
-    print("Showcase opens and hands the PLC back!")
+    print("The show plays to the nameplate and hands the PLC back!")
 
     # 離線助教
     page.click(".ws-tutor")

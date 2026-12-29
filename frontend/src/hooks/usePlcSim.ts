@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { SimSchemaVar, SimState, WaveSample } from '../types/plc';
 import type { PlcWorkerClient } from '../worker/plcClient';
 import type { Rig } from '../iso/rig';
-import type { MachineFrame } from '../iso/machine';
+import type { MachineFrame, StageStatus } from '../iso/machine';
 import { clamp } from '../iso/engine';
 
 export type InputValue = boolean | number | string;
@@ -22,6 +22,13 @@ function toSample(state: SimState): WaveSample {
 }
 
 const NO_SENSORS: readonly string[] = [];
+
+export interface StepOptions {
+  /** 機台不動的情況下，一次連續掃描幾次（跨日的題目用來快轉） */
+  burst?: number;
+  /** 連續播放：畫面照實際間隔接續，不必把多次掃描的動作拉長 */
+  live?: boolean;
+}
 
 function still(machine: object, state: object): MachineFrame {
   return { machine, prev: state, next: state, at: 0, span: 0 };
@@ -72,9 +79,11 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
     setInputs(inputsRef.current);
   }, []);
 
-  const accept = useCallback((next: SimState) => {
-    setState(next);
-    setWave((prev) => [...prev.slice(1 - WAVE_LENGTH), toSample(next)]);
+  const stateRef = useRef<SimState | null>(null);
+  const accept = useCallback((scans: SimState[]) => {
+    stateRef.current = scans[scans.length - 1];
+    setState(stateRef.current);
+    setWave((prev) => [...prev, ...scans.map(toSample)].slice(-WAVE_LENGTH));
   }, []);
 
   const suspend = useCallback(() => {
@@ -87,6 +96,7 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
   const clear = useCallback(() => {
     suspend();
     setSchema([]);
+    stateRef.current = null;
     setState(null);
     setError(null);
     setWave([]);
@@ -118,6 +128,7 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
         machineRef.current = next;
         setFrame(still(machine, next));
       }
+      stateRef.current = res.state;
       setState(res.state);
       setWave([toSample(res.state)]);
       loadedRef.current = true;
@@ -134,46 +145,51 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
     return Object.fromEntries(Object.entries(machine.sense(machineRef.current)).filter(([k]) => inputNames.current.has(k)));
   }, []);
 
+  /** 掃描 cycles 次，回傳每一次的結果；中途換程式或出錯時回傳空的 */
   const step = useCallback(
-    async (cycles = 1, burst = 1) => {
+    async (cycles = 1, { burst = 1, live = false }: StepOptions = {}): Promise<SimState[]> => {
       const client = clientRef.current;
-      if (!client || !loadedRef.current) return;
+      if (!client || !loadedRef.current) return [];
       const gen = generation.current;
       const machine = rigRef.current?.machine;
       const from = machineRef.current;
       const sent = inputsRef.current;
       // 預設值可能包含這支程式沒有宣告的點位
       const given = Object.fromEntries(Object.entries(sent).filter(([k]) => inputNames.current.has(k)));
+      const scans: SimState[] = [];
       try {
         // 有機台時每次掃描都要讓機台前進一格，感測器才跟得上
         const rounds = machine ? cycles : 1;
         for (let i = 0; i < rounds; i++) {
           const res = await client.simStep(machine ? burst : cycles, autoRef.current ? { ...given, ...sensed() } : given);
-          if (gen !== generation.current) return;
+          if (gen !== generation.current) return [];
           if (!res.ok || !res.state) {
+            if (scans.length > 0) accept(scans);
             setError(res.error || '掃描時發生錯誤，機台已停下。');
             setRunning(false);
-            return;
+            return [];
           }
-          accept(res.state);
+          scans.push(res.state);
           if (machine && machineRef.current) {
             const next = structuredClone(machineRef.current);
             machine.advance(next, (res.state.scanMs / 1000) * burst, res.state.vars, autoRef.current);
             machineRef.current = next;
           }
         }
+        accept(scans);
         const next = machineRef.current;
         if (machine && from && next && next !== from) {
           const now = performance.now();
-          const span = (framedAt.current ? clamp(now - framedAt.current, 40, 250) : 100) * cycles;
+          const gap = framedAt.current ? now - framedAt.current : 100;
+          const span = live ? clamp(gap, 40, 500) : clamp(gap, 40, 250) * cycles;
           framedAt.current = now;
           setFrame({ machine, prev: from, next, at: now, span });
         }
       } catch (err) {
-        if (gen !== generation.current) return;
+        if (gen !== generation.current) return [];
         setError(err instanceof Error ? err.message : String(err));
         setRunning(false);
-        return;
+        return [];
       }
       const now = performance.now();
       const back: Record<string, InputValue> = {};
@@ -184,9 +200,16 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
         }
       });
       if (Object.keys(back).length > 0) writeInputs(back);
+      return scans;
     },
     [clientRef, accept, writeInputs, sensed]
   );
+
+  /** 機台現在的狀態。用最新一次掃描算，不必等畫面更新 */
+  const readStatus = useCallback((): StageStatus | null => {
+    const machine = rigRef.current?.machine;
+    return machine && machineRef.current && stateRef.current ? machine.status(machineRef.current, stateRef.current.vars) : null;
+  }, []);
 
   const reset = useCallback(async () => {
     const client = clientRef.current;
@@ -196,6 +219,7 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
     const res = await client.simReset('cold');
     if (gen !== generation.current || !res.ok || !res.state) return;
     setError(null);
+    stateRef.current = res.state;
     setState(res.state);
     setWave([toSample(res.state)]);
     resetMachine();
@@ -242,13 +266,15 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
   // 依題目的掃描週期推進，讓模擬時間與真實時間一致；跨日的題目由機台決定快轉幾倍
   const pace = rig?.machine.pace;
   const tickMs = pace?.tickMs ?? state?.scanMs ?? 100;
+  /** 這一刻每次更新要掃描幾次 */
+  const paceNow = useCallback(() => (pace && machineRef.current ? pace.cycles(machineRef.current) : 1), [pace]);
   useEffect(() => {
     if (!active || !running || !loaded) return;
     let alive = true;
     let timer = 0;
     const loop = async () => {
       const t0 = performance.now();
-      await step(1, pace && machineRef.current ? pace.cycles(machineRef.current) : 1);
+      await step(1, { burst: paceNow() });
       if (alive) timer = window.setTimeout(loop, Math.max(MIN_LOOP_MS, tickMs - (performance.now() - t0)));
     };
     timer = window.setTimeout(loop, tickMs);
@@ -256,7 +282,7 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [active, running, loaded, tickMs, pace, step]);
+  }, [active, running, loaded, tickMs, paceNow, step]);
 
   return {
     schema,
@@ -273,6 +299,11 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
     load,
     step,
     reset,
+    /** 機台與操作盒回到初始，程式不重來 */
+    rewind: resetMachine,
+    tickMs,
+    paceNow,
+    readStatus,
     setInput,
     press,
     release,

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import type { ExerciseCatalogItem, StudentProfile, TeacherConfig } from '../types/plc';
 import { useBreakpoint } from '../hooks/useViewport';
 import type { SceneId } from '../iso/scenes';
-import { CLOSED_LOOP_EXERCISES } from '../sim/plantSim';
 import {
   TIERS,
   exerciseStatus,
@@ -14,7 +13,7 @@ import {
 } from '../utils/progress';
 import { formatStudentLabel, hasStudentIdentity } from '../utils/studentStorage';
 import { getDueDateBadge } from '../utils/teacherConfig';
-import { ArrowIcon, BrandMark, CubeIcon, PersonIcon, SearchIcon } from './Icons';
+import { ArrowIcon, BrandMark, PersonIcon, SearchIcon } from './Icons';
 import { IsoStage } from './IsoStage';
 import { MoreMenu, type MenuItem } from './MoreMenu';
 
@@ -305,10 +304,7 @@ export const HomePage: React.FC<Props> = ({
                       >
                         <Rung powered={powered} passed={st === 'passed'} current={x.exercise_id === resume?.item.exercise_id} />
                         <span className="txt">
-                          <b>
-                            {x.exercise_id}
-                            {CLOSED_LOOP_EXERCISES.has(x.exercise_id) && <CubeIcon />}
-                          </b>
+                          <b>{x.exercise_id}</b>
                           <span>{x.title}</span>
                         </span>
                       </button>

@@ -28,6 +28,8 @@ interface ElevatorState {
   calls: boolean[];
   ppl: Person[];
   id: number;
+  /** 沒有任何動作的時間；程式換狀態時本來就會空一次掃描 */
+  idle: number;
   demo: { st: number; t: number; req: boolean[]; sp: number; cur: number };
 }
 
@@ -84,6 +86,7 @@ export const elevatorMachine: Machine<ElevatorState> = {
     at: [true, false, false],
     calls: [false, false, false],
     ppl: [],
+    idle: 0,
     id: 0,
     demo: { st: 0, t: 0, req: [false, false, false], sp: 0.4, cur: 1 },
   }),
@@ -92,6 +95,7 @@ export const elevatorMachine: Machine<ElevatorState> = {
     s.up = isOn(vars, 'up');
     s.down = isOn(vars, 'down');
     s.open = isOn(vars, 'door_open');
+    s.idle = s.up || s.down || s.open ? 0 : s.idle + dt;
     s.lamps = FLOORS.map((f) => isOn(vars, `lamp${f}`));
     const calls = FLOORS.map((f) => isOn(vars, `call${f}`));
     calls.forEach((on, i) => {
@@ -135,7 +139,7 @@ export const elevatorMachine: Machine<ElevatorState> = {
     if (s.down) return { text: '下行中', tone: 'on' };
     if (s.open) return { text: `${at} 樓開門中`, tone: 'on' };
     if (!at) return { text: '電梯停在樓層之間', tone: 'off' };
-    if (s.ppl.some((p) => p.st === 'wait')) return { text: '有人在等，電梯還沒動', tone: 'off' };
+    if (s.idle > 0.5 && s.ppl.some((p) => p.st === 'wait')) return { text: '有人在等，電梯還沒動', tone: 'off' };
     return { text: `停在 ${at} 樓`, tone: 'off' };
   },
 };

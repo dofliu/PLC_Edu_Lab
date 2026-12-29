@@ -47,7 +47,7 @@ import {
 } from './utils/studentStorage';
 
 const TutorDrawer = lazy(() => import('./components/TutorDrawer'));
-const ShowcaseStage = lazy(() => import('./components/ShowcaseStage'));
+const ShowStage = lazy(() => import('./components/ShowStage'));
 const StudentProfileModal = lazy(() => import('./components/StudentProfileModal'));
 const TeacherAdminDrawer = lazy(() => import('./components/TeacherAdminDrawer'));
 const HelpModal = lazy(() => import('./components/HelpModal'));
@@ -249,12 +249,15 @@ export default function App() {
   const [historyMap, setHistoryMap] = useState<Record<string, ExerciseHistorySummary>>(() =>
     storageAdapter.loadHistory()
   );
-  const [showcaseMode, setShowcaseMode] = useState<null | 'student' | 'ref_preview'>(null);
-  const [showcaseSimState, setShowcaseSimState] = useState<SimState | null>(null);
-  const [showcaseSchema, setShowcaseSchema] = useState<SimSchemaVar[]>([]);
+  /** 正在播放的動畫：學生自己的程式，或老師開放的參考解示範 */
+  const [show, setShow] = useState<null | 'student' | 'ref'>(null);
+  /** 從按下播放就算數，載入期間即時編譯不能把程式換掉 */
+  const showRef = useRef(false);
 
   const onWork = route.page === 'work' && loadedId === route.id;
-  const sim = usePlcSim(clientRef, onWork && !showcaseMode && enginePhase === 'ready', rigFor(exercise?.exercise_id));
+  const rig = rigFor(exercise?.exercise_id);
+  const hasRig = rig !== null;
+  const sim = usePlcSim(clientRef, onWork && !show && enginePhase === 'ready', rig);
 
   const showToast = useCallback((msg: string) => {
     if (toastTimerRef.current !== null) {
@@ -581,7 +584,7 @@ export default function App() {
           setInstSt(res.instrumentedSt);
           setPfIds(res.pfIds || []);
           setStParseStale(false);
-          await sim.load(res.instrumentedSt, scanMs, res.pfIds || []);
+          if (!showRef.current) await sim.load(res.instrumentedSt, scanMs, res.pfIds || []);
         } else {
           sim.setError('階梯圖還有錯誤');
         }
@@ -618,7 +621,7 @@ export default function App() {
         if (res.ok) {
           setInstSt(stCode);
           setPfIds([]);
-          await sim.load(stCode, scanMs, []);
+          if (!showRef.current) await sim.load(stCode, scanMs, []);
         } else {
           sim.setError('ST 還有語法或型別錯誤');
         }
@@ -778,66 +781,39 @@ export default function App() {
     }
   };
 
-  const openShowcase = async () => {
-    const client = clientRef.current;
-    if (!client || !exercise) return;
+  /** 動畫和工作台共用同一台虛擬 PLC；離開時把編輯中的程式重新載回去 */
+  const openShow = async (kind: 'student' | 'ref') => {
+    if (!exercise || !clientRef.current) return;
+    showRef.current = true;
     setSheetOpen(false);
-    sim.suspend();
-    const code = instSt || stCode;
-    const loadRes = await client.simLoad(code, exercise.scan_ms || 100, authorMode === 'LD' ? pfIds : []);
-    if (loadRes.ok && loadRes.state) {
-      setShowcaseSchema(loadRes.schema || sim.schema);
-      setShowcaseSimState(loadRes.state);
-      setShowcaseMode('student');
-    } else {
-      showToast('程式還有錯誤，沒辦法播放過關動畫');
-      setLoadSeq((n) => n + 1);
+    try {
+      const code = kind === 'ref' ? exercise.reference_st : await compileCurrent();
+      sim.suspend();
+      if (code !== null && (await sim.load(code, scanMs, []))) {
+        setShow(kind);
+        return;
+      }
+    } catch {
+      // 和載入失敗一樣處理
     }
-  };
-
-  const openRefPreview = async () => {
-    const client = clientRef.current;
-    if (!client || !exercise) return;
-    sim.suspend();
-    const loadRes = await client.simLoad(exercise.reference_st, exercise.scan_ms || 100, []);
-    if (loadRes.ok && loadRes.state) {
-      setShowcaseSchema(loadRes.schema || sim.schema);
-      setShowcaseSimState(loadRes.state);
-      setShowcaseMode('ref_preview');
-    } else {
-      showToast('參考解示範沒有載入成功');
-      setLoadSeq((n) => n + 1);
-    }
-  };
-
-  const exitShowcase = () => {
-    setShowcaseMode(null);
-    setShowcaseSimState(null);
-    // 動畫借用了同一台虛擬 PLC，離開時把學生的程式重新載回去
+    showRef.current = false;
+    showToast(kind === 'ref' ? '參考解示範沒有載入成功' : '程式還有錯誤，沒辦法播放過關動畫');
     setLoadSeq((n) => n + 1);
   };
 
-  const stepShowcaseWithInputs = useCallback(async (inputs: Record<string, boolean | number | string>) => {
-    const client = clientRef.current;
-    if (!client) return null;
-    const res = await client.simStep(1, inputs);
-    if (res.ok && res.state) {
-      setShowcaseSimState(res.state);
-      return res.state;
-    }
-    return null;
-  }, []);
+  const closeShow = useCallback(() => {
+    showRef.current = false;
+    setShow(null);
+    sim.suspend();
+    sim.rewind();
+    sim.setRunning(true);
+    setLoadSeq((n) => n + 1);
+  }, [sim.suspend, sim.rewind, sim.setRunning]);
 
-  const resetShowcaseSim = useCallback(async () => {
-    const client = clientRef.current;
-    if (!client) return null;
-    const res = await client.simReset('cold');
-    if (res.ok && res.state) {
-      setShowcaseSimState(res.state);
-      return res.state;
-    }
-    return null;
-  }, []);
+  // 播放中按上一頁或換題，動畫要跟著收起來
+  useEffect(() => {
+    if (showRef.current) closeShow();
+  }, [route, closeShow]);
 
   const handleCheckStep = async (stepId: string, scenario: Record<string, unknown>) => {
     if (!clientRef.current) return;
@@ -1114,6 +1090,7 @@ export default function App() {
         else if (profileOpen) setProfileOpen(false);
         else if (adminOpen) setAdminOpen(false);
         else if (tutorOpen) setTutorOpen(false);
+        else if (show) closeShow();
         else if (sheetOpen) setSheetOpen(false);
         return;
       }
@@ -1130,7 +1107,7 @@ export default function App() {
             target.closest('.cm-editor'))
       );
 
-      if (e.key === 'Enter' && exerciseRef.current && !showcaseMode) {
+      if (e.key === 'Enter' && exerciseRef.current && !show) {
         e.preventDefault();
         void runTestRef.current();
         return;
@@ -1142,7 +1119,7 @@ export default function App() {
         return;
       }
 
-      if (!inEditable && authorModeRef.current === 'LD' && !showcaseMode) {
+      if (!inEditable && authorModeRef.current === 'LD' && !show) {
         if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
           e.preventDefault();
           handleUndoLd();
@@ -1154,7 +1131,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [helpOpen, profileOpen, adminOpen, tutorOpen, sheetOpen, showcaseMode, handleUndoLd, handleRedoLd]);
+  }, [helpOpen, profileOpen, adminOpen, tutorOpen, sheetOpen, show, closeShow, handleUndoLd, handleRedoLd]);
 
   const progress = useMemo(
     () => ({ drafts, history: historyMap, unlocked: unlockedRewards }),
@@ -1181,9 +1158,9 @@ export default function App() {
   const workMenu: MenuItem[][] = [
     exercise
       ? [
-          ...(unlocked ? [{ label: '看過關動畫', hint: '由你的程式驅動', onSelect: openShowcase, disabled: enginePhase !== 'ready' }] : []),
-          ...(teacherConfig.allowRefPreview
-            ? [{ label: '看參考解示範', hint: '不會動到你的程式', onSelect: openRefPreview, disabled: enginePhase !== 'ready' }]
+          ...(unlocked && hasRig ? [{ label: '看過關動畫', hint: '由你的程式驅動', onSelect: () => void openShow('student'), disabled: enginePhase !== 'ready' }] : []),
+          ...(teacherConfig.allowRefPreview && hasRig
+            ? [{ label: '看參考解示範', hint: '不會動到你的程式', onSelect: () => void openShow('ref'), disabled: enginePhase !== 'ready' }]
             : []),
         ]
       : [],
@@ -1278,7 +1255,8 @@ export default function App() {
           onNext={() => {
             if (upNext) window.location.hash = routeHash({ page: 'work', id: upNext.exercise_id });
           }}
-          onShowcase={openShowcase}
+          onShowcase={hasRig ? () => void openShow('student') : null}
+          covered={show !== null}
           onOpenTutor={() => setTutorOpen(true)}
         />
       )}
@@ -1354,17 +1332,19 @@ export default function App() {
           />
         )}
 
-        {showcaseMode && (
-          <ShowcaseStage
+        {show && exercise && hasRig && (
+          <ShowStage
             exercise={exercise}
-            ldIr={ldIr}
-            authorMode={authorMode}
-            simState={showcaseSimState}
-            schema={showcaseSchema}
-            isPreviewRef={showcaseMode === 'ref_preview'}
-            onStepWithInputs={stepShowcaseWithInputs}
-            onResetSim={resetShowcaseSim}
-            onExit={exitShowcase}
+            kind={show}
+            sim={sim}
+            programText={authorMode === 'LD' ? `階梯圖 ${ldIr.rungs.length} 條` : `ST ${stCode.trim().split('\n').length} 行`}
+            designer={hasStudentIdentity(studentProfile) ? formatStudentLabel(studentProfile) : ''}
+            history={historyMap[exercise.exercise_id] || null}
+            nextTitle={upNext ? `${upNext.exercise_id} ${shortTitle(upNext.title)}` : null}
+            onNext={() => {
+              if (upNext) window.location.hash = routeHash({ page: 'work', id: upNext.exercise_id });
+            }}
+            onExit={closeShow}
           />
         )}
       </Suspense>

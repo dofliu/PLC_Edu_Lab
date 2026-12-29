@@ -18,6 +18,9 @@ for line in sys.stdin:
     sys.stdout.write(dispatch_json(line) + "\\n")
     sys.stdout.flush()`;
 
+/** 機台用灰字指出「該動卻沒動」的說法；參考解跑的時候不應該出現 */
+export const BLAME = /應該|追不上|沒有輪替|對不上|沒有跟上|沒有保持|沒有放行|馬達沒有動作|(燈|閥|泵浦|風扇|柵欄|門|電梯|推桿|輸送帶|加熱器|主照明|空壓機|安全燈|警報|副機|風機|灑水|蜂鳴器|送風|出水|接觸器|線圈)還沒|還沒(有提示|有警報|動$|切換|啟動$)|沒有亮/;
+
 export const readPack = (id) => JSON.parse(readFileSync(at(`exercises/${id.toLowerCase().replace(/-/g, '_')}.json`), 'utf8'));
 
 export function startPlc() {
@@ -43,6 +46,8 @@ export async function closedLoop(plc, id, edit = (st) => st) {
   const tick = (machine.pace ? machine.pace.tickMs : pack.scan_ms) / 1000;
   const loop = {
     machine,
+    /** 每次更新畫面代表幾秒 */
+    tick,
     source,
     reference: pack.reference_st,
     inputs: schema.filter((v) => v.section === 'input'),
@@ -51,6 +56,9 @@ export async function closedLoop(plc, id, edit = (st) => st) {
     given: { ...machine.presets },
     vars: {},
     texts: [],
+    /** 開機到現在過了幾秒，和每段狀態文字開始的時間 */
+    t: 0,
+    log: [],
     warnings: new Set(),
     onScan: () => {},
     /** 學生改了程式重新載入：PLC 從頭開始，機台停在原地 */
@@ -69,7 +77,11 @@ export async function closedLoop(plc, id, edit = (st) => st) {
         machine.advance(loop.s, (state.scanMs / 1000) * cycles, state.vars, !manual);
         loop.vars = state.vars;
         const { text, tone } = machine.status(loop.s, state.vars);
-        if (loop.texts.at(-1) !== text) loop.texts.push(text);
+        loop.t += tick;
+        if (loop.texts.at(-1) !== text) {
+          loop.texts.push(text);
+          loop.log.push([+loop.t.toFixed(1), text]);
+        }
         if (tone === 'warn') loop.warnings.add(text);
         loop.onScan(prev, text);
       }
