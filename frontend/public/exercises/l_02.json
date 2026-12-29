@@ -66,10 +66,65 @@
   "guided_steps": [
     {
       "id": "s1",
-      "title": "第 1 步：用 R_TRIG 偵測硬幣投入",
-      "concept": "硬幣感測必須用上升緣 R_TRIG，否則每掃描 100ms 就會一直加錢！",
-      "instruction_ld": "建議切換 ST 模式實作 3 組 `R_TRIG` 與 `balance` 加減。",
-      "instruction_st": "宣告 `e10`, `e50`, `ebuy : R_TRIG;`，並於 `refund` 時清空 `balance`。",
+      "title": "第 1 步：用 R_TRIG 偵測投幣累加與滿額指示燈",
+      "concept": "硬幣感測必須用上升緣 R_TRIG，否則感測器維持 TRUE 兩週期就會重複加錢！",
+      "instruction_ld": "切換 ST 分頁宣告 `e10`, `e50 : R_TRIG;` 處理投幣累加。",
+      "instruction_st": "用 `e10.Q` 加 10、`e50.Q` 加 50，並寫 `ready_lamp := balance >= 30;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "初始金額 0",
+            "set": {
+              "coin_10": false,
+              "coin_50": false,
+              "buy_btn": false,
+              "refund": false
+            },
+            "expect": {
+              "balance": 0,
+              "ready_lamp": false
+            }
+          },
+          {
+            "name": "投 10 元（維持兩週期只加一次）",
+            "set": {
+              "coin_10": true
+            },
+            "cycles": 2,
+            "expect": {
+              "balance": 10,
+              "ready_lamp": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "coin_10": false
+            },
+            "expect": {
+              "balance": 10
+            }
+          },
+          {
+            "name": "投 50 元累計 60 元可買",
+            "set": {
+              "coin_50": true
+            },
+            "expect": {
+              "balance": 60,
+              "ready_lamp": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：加入購買扣款出料脈波與退幣歸零",
+      "concept": "每掃描週期先歸零 `dispense := FALSE`，僅在 `ebuy.Q AND balance >= 30` 當拍輸出 TRUE 並扣 30 元；`refund` 優先歸零餘額。",
+      "instruction_ld": "在 ST 分頁加入 `ebuy : R_TRIG;` 判斷購買扣款與 `IF refund THEN balance := 0;`。",
+      "instruction_st": "補齊 `IF refund THEN balance := 0; ELSE ... END_IF;` 與 `dispense` 單拍觸發。",
       "check_scenario": {
         "scan_ms": 100,
         "steps": [

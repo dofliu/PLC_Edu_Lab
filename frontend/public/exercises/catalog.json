@@ -132,7 +132,7 @@
       "雙切開關"
     ],
     "default_mode": "LD",
-    "guided_count": 1,
+    "guided_count": 2,
     "widget": "stairs_light",
     "source_task": null
   },
@@ -239,7 +239,7 @@
       "省電照明"
     ],
     "default_mode": "ST",
-    "guided_count": 1,
+    "guided_count": 2,
     "widget": "stairs_light",
     "source_task": null
   },
@@ -256,7 +256,7 @@
       "正緣"
     ],
     "default_mode": "ST",
-    "guided_count": 1,
+    "guided_count": 2,
     "widget": "vending",
     "source_task": null
   },
@@ -273,8 +273,43 @@
       "不良剔除"
     ],
     "default_mode": "LD",
-    "guided_count": 1,
+    "guided_count": 2,
     "widget": "conveyor",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-06",
+    "file": "l_06.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 2,
+    "title": "感應式自動洗手烘手機（防抖延時＋清潔鎖定）",
+    "tags": [
+      "生活應用",
+      "TOF",
+      "商場衛浴"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "auto_door",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-08",
+    "file": "l_08.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 2,
+    "title": "停車場剩餘車位 LED 顯示（加減計數＋滿位禁入）",
+    "tags": [
+      "生活應用",
+      "停車場",
+      "加減計數",
+      "正緣"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "parking_gate",
     "source_task": null
   },
   {
@@ -458,8 +493,43 @@
       "閃爍警示"
     ],
     "default_mode": "ST",
-    "guided_count": 1,
+    "guided_count": 2,
     "widget": "crossing",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-05",
+    "file": "l_05.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "雙抽水機交替運轉（防磨耗＋備援並聯）",
+    "tags": [
+      "生活應用",
+      "台灣工配",
+      "交替運轉",
+      "備援"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "water_tank",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-07",
+    "file": "l_07.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "大樓火警煙霧排風與灑水連動（栓鎖＋消音復歸）",
+    "tags": [
+      "生活應用",
+      "防災連鎖",
+      "警報栓鎖"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "furnace",
     "source_task": null
   },
   {

@@ -604,12 +604,27 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
             "guided_steps": [
                 {
                     "id": "s1",
-                    "title": "第 1 步：並聯第二條互補分支完成 XOR",
+                    "title": "第 1 步：樓下開關獨立亮燈（sw_down = TRUE）",
+                    "concept": "當兩顆開關一開一關時，走廊燈必須導通；先確認樓下單獨開啟會亮燈。",
+                    "instruction_ld": "檢視 Rung 1 既有的 `sw_down(NO)` 串聯 `sw_up(NC)`，確認樓下切開時能流直通 `hall_lamp`。",
+                    "instruction_st": "先寫 `hall_lamp := sw_down AND NOT sw_up;` 並測試樓下開關。",
+                    "check_scenario": {
+                        "scan_ms": 100,
+                        "steps": [
+                            {"name": "同為關", "set": {"sw_down": False, "sw_up": False}, "expect": {"hall_lamp": False}},
+                            {"name": "樓下切開", "set": {"sw_down": True, "sw_up": False}, "expect": {"hall_lamp": True}},
+                            {"name": "上樓後切樓上關燈", "set": {"sw_down": True, "sw_up": True}, "expect": {"hall_lamp": False}},
+                        ],
+                    },
+                },
+                {
+                    "id": "s2",
+                    "title": "第 2 步：並聯互補分支完成完整 XOR 雙控",
                     "concept": "雙控（XOR）在階梯圖中有兩條並聯路徑：「樓下ON＋樓上OFF」或「樓下OFF＋樓上ON」。",
                     "instruction_ld": "點擊 Rung 1 空白處確認目標為「整條迴路」，按「＋並聯整條 (OR)」，做出 `sw_down(NC)` 串聯 `sw_up(NO)`。",
-                    "instruction_st": "寫成 `hall_lamp := sw_down XOR sw_up;`。",
+                    "instruction_st": "補齊為 `hall_lamp := sw_down XOR sw_up;`（或 `(sw_down AND NOT sw_up) OR (NOT sw_down AND sw_up)`）。",
                     "check_scenario": "full",
-                }
+                },
             ],
             "scenario": {
                 "scan_ms": 100,
@@ -655,12 +670,28 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
             "guided_steps": [
                 {
                     "id": "s1",
-                    "title": "第 1 步：用 TOF 做出離開後延時 3 秒關燈",
-                    "concept": "TOF（斷電延時）在 IN=TRUE 時 Q 立刻為 TRUE；當 IN 轉成 FALSE 後才開始倒數 PT，倒數完 Q 才變 FALSE。",
-                    "instruction_ld": "建議先在 ST 分頁撰寫 `off_timer(IN := pir, PT := T#3s);` 再觀察轉換。",
-                    "instruction_st": "寫成 `off_timer(IN := pir, PT := T#3s); hall_lamp := off_timer.Q OR manual_on;`。",
+                    "title": "第 1 步：實作 TOF 離開後延時 3 秒關燈",
+                    "concept": "TOF（斷電延時）在 IN=TRUE 時 Q 立刻為 TRUE；當 IN 轉為 FALSE 才開始計時 PT，時間到 Q 才變 FALSE。",
+                    "instruction_ld": "建議先在 ST 分頁撰寫 `off_timer(IN := pir, PT := T#3s);` 並觀察右側自動生成的階梯圖。",
+                    "instruction_st": "寫成 `off_timer(IN := pir, PT := T#3s); hall_lamp := off_timer.Q;`。",
+                    "check_scenario": {
+                        "scan_ms": 100,
+                        "steps": [
+                            {"name": "無人待機", "set": {"pir": False, "manual_on": False}, "expect": {"hall_lamp": False}},
+                            {"name": "有人經過立刻亮", "set": {"pir": True}, "expect": {"hall_lamp": True}},
+                            {"name": "離開 1 秒仍保持亮", "set": {"pir": False}, "cycles": 10, "expect": {"hall_lamp": True}},
+                            {"name": "離開超過 3 秒自動關", "set": {"pir": False}, "cycles": 25, "expect": {"hall_lamp": False}},
+                        ],
+                    },
+                },
+                {
+                    "id": "s2",
+                    "title": "第 2 步：並聯手動常亮開關（manual_on）",
+                    "concept": "清掃或維修走廊時，需要手動常亮開關繞過感應器計時。",
+                    "instruction_ld": "在 `hall_lamp` 迴路中並聯 `manual_on(NO)` 接點。",
+                    "instruction_st": "將輸出改為 `hall_lamp := off_timer.Q OR manual_on;`。",
                     "check_scenario": "full",
-                }
+                },
             ],
             "scenario": {
                 "scan_ms": 100,
@@ -723,12 +754,28 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
             "guided_steps": [
                 {
                     "id": "s1",
-                    "title": "第 1 步：用 R_TRIG 偵測硬幣投入",
-                    "concept": "硬幣感測必須用上升緣 R_TRIG，否則每掃描 100ms 就會一直加錢！",
-                    "instruction_ld": "建議切換 ST 模式實作 3 組 `R_TRIG` 與 `balance` 加減。",
-                    "instruction_st": "宣告 `e10`, `e50`, `ebuy : R_TRIG;`，並於 `refund` 時清空 `balance`。",
+                    "title": "第 1 步：用 R_TRIG 偵測投幣累加與滿額指示燈",
+                    "concept": "硬幣感測必須用上升緣 R_TRIG，否則感測器維持 TRUE 兩週期就會重複加錢！",
+                    "instruction_ld": "切換 ST 分頁宣告 `e10`, `e50 : R_TRIG;` 處理投幣累加。",
+                    "instruction_st": "用 `e10.Q` 加 10、`e50.Q` 加 50，並寫 `ready_lamp := balance >= 30;`。",
+                    "check_scenario": {
+                        "scan_ms": 100,
+                        "steps": [
+                            {"name": "初始金額 0", "set": {"coin_10": False, "coin_50": False, "buy_btn": False, "refund": False}, "expect": {"balance": 0, "ready_lamp": False}},
+                            {"name": "投 10 元（維持兩週期只加一次）", "set": {"coin_10": True}, "cycles": 2, "expect": {"balance": 10, "ready_lamp": False}},
+                            {"name": "放開", "set": {"coin_10": False}, "expect": {"balance": 10}},
+                            {"name": "投 50 元累計 60 元可買", "set": {"coin_50": True}, "expect": {"balance": 60, "ready_lamp": True}},
+                        ],
+                    },
+                },
+                {
+                    "id": "s2",
+                    "title": "第 2 步：加入購買扣款出料脈波與退幣歸零",
+                    "concept": "每掃描週期先歸零 `dispense := FALSE`，僅在 `ebuy.Q AND balance >= 30` 當拍輸出 TRUE 並扣 30 元；`refund` 優先歸零餘額。",
+                    "instruction_ld": "在 ST 分頁加入 `ebuy : R_TRIG;` 判斷購買扣款與 `IF refund THEN balance := 0;`。",
+                    "instruction_st": "補齊 `IF refund THEN balance := 0; ELSE ... END_IF;` 與 `dispense` 單拍觸發。",
                     "check_scenario": "full",
-                }
+                },
             ],
             "scenario": {
                 "scan_ms": 100,
@@ -796,12 +843,27 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
             "guided_steps": [
                 {
                     "id": "s1",
-                    "title": "第 1 步：判斷不良條件並計數",
-                    "concept": "使用 R_TRIG 確保同一個工件在光電前停留多個週期只會計數一次。",
-                    "instruction_ld": "切換 ST 分頁撰寫 `p_edge(CLK := part_present)` 與 `IF ng_height OR ng_weight` 分流邏輯。",
-                    "instruction_st": "完成良品/不良品計數與剔除推桿 `pusher` 控制。",
+                    "title": "第 1 步：不良品推桿與警示燈聯動",
+                    "concept": "當工件在檢料口且高度或重量任一異常時，立即驅動剔除推桿與紅燈。",
+                    "instruction_ld": "做出 `part_present(NO)` 串聯 `(ng_height OR ng_weight)` 驅動 `pusher` 與 `ng_lamp`。",
+                    "instruction_st": "寫成 `pusher := part_present AND (ng_height OR ng_weight); ng_lamp := pusher;`。",
+                    "check_scenario": {
+                        "scan_ms": 100,
+                        "steps": [
+                            {"name": "良品不剔除", "set": {"part_present": True, "ng_height": False, "ng_weight": False, "reset": False}, "expect": {"pusher": False, "ng_lamp": False}},
+                            {"name": "高度不良剔除", "set": {"part_present": True, "ng_height": True}, "expect": {"pusher": True, "ng_lamp": True}},
+                            {"name": "離開復位", "set": {"part_present": False, "ng_height": False}, "expect": {"pusher": False, "ng_lamp": False}},
+                        ],
+                    },
+                },
+                {
+                    "id": "s2",
+                    "title": "第 2 步：正緣分流計數（ok_count / ng_count）與歸零",
+                    "concept": "使用 `R_TRIG` 偵測 `part_present` 上升緣，確保同一個工件在光電前停留多個週期只會計數一次。",
+                    "instruction_ld": "切換 ST 分頁加入 `p_edge(CLK := part_present)` 計數與 `IF reset THEN` 歸零。",
+                    "instruction_st": "在 `IF p_edge.Q THEN` 中區分良品/不良品累加，並處理 `reset` 清零。",
                     "check_scenario": "full",
-                }
+                },
             ],
             "scenario": {
                 "scan_ms": 100,
@@ -867,12 +929,27 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
             "guided_steps": [
                 {
                     "id": "s1",
-                    "title": "第 1 步：預警 2 秒後放柵欄與交替閃燈",
-                    "concept": "先預警再動作（TON 2s），確保行人車輛有緩衝時間退出平交道區。",
-                    "instruction_ld": "切換 ST 模式使用 `TON(T#2s)` 控制柵欄、`TON(T#500ms)` 控制 `alt` 交替閃燈。",
-                    "instruction_st": "完成 `train_near` 時 `bell=TRUE`、雙燈互斥閃爍、2 秒後 `gate_down=TRUE`。",
+                    "title": "第 1 步：列車接近先響鈴，延時 2 秒再放柵欄",
+                    "concept": "先預警再動作（TON 2s），確保行人與車輛有緩衝時間安全退出平交道區。",
+                    "instruction_ld": "切換 ST 分頁使用 `delay_gate(IN := train_near, PT := T#2s);`，令 `bell := train_near`、`gate_down := delay_gate.Q`。",
+                    "instruction_st": "寫出 `delay_gate` 計時 2 秒，未滿 2 秒前 `bell=TRUE` 但 `gate_down=FALSE`。",
+                    "check_scenario": {
+                        "scan_ms": 100,
+                        "steps": [
+                            {"name": "平常待機", "set": {"train_near": False}, "expect": {"bell": False, "gate_down": False}},
+                            {"name": "預警未滿 2s", "set": {"train_near": True}, "cycles": 6, "expect": {"bell": True, "gate_down": False}},
+                            {"name": "滿 2 秒放桿", "set": {"train_near": True}, "cycles": 20, "expect": {"bell": True, "gate_down": True}},
+                        ],
+                    },
+                },
+                {
+                    "id": "s2",
+                    "title": "第 2 步：加入 0.5 秒雙紅燈交替閃爍與離站復位",
+                    "concept": "用 `blink_t(IN := NOT blink_t.Q, PT := T#500ms)` 產生週期脈波翻轉 `alt`，再輸出互補的 `flash_a` 與 `flash_b`。",
+                    "instruction_ld": "在 ST 分頁加入 `blink_t` 交替閃燈與 `ELSE` 全滅復位。",
+                    "instruction_st": "補齊雙燈交替閃爍與 `train_near = FALSE` 時警鈴、雙燈、柵欄全數歸零。",
                     "check_scenario": "full",
-                }
+                },
             ],
             "scenario": {
                 "scan_ms": 100,
@@ -885,6 +962,365 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
             },
             "hints": [
                 "可用 `blink_t(IN := NOT blink_t.Q, PT := T#500ms);` 做出穩定的 0.5 秒方波交替閃爍。",
+            ],
+        },
+        {
+            "exercise_id": "L-05",
+            "tier": "intermediate",
+            "tier_label": "進階控制",
+            "difficulty": 3,
+            "title": "雙抽水機交替運轉（防磨耗＋備援並聯）",
+            "tags": ["生活應用", "台灣工配", "交替運轉", "備援"],
+            "allowed_modes": ["LD", "ST"],
+            "default_mode": "ST",
+            "scan_ms": 100,
+            "widget": "water_tank",
+            "description": "大樓水塔與工業給水最經典的「一主一備交替運轉」：\n- 當水位低請求抽水（`run_req = TRUE`）時，依 `duty_sel` 啟動主泵（`FALSE` 啟 `pump1`，`TRUE` 啟 `pump2`）。\n- 每次抽水結束（`run_req` 下降緣 `F_TRIG`）自動切換 `duty_sel := NOT duty_sel`，讓兩台馬達均勻磨耗。\n- 若主泵發生故障（`p1_fault` / `p2_fault`），立即切換由健康備援泵接手；故障泵嚴禁運轉。\n- 尖峰高負載（`hi_demand = TRUE` 且 `run_req = TRUE`）時，兩台健康泵同時並聯抽水。",
+            "variables": [
+                {"name": "run_req", "type": "BOOL", "dir": "VAR_INPUT", "comment": "抽水需求訊號"},
+                {"name": "hi_demand", "type": "BOOL", "dir": "VAR_INPUT", "comment": "高負載並聯需求"},
+                {"name": "p1_fault", "type": "BOOL", "dir": "VAR_INPUT", "comment": "1 號泵過載故障"},
+                {"name": "p2_fault", "type": "BOOL", "dir": "VAR_INPUT", "comment": "2 號泵過載故障"},
+                {"name": "pump1", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "1 號抽水馬達"},
+                {"name": "pump2", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "2 號抽水馬達"},
+                {"name": "duty_sel", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "主泵輪替旗標（0=P1, 1=P2）"},
+            ],
+            "starter_ld": None,
+            "reference_st": (
+                "PROGRAM DualPumpDutyStandby\n"
+                "VAR_INPUT\n  run_req : BOOL;\n  hi_demand : BOOL;\n  p1_fault : BOOL;\n  p2_fault : BOOL;\nEND_VAR\n"
+                "VAR_OUTPUT\n  pump1 : BOOL;\n  pump2 : BOOL;\n  duty_sel : BOOL;\nEND_VAR\n"
+                "VAR\n  stop_edge : F_TRIG;\nEND_VAR\n\n"
+                "stop_edge(CLK := run_req);\n"
+                "IF stop_edge.Q THEN\n"
+                "  duty_sel := NOT duty_sel;\n"
+                "END_IF;\n\n"
+                "IF NOT run_req THEN\n"
+                "  pump1 := FALSE;\n"
+                "  pump2 := FALSE;\n"
+                "ELSIF hi_demand THEN\n"
+                "  pump1 := NOT p1_fault;\n"
+                "  pump2 := NOT p2_fault;\n"
+                "ELSIF NOT duty_sel THEN\n"
+                "  IF NOT p1_fault THEN\n"
+                "    pump1 := TRUE;\n"
+                "    pump2 := FALSE;\n"
+                "  ELSE\n"
+                "    pump1 := FALSE;\n"
+                "    pump2 := NOT p2_fault;\n"
+                "  END_IF;\n"
+                "ELSE\n"
+                "  IF NOT p2_fault THEN\n"
+                "    pump1 := FALSE;\n"
+                "    pump2 := TRUE;\n"
+                "  ELSE\n"
+                "    pump1 := NOT p1_fault;\n"
+                "    pump2 := FALSE;\n"
+                "  END_IF;\n"
+                "END_IF;\n"
+                "END_PROGRAM\n"
+            ),
+            "guided_steps": [
+                {
+                    "id": "s1",
+                    "title": "第 1 步：主泵啟動與故障自動備援",
+                    "concept": "平常由 `duty_sel` 決定主泵，但故障保護優先：主泵故障時立即改啟另一台健康泵。",
+                    "instruction_ld": "切換 ST 分頁撰寫主泵選擇與 `p1_fault` / `p2_fault` 故障保護。",
+                    "instruction_st": "實作 `run_req=TRUE` 時啟動 `pump1`，當 `p1_fault=TRUE` 改啟 `pump2`。",
+                    "check_scenario": {
+                        "scan_ms": 100,
+                        "invariants": [
+                            {"name": "1號故障不可運轉", "expr": "NOT (pump1 AND p1_fault)"},
+                            {"name": "2號故障不可運轉", "expr": "NOT (pump2 AND p2_fault)"},
+                        ],
+                        "steps": [
+                            {"name": "待機", "set": {"run_req": False, "hi_demand": False, "p1_fault": False, "p2_fault": False}, "expect": {"pump1": False, "pump2": False}},
+                            {"name": "首次啟動1號主泵", "set": {"run_req": True}, "expect": {"pump1": True, "pump2": False}},
+                            {"name": "1號故障切換2號備援", "set": {"p1_fault": True}, "expect": {"pump1": False, "pump2": True}},
+                        ],
+                    },
+                },
+                {
+                    "id": "s2",
+                    "title": "第 2 步：加入停機下降緣輪替（F_TRIG）與高負載並聯",
+                    "concept": "用 `F_TRIG` 偵測抽水結束瞬間翻轉 `duty_sel`，下次抽水自然換 2 號泵當主泵；尖峰則雙泵齊開。",
+                    "instruction_ld": "在 ST 分頁加入 `stop_edge : F_TRIG` 與 `ELSIF hi_demand` 並聯分支。",
+                    "instruction_st": "補上 `stop_edge(CLK := run_req); IF stop_edge.Q THEN duty_sel := NOT duty_sel; END_IF;` 與 `hi_demand`。",
+                    "check_scenario": "full",
+                },
+            ],
+            "scenario": {
+                "scan_ms": 100,
+                "invariants": [
+                    {"name": "1號故障不可運轉", "expr": "NOT (pump1 AND p1_fault)"},
+                    {"name": "2號故障不可運轉", "expr": "NOT (pump2 AND p2_fault)"},
+                ],
+                "steps": [
+                    {"name": "初始待機", "set": {"run_req": False, "hi_demand": False, "p1_fault": False, "p2_fault": False}, "expect": {"pump1": False, "pump2": False, "duty_sel": False}},
+                    {"name": "第1輪啟動1號泵", "set": {"run_req": True}, "expect": {"pump1": True, "pump2": False}},
+                    {"name": "停機切換輪替旗標", "set": {"run_req": False}, "expect": {"pump1": False, "pump2": False, "duty_sel": True}},
+                    {"name": "第2輪改啟動2號泵", "set": {"run_req": True}, "expect": {"pump1": False, "pump2": True}},
+                    {"name": "2號故障自動切換1號備援", "set": {"p2_fault": True}, "expect": {"pump1": True, "pump2": False}},
+                    {"name": "故障排除且高負載雙泵並聯", "set": {"p2_fault": False, "hi_demand": True}, "expect": {"pump1": True, "pump2": True}},
+                ],
+            },
+            "hints": [
+                "輪替切換要綁在 `run_req` 結束的下降緣 `F_TRIG`，才不會在抽水中途一直跳換！",
+            ],
+        },
+        {
+            "exercise_id": "L-06",
+            "tier": "basic",
+            "tier_label": "基礎核心",
+            "difficulty": 2,
+            "title": "感應式自動洗手烘手機（防抖延時＋清潔鎖定）",
+            "tags": ["生活應用", "TOF", "商場衛浴"],
+            "allowed_modes": ["LD", "ST"],
+            "default_mode": "ST",
+            "scan_ms": 100,
+            "widget": "auto_door",
+            "description": "商場與醫院常見的無接觸感應洗手台：\n- 手伸到水龍頭下方（`hand_wash = TRUE`）立即出水（`water_valve = TRUE`），手移開後延時 **1 秒**（`TOF`）才關水防抖動。\n- 手伸入烘手機（`hand_dry = TRUE`）立即吹熱風（`dryer_fan = TRUE`），手移開後延時 **2 秒**才停機。\n- 當清潔人員打開保養鎖定（`maint_stop = TRUE`）時，水閥與烘手機**必須立即強制關閉**。",
+            "variables": [
+                {"name": "hand_wash", "type": "BOOL", "dir": "VAR_INPUT", "comment": "水龍頭紅外線感應"},
+                {"name": "hand_dry", "type": "BOOL", "dir": "VAR_INPUT", "comment": "烘手機紅外線感應"},
+                {"name": "maint_stop", "type": "BOOL", "dir": "VAR_INPUT", "comment": "清潔保養鎖定開關"},
+                {"name": "water_valve", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "電磁給水閥"},
+                {"name": "dryer_fan", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "熱風烘乾馬達"},
+                {"name": "t_water", "type": "TOF", "dir": "VAR", "comment": "給水 1 秒防抖計時"},
+                {"name": "t_dry", "type": "TOF", "dir": "VAR", "comment": "烘乾 2 秒延時停機"},
+            ],
+            "starter_ld": None,
+            "reference_st": (
+                "PROGRAM SmartWashDryer\n"
+                "VAR_INPUT\n  hand_wash : BOOL;\n  hand_dry : BOOL;\n  maint_stop : BOOL;\nEND_VAR\n"
+                "VAR_OUTPUT\n  water_valve : BOOL;\n  dryer_fan : BOOL;\nEND_VAR\n"
+                "VAR\n  t_water : TOF;\n  t_dry : TOF;\nEND_VAR\n\n"
+                "t_water(IN := hand_wash AND NOT maint_stop, PT := T#1s);\n"
+                "t_dry(IN := hand_dry AND NOT maint_stop, PT := T#2s);\n"
+                "water_valve := t_water.Q AND NOT maint_stop;\n"
+                "dryer_fan := t_dry.Q AND NOT maint_stop;\n"
+                "END_PROGRAM\n"
+            ),
+            "guided_steps": [
+                {
+                    "id": "s1",
+                    "title": "第 1 步：完成水龍頭 1 秒防抖延時（TOF）",
+                    "concept": "使用斷電延時 `TOF(T#1s)`，手部輕微晃動離開感測區瞬間不會立刻斷水。",
+                    "instruction_ld": "先在 ST 分頁撰寫 `t_water(IN := hand_wash, PT := T#1s);` 驅動 `water_valve`。",
+                    "instruction_st": "寫出 `t_water`（PT 設為 `T#1s`）並輸出到 `water_valve`。",
+                    "check_scenario": {
+                        "scan_ms": 100,
+                        "steps": [
+                            {"name": "感應出水", "set": {"hand_wash": True, "hand_dry": False, "maint_stop": False}, "expect": {"water_valve": True}},
+                            {"name": "離開 0.5s 仍出水", "set": {"hand_wash": False}, "cycles": 5, "expect": {"water_valve": True}},
+                            {"name": "離開逾 1s 關水", "set": {"hand_wash": False}, "cycles": 8, "expect": {"water_valve": False}},
+                        ],
+                    },
+                },
+                {
+                    "id": "s2",
+                    "title": "第 2 步：加入烘手機 2 秒延時與清潔鎖定（maint_stop）",
+                    "concept": "安全鎖定條件必須同時串聯在輸出端 `AND NOT maint_stop`，避免 TOF 倒數中無法立即急停。",
+                    "instruction_ld": "補上 `t_dry(T#2s)` 並於兩組輸出皆串聯 `maint_stop` 常閉條件。",
+                    "instruction_st": "完成 `t_dry` 並加上 `AND NOT maint_stop` 強制切斷保護。",
+                    "check_scenario": "full",
+                },
+            ],
+            "scenario": {
+                "scan_ms": 100,
+                "invariants": [
+                    {"name": "清潔鎖定時不得出水", "expr": "NOT (water_valve AND maint_stop)"},
+                    {"name": "清潔鎖定時不得吹風", "expr": "NOT (dryer_fan AND maint_stop)"},
+                ],
+                "steps": [
+                    {"name": "待機全關", "set": {"hand_wash": False, "hand_dry": False, "maint_stop": False}, "expect": {"water_valve": False, "dryer_fan": False}},
+                    {"name": "伸手洗手", "set": {"hand_wash": True}, "expect": {"water_valve": True}},
+                    {"name": "手離水龍頭 0.5s 延時中", "set": {"hand_wash": False}, "cycles": 5, "expect": {"water_valve": True}},
+                    {"name": "滿 1s 停水並伸手烘乾", "set": {"hand_dry": True}, "cycles": 8, "expect": {"water_valve": False, "dryer_fan": True}},
+                    {"name": "離開烘手機 1s 仍吹風", "set": {"hand_dry": False}, "cycles": 10, "expect": {"dryer_fan": True}},
+                    {"name": "清潔保養鎖定立即強制關閉", "set": {"maint_stop": True}, "cycles": 1, "expect": {"water_valve": False, "dryer_fan": False}},
+                ],
+            },
+            "hints": [
+                "把 `NOT maint_stop` 同時放在 `TOF.IN` 與最終輸出，才能在倒數期間瞬間切斷！",
+            ],
+        },
+        {
+            "exercise_id": "L-07",
+            "tier": "intermediate",
+            "tier_label": "進階控制",
+            "difficulty": 3,
+            "title": "大樓火警煙霧排風與灑水連動（栓鎖＋消音復歸）",
+            "tags": ["生活應用", "防災連鎖", "警報栓鎖"],
+            "allowed_modes": ["LD", "ST"],
+            "default_mode": "ST",
+            "scan_ms": 100,
+            "widget": "furnace",
+            "description": "建築機電防災訓練情境（非真實消防認證控制器）：\n- 偵測到煙霧（`smoke_det`）或高溫（`temp_hi`）任一訊號即鎖存火警狀態 `fire_latched = TRUE`，立即啟動排煙風機 `exhaust_fan = TRUE` 並響警鈴 `alarm_bell = TRUE`。\n- 當高溫偵測 `temp_hi` 觸發時，鎖存啟動自動灑水 `sprinkler = TRUE`。\n- 警衛按下消音鍵 `silence_btn` 可暫時關閉警鈴 `alarm_bell = FALSE`，但**排煙與灑水絕不可停止**。\n- 唯有煙霧與高溫皆解除（皆為 FALSE）時按下復歸鍵 `reset_btn`，才可清除火警、排煙、灑水與消音狀態。",
+            "variables": [
+                {"name": "smoke_det", "type": "BOOL", "dir": "VAR_INPUT", "comment": "煙霧偵測器"},
+                {"name": "temp_hi", "type": "BOOL", "dir": "VAR_INPUT", "comment": "定溫火警偵測器"},
+                {"name": "silence_btn", "type": "BOOL", "dir": "VAR_INPUT", "comment": "警鈴消音鍵"},
+                {"name": "reset_btn", "type": "BOOL", "dir": "VAR_INPUT", "comment": "火警系統復歸鍵"},
+                {"name": "fire_latched", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "火警栓鎖狀態"},
+                {"name": "exhaust_fan", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "強制排煙風機"},
+                {"name": "sprinkler", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "自動灑水電磁閥"},
+                {"name": "alarm_bell", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "火警警鈴"},
+            ],
+            "starter_ld": None,
+            "reference_st": (
+                "PROGRAM BuildingFireInterlock\n"
+                "VAR_INPUT\n  smoke_det : BOOL;\n  temp_hi : BOOL;\n  silence_btn : BOOL;\n  reset_btn : BOOL;\nEND_VAR\n"
+                "VAR_OUTPUT\n  fire_latched : BOOL;\n  exhaust_fan : BOOL;\n  sprinkler : BOOL;\n  alarm_bell : BOOL;\nEND_VAR\n"
+                "VAR\n  silenced : BOOL;\nEND_VAR\n\n"
+                "IF smoke_det OR temp_hi THEN\n"
+                "  fire_latched := TRUE;\n"
+                "END_IF;\n"
+                "IF temp_hi THEN\n"
+                "  sprinkler := TRUE;\n"
+                "END_IF;\n"
+                "IF fire_latched AND silence_btn THEN\n"
+                "  silenced := TRUE;\n"
+                "END_IF;\n"
+                "IF reset_btn AND NOT smoke_det AND NOT temp_hi THEN\n"
+                "  fire_latched := FALSE;\n"
+                "  sprinkler := FALSE;\n"
+                "  silenced := FALSE;\n"
+                "END_IF;\n\n"
+                "exhaust_fan := fire_latched;\n"
+                "alarm_bell := fire_latched AND NOT silenced;\n"
+                "END_PROGRAM\n"
+            ),
+            "guided_steps": [
+                {
+                    "id": "s1",
+                    "title": "第 1 步：煙霧／高溫栓鎖排煙與灑水",
+                    "concept": "防災警報一旦觸發就必須栓鎖，即使偵測器短暫回落仍持續排煙直到人工確認復歸。",
+                    "instruction_ld": "在 ST 分頁建立 `fire_latched` 與 `sprinkler` 的觸發栓鎖，並令 `exhaust_fan := fire_latched`。",
+                    "instruction_st": "寫出煙霧啟動排煙、高溫追加鎖存灑水。",
+                    "check_scenario": {
+                        "scan_ms": 100,
+                        "steps": [
+                            {"name": "煙霧觸發排煙不灑水", "set": {"smoke_det": True, "temp_hi": False, "silence_btn": False, "reset_btn": False}, "expect": {"fire_latched": True, "exhaust_fan": True, "sprinkler": False, "alarm_bell": True}},
+                            {"name": "高溫追加灑水", "set": {"temp_hi": True}, "expect": {"fire_latched": True, "exhaust_fan": True, "sprinkler": True}},
+                        ],
+                    },
+                },
+                {
+                    "id": "s2",
+                    "title": "第 2 步：加入警鈴消音與安全復歸連鎖",
+                    "concept": "消音只靜音警鈴；復歸必須確認 `NOT smoke_det AND NOT temp_hi` 才允許解除。",
+                    "instruction_ld": "補上 `silenced` 旗標與復歸安全條件。",
+                    "instruction_st": "完成 `silence_btn` 靜音與 `reset_btn AND NOT smoke_det AND NOT temp_hi` 復歸邏輯。",
+                    "check_scenario": "full",
+                },
+            ],
+            "scenario": {
+                "scan_ms": 100,
+                "steps": [
+                    {"name": "平常正常", "set": {"smoke_det": False, "temp_hi": False, "silence_btn": False, "reset_btn": False}, "expect": {"fire_latched": False, "exhaust_fan": False, "sprinkler": False, "alarm_bell": False}},
+                    {"name": "煙霧偵測鎖存排煙與警鈴", "set": {"smoke_det": True}, "expect": {"fire_latched": True, "exhaust_fan": True, "sprinkler": False, "alarm_bell": True}},
+                    {"name": "按下消音僅靜音警鈴", "set": {"silence_btn": True}, "expect": {"alarm_bell": False, "exhaust_fan": True, "fire_latched": True}},
+                    {"name": "高溫偵測鎖存灑水", "set": {"silence_btn": False, "temp_hi": True}, "expect": {"sprinkler": True, "exhaust_fan": True}},
+                    {"name": "警報仍在時按復歸無效", "set": {"reset_btn": True}, "expect": {"fire_latched": True, "sprinkler": True, "exhaust_fan": True}},
+                    {"name": "現場排除後復歸歸零", "set": {"smoke_det": False, "temp_hi": False, "reset_btn": True}, "expect": {"fire_latched": False, "exhaust_fan": False, "sprinkler": False, "alarm_bell": False}},
+                ],
+            },
+            "hints": [
+                "注意消音 `silenced` 只影響 `alarm_bell := fire_latched AND NOT silenced;`；不可關閉排煙或灑水。",
+            ],
+        },
+        {
+            "exercise_id": "L-08",
+            "tier": "basic",
+            "tier_label": "基礎核心",
+            "difficulty": 2,
+            "title": "停車場剩餘車位 LED 顯示（加減計數＋滿位禁入）",
+            "tags": ["生活應用", "停車場", "加減計數", "正緣"],
+            "allowed_modes": ["LD", "ST"],
+            "default_mode": "ST",
+            "scan_ms": 100,
+            "widget": "parking_gate",
+            "description": "小型立體停車場總計 **5 格車位**：\n- 初始剩餘車位 `free_spots = 5`（按 `reset_lot = TRUE` 亦重置回 5）。\n- 車輛入場（`car_enter` 上緣）且仍有空位（`free_spots > 0`）時，剩餘車位減 1。\n- 車輛離場（`car_exit` 上緣）且未達上限（`free_spots < 5`）時，剩餘車位加 1。\n- 當 `free_spots = 0` 時亮滿位紅燈 `full_lamp = TRUE`，禁止進場（`gate_allow = FALSE`）；有空位時亮綠燈 `open_lamp = TRUE` 並允許開閘。",
+            "variables": [
+                {"name": "car_enter", "type": "BOOL", "dir": "VAR_INPUT", "comment": "入口車輛通過感測"},
+                {"name": "car_exit", "type": "BOOL", "dir": "VAR_INPUT", "comment": "出口車輛通過感測"},
+                {"name": "reset_lot", "type": "BOOL", "dir": "VAR_INPUT", "comment": "重置空車位回 5"},
+                {"name": "free_spots", "type": "INT", "dir": "VAR_OUTPUT", "init": 5, "comment": "目前剩餘空車位（0..5）"},
+                {"name": "full_lamp", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "滿位紅燈"},
+                {"name": "open_lamp", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "尚有車位綠燈"},
+                {"name": "gate_allow", "type": "BOOL", "dir": "VAR_OUTPUT", "comment": "允許入口閘門放行"},
+            ],
+            "starter_ld": None,
+            "reference_st": (
+                "PROGRAM ParkingFreeCounter\n"
+                "VAR_INPUT\n  car_enter : BOOL;\n  car_exit : BOOL;\n  reset_lot : BOOL;\nEND_VAR\n"
+                "VAR_OUTPUT\n  free_spots : INT := 5;\n  full_lamp : BOOL;\n  open_lamp : BOOL;\n  gate_allow : BOOL;\nEND_VAR\n"
+                "VAR\n  e_in : R_TRIG;\n  e_out : R_TRIG;\nEND_VAR\n\n"
+                "e_in(CLK := car_enter);\n"
+                "e_out(CLK := car_exit);\n\n"
+                "IF reset_lot THEN\n"
+                "  free_spots := 5;\n"
+                "ELSE\n"
+                "  IF e_in.Q AND free_spots > 0 THEN\n"
+                "    free_spots := free_spots - 1;\n"
+                "  END_IF;\n"
+                "  IF e_out.Q AND free_spots < 5 THEN\n"
+                "    free_spots := free_spots + 1;\n"
+                "  END_IF;\n"
+                "END_IF;\n\n"
+                "full_lamp := free_spots <= 0;\n"
+                "open_lamp := free_spots > 0;\n"
+                "gate_allow := open_lamp;\n"
+                "END_PROGRAM\n"
+            ),
+            "guided_steps": [
+                {
+                    "id": "s1",
+                    "title": "第 1 步：用正緣 R_TRIG 完成進出場加減計數與上下限夾鉗",
+                    "concept": "入場減 1、離場加 1，並加上 `> 0` 與 `< 5` 邊界保護防止負數或超出總格數。",
+                    "instruction_ld": "在 ST 分頁建立 `e_in`, `e_out : R_TRIG;` 控制 `free_spots` 加減。",
+                    "instruction_st": "寫出入場減 1（下限 0）、離場加 1（上限 5）。",
+                    "check_scenario": {
+                        "scan_ms": 100,
+                        "steps": [
+                            {"name": "初始 5 格", "set": {"car_enter": False, "car_exit": False, "reset_lot": False}, "expect": {"free_spots": 5}},
+                            {"name": "1 車入場剩 4 格", "set": {"car_enter": True}, "cycles": 2, "expect": {"free_spots": 4}},
+                            {"name": "復位", "set": {"car_enter": False}, "expect": {"free_spots": 4}},
+                            {"name": "1 車離場回 5 格", "set": {"car_exit": True}, "expect": {"free_spots": 5}},
+                            {"name": "上限保護不超 5", "set": {"car_exit": False}, "expect": {"free_spots": 5}},
+                        ],
+                    },
+                },
+                {
+                    "id": "s2",
+                    "title": "第 2 步：補上滿位紅綠燈、禁入聯鎖與重置鍵",
+                    "concept": "將數值狀態轉為明確的現場號誌（紅燈滿位禁入／綠燈放行）並保留管理員重置鍵。",
+                    "instruction_ld": "補上 `full_lamp`、`open_lamp`、`gate_allow` 與 `reset_lot`。",
+                    "instruction_st": "完成滿位鎖閘與 `IF reset_lot THEN free_spots := 5;`。",
+                    "check_scenario": "full",
+                },
+            ],
+            "scenario": {
+                "scan_ms": 100,
+                "steps": [
+                    {"name": "初始 5 空位", "set": {"car_enter": False, "car_exit": False, "reset_lot": False}, "expect": {"free_spots": 5, "full_lamp": False, "open_lamp": True, "gate_allow": True}},
+                    {"name": "第1車入", "set": {"car_enter": True}, "expect": {"free_spots": 4}},
+                    {"name": "離感測1", "set": {"car_enter": False}, "expect": {"free_spots": 4}},
+                    {"name": "第2車入", "set": {"car_enter": True}, "expect": {"free_spots": 3}},
+                    {"name": "離感測2", "set": {"car_enter": False}, "expect": {"free_spots": 3}},
+                    {"name": "第3車入", "set": {"car_enter": True}, "expect": {"free_spots": 2}},
+                    {"name": "離感測3", "set": {"car_enter": False}, "expect": {"free_spots": 2}},
+                    {"name": "第4車入", "set": {"car_enter": True}, "expect": {"free_spots": 1}},
+                    {"name": "離感測4", "set": {"car_enter": False}, "expect": {"free_spots": 1}},
+                    {"name": "第5車入滿位紅燈禁入", "set": {"car_enter": True}, "expect": {"free_spots": 0, "full_lamp": True, "open_lamp": False, "gate_allow": False}},
+                    {"name": "離感測5", "set": {"car_enter": False}, "expect": {"free_spots": 0}},
+                    {"name": "第1車離場恢復綠燈", "set": {"car_exit": True}, "expect": {"free_spots": 1, "full_lamp": False, "open_lamp": True, "gate_allow": True}},
+                    {"name": "管理重置回5空位", "set": {"car_exit": False, "reset_lot": True}, "expect": {"free_spots": 5, "full_lamp": False, "gate_allow": True}},
+                ],
+            },
+            "hints": [
+                "宣告 `free_spots : INT := 5;` 設定初始值，並確認 `e_in.Q` 與 `e_out.Q` 都受 0..5 邊界保護。",
             ],
         },
     ]

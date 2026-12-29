@@ -2706,7 +2706,7 @@ button, select, input, textarea {
 }
 .admin-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   padding: 8px 14px 0;
   border-bottom: 1px solid var(--bd);
@@ -3024,11 +3024,22 @@ button, select, input, textarea {
     max-width: 100vw;
   }
   .admin-tabs {
-    padding: 6px 10px 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px 10px;
   }
   .admin-tab-btn {
-    padding: 7px 4px;
+    padding: 7px 6px;
     font-size: 11.5px;
+    border-radius: 8px;
+    border: 1px solid var(--bd);
+    background: var(--surface);
+  }
+  .admin-tab-btn.active {
+    margin-bottom: 0;
+    padding-bottom: 7px;
+    border-color: var(--ac);
+    background: var(--ac-bg);
   }
   .progress-export-btn {
     padding: 6px 4px;
@@ -3047,4 +3058,361 @@ button, select, input, textarea {
     max-width: 100%;
   }
 }
+
+/* ==================== Commercial Polish: Focus, Scrollbars, Classroom Banner, Roster, Undo/Templates, Help ==================== */
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 1px;
+}
+
+.pane-body::-webkit-scrollbar,
+.drawer-body::-webkit-scrollbar,
+.ld-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.pane-body::-webkit-scrollbar-thumb,
+.drawer-body::-webkit-scrollbar-thumb,
+.ld-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--bd-strong) 70%, transparent);
+  border-radius: 999px;
+}
+
+/* Classroom Assignment Banner (B4) */
+.classroom-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  background: linear-gradient(90deg, var(--ac-bg), color-mix(in srgb, var(--ac-bg) 45%, var(--surface)));
+  border-bottom: 1px solid color-mix(in srgb, var(--ac) 35%, var(--bd));
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.classroom-banner-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.classroom-banner-course {
+  font-weight: 800;
+  color: var(--ac);
+  white-space: nowrap;
+}
+.classroom-banner-note {
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 520px;
+}
+.classroom-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.classroom-drawer-banner {
+  border: 1px solid color-mix(in srgb, var(--ac) 45%, var(--bd));
+  background: var(--ac-bg);
+  border-radius: var(--r-md);
+  padding: 9px 11px;
+  margin-bottom: 10px;
+}
+.classroom-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--ac);
+}
+.classroom-drawer-note {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--fg);
+  line-height: 1.5;
+}
+
+/* Teacher Forms, Saved Presets & Roster (B3/B4/B5) */
+.teacher-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.teacher-input {
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--bd);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 12px;
+  min-width: 0;
+}
+.preset-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.preset-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--ac) 40%, var(--bd));
+  background: var(--ac-bg);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+.preset-chip-apply {
+  border: none;
+  background: transparent;
+  color: var(--ac);
+  font-weight: 700;
+  font-size: 11px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.preset-chip-apply:hover {
+  background: color-mix(in srgb, var(--ac) 14%, transparent);
+}
+.preset-chip-del {
+  border: none;
+  border-left: 1px solid color-mix(in srgb, var(--ac) 25%, var(--bd));
+  background: transparent;
+  color: var(--fg-muted);
+  font-weight: 700;
+  font-size: 12px;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.preset-chip-del:hover {
+  color: var(--er);
+  background: var(--er-bg);
+}
+
+.progress-chip.er {
+  border-color: color-mix(in srgb, var(--er) 40%, var(--bd));
+  background: var(--er-bg);
+}
+.progress-chip.er strong {
+  color: var(--er);
+}
+
+.roster-filter-pills {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.roster-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.roster-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--bd);
+  border-left: 3px solid var(--bd-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+.roster-row.submitted {
+  border-left-color: var(--pf);
+}
+.roster-row.missing {
+  border-left-color: var(--er);
+  background: color-mix(in srgb, var(--er-bg) 45%, var(--surface));
+}
+.roster-row.extra {
+  border-left-color: var(--wn);
+}
+.roster-row-main {
+  min-width: 0;
+  flex: 1;
+}
+.roster-row-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.roster-row-sub {
+  font-size: 11px;
+  color: var(--fg-muted);
+  margin-top: 2px;
+}
+
+/* Ladder Undo/Redo, Rung Ordering & Templates (D2/D5) */
+.ld-undo-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.ld-undo-btn {
+  min-width: 26px;
+  padding: 2px 6px !important;
+  font-size: 14px !important;
+  line-height: 1.1;
+  justify-content: center;
+}
+.ld-undo-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.ld-rung-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.ld-head-icon-btn {
+  min-width: 24px;
+  padding: 2px 5px !important;
+  font-size: 11.5px !important;
+  justify-content: center;
+}
+.ld-head-icon-btn:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+.ld-bottom-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.ld-add-rung-btn {
+  width: 100%;
+  justify-content: center;
+}
+.ld-template-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border: 1px dashed var(--bd-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.ld-template-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--fg-muted);
+}
+
+/* Quick-Start Help & Shortcuts Modal */
+.modal-card.help-modal-card {
+  width: min(720px, 95vw);
+  max-height: 88dvh;
+  margin: auto;
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.help-hero {
+  background: linear-gradient(135deg, var(--ac-bg), color-mix(in srgb, var(--pf-bg) 55%, var(--surface)));
+  border: 1px solid color-mix(in srgb, var(--ac) 35%, var(--bd));
+  border-radius: var(--r-md);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+.help-hero-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--fg);
+  margin-bottom: 4px;
+}
+.help-hero-sub {
+  font-size: 12px;
+  color: var(--fg-muted);
+  line-height: 1.55;
+  margin-bottom: 10px;
+}
+.help-hero-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.help-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--fg-muted);
+}
+.help-list strong {
+  color: var(--fg);
+}
+.shortcut-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  font-size: 12px;
+}
+.shortcut-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: var(--fg-muted);
+}
+.shortcut-item kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--bd-strong);
+  background: var(--surface-2);
+  color: var(--fg);
+  font-family: var(--font-code);
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 1px 0 var(--bd);
+}
+
+@media (max-width: 900px) {
+  .classroom-banner {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .classroom-banner-note {
+    display: none;
+  }
+  .admin-tab-btn {
+    padding: 7px 2px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .teacher-form-grid,
+  .help-grid,
+  .shortcut-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 

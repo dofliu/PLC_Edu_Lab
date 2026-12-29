@@ -225,6 +225,16 @@ export interface TeacherConfig {
   allowModeSwitch: boolean;
   lockedMode?: 'LD' | 'ST' | null;
   pin?: string;
+  courseName?: string;
+  assignmentNote?: string;
+  dueDate?: string;
+}
+
+export interface TeacherPreset {
+  id: string;
+  name: string;
+  updatedAt: string;
+  config: Omit<TeacherConfig, 'pin'>;
 }
 
 export interface StudentProfile {

@@ -1,0 +1,413 @@
+{
+  "exercise_id": "L-08",
+  "tier": "basic",
+  "tier_label": "基礎核心",
+  "difficulty": 2,
+  "title": "停車場剩餘車位 LED 顯示（加減計數＋滿位禁入）",
+  "tags": [
+    "生活應用",
+    "停車場",
+    "加減計數",
+    "正緣"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "parking_gate",
+  "description": "小型立體停車場總計 **5 格車位**：\n- 初始剩餘車位 `free_spots = 5`（按 `reset_lot = TRUE` 亦重置回 5）。\n- 車輛入場（`car_enter` 上緣）且仍有空位（`free_spots > 0`）時，剩餘車位減 1。\n- 車輛離場（`car_exit` 上緣）且未達上限（`free_spots < 5`）時，剩餘車位加 1。\n- 當 `free_spots = 0` 時亮滿位紅燈 `full_lamp = TRUE`，禁止進場（`gate_allow = FALSE`）；有空位時亮綠燈 `open_lamp = TRUE` 並允許開閘。",
+  "variables": [
+    {
+      "name": "car_enter",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "入口車輛通過感測"
+    },
+    {
+      "name": "car_exit",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "出口車輛通過感測"
+    },
+    {
+      "name": "reset_lot",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "重置空車位回 5"
+    },
+    {
+      "name": "free_spots",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "init": 5,
+      "comment": "目前剩餘空車位（0..5）"
+    },
+    {
+      "name": "full_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "滿位紅燈"
+    },
+    {
+      "name": "open_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "尚有車位綠燈"
+    },
+    {
+      "name": "gate_allow",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "允許入口閘門放行"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM ParkingFreeCounter\nVAR_INPUT\n  car_enter : BOOL;\n  car_exit : BOOL;\n  reset_lot : BOOL;\nEND_VAR\nVAR_OUTPUT\n  free_spots : INT := 5;\n  full_lamp : BOOL;\n  open_lamp : BOOL;\n  gate_allow : BOOL;\nEND_VAR\nVAR\n  e_in : R_TRIG;\n  e_out : R_TRIG;\nEND_VAR\n\ne_in(CLK := car_enter);\ne_out(CLK := car_exit);\n\nIF reset_lot THEN\n  free_spots := 5;\nELSE\n  IF e_in.Q AND free_spots > 0 THEN\n    free_spots := free_spots - 1;\n  END_IF;\n  IF e_out.Q AND free_spots < 5 THEN\n    free_spots := free_spots + 1;\n  END_IF;\nEND_IF;\n\nfull_lamp := free_spots <= 0;\nopen_lamp := free_spots > 0;\ngate_allow := open_lamp;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：用正緣 R_TRIG 完成進出場加減計數與上下限夾鉗",
+      "concept": "入場減 1、離場加 1，並加上 `> 0` 與 `< 5` 邊界保護防止負數或超出總格數。",
+      "instruction_ld": "在 ST 分頁建立 `e_in`, `e_out : R_TRIG;` 控制 `free_spots` 加減。",
+      "instruction_st": "寫出入場減 1（下限 0）、離場加 1（上限 5）。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "初始 5 格",
+            "set": {
+              "car_enter": false,
+              "car_exit": false,
+              "reset_lot": false
+            },
+            "expect": {
+              "free_spots": 5
+            }
+          },
+          {
+            "name": "1 車入場剩 4 格",
+            "set": {
+              "car_enter": true
+            },
+            "cycles": 2,
+            "expect": {
+              "free_spots": 4
+            }
+          },
+          {
+            "name": "復位",
+            "set": {
+              "car_enter": false
+            },
+            "expect": {
+              "free_spots": 4
+            }
+          },
+          {
+            "name": "1 車離場回 5 格",
+            "set": {
+              "car_exit": true
+            },
+            "expect": {
+              "free_spots": 5
+            }
+          },
+          {
+            "name": "上限保護不超 5",
+            "set": {
+              "car_exit": false
+            },
+            "expect": {
+              "free_spots": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：補上滿位紅綠燈、禁入聯鎖與重置鍵",
+      "concept": "將數值狀態轉為明確的現場號誌（紅燈滿位禁入／綠燈放行）並保留管理員重置鍵。",
+      "instruction_ld": "補上 `full_lamp`、`open_lamp`、`gate_allow` 與 `reset_lot`。",
+      "instruction_st": "完成滿位鎖閘與 `IF reset_lot THEN free_spots := 5;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "初始 5 空位",
+            "set": {
+              "car_enter": false,
+              "car_exit": false,
+              "reset_lot": false
+            },
+            "expect": {
+              "free_spots": 5,
+              "full_lamp": false,
+              "open_lamp": true,
+              "gate_allow": true
+            }
+          },
+          {
+            "name": "第1車入",
+            "set": {
+              "car_enter": true
+            },
+            "expect": {
+              "free_spots": 4
+            }
+          },
+          {
+            "name": "離感測1",
+            "set": {
+              "car_enter": false
+            },
+            "expect": {
+              "free_spots": 4
+            }
+          },
+          {
+            "name": "第2車入",
+            "set": {
+              "car_enter": true
+            },
+            "expect": {
+              "free_spots": 3
+            }
+          },
+          {
+            "name": "離感測2",
+            "set": {
+              "car_enter": false
+            },
+            "expect": {
+              "free_spots": 3
+            }
+          },
+          {
+            "name": "第3車入",
+            "set": {
+              "car_enter": true
+            },
+            "expect": {
+              "free_spots": 2
+            }
+          },
+          {
+            "name": "離感測3",
+            "set": {
+              "car_enter": false
+            },
+            "expect": {
+              "free_spots": 2
+            }
+          },
+          {
+            "name": "第4車入",
+            "set": {
+              "car_enter": true
+            },
+            "expect": {
+              "free_spots": 1
+            }
+          },
+          {
+            "name": "離感測4",
+            "set": {
+              "car_enter": false
+            },
+            "expect": {
+              "free_spots": 1
+            }
+          },
+          {
+            "name": "第5車入滿位紅燈禁入",
+            "set": {
+              "car_enter": true
+            },
+            "expect": {
+              "free_spots": 0,
+              "full_lamp": true,
+              "open_lamp": false,
+              "gate_allow": false
+            }
+          },
+          {
+            "name": "離感測5",
+            "set": {
+              "car_enter": false
+            },
+            "expect": {
+              "free_spots": 0
+            }
+          },
+          {
+            "name": "第1車離場恢復綠燈",
+            "set": {
+              "car_exit": true
+            },
+            "expect": {
+              "free_spots": 1,
+              "full_lamp": false,
+              "open_lamp": true,
+              "gate_allow": true
+            }
+          },
+          {
+            "name": "管理重置回5空位",
+            "set": {
+              "car_exit": false,
+              "reset_lot": true
+            },
+            "expect": {
+              "free_spots": 5,
+              "full_lamp": false,
+              "gate_allow": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "初始 5 空位",
+        "set": {
+          "car_enter": false,
+          "car_exit": false,
+          "reset_lot": false
+        },
+        "expect": {
+          "free_spots": 5,
+          "full_lamp": false,
+          "open_lamp": true,
+          "gate_allow": true
+        }
+      },
+      {
+        "name": "第1車入",
+        "set": {
+          "car_enter": true
+        },
+        "expect": {
+          "free_spots": 4
+        }
+      },
+      {
+        "name": "離感測1",
+        "set": {
+          "car_enter": false
+        },
+        "expect": {
+          "free_spots": 4
+        }
+      },
+      {
+        "name": "第2車入",
+        "set": {
+          "car_enter": true
+        },
+        "expect": {
+          "free_spots": 3
+        }
+      },
+      {
+        "name": "離感測2",
+        "set": {
+          "car_enter": false
+        },
+        "expect": {
+          "free_spots": 3
+        }
+      },
+      {
+        "name": "第3車入",
+        "set": {
+          "car_enter": true
+        },
+        "expect": {
+          "free_spots": 2
+        }
+      },
+      {
+        "name": "離感測3",
+        "set": {
+          "car_enter": false
+        },
+        "expect": {
+          "free_spots": 2
+        }
+      },
+      {
+        "name": "第4車入",
+        "set": {
+          "car_enter": true
+        },
+        "expect": {
+          "free_spots": 1
+        }
+      },
+      {
+        "name": "離感測4",
+        "set": {
+          "car_enter": false
+        },
+        "expect": {
+          "free_spots": 1
+        }
+      },
+      {
+        "name": "第5車入滿位紅燈禁入",
+        "set": {
+          "car_enter": true
+        },
+        "expect": {
+          "free_spots": 0,
+          "full_lamp": true,
+          "open_lamp": false,
+          "gate_allow": false
+        }
+      },
+      {
+        "name": "離感測5",
+        "set": {
+          "car_enter": false
+        },
+        "expect": {
+          "free_spots": 0
+        }
+      },
+      {
+        "name": "第1車離場恢復綠燈",
+        "set": {
+          "car_exit": true
+        },
+        "expect": {
+          "free_spots": 1,
+          "full_lamp": false,
+          "open_lamp": true,
+          "gate_allow": true
+        }
+      },
+      {
+        "name": "管理重置回5空位",
+        "set": {
+          "car_exit": false,
+          "reset_lot": true
+        },
+        "expect": {
+          "free_spots": 5,
+          "full_lamp": false,
+          "gate_allow": true
+        }
+      }
+    ]
+  },
+  "hints": [
+    "宣告 `free_spots : INT := 5;` 設定初始值，並確認 `e_in.Q` 與 `e_out.Q` 都受 0..5 邊界保護。"
+  ],
+  "starter_st": "PROGRAM P_L_08\nVAR_INPUT\n  car_enter : BOOL;  (* 入口車輛通過感測 *)\n  car_exit : BOOL;  (* 出口車輛通過感測 *)\n  reset_lot : BOOL;  (* 重置空車位回 5 *)\nEND_VAR\nVAR_OUTPUT\n  free_spots : INT := 5;  (* 目前剩餘空車位（0..5） *)\n  full_lamp : BOOL;  (* 滿位紅燈 *)\n  open_lamp : BOOL;  (* 尚有車位綠燈 *)\n  gate_allow : BOOL;  (* 允許入口閘門放行 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

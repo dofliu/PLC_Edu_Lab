@@ -99,8 +99,19 @@ def main() -> None:
             print("LiveTwinView -> Edit LD & ST split toggle verified on desktop!")
 
             page.click(".seg button:has-text('雙視圖')")
+            # Verify HelpModal + Esc + Dark mode toggle + 45 exercises catalog
+            page.click(".topbar button[aria-label='使用指南與快捷鍵']")
+            page.wait_for_selector(".help-modal-card", timeout=5000)
+            page.keyboard.press("Escape")
+            page.wait_for_selector(".help-modal-card", state="detached", timeout=5000)
+            page.click(".topbar-icon-btn[title*='主題']")
+            assert page.evaluate("document.documentElement.getAttribute('data-theme')") == "dark"
+            page.click(".topbar-icon-btn[title*='主題']")
+            print("HelpModal + Esc + Dark/Light theme toggle verified!")
+
             page.set_viewport_size({"width": 1280, "height": 800})
             page.click("button:has-text('B-01')")
+            page.wait_for_selector(".drawer-head:has-text('共 45 題')", timeout=5000)
             page.click(".ex-card:has-text('G0-01')")
             page.wait_for_selector(".ld-rung-head:has-text('R01')", timeout=10000)
             time.sleep(0.4)

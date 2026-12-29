@@ -270,6 +270,133 @@ export const LadderEditor: React.FC<Props> = ({
     setSelected({ rungId: rid, nodeId: 'ROOT' });
   };
 
+  const cloneLogicFresh = (node: LogicNode): LogicNode => {
+    if (node.kind === 'series') {
+      return { ...node, id: uid('s'), items: node.items.map(cloneLogicFresh) };
+    }
+    if (node.kind === 'parallel') {
+      return { ...node, id: uid('p'), branches: node.branches.map(cloneLogicFresh) };
+    }
+    if (node.kind === 'contact') return { ...node, id: uid('n') };
+    if (node.kind === 'compare') return { ...node, id: uid('cmp') };
+    return { kind: 'true', id: uid('t') };
+  };
+
+  const cloneOutputFresh = (out: OutputNode): OutputNode => {
+    if (out.kind === 'coil') return { ...out, id: uid('c') };
+    if (out.kind === 'fb') {
+      return {
+        ...out,
+        id: uid('fb'),
+        params: { ...out.params },
+        eno_outputs: out.eno_outputs?.map(cloneOutputFresh),
+      };
+    }
+    if (out.kind === 'box') {
+      return {
+        ...out,
+        id: uid('bx'),
+        inputs: { ...out.inputs },
+        eno_outputs: out.eno_outputs?.map(cloneOutputFresh),
+      };
+    }
+    return { ...out, id: uid('st') };
+  };
+
+  const moveRung = (idx: number, delta: -1 | 1) => {
+    if (!onChange || readOnly) return;
+    const target = idx + delta;
+    if (target < 0 || target >= ldIr.rungs.length) return;
+    const next = [...ldIr.rungs];
+    const [moved] = next.splice(idx, 1);
+    next.splice(target, 0, moved);
+    onChange({ ...ldIr, rungs: next });
+  };
+
+  const duplicateRung = (idx: number) => {
+    if (!onChange || readOnly) return;
+    const src = ldIr.rungs[idx];
+    const rid = uid('r');
+    const copy: Rung = {
+      id: rid,
+      comment: src.comment ? `${src.comment} (複本)` : '複製迴路',
+      logic: cloneLogicFresh(src.logic),
+      outputs: src.outputs.map(cloneOutputFresh),
+    };
+    const next = [...ldIr.rungs];
+    next.splice(idx + 1, 0, copy);
+    onChange({ ...ldIr, rungs: next });
+    setSelected({ rungId: rid, nodeId: 'ROOT' });
+  };
+
+  const addTemplateRung = (tpl: 'latch' | 'ton' | 'ctu') => {
+    if (!onChange || readOnly) return;
+    const rid = uid('r');
+    const in1 = inputBoolVars[0]?.name || boolVars[0]?.name || 'start';
+    const in2 = inputBoolVars[1]?.name || inputBoolVars[0]?.name || 'stop';
+    const out1 = writableBoolVars[0]?.name || 'motor';
+
+    if (tpl === 'latch') {
+      const rung: Rung = {
+        id: rid,
+        comment: '自保持迴路模板（啟動並聯輸出＋停止優先）',
+        logic: {
+          kind: 'series',
+          id: uid('s'),
+          items: [
+            {
+              kind: 'parallel',
+              id: uid('p'),
+              branches: [
+                { kind: 'contact', id: uid('n'), op: 'NO', var: in1 },
+                { kind: 'contact', id: uid('n'), op: 'NO', var: out1 },
+              ],
+            },
+            { kind: 'contact', id: uid('n'), op: 'NC', var: in2 },
+          ],
+        },
+        outputs: [{ kind: 'coil', id: uid('c'), op: 'NORMAL', var: out1 }],
+      };
+      onChange({ ...ldIr, rungs: [...ldIr.rungs, rung] });
+      setSelected({ rungId: rid, nodeId: 'ROOT' });
+      return;
+    }
+
+    const ftype = tpl === 'ton' ? 'TON' : 'CTU';
+    let inst = fbVars.find((v) => v.type.toUpperCase() === ftype)?.name;
+    let nextVars: PlcVariable[] = ldIr.variables;
+    if (!inst) {
+      inst = ftype === 'TON' ? `t_${uid('')}` : `c_${uid('')}`;
+      nextVars = [...ldIr.variables, { name: inst, type: ftype, dir: 'VAR', comment: `${ftype} 模板實例` }];
+    }
+    const fbOut: OutputNode =
+      ftype === 'TON'
+        ? {
+            kind: 'fb',
+            id: uid('fb'),
+            fb_type: 'TON',
+            instance: inst,
+            params: { PT: 'T#2s' },
+            eno_outputs: [{ kind: 'coil', id: uid('c'), op: 'NORMAL', var: out1 }],
+          }
+        : {
+            kind: 'fb',
+            id: uid('fb'),
+            fb_type: 'CTU',
+            instance: inst,
+            params: { PV: '3' },
+            eno_outputs: [{ kind: 'coil', id: uid('c'), op: 'NORMAL', var: out1 }],
+          };
+    const rung: Rung = {
+      id: rid,
+      comment: ftype === 'TON' ? 'TON 延時啟動模板（2 秒後輸出）' : 'CTU 計數模板（計滿 3 次輸出）',
+      logic: { kind: 'contact', id: uid('n'), op: ftype === 'CTU' ? 'P' : 'NO', var: in1 },
+      outputs: [fbOut],
+    };
+    onChange({ ...ldIr, variables: nextVars, rungs: [...ldIr.rungs, rung] });
+    setSelected({ rungId: rid, nodeId: 'ROOT' });
+  };
+
   const renderLogic = (node: LogicNode, rung: Rung, incomingOn: boolean): React.ReactNode => {
     const rid = rung.id;
     const isSel = !readOnly && selected?.rungId === rid && selected?.nodeId === node.id;
@@ -581,16 +708,53 @@ export const LadderEditor: React.FC<Props> = ({
               )}
               {hasWarn && <span className="pill wn">⚠ 警示</span>}
               {rungPwr && <span className="pill ok">● 通電</span>}
-              {!readOnly && ldIr.rungs.length > 1 && (
-                <button
-                  className="btn btn-sm btn-ghost btn-danger"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onChange?.({ ...ldIr, rungs: ldIr.rungs.filter((r) => r.id !== rung.id) });
-                  }}
-                >
-                  刪除
-                </button>
+              {!readOnly && (
+                <div className="ld-rung-head-actions" onClick={(e) => e.stopPropagation()}>
+                  {ldIr.rungs.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost ld-head-icon-btn"
+                        disabled={idx === 0}
+                        title="上移此 Rung"
+                        aria-label="上移此 Rung"
+                        onClick={() => moveRung(idx, -1)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost ld-head-icon-btn"
+                        disabled={idx === ldIr.rungs.length - 1}
+                        title="下移此 Rung"
+                        aria-label="下移此 Rung"
+                        onClick={() => moveRung(idx, 1)}
+                      >
+                        ↓
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost ld-head-icon-btn"
+                    title="複製此 Rung"
+                    aria-label="複製此 Rung"
+                    onClick={() => duplicateRung(idx)}
+                  >
+                    ⧉
+                  </button>
+                  {ldIr.rungs.length > 1 && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost btn-danger"
+                      onClick={() => {
+                        onChange?.({ ...ldIr, rungs: ldIr.rungs.filter((r) => r.id !== rung.id) });
+                      }}
+                    >
+                      刪除
+                    </button>
+                  )}
+                </div>
               )}
             </div>
             <div className="ld-rung-grid">
@@ -685,9 +849,38 @@ export const LadderEditor: React.FC<Props> = ({
         );
       })}
       {!readOnly && (
-        <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }} onClick={addRung}>
-          ＋ 新增階梯迴路（Rung）
-        </button>
+        <div className="ld-bottom-bar" onClick={(e) => e.stopPropagation()}>
+          <button type="button" className="btn btn-primary ld-add-rung-btn" onClick={addRung}>
+            ＋ 新增階梯迴路（Rung）
+          </button>
+          <div className="ld-template-row" role="group" aria-label="常用 IEC 階梯圖模板">
+            <span className="ld-template-lbl">快速模板：</span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => addTemplateRung('latch')}
+              title="插入標準自保持迴路（啟動並聯輸出＋停止常閉）"
+            >
+              ⚡ 自保持
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => addTemplateRung('ton')}
+              title="插入 TON 2 秒延時啟動迴路"
+            >
+              ⏱ TON 延時
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => addTemplateRung('ctu')}
+              title="插入 CTU 正緣計數（滿 3 次觸發）迴路"
+            >
+              🔢 CTU 計數
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

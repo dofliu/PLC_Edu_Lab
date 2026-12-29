@@ -48,10 +48,61 @@
   "guided_steps": [
     {
       "id": "s1",
-      "title": "第 1 步：用 TOF 做出離開後延時 3 秒關燈",
-      "concept": "TOF（斷電延時）在 IN=TRUE 時 Q 立刻為 TRUE；當 IN 轉成 FALSE 後才開始倒數 PT，倒數完 Q 才變 FALSE。",
-      "instruction_ld": "建議先在 ST 分頁撰寫 `off_timer(IN := pir, PT := T#3s);` 再觀察轉換。",
-      "instruction_st": "寫成 `off_timer(IN := pir, PT := T#3s); hall_lamp := off_timer.Q OR manual_on;`。",
+      "title": "第 1 步：實作 TOF 離開後延時 3 秒關燈",
+      "concept": "TOF（斷電延時）在 IN=TRUE 時 Q 立刻為 TRUE；當 IN 轉為 FALSE 才開始計時 PT，時間到 Q 才變 FALSE。",
+      "instruction_ld": "建議先在 ST 分頁撰寫 `off_timer(IN := pir, PT := T#3s);` 並觀察右側自動生成的階梯圖。",
+      "instruction_st": "寫成 `off_timer(IN := pir, PT := T#3s); hall_lamp := off_timer.Q;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "無人待機",
+            "set": {
+              "pir": false,
+              "manual_on": false
+            },
+            "expect": {
+              "hall_lamp": false
+            }
+          },
+          {
+            "name": "有人經過立刻亮",
+            "set": {
+              "pir": true
+            },
+            "expect": {
+              "hall_lamp": true
+            }
+          },
+          {
+            "name": "離開 1 秒仍保持亮",
+            "set": {
+              "pir": false
+            },
+            "cycles": 10,
+            "expect": {
+              "hall_lamp": true
+            }
+          },
+          {
+            "name": "離開超過 3 秒自動關",
+            "set": {
+              "pir": false
+            },
+            "cycles": 25,
+            "expect": {
+              "hall_lamp": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：並聯手動常亮開關（manual_on）",
+      "concept": "清掃或維修走廊時，需要手動常亮開關繞過感應器計時。",
+      "instruction_ld": "在 `hall_lamp` 迴路中並聯 `manual_on(NO)` 接點。",
+      "instruction_st": "將輸出改為 `hall_lamp := off_timer.Q OR manual_on;`。",
       "check_scenario": {
         "scan_ms": 100,
         "steps": [

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CoachHint,
   Diagnostic,
@@ -22,16 +22,12 @@ import { LadderEditor } from './components/LadderEditor';
 import { StEditor, type StEditorHandle } from './components/StEditor';
 import { GuidedPanel } from './components/GuidedPanel';
 import { SimPanel } from './components/SimPanel';
-import { ExerciseDrawer } from './components/ExerciseDrawer';
-import { TutorDrawer } from './components/TutorDrawer';
 import { LiveTwinView } from './components/LiveTwinView';
-import { ShowcaseStage } from './components/ShowcaseStage';
-import { StudentProfileModal } from './components/StudentProfileModal';
 import {
   DEFAULT_TEACHER_CONFIG,
-  TeacherAdminDrawer,
   decodeTeacherConfig,
-} from './components/TeacherAdminDrawer';
+  getDueDateBadge,
+} from './utils/teacherConfig';
 import { isExercisePassed, storageAdapter } from './utils/storageAdapter';
 import {
   buildPortfolioFilename,
@@ -39,6 +35,13 @@ import {
   buildStudentCsv,
   buildStudentPortfolio,
 } from './utils/portfolio';
+
+const ExerciseDrawer = lazy(() => import('./components/ExerciseDrawer'));
+const TutorDrawer = lazy(() => import('./components/TutorDrawer'));
+const ShowcaseStage = lazy(() => import('./components/ShowcaseStage'));
+const StudentProfileModal = lazy(() => import('./components/StudentProfileModal'));
+const TeacherAdminDrawer = lazy(() => import('./components/TeacherAdminDrawer'));
+const HelpModal = lazy(() => import('./components/HelpModal'));
 import {
   EMPTY_STUDENT_PROFILE,
   clearStudentProfile,
@@ -176,6 +179,8 @@ export default function App() {
   const [tutorOpen, setTutorOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [studentProfile, setStudentProfile] = useState<StudentProfile>(() => loadStudentProfile());
   const [drafts, setDrafts] = useState<Record<string, ExerciseDraft>>(() => loadAllDrafts());
   const initCfgRef = useRef<{ cfg: TeacherConfig; fromUrl: boolean } | null>(null);
@@ -200,6 +205,8 @@ export default function App() {
   const [authorMode, setAuthorMode] = useState<'LD' | 'ST'>('LD');
   const [viewMode, setViewMode] = useState<ViewMode>('SPLIT');
   const [ldIr, setLdIr] = useState<LdIr>(SANDBOX_LD);
+  const [ldUndoStack, setLdUndoStack] = useState<LdIr[]>([]);
+  const [ldRedoStack, setLdRedoStack] = useState<LdIr[]>([]);
   const [stCode, setStCode] = useState<string>('');
   const [instSt, setInstSt] = useState<string>('');
   const [pfIds, setPfIds] = useState<string[]>([]);
@@ -412,6 +419,8 @@ export default function App() {
     setSimSchema([]);
     setSimState(null);
     setStParseStale(false);
+    setLdUndoStack([]);
+    setLdRedoStack([]);
 
     const saved = !ignoreDraft ? draftsRef.current[ex.exercise_id] : undefined;
     if (saved) {
@@ -493,6 +502,8 @@ export default function App() {
     pendingRef.current = {};
     setSimSchema([]);
     setSimState(null);
+    setLdUndoStack([]);
+    setLdRedoStack([]);
     const saved = !ignoreDraft ? draftsRef.current.SANDBOX : undefined;
     if (saved) {
       const nextMode: 'LD' | 'ST' = cfg.lockedMode || saved.authorMode;
@@ -679,12 +690,43 @@ export default function App() {
 
   const handleUserLdChange = useCallback(
     (next: LdIr) => {
+      const prevSnapshot = ldIrRef.current;
+      setLdUndoStack((stack) => [...stack.slice(-39), prevSnapshot]);
+      setLdRedoStack([]);
       setLdIr(next);
       ldIrRef.current = next;
       scheduleDraftSave();
     },
     [scheduleDraftSave]
   );
+
+  const handleUndoLd = useCallback(() => {
+    setLdUndoStack((stack) => {
+      if (stack.length === 0) return stack;
+      const prev = stack[stack.length - 1];
+      const current = ldIrRef.current;
+      setLdRedoStack((redo) => [...redo.slice(-39), current]);
+      setLdIr(prev);
+      ldIrRef.current = prev;
+      scheduleDraftSave();
+      showToast('↶ 已復原上一步階梯圖變更');
+      return stack.slice(0, -1);
+    });
+  }, [scheduleDraftSave, showToast]);
+
+  const handleRedoLd = useCallback(() => {
+    setLdRedoStack((redo) => {
+      if (redo.length === 0) return redo;
+      const next = redo[redo.length - 1];
+      const current = ldIrRef.current;
+      setLdUndoStack((stack) => [...stack.slice(-39), current]);
+      setLdIr(next);
+      ldIrRef.current = next;
+      scheduleDraftSave();
+      showToast('↷ 已重做階梯圖變更');
+      return redo.slice(0, -1);
+    });
+  }, [scheduleDraftSave, showToast]);
 
   const handleUserStChange = useCallback(
     (next: string) => {
@@ -1119,40 +1161,88 @@ export default function App() {
       if (n.kind === 'parallel') return { ...n, branches: n.branches.map(flip) };
       return n;
     };
-    setLdIr((prev) => {
-      const next = {
-        ...prev,
-        rungs: prev.rungs.map((r) => (r.id === rungId ? { ...r, logic: flip(r.logic) } : r)),
-      };
-      ldIrRef.current = next;
-      return next;
+    const prev = ldIrRef.current;
+    handleUserLdChange({
+      ...prev,
+      rungs: prev.rungs.map((r) => (r.id === rungId ? { ...r, logic: flip(r.logic) } : r)),
     });
-    scheduleDraftSave();
   };
 
   const quickAddRungInLd = () => {
-    const boolIn = ldIr.variables.find((v) => v.dir === 'VAR_INPUT' && v.type.toUpperCase() === 'BOOL')?.name || 'start';
-    const boolOut = ldIr.variables.find((v) => v.dir !== 'VAR_INPUT' && v.dir !== 'VAR_CONSTANT' && v.type.toUpperCase() === 'BOOL')?.name || 'motor';
+    const prev = ldIrRef.current;
+    const boolIn = prev.variables.find((v) => v.dir === 'VAR_INPUT' && v.type.toUpperCase() === 'BOOL')?.name || 'start';
+    const boolOut = prev.variables.find((v) => v.dir !== 'VAR_INPUT' && v.dir !== 'VAR_CONSTANT' && v.type.toUpperCase() === 'BOOL')?.name || 'motor';
     const suf = Date.now().toString(36).slice(-4);
-    setLdIr((prev) => {
-      const next = {
-        ...prev,
-        rungs: [
-          ...prev.rungs,
-          {
-            id: `r_${suf}`,
-            comment: '新增階梯迴路（點 ✎ 編輯元件）',
-            logic: { kind: 'contact' as const, id: `n_${suf}`, op: 'NO' as const, var: boolIn },
-            outputs: [{ kind: 'coil' as const, id: `c_${suf}`, op: 'NORMAL' as const, var: boolOut }],
-          },
-        ],
-      };
-      ldIrRef.current = next;
-      return next;
+    handleUserLdChange({
+      ...prev,
+      rungs: [
+        ...prev.rungs,
+        {
+          id: `r_${suf}`,
+          comment: '新增階梯迴路（點 ✎ 編輯元件）',
+          logic: { kind: 'contact' as const, id: `n_${suf}`, op: 'NO' as const, var: boolIn },
+          outputs: [{ kind: 'coil' as const, id: `c_${suf}`, op: 'NORMAL' as const, var: boolOut }],
+        },
+      ],
     });
-    scheduleDraftSave();
     showToast('已新增 Rung（可點 ✎ 進入完整編輯器新增並聯/計時器）');
   };
+
+  const runTestRef = useRef(handleRunTest);
+  runTestRef.current = handleRunTest;
+  const exportStRef = useRef(handleExportSt);
+  exportStRef.current = handleExportSt;
+
+  // Global keyboard shortcuts: Ctrl/Cmd+Z (Undo), Ctrl/Cmd+Y or Shift+Z (Redo), Ctrl/Cmd+Enter (Test), Ctrl/Cmd+S (Export .st), Esc (Close modals)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (helpOpen) setHelpOpen(false);
+        else if (profileOpen) setProfileOpen(false);
+        else if (adminOpen) setAdminOpen(false);
+        else if (tutorOpen) setTutorOpen(false);
+        else if (drawerOpen) setDrawerOpen(false);
+        return;
+      }
+
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+
+      const target = e.target as HTMLElement | null;
+      const inEditable = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.isContentEditable ||
+            target.closest('.cm-editor'))
+      );
+
+      if (e.key === 'Enter' && exerciseRef.current && !showcaseMode) {
+        e.preventDefault();
+        setSimTab('test');
+        void runTestRef.current();
+        return;
+      }
+
+      if (e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        exportStRef.current();
+        return;
+      }
+
+      if (!inEditable && authorModeRef.current === 'LD' && !showcaseMode) {
+        if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          handleUndoLd();
+        } else if (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) {
+          e.preventDefault();
+          handleRedoLd();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [helpOpen, profileOpen, adminOpen, tutorOpen, drawerOpen, showcaseMode, handleUndoLd, handleRedoLd]);
 
   const openLdEditorFromLive = async (rungId?: string) => {
     if (authorMode === 'ST') {
@@ -1176,6 +1266,11 @@ export default function App() {
       setShowStInLive((v) => !v);
     }
   };
+
+  const hasClassroomBanner =
+    !bannerDismissed &&
+    Boolean(teacherConfig.courseName || teacherConfig.assignmentNote || teacherConfig.dueDate);
+  const classroomDue = getDueDateBadge(teacherConfig.dueDate);
 
   return (
     <div className="app-shell" data-mobile-tab={mobileTab}>
@@ -1258,6 +1353,14 @@ export default function App() {
           <span aria-hidden="true">⚙</span>
           <span className="desktop-only">管理</span>
         </button>
+        <button
+          className="btn btn-sm btn-ghost topbar-icon-btn desktop-only"
+          onClick={() => setHelpOpen(true)}
+          title="快速上手與快捷鍵（Ctrl+Enter 測試 / Ctrl+Z 復原）"
+          aria-label="使用指南與快捷鍵"
+        >
+          <span aria-hidden="true">?</span>
+        </button>
         <button className="btn btn-sm btn-ghost topbar-icon-btn" onClick={toggleTheme} title="切換深淺色主題" aria-label="切換深淺色主題">
           {theme === 'dark' ? (
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1271,6 +1374,36 @@ export default function App() {
           )}
         </button>
       </header>
+
+      {hasClassroomBanner && (
+        <div className="classroom-banner" role="region" aria-label="課堂作業通知">
+          <div className="classroom-banner-main">
+            <span className="classroom-banner-course">
+              📣 {teacherConfig.courseName || '教師指定課堂任務'}
+            </span>
+            {teacherConfig.assignmentNote && (
+              <span className="classroom-banner-note">{teacherConfig.assignmentNote}</span>
+            )}
+            {classroomDue && (
+              <span className={`pill ${classroomDue.tone}`}>{classroomDue.text}</span>
+            )}
+          </div>
+          <div className="classroom-banner-actions">
+            <button type="button" className="btn btn-sm" onClick={() => setDrawerOpen(true)}>
+              查看指定題目
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => setBannerDismissed(true)}
+              aria-label="關閉課堂橫幅"
+              title="暫時收合橫幅"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
 
       <main className="workspace">
         <GuidedPanel
@@ -1329,7 +1462,7 @@ export default function App() {
                 onOpenStView={openStViewFromLive}
                 onToggleContact={toggleContactInLd}
                 onAddRung={quickAddRungInLd}
-                rewardUnlocked={Boolean(exercise && unlockedRewards[exercise.exercise_id])}
+                rewardUnlocked={Boolean(exercise && isExercisePassed(exercise.exercise_id, unlockedRewards, historyMap))}
                 onOpenShowcase={openShowcase}
                 onOpenRefPreview={teacherConfig.allowRefPreview ? openRefPreview : undefined}
                 lockedMode={teacherConfig.lockedMode}
@@ -1352,6 +1485,30 @@ export default function App() {
                   {authorMode === 'LD' ? '主檔' : stParseStale ? '語法未完' : `預覽·${ldConvMode === 'hybrid' ? '混合' : '純LD'}`}
                 </span>
                 <div className="editor-header-spacer" />
+                {authorMode === 'LD' && (
+                  <div className="ld-undo-group" role="group" aria-label="階梯圖復原與重做">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost ld-undo-btn"
+                      disabled={ldUndoStack.length === 0}
+                      onClick={handleUndoLd}
+                      title="復原上一步（Ctrl+Z）"
+                      aria-label="復原"
+                    >
+                      ↶
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost ld-undo-btn"
+                      disabled={ldRedoStack.length === 0}
+                      onClick={handleRedoLd}
+                      title="重做下一步（Ctrl+Y）"
+                      aria-label="重做"
+                    >
+                      ↷
+                    </button>
+                  </div>
+                )}
                 <span className="desktop-only" style={{ fontSize: 10.5, color: 'var(--fg-muted)' }}>
                   {authorMode === 'LD' ? '綠線 = 掃描即時能流' : '即時 AST 結構預覽'}
                 </span>
@@ -1538,87 +1695,107 @@ export default function App() {
       <footer className="disclaimer-bar">
         <span className="desktop-only">⚠ 非安全等級教學模擬空間（真實急停與安全防護須用認證安全 PLC）。</span>
         <span className="mobile-only">⚠ 非安全等級教學模擬，勿用於真實急停 / 安全控制</span>
-        <span className="desktop-only" style={{ opacity: 0.85 }}>{toast ? `📣 ${toast}` : '核心：plc-st-auto (Pyodide 純網頁免後端)'}</span>
+        <span className="desktop-only" style={{ opacity: 0.85 }}>核心：plc-st-auto (Pyodide 純網頁免後端)</span>
       </footer>
 
-      <ExerciseDrawer
-        open={drawerOpen}
-        catalog={catalog}
-        currentId={exercise?.exercise_id ?? null}
-        unlockedMap={unlockedRewards}
-        historyMap={historyMap}
-        draftIds={Object.fromEntries(Object.entries(drafts).map(([k, v]) => [k, v.updatedAt]))}
-        studentProfile={studentProfile}
-        teacherConfig={teacherConfig}
-        onClose={() => setDrawerOpen(false)}
-        onSelectExercise={openExercise}
-        onOpenSandbox={() => openSandbox(false)}
-        onOpenProfile={() => setProfileOpen(true)}
-        onExportPortfolioJson={handleExportPortfolioJson}
-        onExportPortfolioCsv={handleExportPortfolioCsv}
-        onOpenPrintableReport={handleOpenPrintableReport}
-      />
+      <Suspense fallback={null}>
+        {drawerOpen && (
+          <ExerciseDrawer
+            open={drawerOpen}
+            catalog={catalog}
+            currentId={exercise?.exercise_id ?? null}
+            unlockedMap={unlockedRewards}
+            historyMap={historyMap}
+            draftIds={Object.fromEntries(Object.entries(drafts).map(([k, v]) => [k, v.updatedAt]))}
+            studentProfile={studentProfile}
+            teacherConfig={teacherConfig}
+            onClose={() => setDrawerOpen(false)}
+            onSelectExercise={openExercise}
+            onOpenSandbox={() => openSandbox(false)}
+            onOpenProfile={() => setProfileOpen(true)}
+            onExportPortfolioJson={handleExportPortfolioJson}
+            onExportPortfolioCsv={handleExportPortfolioCsv}
+            onOpenPrintableReport={handleOpenPrintableReport}
+          />
+        )}
 
-      <StudentProfileModal
-        open={profileOpen}
-        profile={studentProfile}
-        draftCount={Object.keys(drafts).length}
-        unlockedCount={
-          new Set([
-            ...Object.keys(unlockedRewards).filter((k) => unlockedRewards[k]),
-            ...Object.keys(historyMap).filter((k) => isExercisePassed(k, unlockedRewards, historyMap)),
-          ]).size
-        }
-        totalAttempts={Object.values(historyMap).reduce((sum, h) => sum + h.attempts, 0)}
-        onSave={handleSaveProfile}
-        onClear={handleClearProfile}
-        onClose={() => setProfileOpen(false)}
-      />
+        {profileOpen && (
+          <StudentProfileModal
+            open={profileOpen}
+            profile={studentProfile}
+            draftCount={Object.keys(drafts).length}
+            unlockedCount={
+              new Set([
+                ...Object.keys(unlockedRewards).filter((k) => unlockedRewards[k]),
+                ...Object.keys(historyMap).filter((k) => isExercisePassed(k, unlockedRewards, historyMap)),
+              ]).size
+            }
+            totalAttempts={Object.values(historyMap).reduce((sum, h) => sum + h.attempts, 0)}
+            onSave={handleSaveProfile}
+            onClear={handleClearProfile}
+            onClose={() => setProfileOpen(false)}
+          />
+        )}
 
-      <TutorDrawer
-        open={tutorOpen}
-        exercise={exercise}
-        mode={authorMode}
-        currentSt={stCode}
-        diagnostics={diagnostics}
-        testResult={testResult}
-        onAskOfflineCoach={handleAskOfflineCoach}
-        onClose={() => setTutorOpen(false)}
-      />
+        {tutorOpen && (
+          <TutorDrawer
+            open={tutorOpen}
+            exercise={exercise}
+            mode={authorMode}
+            currentSt={stCode}
+            diagnostics={diagnostics}
+            testResult={testResult}
+            onAskOfflineCoach={handleAskOfflineCoach}
+            onClose={() => setTutorOpen(false)}
+          />
+        )}
 
-      <TeacherAdminDrawer
-        open={adminOpen}
-        catalog={catalog}
-        config={teacherConfig}
-        localSummary={{
-          hasProfile: hasStudentIdentity(studentProfile),
-          profileLabel: formatStudentLabel(studentProfile),
-          draftCount: Object.keys(drafts).length,
-          historyCount: Object.keys(historyMap).length,
-          passedCount: new Set([
-            ...Object.keys(unlockedRewards).filter((k) => unlockedRewards[k]),
-            ...Object.keys(historyMap).filter((k) => isExercisePassed(k, unlockedRewards, historyMap)),
-          ]).size,
-          rosterCount: storageAdapter.loadRoster().length,
-        }}
-        onChange={updateTeacherConfig}
-        onToast={showToast}
-        onClose={() => setAdminOpen(false)}
-      />
+        {adminOpen && (
+          <TeacherAdminDrawer
+            open={adminOpen}
+            catalog={catalog}
+            config={teacherConfig}
+            localSummary={{
+              hasProfile: hasStudentIdentity(studentProfile),
+              profileLabel: formatStudentLabel(studentProfile),
+              draftCount: Object.keys(drafts).length,
+              historyCount: Object.keys(historyMap).length,
+              passedCount: new Set([
+                ...Object.keys(unlockedRewards).filter((k) => unlockedRewards[k]),
+                ...Object.keys(historyMap).filter((k) => isExercisePassed(k, unlockedRewards, historyMap)),
+              ]).size,
+              rosterCount: storageAdapter.loadRoster().length,
+            }}
+            onChange={updateTeacherConfig}
+            onToast={showToast}
+            onClose={() => setAdminOpen(false)}
+          />
+        )}
 
-      {showcaseMode && (
-        <ShowcaseStage
-          exercise={exercise}
-          ldIr={ldIr}
-          authorMode={authorMode}
-          simState={showcaseSimState}
-          schema={showcaseSchema}
-          isPreviewRef={showcaseMode === 'ref_preview'}
-          onStepWithInputs={stepShowcaseWithInputs}
-          onResetSim={resetShowcaseSim}
-          onExit={exitShowcase}
-        />
-      )}
+        {helpOpen && (
+          <HelpModal
+            open={helpOpen}
+            onClose={() => setHelpOpen(false)}
+            onOpenExercises={() => setDrawerOpen(true)}
+            onOpenAdmin={() => setAdminOpen(true)}
+            onOpenProfile={() => setProfileOpen(true)}
+          />
+        )}
+
+        {showcaseMode && (
+          <ShowcaseStage
+            exercise={exercise}
+            ldIr={ldIr}
+            authorMode={authorMode}
+            simState={showcaseSimState}
+            schema={showcaseSchema}
+            isPreviewRef={showcaseMode === 'ref_preview'}
+            onStepWithInputs={stepShowcaseWithInputs}
+            onResetSim={resetShowcaseSim}
+            onExit={exitShowcase}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

@@ -97,10 +97,52 @@
   "guided_steps": [
     {
       "id": "s1",
-      "title": "第 1 步：並聯第二條互補分支完成 XOR",
+      "title": "第 1 步：樓下開關獨立亮燈（sw_down = TRUE）",
+      "concept": "當兩顆開關一開一關時，走廊燈必須導通；先確認樓下單獨開啟會亮燈。",
+      "instruction_ld": "檢視 Rung 1 既有的 `sw_down(NO)` 串聯 `sw_up(NC)`，確認樓下切開時能流直通 `hall_lamp`。",
+      "instruction_st": "先寫 `hall_lamp := sw_down AND NOT sw_up;` 並測試樓下開關。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "同為關",
+            "set": {
+              "sw_down": false,
+              "sw_up": false
+            },
+            "expect": {
+              "hall_lamp": false
+            }
+          },
+          {
+            "name": "樓下切開",
+            "set": {
+              "sw_down": true,
+              "sw_up": false
+            },
+            "expect": {
+              "hall_lamp": true
+            }
+          },
+          {
+            "name": "上樓後切樓上關燈",
+            "set": {
+              "sw_down": true,
+              "sw_up": true
+            },
+            "expect": {
+              "hall_lamp": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：並聯互補分支完成完整 XOR 雙控",
       "concept": "雙控（XOR）在階梯圖中有兩條並聯路徑：「樓下ON＋樓上OFF」或「樓下OFF＋樓上ON」。",
       "instruction_ld": "點擊 Rung 1 空白處確認目標為「整條迴路」，按「＋並聯整條 (OR)」，做出 `sw_down(NC)` 串聯 `sw_up(NO)`。",
-      "instruction_st": "寫成 `hall_lamp := sw_down XOR sw_up;`。",
+      "instruction_st": "補齊為 `hall_lamp := sw_down XOR sw_up;`（或 `(sw_down AND NOT sw_up) OR (NOT sw_down AND sw_up)`）。",
       "check_scenario": {
         "scan_ms": 100,
         "steps": [

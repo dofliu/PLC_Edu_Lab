@@ -1,0 +1,281 @@
+{
+  "exercise_id": "L-07",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "大樓火警煙霧排風與灑水連動（栓鎖＋消音復歸）",
+  "tags": [
+    "生活應用",
+    "防災連鎖",
+    "警報栓鎖"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "furnace",
+  "description": "建築機電防災訓練情境（非真實消防認證控制器）：\n- 偵測到煙霧（`smoke_det`）或高溫（`temp_hi`）任一訊號即鎖存火警狀態 `fire_latched = TRUE`，立即啟動排煙風機 `exhaust_fan = TRUE` 並響警鈴 `alarm_bell = TRUE`。\n- 當高溫偵測 `temp_hi` 觸發時，鎖存啟動自動灑水 `sprinkler = TRUE`。\n- 警衛按下消音鍵 `silence_btn` 可暫時關閉警鈴 `alarm_bell = FALSE`，但**排煙與灑水絕不可停止**。\n- 唯有煙霧與高溫皆解除（皆為 FALSE）時按下復歸鍵 `reset_btn`，才可清除火警、排煙、灑水與消音狀態。",
+  "variables": [
+    {
+      "name": "smoke_det",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "煙霧偵測器"
+    },
+    {
+      "name": "temp_hi",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "定溫火警偵測器"
+    },
+    {
+      "name": "silence_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "警鈴消音鍵"
+    },
+    {
+      "name": "reset_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "火警系統復歸鍵"
+    },
+    {
+      "name": "fire_latched",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "火警栓鎖狀態"
+    },
+    {
+      "name": "exhaust_fan",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "強制排煙風機"
+    },
+    {
+      "name": "sprinkler",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "自動灑水電磁閥"
+    },
+    {
+      "name": "alarm_bell",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "火警警鈴"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM BuildingFireInterlock\nVAR_INPUT\n  smoke_det : BOOL;\n  temp_hi : BOOL;\n  silence_btn : BOOL;\n  reset_btn : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fire_latched : BOOL;\n  exhaust_fan : BOOL;\n  sprinkler : BOOL;\n  alarm_bell : BOOL;\nEND_VAR\nVAR\n  silenced : BOOL;\nEND_VAR\n\nIF smoke_det OR temp_hi THEN\n  fire_latched := TRUE;\nEND_IF;\nIF temp_hi THEN\n  sprinkler := TRUE;\nEND_IF;\nIF fire_latched AND silence_btn THEN\n  silenced := TRUE;\nEND_IF;\nIF reset_btn AND NOT smoke_det AND NOT temp_hi THEN\n  fire_latched := FALSE;\n  sprinkler := FALSE;\n  silenced := FALSE;\nEND_IF;\n\nexhaust_fan := fire_latched;\nalarm_bell := fire_latched AND NOT silenced;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：煙霧／高溫栓鎖排煙與灑水",
+      "concept": "防災警報一旦觸發就必須栓鎖，即使偵測器短暫回落仍持續排煙直到人工確認復歸。",
+      "instruction_ld": "在 ST 分頁建立 `fire_latched` 與 `sprinkler` 的觸發栓鎖，並令 `exhaust_fan := fire_latched`。",
+      "instruction_st": "寫出煙霧啟動排煙、高溫追加鎖存灑水。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "煙霧觸發排煙不灑水",
+            "set": {
+              "smoke_det": true,
+              "temp_hi": false,
+              "silence_btn": false,
+              "reset_btn": false
+            },
+            "expect": {
+              "fire_latched": true,
+              "exhaust_fan": true,
+              "sprinkler": false,
+              "alarm_bell": true
+            }
+          },
+          {
+            "name": "高溫追加灑水",
+            "set": {
+              "temp_hi": true
+            },
+            "expect": {
+              "fire_latched": true,
+              "exhaust_fan": true,
+              "sprinkler": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：加入警鈴消音與安全復歸連鎖",
+      "concept": "消音只靜音警鈴；復歸必須確認 `NOT smoke_det AND NOT temp_hi` 才允許解除。",
+      "instruction_ld": "補上 `silenced` 旗標與復歸安全條件。",
+      "instruction_st": "完成 `silence_btn` 靜音與 `reset_btn AND NOT smoke_det AND NOT temp_hi` 復歸邏輯。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "平常正常",
+            "set": {
+              "smoke_det": false,
+              "temp_hi": false,
+              "silence_btn": false,
+              "reset_btn": false
+            },
+            "expect": {
+              "fire_latched": false,
+              "exhaust_fan": false,
+              "sprinkler": false,
+              "alarm_bell": false
+            }
+          },
+          {
+            "name": "煙霧偵測鎖存排煙與警鈴",
+            "set": {
+              "smoke_det": true
+            },
+            "expect": {
+              "fire_latched": true,
+              "exhaust_fan": true,
+              "sprinkler": false,
+              "alarm_bell": true
+            }
+          },
+          {
+            "name": "按下消音僅靜音警鈴",
+            "set": {
+              "silence_btn": true
+            },
+            "expect": {
+              "alarm_bell": false,
+              "exhaust_fan": true,
+              "fire_latched": true
+            }
+          },
+          {
+            "name": "高溫偵測鎖存灑水",
+            "set": {
+              "silence_btn": false,
+              "temp_hi": true
+            },
+            "expect": {
+              "sprinkler": true,
+              "exhaust_fan": true
+            }
+          },
+          {
+            "name": "警報仍在時按復歸無效",
+            "set": {
+              "reset_btn": true
+            },
+            "expect": {
+              "fire_latched": true,
+              "sprinkler": true,
+              "exhaust_fan": true
+            }
+          },
+          {
+            "name": "現場排除後復歸歸零",
+            "set": {
+              "smoke_det": false,
+              "temp_hi": false,
+              "reset_btn": true
+            },
+            "expect": {
+              "fire_latched": false,
+              "exhaust_fan": false,
+              "sprinkler": false,
+              "alarm_bell": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "平常正常",
+        "set": {
+          "smoke_det": false,
+          "temp_hi": false,
+          "silence_btn": false,
+          "reset_btn": false
+        },
+        "expect": {
+          "fire_latched": false,
+          "exhaust_fan": false,
+          "sprinkler": false,
+          "alarm_bell": false
+        }
+      },
+      {
+        "name": "煙霧偵測鎖存排煙與警鈴",
+        "set": {
+          "smoke_det": true
+        },
+        "expect": {
+          "fire_latched": true,
+          "exhaust_fan": true,
+          "sprinkler": false,
+          "alarm_bell": true
+        }
+      },
+      {
+        "name": "按下消音僅靜音警鈴",
+        "set": {
+          "silence_btn": true
+        },
+        "expect": {
+          "alarm_bell": false,
+          "exhaust_fan": true,
+          "fire_latched": true
+        }
+      },
+      {
+        "name": "高溫偵測鎖存灑水",
+        "set": {
+          "silence_btn": false,
+          "temp_hi": true
+        },
+        "expect": {
+          "sprinkler": true,
+          "exhaust_fan": true
+        }
+      },
+      {
+        "name": "警報仍在時按復歸無效",
+        "set": {
+          "reset_btn": true
+        },
+        "expect": {
+          "fire_latched": true,
+          "sprinkler": true,
+          "exhaust_fan": true
+        }
+      },
+      {
+        "name": "現場排除後復歸歸零",
+        "set": {
+          "smoke_det": false,
+          "temp_hi": false,
+          "reset_btn": true
+        },
+        "expect": {
+          "fire_latched": false,
+          "exhaust_fan": false,
+          "sprinkler": false,
+          "alarm_bell": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "注意消音 `silenced` 只影響 `alarm_bell := fire_latched AND NOT silenced;`；不可關閉排煙或灑水。"
+  ],
+  "starter_st": "PROGRAM P_L_07\nVAR_INPUT\n  smoke_det : BOOL;  (* 煙霧偵測器 *)\n  temp_hi : BOOL;  (* 定溫火警偵測器 *)\n  silence_btn : BOOL;  (* 警鈴消音鍵 *)\n  reset_btn : BOOL;  (* 火警系統復歸鍵 *)\nEND_VAR\nVAR_OUTPUT\n  fire_latched : BOOL;  (* 火警栓鎖狀態 *)\n  exhaust_fan : BOOL;  (* 強制排煙風機 *)\n  sprinkler : BOOL;  (* 自動灑水電磁閥 *)\n  alarm_bell : BOOL;  (* 火警警鈴 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

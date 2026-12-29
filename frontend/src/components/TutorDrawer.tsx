@@ -213,3 +213,5 @@ export const TutorDrawer: React.FC<Props> = ({
     </div>
   );
 };
+
+export default TutorDrawer;

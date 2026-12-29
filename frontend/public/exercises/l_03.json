@@ -72,10 +72,57 @@
   "guided_steps": [
     {
       "id": "s1",
-      "title": "第 1 步：判斷不良條件並計數",
-      "concept": "使用 R_TRIG 確保同一個工件在光電前停留多個週期只會計數一次。",
-      "instruction_ld": "切換 ST 分頁撰寫 `p_edge(CLK := part_present)` 與 `IF ng_height OR ng_weight` 分流邏輯。",
-      "instruction_st": "完成良品/不良品計數與剔除推桿 `pusher` 控制。",
+      "title": "第 1 步：不良品推桿與警示燈聯動",
+      "concept": "當工件在檢料口且高度或重量任一異常時，立即驅動剔除推桿與紅燈。",
+      "instruction_ld": "做出 `part_present(NO)` 串聯 `(ng_height OR ng_weight)` 驅動 `pusher` 與 `ng_lamp`。",
+      "instruction_st": "寫成 `pusher := part_present AND (ng_height OR ng_weight); ng_lamp := pusher;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "良品不剔除",
+            "set": {
+              "part_present": true,
+              "ng_height": false,
+              "ng_weight": false,
+              "reset": false
+            },
+            "expect": {
+              "pusher": false,
+              "ng_lamp": false
+            }
+          },
+          {
+            "name": "高度不良剔除",
+            "set": {
+              "part_present": true,
+              "ng_height": true
+            },
+            "expect": {
+              "pusher": true,
+              "ng_lamp": true
+            }
+          },
+          {
+            "name": "離開復位",
+            "set": {
+              "part_present": false,
+              "ng_height": false
+            },
+            "expect": {
+              "pusher": false,
+              "ng_lamp": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：正緣分流計數（ok_count / ng_count）與歸零",
+      "concept": "使用 `R_TRIG` 偵測 `part_present` 上升緣，確保同一個工件在光電前停留多個週期只會計數一次。",
+      "instruction_ld": "切換 ST 分頁加入 `p_edge(CLK := part_present)` 計數與 `IF reset THEN` 歸零。",
+      "instruction_st": "在 `IF p_edge.Q THEN` 中區分良品/不良品累加，並處理 `reset` 清零。",
       "check_scenario": {
         "scan_ms": 100,
         "steps": [

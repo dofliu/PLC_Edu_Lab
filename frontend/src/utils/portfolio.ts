@@ -6,6 +6,7 @@ import type {
   ImportedStudentRecord,
   LdIr,
   PortfolioExerciseRecord,
+  RosterStudent,
   StudentPortfolioExport,
   StudentProfile,
 } from '../types/plc';
@@ -889,3 +890,293 @@ export function buildTeacherMatrixCsv(
 
   return UTF8_BOM + rows.join('\r\n');
 }
+
+/* ==================== Class Roster & Missing-Submission Gradebook (B3) ==================== */
+
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          cur += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+/**
+ * Parses a teacher-uploaded class roster CSV (supports UTF-8 BOM, Chinese/English headers,
+ * and headerless `studentId,name,group,note` rows).
+ */
+export function parseRosterCsv(rawText: string): RosterStudent[] {
+  const cleaned = rawText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const lines = cleaned
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  if (lines.length === 0) return [];
+
+  const firstCells = parseCsvLine(lines[0]).map((c) => c.toLowerCase().replace(/\s+/g, ''));
+  const hasHeader = firstCells.some(
+    (c) =>
+      c.includes('學號') ||
+      c.includes('姓名') ||
+      c.includes('student') ||
+      c === 'id' ||
+      c === 'name' ||
+      c.includes('組別') ||
+      c.includes('班級')
+  );
+
+  let idIdx = 0;
+  let nameIdx = 1;
+  let groupIdx = 2;
+  let noteIdx = 3;
+
+  if (hasHeader) {
+    const findIdx = (matchers: string[], fallback: number) => {
+      const hit = firstCells.findIndex((c) => matchers.some((m) => c.includes(m)));
+      return hit >= 0 ? hit : fallback;
+    };
+    idIdx = findIdx(['學號', 'studentid', 'student_id', 'id'], 0);
+    nameIdx = findIdx(['姓名', 'name'], 1);
+    groupIdx = findIdx(['組別', '班級', 'group', 'class'], 2);
+    noteIdx = findIdx(['備註', 'note', 'remark'], 3);
+  }
+
+  const startRow = hasHeader ? 1 : 0;
+  const dedup = new Map<string, RosterStudent>();
+
+  for (let i = startRow; i < lines.length; i++) {
+    const cols = parseCsvLine(lines[i]);
+    const studentId = (cols[idIdx] || '').trim().slice(0, 40);
+    const name = (cols[nameIdx] || '').trim().slice(0, 60);
+    const group = (cols[groupIdx] || '').trim().slice(0, 40);
+    const note = (cols[noteIdx] || '').trim().slice(0, 120);
+    if (!studentId && !name) continue;
+    const key = (studentId || name).toLowerCase();
+    dedup.set(key, { studentId, name, group, note });
+  }
+
+  return Array.from(dedup.values()).sort((a, b) =>
+    (a.studentId || a.name).localeCompare(b.studentId || b.name, 'zh-Hant')
+  );
+}
+
+export function mergeRosterStudents(existing: RosterStudent[], incoming: RosterStudent[]): RosterStudent[] {
+  const map = new Map<string, RosterStudent>();
+  for (const s of existing) {
+    const key = (s.studentId.trim() || s.name.trim()).toLowerCase();
+    if (key) map.set(key, { ...s });
+  }
+  for (const s of incoming) {
+    const key = (s.studentId.trim() || s.name.trim()).toLowerCase();
+    if (!key) continue;
+    const prev = map.get(key);
+    map.set(key, {
+      studentId: s.studentId.trim() || prev?.studentId || '',
+      name: s.name.trim() || prev?.name || '',
+      group: s.group?.trim() || prev?.group || '',
+      note: s.note?.trim() || prev?.note || '',
+    });
+  }
+  return Array.from(map.values()).sort((a, b) =>
+    (a.studentId || a.name).localeCompare(b.studentId || b.name, 'zh-Hant')
+  );
+}
+
+export function buildSampleRosterCsv(): string {
+  const rows = [
+    ['學號', '姓名', '組別', '備註'],
+    ['B11201001', '王小明', '第一組', '週二實習班'],
+    ['B11201002', '林美華', '第一組', ''],
+    ['B11201003', '陳志豪', '第二組', '重修生'],
+  ];
+  return UTF8_BOM + rows.map((r) => r.map(escapeCsvCell).join(',')).join('\r\n');
+}
+
+export interface RosterGradebookRow {
+  rowKey: string;
+  studentId: string;
+  name: string;
+  group: string;
+  note: string;
+  status: 'submitted' | 'missing' | 'extra';
+  passedCount: number;
+  submittedCount: number;
+  totalExercises: number;
+  completionPercent: number;
+  lastSubmittedAt: string;
+  matchedRecord: ImportedStudentRecord | null;
+}
+
+export interface RosterGradebookResult {
+  rows: RosterGradebookRow[];
+  stats: {
+    rosterCount: number;
+    submittedCount: number;
+    missingCount: number;
+    extraCount: number;
+    avgCompletionPercent: number;
+  };
+}
+
+export function buildRosterGradebook(
+  roster: RosterStudent[],
+  submissions: ImportedStudentRecord[],
+  exerciseIds: string[]
+): RosterGradebookResult {
+  const subById = new Map<string, ImportedStudentRecord>();
+  const subByName = new Map<string, ImportedStudentRecord>();
+  const usedKeys = new Set<string>();
+
+  for (const rec of submissions) {
+    if (rec.studentId.trim()) subById.set(rec.studentId.trim().toLowerCase(), rec);
+    if (rec.name.trim()) subByName.set(rec.name.trim().toLowerCase(), rec);
+  }
+
+  const rows: RosterGradebookRow[] = [];
+  let submittedRosterCount = 0;
+  let missingRosterCount = 0;
+  let pctSum = 0;
+
+  for (const stu of roster) {
+    const idKey = stu.studentId.trim().toLowerCase();
+    const nameKey = stu.name.trim().toLowerCase();
+    const match = (idKey ? subById.get(idKey) : undefined) || (nameKey ? subByName.get(nameKey) : undefined) || null;
+    if (match) usedKeys.add(match.studentKey);
+
+    const passedCount = match ? exerciseIds.filter((eid) => match.exercises[eid]?.passed).length : 0;
+    const submittedCount = match ? exerciseIds.filter((eid) => Boolean(match.exercises[eid])).length : 0;
+    const completionPercent = exerciseIds.length > 0 ? Math.round((passedCount / exerciseIds.length) * 100) : 0;
+
+    if (match) {
+      submittedRosterCount += 1;
+      pctSum += completionPercent;
+    } else {
+      missingRosterCount += 1;
+    }
+
+    rows.push({
+      rowKey: `roster:${idKey || nameKey}`,
+      studentId: stu.studentId,
+      name: stu.name || match?.name || '',
+      group: stu.group || match?.className || '',
+      note: stu.note || '',
+      status: match ? 'submitted' : 'missing',
+      passedCount,
+      submittedCount,
+      totalExercises: exerciseIds.length,
+      completionPercent,
+      lastSubmittedAt: match?.lastSubmittedAt || '',
+      matchedRecord: match,
+    });
+  }
+
+  // Append submissions from students not present in the roster so nothing is lost
+  let extraCount = 0;
+  for (const rec of submissions) {
+    if (usedKeys.has(rec.studentKey)) continue;
+    extraCount += 1;
+    const passedCount = exerciseIds.filter((eid) => rec.exercises[eid]?.passed).length;
+    const submittedCount = exerciseIds.filter((eid) => Boolean(rec.exercises[eid])).length;
+    const completionPercent = exerciseIds.length > 0 ? Math.round((passedCount / exerciseIds.length) * 100) : 0;
+    rows.push({
+      rowKey: `extra:${rec.studentKey}`,
+      studentId: rec.studentId,
+      name: rec.name,
+      group: rec.className,
+      note: '名單外繳交',
+      status: 'extra',
+      passedCount,
+      submittedCount,
+      totalExercises: exerciseIds.length,
+      completionPercent,
+      lastSubmittedAt: rec.lastSubmittedAt,
+      matchedRecord: rec,
+    });
+  }
+
+  const avgCompletionPercent =
+    roster.length > 0 ? Math.round(pctSum / roster.length) : 0;
+
+  return {
+    rows,
+    stats: {
+      rosterCount: roster.length,
+      submittedCount: submittedRosterCount,
+      missingCount: missingRosterCount,
+      extraCount,
+      avgCompletionPercent,
+    },
+  };
+}
+
+export function buildRosterGradebookCsv(
+  roster: RosterStudent[],
+  submissions: ImportedStudentRecord[],
+  exerciseIds: string[]
+): string {
+  const gb = buildRosterGradebook(roster, submissions, exerciseIds);
+  const header = [
+    '學號',
+    '姓名',
+    '組別／班級',
+    '繳交狀態',
+    '通過題數',
+    '應繳題數',
+    '完成率(%)',
+    ...exerciseIds,
+    '最後繳交時間',
+    '備註',
+  ];
+  const lines: string[] = [header.map(escapeCsvCell).join(',')];
+
+  for (const row of gb.rows) {
+    const statusLabel =
+      row.status === 'submitted' ? '已繳交' : row.status === 'missing' ? '未繳交' : '名單外繳交';
+    const exCells = exerciseIds.map((eid) => {
+      const sub = row.matchedRecord?.exercises[eid];
+      if (!sub) return row.status === 'missing' ? '未繳' : '';
+      return sub.passed ? '通過' : '進行中';
+    });
+    lines.push(
+      [
+        row.studentId,
+        row.name,
+        row.group,
+        statusLabel,
+        row.passedCount,
+        row.totalExercises,
+        row.completionPercent,
+        ...exCells,
+        formatReportTimestamp(row.lastSubmittedAt),
+        row.note,
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    );
+  }
+
+  return UTF8_BOM + lines.join('\r\n');
+}
+

@@ -222,23 +222,34 @@ const TankTwinScene: React.FC<TwinSceneProps> = ({ ldIr, simState, schema, pendi
   const levelVar = schema.find((v) => v.section === 'input' && v.type !== 'BOOL' && /level|weight|pv|temp|press/i.test(v.name));
   const rawLevel = levelVar ? readNum(simState, pendingInputs, levelVar.name, 0) : null;
   const maxLevel = levelVar ? detectNumericMax(ldIr, levelVar.name, rawLevel ?? 0, 100) : 100;
+  const dualPumpMode = 'pump1' in vars || 'pump2' in vars;
   const pct = rawLevel !== null
     ? Math.max(0, Math.min(100, (rawLevel / maxLevel) * 100))
-    : Boolean(vars.ls_high ?? vars.ls_hh)
-      ? 90
-      : Boolean(vars.ls_low)
-        ? 48
-        : 12;
+    : dualPumpMode
+      ? Boolean(vars.pump1) && Boolean(vars.pump2)
+        ? 88
+        : Boolean(vars.pump1 || vars.pump2)
+          ? 56
+          : 18
+      : Boolean(vars.ls_high ?? vars.ls_hh)
+        ? 90
+        : Boolean(vars.ls_low)
+          ? 48
+          : 12;
 
   const lsLow = Boolean(vars.ls_low ?? (rawLevel !== null && pct >= 20));
-  const lsMid = Boolean(rawLevel !== null ? pct >= 55 : vars.ls_high || vars.inlet || vars.pump || vars.p1);
+  const lsMid = Boolean(rawLevel !== null ? pct >= 55 : vars.ls_high || vars.inlet || vars.pump || vars.p1 || vars.pump1 || vars.pump2);
   const lsHigh = Boolean(vars.ls_high ?? vars.ls_hh ?? (rawLevel !== null && pct >= 85));
 
-  const pumpOn = Boolean(vars.pump ?? vars.inlet ?? vars.p1 ?? vars.p2 ?? vars.valve_a ?? vars.v_water ?? vars.dose);
+  const pumpOn = Boolean(
+    vars.pump || vars.inlet || vars.p1 || vars.p2 || vars.pump1 || vars.pump2 || vars.valve_a || vars.v_water || vars.dose,
+  );
   const drainOn = Boolean(vars.drain ?? vars.discharge ?? vars.v_drain);
   const heaterOn = Boolean(vars.heater);
   const agitatorOn = Boolean(vars.agitator ?? vars.mixer);
-  const alarmHi = Boolean(vars.alarm_high ?? vars.hh_alarm ?? vars.sensor_fault ?? vars.low_alarm);
+  const alarmHi = Boolean(
+    vars.alarm_high || vars.hh_alarm || vars.sensor_fault || vars.low_alarm || vars.p1_fault || vars.p2_fault,
+  );
   const liquidH = (pct / 100) * 110;
   const liquidY = 148 - liquidH;
 
@@ -642,11 +653,11 @@ const PneumaticScene: React.FC<TwinSceneProps> = ({ simState, pendingInputs, onS
 /* ==================== 7. Parking Barrier Gate ==================== */
 const ParkingGateScene: React.FC<TwinSceneProps> = ({ simState, pendingInputs, onSetInput, hideBoolPills }) => {
   const vars = simState?.vars || {};
-  const gateOpen = Boolean(vars.gate_open);
+  const gateOpen = Boolean(vars.gate_open ?? vars.gate_allow);
   const full = Boolean(vars.full_lamp);
-  const free = vars.free_spaces ?? '—';
-  const carIn = readBool(simState, pendingInputs, 'car_in');
-  const carOut = readBool(simState, pendingInputs, 'car_out');
+  const free = vars.free_spaces ?? vars.free_spots ?? '—';
+  const carIn = readBool(simState, pendingInputs, 'car_in') || readBool(simState, pendingInputs, 'car_enter');
+  const carOut = readBool(simState, pendingInputs, 'car_out') || readBool(simState, pendingInputs, 'car_exit');
 
   return (
     <div className="lt-scene-wrap">
@@ -701,9 +712,77 @@ const ParkingGateScene: React.FC<TwinSceneProps> = ({ simState, pendingInputs, o
   );
 };
 
-/* ==================== 8. Automatic Sliding Door ==================== */
+/* ==================== 8. Automatic Sliding Door / Wash-Dry Station ==================== */
 const AutoDoorScene: React.FC<TwinSceneProps> = ({ simState, pendingInputs, onSetInput, hideBoolPills }) => {
   const vars = simState?.vars || {};
+  if ('water_valve' in vars || 'dryer_fan' in vars) {
+    const handWash = readBool(simState, pendingInputs, 'hand_wash');
+    const handDry = readBool(simState, pendingInputs, 'hand_dry');
+    const maintStop = readBool(simState, pendingInputs, 'maint_stop');
+    const waterOn = Boolean(vars.water_valve);
+    const dryerOn = Boolean(vars.dryer_fan);
+
+    return (
+      <div className="lt-scene-wrap">
+        <svg viewBox="0 0 380 185" className="lt-scene-svg" aria-label="感應式自動洗手烘手機">
+          <rect width="380" height="185" fill="#e2e8f0" />
+          <rect x="0" y="138" width="380" height="47" fill="#cbd5e1" />
+          {/* Left: Sensor Faucet + Basin */}
+          <rect x="44" y="124" width="124" height="34" rx="14" fill="#f8fafc" stroke="#475569" strokeWidth="2" />
+          <path d="M106,124 L106,66 Q106,52 122,52 L134,52" fill="none" stroke="#64748b" strokeWidth="8" strokeLinecap="round" />
+          <circle cx="134" cy="54" r="5" fill={handWash ? '#22c55e' : '#334155'} />
+          {waterOn && (
+            <g opacity="0.88">
+              <rect x="129" y="58" width="10" height="68" rx="4" fill="#38bdf8" />
+              <ellipse cx="134" cy="128" rx="18" ry="4" fill="#7dd3fc" />
+            </g>
+          )}
+          <g transform="translate(44, 16)">
+            <rect width="128" height="24" rx="6" fill="#0f172a" />
+            <text x="64" y="16" textAnchor="middle" fill={waterOn ? '#38bdf8' : '#94a3b8'} fontSize="10" fontWeight="800" fontFamily="monospace">
+              {waterOn ? '💧 WATER ON 出水' : 'WATER OFF'}
+            </text>
+          </g>
+
+          {/* Right: Warm-air Hand Dryer */}
+          <rect x="224" y="48" width="110" height="68" rx="12" fill="#f8fafc" stroke="#334155" strokeWidth="2.2" />
+          <rect x="246" y="110" width="66" height="10" rx="3" fill="#334155" />
+          <circle cx="279" cy="76" r="14" fill={dryerOn ? '#f97316' : '#475569'} />
+          {dryerOn && (
+            <g stroke="#fb923c" strokeWidth="3" strokeLinecap="round" opacity="0.9">
+              <line x1="258" y1="124" x2="254" y2="156" />
+              <line x1="279" y1="124" x2="279" y2="160" />
+              <line x1="300" y1="124" x2="304" y2="156" />
+            </g>
+          )}
+          <g transform="translate(216, 16)">
+            <rect width="144" height="24" rx="6" fill="#0f172a" />
+            <text x="72" y="16" textAnchor="middle" fill={dryerOn ? '#fb923c' : handDry ? '#fde047' : '#94a3b8'} fontSize="10" fontWeight="800" fontFamily="monospace">
+              {dryerOn ? '🔥 DRYER ON 烘乾' : 'DRYER OFF'}
+            </text>
+          </g>
+
+          {maintStop && (
+            <g transform="translate(128, 152)">
+              <rect width="124" height="24" rx="6" fill="#7f1d1d" stroke="#ef4444" strokeWidth="1.4" />
+              <text x="62" y="16" textAnchor="middle" fill="#fecaca" fontSize="10" fontWeight="800" fontFamily="monospace">
+                🔒 MAINT STOP 鎖定
+              </text>
+            </g>
+          )}
+        </svg>
+        {!hideBoolPills && (
+          <QuickInputPills
+            names={Object.keys(simState?.inputImage || {}).slice(0, 4)}
+            state={simState}
+            pending={pendingInputs}
+            onSetInput={onSetInput}
+          />
+        )}
+      </div>
+    );
+  }
+
   const openLim = readBool(simState, pendingInputs, 'open_lim');
   const sensor = readBool(simState, pendingInputs, 'sensor');
   const lock = readBool(simState, pendingInputs, 'lock');
@@ -827,9 +906,81 @@ const ElevatorScene: React.FC<TwinSceneProps> = ({ simState, pendingInputs, onSe
   );
 };
 
-/* ==================== 10. Furnace / Temperature Control ==================== */
+/* ==================== 10. Furnace / Temperature Control / Fire Interlock ==================== */
 const FurnaceScene: React.FC<TwinSceneProps> = ({ ldIr, simState, schema, pendingInputs, onSetInput, hideBoolPills }) => {
   const vars = simState?.vars || {};
+  if ('fire_latched' in vars || 'sprinkler' in vars) {
+    const smokeDet = readBool(simState, pendingInputs, 'smoke_det');
+    const tempHi = readBool(simState, pendingInputs, 'temp_hi');
+    const fireLatched = Boolean(vars.fire_latched);
+    const exhaustOn = Boolean(vars.exhaust_fan);
+    const sprinklerOn = Boolean(vars.sprinkler);
+    const alarmBell = Boolean(vars.alarm_bell);
+
+    return (
+      <div className="lt-scene-wrap">
+        <svg viewBox="0 0 380 185" className="lt-scene-svg" aria-label="大樓火警排煙與灑水連動">
+          <rect width="380" height="185" fill={fireLatched ? '#1f1620' : '#e2e8f0'} style={{ transition: 'fill 0.25s' }} />
+          {/* Ceiling duct + Sprinkler head */}
+          <rect x="26" y="18" width="212" height="16" rx="4" fill="#334155" stroke="#0f172a" strokeWidth="1.6" />
+          <rect x="24" y="34" width="216" height="132" rx="8" fill={tempHi ? '#451a1a' : '#1e293b'} stroke="#475569" strokeWidth="2" />
+          {/* Exhaust fan wheel on right wall of room */}
+          <circle cx="204" cy="72" r="24" fill="#0f172a" stroke={exhaustOn ? '#38bdf8' : '#64748b'} strokeWidth="2.4" />
+          <g className={exhaustOn ? 'lt-spin' : ''} style={{ transformOrigin: '204px 72px' }}>
+            <line x1="204" y1="52" x2="204" y2="92" stroke={exhaustOn ? '#7dd3fc' : '#64748b'} strokeWidth="4" strokeLinecap="round" />
+            <line x1="184" y1="72" x2="224" y2="72" stroke={exhaustOn ? '#7dd3fc' : '#64748b'} strokeWidth="4" strokeLinecap="round" />
+          </g>
+          {/* Smoke cloud */}
+          {smokeDet && (
+            <g fill="#94a3b8" opacity="0.65">
+              <circle cx="88" cy="86" r="18" />
+              <circle cx="110" cy="78" r="22" />
+              <circle cx="132" cy="88" r="16" />
+            </g>
+          )}
+          {/* Fire flame when temp_hi */}
+          {tempHi && (
+            <path d="M84,158 Q96,116 112,138 Q126,104 142,138 Q154,118 164,158 Z" fill="#f97316" opacity="0.92" />
+          )}
+          {/* Sprinkler spray */}
+          <rect x="116" y="34" width="16" height="8" rx="2" fill={sprinklerOn ? '#38bdf8' : '#64748b'} />
+          {sprinklerOn && (
+            <g stroke="#38bdf8" strokeWidth="2.4" strokeDasharray="5 5" opacity="0.92">
+              <line x1="124" y1="44" x2="88" y2="150" />
+              <line x1="124" y1="44" x2="112" y2="156" />
+              <line x1="124" y1="44" x2="136" y2="156" />
+              <line x1="124" y1="44" x2="160" y2="150" />
+            </g>
+          )}
+          {/* Right status panel */}
+          <g transform="translate(254, 24)">
+            <rect width="112" height="142" rx="8" fill="#0f172a" stroke={fireLatched ? '#ef4444' : '#334e6f'} strokeWidth="1.8" />
+            <text x="56" y="22" textAnchor="middle" fill={fireLatched ? '#f87171' : '#94a3b8'} fontSize="10.5" fontWeight="800" fontFamily="monospace">
+              {fireLatched ? '🔥 FIRE ALARM' : '● NORMAL'}
+            </text>
+            <text x="12" y="52" fill={exhaustOn ? '#38bdf8' : '#64748b'} fontSize="10" fontWeight="700" fontFamily="monospace">
+              {exhaustOn ? '● 排煙風機 ON' : '○ 排煙風機 OFF'}
+            </text>
+            <text x="12" y="78" fill={sprinklerOn ? '#38bdf8' : '#64748b'} fontSize="10" fontWeight="700" fontFamily="monospace">
+              {sprinklerOn ? '● 自動灑水 ON' : '○ 自動灑水 OFF'}
+            </text>
+            <text x="12" y="104" fill={alarmBell ? '#f87171' : fireLatched ? '#facc15' : '#64748b'} fontSize="10" fontWeight="700" fontFamily="monospace">
+              {alarmBell ? '🔔 警鈴鳴響中' : fireLatched ? '🔕 已消音靜音' : '○ 警鈴待機'}
+            </text>
+          </g>
+        </svg>
+        {!hideBoolPills && (
+          <QuickInputPills
+            names={Object.keys(simState?.inputImage || {}).slice(0, 4)}
+            state={simState}
+            pending={pendingInputs}
+            onSetInput={onSetInput}
+          />
+        )}
+      </div>
+    );
+  }
+
   const tempVar = schema.find((v) => v.section === 'input' && /temp/i.test(v.name));
   const rawTemp = tempVar ? readNum(simState, pendingInputs, tempVar.name, 25) : 25;
   const sp = readNum(simState, pendingInputs, 'sp', 80);

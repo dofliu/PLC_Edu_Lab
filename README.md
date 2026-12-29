@@ -17,19 +17,24 @@
 
 ---
 
-## 目前狀態
+## 目前狀態（v1.0.0 商業教學版）
 
-**Phase 0 + Phase 1 MVP 已完成並通過端對端驗證（2026-12-27）** — 已實作純網頁 Pyodide 執行核心（`236.9 KB`）、統一雙向 `LD ⇄ ST` 編譯與反編譯引擎（含 `__pf_*` 能流插樁、雙線圈警告 `LD-W01`、`st_block` 保底）、33 題練習庫（3 題入門暖身 + 30 題 `PLC_ST_Auto` 實務題，含 `G0-01`–`G0-03` 與 `B-01` 分步導引）、2D 馬達/IO 互動面板、離線蘇格拉底引導助教與 BYOK 護欄介面，並附 GitHub Pages 自動部署工作流程。
+線上立即體驗：**<https://dofliu.github.io/PLC_Edu_Lab/>**（純靜態 GitHub Pages + PWA，支援手機「加入主畫面」與離線快取）
 
-- 單元測試：`python3 -m unittest discover -s tests -v`（7/7 通過，含全部 30 題 `ST → LD` 轉換與 `B-01` 往返模擬驗證）
-- 題庫驗證：`python3 tools/build_exercises.py --verify`（33/33 參考解全數通過）
-- 瀏覽器端對端測試：`python3 tests/smoke_e2e.py`（真實 Pyodide Web Worker + LD/ST 雙向轉換 + 互動馬達 + 分步檢核 + `B-01` 18 步全過 + 離線助教）
+- **45 道分級實作題庫**：涵蓋入門暖身（`G0-01`–`G0-06`）、基礎核心（`B-01`–`B-06`）、生活應用與台灣工配（`L-01`–`L-08`：感應走廊燈、自動販賣機、產線檢料剔除、鐵路平交道、雙抽水機交替運轉、自動洗手烘手機、大樓火警排煙灑水、停車場車位計數）及 25 道工業實務題（`BM-01`–`BM-25`），含 **31 組漸進式分步引導（Guided Steps）**，參考解 100% 通過自動驗證。
+- **14 座 2.5D 閉迴路過關動畫舞台**：測試通過解鎖由**學生自己撰寫的 PLC 程式即時驅動**的 2.5D 實體物理閉迴路舞台（馬達啟停過載、販賣機、平交道、產線檢料、走廊／樓梯燈、水塔、紅綠燈、輸送帶、電梯、機械手臂、配料槽、停車場閘門、自動門）。
+- **完整雙向編輯器與工控手感**：即時 `LD ⇄ ST` 轉換、動態能流高亮、40 步 Undo/Redo、Rung 上下排序與複製、一鍵插入常用 IEC 範本（自保持 / TON / CTU）、全域快捷鍵（`Ctrl+Enter` / `Ctrl+Z` / `Ctrl+Y` / `Ctrl+S` / `Esc`）、深淺色主題、`?` 快速上手指南、全域錯誤邊界與 `.st` / `.plcedu.json` 匯入匯出。
+- **教師課堂管理與成績冊（零後端）**：4 分頁教師管理抽屜（關卡開放｜班級名單｜學生紀錄｜帳戶與資訊），支援多組本機課堂範本、`?cfg=` 課堂開放連結（自動帶入課程名稱、作業說明與截止日橫幅）、班級 CSV 名單匯入、多檔拖放批改學生歷程、自動標註未繳名單與 Excel UTF-8 BOM 成績總表匯出（含防公式注入）。
+- **極速載入與自動化測試閘門**：Vite Code Splitting（主包 `168 kB` / gzip `53 kB`）、Python 單元測試（7/7）、Vitest 前端測試（15/15）、Playwright 桌面＋手機 `360px` 深淺色端對端迴歸測試與 GitHub Actions 自動部署。
 
-### 本機快速啟動
+### 本機快速啟動與測試
 ```bash
 python3 tools/pack_core.py --plc-st-root ../PLC_ST_Auto
 python3 tools/build_exercises.py --plc-st-root ../PLC_ST_Auto --verify
-cd frontend && npm install && npm run dev
+python3 -m unittest discover -s tests -p "test_*.py" -v
+npm --prefix frontend install
+npm --prefix frontend test && npm --prefix frontend run typecheck && npm --prefix frontend run build
+npm --prefix frontend run dev
 ```
 
 ## 核心設計決策

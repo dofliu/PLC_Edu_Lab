@@ -54,10 +54,54 @@
   "guided_steps": [
     {
       "id": "s1",
-      "title": "第 1 步：預警 2 秒後放柵欄與交替閃燈",
-      "concept": "先預警再動作（TON 2s），確保行人車輛有緩衝時間退出平交道區。",
-      "instruction_ld": "切換 ST 模式使用 `TON(T#2s)` 控制柵欄、`TON(T#500ms)` 控制 `alt` 交替閃燈。",
-      "instruction_st": "完成 `train_near` 時 `bell=TRUE`、雙燈互斥閃爍、2 秒後 `gate_down=TRUE`。",
+      "title": "第 1 步：列車接近先響鈴，延時 2 秒再放柵欄",
+      "concept": "先預警再動作（TON 2s），確保行人與車輛有緩衝時間安全退出平交道區。",
+      "instruction_ld": "切換 ST 分頁使用 `delay_gate(IN := train_near, PT := T#2s);`，令 `bell := train_near`、`gate_down := delay_gate.Q`。",
+      "instruction_st": "寫出 `delay_gate` 計時 2 秒，未滿 2 秒前 `bell=TRUE` 但 `gate_down=FALSE`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "平常待機",
+            "set": {
+              "train_near": false
+            },
+            "expect": {
+              "bell": false,
+              "gate_down": false
+            }
+          },
+          {
+            "name": "預警未滿 2s",
+            "set": {
+              "train_near": true
+            },
+            "cycles": 6,
+            "expect": {
+              "bell": true,
+              "gate_down": false
+            }
+          },
+          {
+            "name": "滿 2 秒放桿",
+            "set": {
+              "train_near": true
+            },
+            "cycles": 20,
+            "expect": {
+              "bell": true,
+              "gate_down": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：加入 0.5 秒雙紅燈交替閃爍與離站復位",
+      "concept": "用 `blink_t(IN := NOT blink_t.Q, PT := T#500ms)` 產生週期脈波翻轉 `alt`，再輸出互補的 `flash_a` 與 `flash_b`。",
+      "instruction_ld": "在 ST 分頁加入 `blink_t` 交替閃燈與 `ELSE` 全滅復位。",
+      "instruction_st": "補齊雙燈交替閃爍與 `train_near = FALSE` 時警鈴、雙燈、柵欄全數歸零。",
       "check_scenario": {
         "scan_ms": 100,
         "steps": [

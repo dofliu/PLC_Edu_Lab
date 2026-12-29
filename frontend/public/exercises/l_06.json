@@ -1,0 +1,278 @@
+{
+  "exercise_id": "L-06",
+  "tier": "basic",
+  "tier_label": "基礎核心",
+  "difficulty": 2,
+  "title": "感應式自動洗手烘手機（防抖延時＋清潔鎖定）",
+  "tags": [
+    "生活應用",
+    "TOF",
+    "商場衛浴"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "auto_door",
+  "description": "商場與醫院常見的無接觸感應洗手台：\n- 手伸到水龍頭下方（`hand_wash = TRUE`）立即出水（`water_valve = TRUE`），手移開後延時 **1 秒**（`TOF`）才關水防抖動。\n- 手伸入烘手機（`hand_dry = TRUE`）立即吹熱風（`dryer_fan = TRUE`），手移開後延時 **2 秒**才停機。\n- 當清潔人員打開保養鎖定（`maint_stop = TRUE`）時，水閥與烘手機**必須立即強制關閉**。",
+  "variables": [
+    {
+      "name": "hand_wash",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "水龍頭紅外線感應"
+    },
+    {
+      "name": "hand_dry",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "烘手機紅外線感應"
+    },
+    {
+      "name": "maint_stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "清潔保養鎖定開關"
+    },
+    {
+      "name": "water_valve",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "電磁給水閥"
+    },
+    {
+      "name": "dryer_fan",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "熱風烘乾馬達"
+    },
+    {
+      "name": "t_water",
+      "type": "TOF",
+      "dir": "VAR",
+      "comment": "給水 1 秒防抖計時"
+    },
+    {
+      "name": "t_dry",
+      "type": "TOF",
+      "dir": "VAR",
+      "comment": "烘乾 2 秒延時停機"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM SmartWashDryer\nVAR_INPUT\n  hand_wash : BOOL;\n  hand_dry : BOOL;\n  maint_stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  water_valve : BOOL;\n  dryer_fan : BOOL;\nEND_VAR\nVAR\n  t_water : TOF;\n  t_dry : TOF;\nEND_VAR\n\nt_water(IN := hand_wash AND NOT maint_stop, PT := T#1s);\nt_dry(IN := hand_dry AND NOT maint_stop, PT := T#2s);\nwater_valve := t_water.Q AND NOT maint_stop;\ndryer_fan := t_dry.Q AND NOT maint_stop;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：完成水龍頭 1 秒防抖延時（TOF）",
+      "concept": "使用斷電延時 `TOF(T#1s)`，手部輕微晃動離開感測區瞬間不會立刻斷水。",
+      "instruction_ld": "先在 ST 分頁撰寫 `t_water(IN := hand_wash, PT := T#1s);` 驅動 `water_valve`。",
+      "instruction_st": "寫出 `t_water`（PT 設為 `T#1s`）並輸出到 `water_valve`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "感應出水",
+            "set": {
+              "hand_wash": true,
+              "hand_dry": false,
+              "maint_stop": false
+            },
+            "expect": {
+              "water_valve": true
+            }
+          },
+          {
+            "name": "離開 0.5s 仍出水",
+            "set": {
+              "hand_wash": false
+            },
+            "cycles": 5,
+            "expect": {
+              "water_valve": true
+            }
+          },
+          {
+            "name": "離開逾 1s 關水",
+            "set": {
+              "hand_wash": false
+            },
+            "cycles": 8,
+            "expect": {
+              "water_valve": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：加入烘手機 2 秒延時與清潔鎖定（maint_stop）",
+      "concept": "安全鎖定條件必須同時串聯在輸出端 `AND NOT maint_stop`，避免 TOF 倒數中無法立即急停。",
+      "instruction_ld": "補上 `t_dry(T#2s)` 並於兩組輸出皆串聯 `maint_stop` 常閉條件。",
+      "instruction_st": "完成 `t_dry` 並加上 `AND NOT maint_stop` 強制切斷保護。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "清潔鎖定時不得出水",
+            "expr": "NOT (water_valve AND maint_stop)"
+          },
+          {
+            "name": "清潔鎖定時不得吹風",
+            "expr": "NOT (dryer_fan AND maint_stop)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "待機全關",
+            "set": {
+              "hand_wash": false,
+              "hand_dry": false,
+              "maint_stop": false
+            },
+            "expect": {
+              "water_valve": false,
+              "dryer_fan": false
+            }
+          },
+          {
+            "name": "伸手洗手",
+            "set": {
+              "hand_wash": true
+            },
+            "expect": {
+              "water_valve": true
+            }
+          },
+          {
+            "name": "手離水龍頭 0.5s 延時中",
+            "set": {
+              "hand_wash": false
+            },
+            "cycles": 5,
+            "expect": {
+              "water_valve": true
+            }
+          },
+          {
+            "name": "滿 1s 停水並伸手烘乾",
+            "set": {
+              "hand_dry": true
+            },
+            "cycles": 8,
+            "expect": {
+              "water_valve": false,
+              "dryer_fan": true
+            }
+          },
+          {
+            "name": "離開烘手機 1s 仍吹風",
+            "set": {
+              "hand_dry": false
+            },
+            "cycles": 10,
+            "expect": {
+              "dryer_fan": true
+            }
+          },
+          {
+            "name": "清潔保養鎖定立即強制關閉",
+            "set": {
+              "maint_stop": true
+            },
+            "cycles": 1,
+            "expect": {
+              "water_valve": false,
+              "dryer_fan": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "清潔鎖定時不得出水",
+        "expr": "NOT (water_valve AND maint_stop)"
+      },
+      {
+        "name": "清潔鎖定時不得吹風",
+        "expr": "NOT (dryer_fan AND maint_stop)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "待機全關",
+        "set": {
+          "hand_wash": false,
+          "hand_dry": false,
+          "maint_stop": false
+        },
+        "expect": {
+          "water_valve": false,
+          "dryer_fan": false
+        }
+      },
+      {
+        "name": "伸手洗手",
+        "set": {
+          "hand_wash": true
+        },
+        "expect": {
+          "water_valve": true
+        }
+      },
+      {
+        "name": "手離水龍頭 0.5s 延時中",
+        "set": {
+          "hand_wash": false
+        },
+        "cycles": 5,
+        "expect": {
+          "water_valve": true
+        }
+      },
+      {
+        "name": "滿 1s 停水並伸手烘乾",
+        "set": {
+          "hand_dry": true
+        },
+        "cycles": 8,
+        "expect": {
+          "water_valve": false,
+          "dryer_fan": true
+        }
+      },
+      {
+        "name": "離開烘手機 1s 仍吹風",
+        "set": {
+          "hand_dry": false
+        },
+        "cycles": 10,
+        "expect": {
+          "dryer_fan": true
+        }
+      },
+      {
+        "name": "清潔保養鎖定立即強制關閉",
+        "set": {
+          "maint_stop": true
+        },
+        "cycles": 1,
+        "expect": {
+          "water_valve": false,
+          "dryer_fan": false
+        }
+      }
+    ]
+  },
+  "hints": [
+    "把 `NOT maint_stop` 同時放在 `TOF.IN` 與最終輸出，才能在倒數期間瞬間切斷！"
+  ],
+  "starter_st": "PROGRAM P_L_06\nVAR_INPUT\n  hand_wash : BOOL;  (* 水龍頭紅外線感應 *)\n  hand_dry : BOOL;  (* 烘手機紅外線感應 *)\n  maint_stop : BOOL;  (* 清潔保養鎖定開關 *)\nEND_VAR\nVAR_OUTPUT\n  water_valve : BOOL;  (* 電磁給水閥 *)\n  dryer_fan : BOOL;  (* 熱風烘乾馬達 *)\nEND_VAR\nVAR\n  t_water : TOF;  (* 給水 1 秒防抖計時 *)\n  t_dry : TOF;  (* 烘乾 2 秒延時停機 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

@@ -18,6 +18,14 @@ import {
   ParkingLotIsoStage,
   TrafficIntersectionIsoStage,
 } from './IsometricStagesBatch2';
+import {
+  CorridorPirIsoStage,
+  CrossingIsoStage,
+  InspectLineIsoStage,
+  MotorDolIsoStage,
+  Stairs2WayIsoStage,
+  VendingIsoStage,
+} from './IsometricStagesBatch3';
 import { TwinScene } from './TwinScenes';
 
 interface Props {
@@ -438,6 +446,188 @@ export const ShowcaseStage: React.FC<Props> = ({
         </div>
       );
     }
+    if (plant.kind === 'motor_dol') {
+      return (
+        <div className="sc-pb-row">
+          <PushButton3D
+            color="green"
+            label="Start 啟動"
+            active={Boolean(simState?.vars?.motor)}
+            onClick={() => mutatePlant((p) => (p.kind === 'motor_dol' ? { ...p, startPulse: 0.35 } : p))}
+          />
+          <PushButton3D
+            color="red"
+            label="Stop 停止"
+            onClick={() => mutatePlant((p) => (p.kind === 'motor_dol' ? { ...p, stopPulse: 0.35 } : p))}
+          />
+          <button
+            className={`btn btn-sm ${plant.overloadLatched ? 'btn-danger' : ''}`}
+            onClick={() => mutatePlant((p) => (p.kind === 'motor_dol' ? { ...p, overloadLatched: !p.overloadLatched } : p))}
+          >
+            {plant.overloadLatched ? '🔥 解除過載' : '⚠ 模擬過載跳脫'}
+          </button>
+          <button
+            className="btn btn-sm btn-primary"
+            onClick={() => mutatePlant((p) => (p.kind === 'motor_dol' ? { ...p, resetPulse: 0.35 } : p))}
+          >
+            ↺ 故障復歸 Reset
+          </button>
+        </div>
+      );
+    }
+    if (plant.kind === 'vending_sim') {
+      return (
+        <div className="sc-pb-row">
+          <button
+            className="btn btn-sm"
+            onClick={() =>
+              mutatePlant((p) =>
+                p.kind === 'vending_sim'
+                  ? { ...p, coin10Pulse: 0.25, coinDropY: 0, coinLabel: '$10', demoStep: 2 }
+                  : p
+              )
+            }
+          >
+            🪙 投 10 元
+          </button>
+          <button
+            className="btn btn-sm"
+            onClick={() =>
+              mutatePlant((p) =>
+                p.kind === 'vending_sim'
+                  ? { ...p, coin50Pulse: 0.25, coinDropY: 0, coinLabel: '$50', demoStep: 2 }
+                  : p
+              )
+            }
+          >
+            🪙 投 50 元
+          </button>
+          <PushButton3D
+            color="green"
+            label="購買 ($30)"
+            active={Boolean(simState?.vars?.ready_lamp)}
+            onClick={() => mutatePlant((p) => (p.kind === 'vending_sim' ? { ...p, buyPulse: 0.25, demoStep: 2 } : p))}
+          />
+          <PushButton3D
+            color="red"
+            label="退幣"
+            onClick={() =>
+              mutatePlant((p) =>
+                p.kind === 'vending_sim' ? { ...p, refundPulse: 0.3, refundFlash: 0.9, demoStep: 2 } : p
+              )
+            }
+          />
+        </div>
+      );
+    }
+    if (plant.kind === 'crossing_sim') {
+      return (
+        <div className="sc-pb-row">
+          <PushButton3D
+            color="green"
+            label="發車通過"
+            active={plant.trainX >= 0 && plant.trainX <= 95}
+            onClick={() => mutatePlant((p) => (p.kind === 'crossing_sim' ? { ...p, trainX: 0 } : p))}
+          />
+          <button
+            className={`btn btn-sm ${plant.autoLoop ? 'btn-ok' : ''}`}
+            onClick={() => mutatePlant((p) => (p.kind === 'crossing_sim' ? { ...p, autoLoop: !p.autoLoop } : p))}
+          >
+            {plant.autoLoop ? '● 自動循環發車 ON' : '○ 手動發車'}
+          </button>
+        </div>
+      );
+    }
+    if (plant.kind === 'inspect_line') {
+      return (
+        <div className="sc-pb-row">
+          <button
+            className="btn btn-sm btn-ok"
+            onClick={() =>
+              mutatePlant((p) =>
+                p.kind === 'inspect_line'
+                  ? { ...p, items: [...p.items, { id: p.nextId, pos: 0, defect: 'ok', rejected: false, sidePos: 0 }], nextId: p.nextId + 1 }
+                  : p
+              )
+            }
+          >
+            ＋ 良品箱
+          </button>
+          <button
+            className="btn btn-sm btn-danger"
+            onClick={() =>
+              mutatePlant((p) =>
+                p.kind === 'inspect_line'
+                  ? { ...p, items: [...p.items, { id: p.nextId, pos: 0, defect: 'height', rejected: false, sidePos: 0 }], nextId: p.nextId + 1 }
+                  : p
+              )
+            }
+          >
+            ＋ 高度 NG
+          </button>
+          <button
+            className="btn btn-sm btn-danger"
+            onClick={() =>
+              mutatePlant((p) =>
+                p.kind === 'inspect_line'
+                  ? { ...p, items: [...p.items, { id: p.nextId, pos: 0, defect: 'weight', rejected: false, sidePos: 0 }], nextId: p.nextId + 1 }
+                  : p
+              )
+            }
+          >
+            ＋ 重量 NG
+          </button>
+          <button
+            className="btn btn-sm"
+            onClick={() => mutatePlant((p) => (p.kind === 'inspect_line' ? { ...p, resetPulse: 0.3 } : p))}
+          >
+            計數歸零
+          </button>
+        </div>
+      );
+    }
+    if (plant.kind === 'corridor_pir') {
+      return (
+        <div className="sc-pb-row">
+          <button
+            className="btn btn-sm btn-primary"
+            onClick={() => mutatePlant((p) => (p.kind === 'corridor_pir' ? { ...p, pedX: 0, pedDir: 1 } : p))}
+          >
+            🚶 行人經過走廊
+          </button>
+          <button
+            className={`btn btn-sm ${plant.manualOn ? 'btn-ok' : ''}`}
+            onClick={() => mutatePlant((p) => (p.kind === 'corridor_pir' ? { ...p, manualOn: !p.manualOn } : p))}
+          >
+            {plant.manualOn ? '💡 手動常亮 ON' : '○ 手動常亮 OFF'}
+          </button>
+        </div>
+      );
+    }
+    if (plant.kind === 'stairs_2way') {
+      return (
+        <div className="sc-pb-row">
+          <button
+            className={`btn btn-sm ${plant.swDown ? 'btn-ok' : ''}`}
+            onClick={() => mutatePlant((p) => (p.kind === 'stairs_2way' ? { ...p, swDown: !p.swDown, autoWalk: false } : p))}
+          >
+            1F 開關：{plant.swDown ? 'ON' : 'OFF'}
+          </button>
+          <button
+            className={`btn btn-sm ${plant.swUp ? 'btn-ok' : ''}`}
+            onClick={() => mutatePlant((p) => (p.kind === 'stairs_2way' ? { ...p, swUp: !p.swUp, autoWalk: false } : p))}
+          >
+            2F 開關：{plant.swUp ? 'ON' : 'OFF'}
+          </button>
+          <button
+            className={`btn btn-sm ${plant.autoWalk ? 'btn-primary' : ''}`}
+            onClick={() => mutatePlant((p) => (p.kind === 'stairs_2way' ? { ...p, autoWalk: !p.autoWalk } : p))}
+          >
+            {plant.autoWalk ? '🚶 自動上下樓示範 ON' : '○ 自動上下樓示範'}
+          </button>
+        </div>
+      );
+    }
     // elevator_3f
     return (
       <div className="sc-pb-row">
@@ -558,6 +748,18 @@ export const ShowcaseStage: React.FC<Props> = ({
               <AutoDoorIsoStage plant={plant} simState={simState} />
             ) : plant?.kind === 'parking_lot' ? (
               <ParkingLotIsoStage plant={plant} simState={simState} />
+            ) : plant?.kind === 'motor_dol' ? (
+              <MotorDolIsoStage plant={plant} simState={simState} />
+            ) : plant?.kind === 'vending_sim' ? (
+              <VendingIsoStage plant={plant} simState={simState} />
+            ) : plant?.kind === 'crossing_sim' ? (
+              <CrossingIsoStage plant={plant} simState={simState} />
+            ) : plant?.kind === 'inspect_line' ? (
+              <InspectLineIsoStage plant={plant} simState={simState} />
+            ) : plant?.kind === 'corridor_pir' ? (
+              <CorridorPirIsoStage plant={plant} simState={simState} />
+            ) : plant?.kind === 'stairs_2way' ? (
+              <Stairs2WayIsoStage plant={plant} simState={simState} />
             ) : (
               <TwinScene
                 exercise={exercise}
@@ -624,3 +826,5 @@ export const ShowcaseStage: React.FC<Props> = ({
     </div>
   );
 };
+
+export default ShowcaseStage;

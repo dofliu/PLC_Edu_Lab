@@ -104,6 +104,80 @@ export interface ParkingPlant {
   carColor: string;
 }
 
+export interface MotorDolPlant {
+  kind: 'motor_dol';
+  rpm: number; // 0..1750
+  rotorAngle: number;
+  thermal: number; // 0..100
+  startPulse: number;
+  stopPulse: number;
+  resetPulse: number;
+  overloadLatched: boolean;
+}
+
+export interface VendingSimPlant {
+  kind: 'vending_sim';
+  coin10Pulse: number;
+  coin50Pulse: number;
+  buyPulse: number;
+  refundPulse: number;
+  coinDropY: number; // -1 idle, 0..100 dropping
+  coinLabel: string;
+  canDropY: number; // -1 idle, 0..100 dropping into chute
+  canColor: string;
+  cansDispensed: number;
+  refundFlash: number;
+  demoStep: number;
+  demoTimer: number;
+}
+
+export interface CrossingSimPlant {
+  kind: 'crossing_sim';
+  trainX: number; // -25..125 (sensor active 5..82, crossing road 38..62)
+  gateAngle: number; // -72 (open) .. 0 (closed)
+  autoLoop: boolean;
+  spawnTimer: number;
+  bellPhase: number;
+}
+
+export interface InspectBox {
+  id: number;
+  pos: number; // 0..100 along belt (inspect zone 44..56)
+  defect: 'ok' | 'height' | 'weight';
+  rejected: boolean;
+  sidePos: number; // 0..100 into NG reject chute
+}
+
+export interface InspectLinePlant {
+  kind: 'inspect_line';
+  items: InspectBox[];
+  nextId: number;
+  spawnTimer: number;
+  beltOffset: number;
+  pusherPos: number; // 0..1
+  resetPulse: number;
+}
+
+export interface CorridorPirPlant {
+  kind: 'corridor_pir';
+  pedX: number; // -1 idle, 0..100 walking
+  pedDir: 1 | -1;
+  manualOn: boolean;
+  autoTimer: number;
+  lampGlow: number; // 0..1
+}
+
+export interface Stairs2WayPlant {
+  kind: 'stairs_2way';
+  swDown: boolean;
+  swUp: boolean;
+  walkerPos: number; // 0 (1F) .. 100 (2F)
+  walkerDir: 1 | -1;
+  autoWalk: boolean;
+  lampGlow: number;
+  pauseTimer: number;
+}
+
 export type PlantState =
   | ConveyorPlant
   | PneumaticPlant
@@ -112,7 +186,13 @@ export type PlantState =
   | TrafficPlant
   | CarWashPlant
   | AutoDoorPlant
-  | ParkingPlant;
+  | ParkingPlant
+  | MotorDolPlant
+  | VendingSimPlant
+  | CrossingSimPlant
+  | InspectLinePlant
+  | CorridorPirPlant
+  | Stairs2WayPlant;
 
 export const CLOSED_LOOP_EXERCISES = new Set([
   'BM-06',
@@ -123,12 +203,84 @@ export const CLOSED_LOOP_EXERCISES = new Set([
   'BM-17',
   'BM-18',
   'B-05',
+  'B-01',
+  'L-02',
+  'L-04',
+  'L-03',
+  'L-01',
+  'B-06',
 ]);
 
 const CAR_COLORS = ['#ef4444', '#3b82f6', '#f59e0b', '#10b981', '#a855f7', '#0ea5e9'];
 
 export function createPlantForExercise(exerciseId: string | null | undefined): PlantState | null {
   switch (exerciseId) {
+    case 'B-01':
+      return {
+        kind: 'motor_dol',
+        rpm: 0,
+        rotorAngle: 0,
+        thermal: 22,
+        startPulse: 0.35, // auto-press Start once so students see K1 latch & motor spin up!
+        stopPulse: 0,
+        resetPulse: 0,
+        overloadLatched: false,
+      };
+    case 'L-02':
+      return {
+        kind: 'vending_sim',
+        coin10Pulse: 0,
+        coin50Pulse: 0,
+        buyPulse: 0,
+        refundPulse: 0,
+        coinDropY: -1,
+        coinLabel: '$50',
+        canDropY: -1,
+        canColor: '#38bdf8',
+        cansDispensed: 0,
+        refundFlash: 0,
+        demoStep: 0,
+        demoTimer: 0.6,
+      };
+    case 'L-04':
+      return {
+        kind: 'crossing_sim',
+        trainX: 4, // immediately enters proximity sensor on start
+        gateAngle: -72,
+        autoLoop: true,
+        spawnTimer: 0,
+        bellPhase: 0,
+      };
+    case 'L-03':
+      return {
+        kind: 'inspect_line',
+        items: [{ id: 1, pos: 8, defect: 'ok', rejected: false, sidePos: 0 }],
+        nextId: 2,
+        spawnTimer: 2.1,
+        beltOffset: 0,
+        pusherPos: 0,
+        resetPulse: 0,
+      };
+    case 'L-01':
+      return {
+        kind: 'corridor_pir',
+        pedX: 16,
+        pedDir: 1,
+        manualOn: false,
+        autoTimer: 0,
+        lampGlow: 0,
+      };
+    case 'B-06':
+      return {
+        kind: 'stairs_2way',
+        swDown: false,
+        swUp: false,
+        walkerPos: 4,
+        walkerDir: 1,
+        autoWalk: true,
+        lampGlow: 0,
+        pauseTimer: 0.4,
+      };
     case 'BM-06':
       return {
         kind: 'conveyor_sort',
@@ -556,6 +708,291 @@ export function stepPlant(
         car_out: carOutSensor,
         entry_request: entryReq,
         reset_count: resetPulse > 0,
+      },
+    };
+  }
+
+  if (plant.kind === 'motor_dol') {
+    const motorOn = Boolean(plcVars.motor);
+    const rpm = motorOn
+      ? Math.min(1750, plant.rpm + dt * 1150)
+      : Math.max(0, plant.rpm - dt * 920);
+    const rotorAngle = (plant.rotorAngle + (rpm / 1750) * dt * 620) % 360;
+    const targetThermal = plant.overloadLatched ? 98 : motorOn ? 62 : 24;
+    const thermal =
+      plant.thermal < targetThermal
+        ? Math.min(targetThermal, plant.thermal + dt * (plant.overloadLatched ? 55 : 14))
+        : Math.max(targetThermal, plant.thermal - dt * 18);
+    const startPulse = Math.max(0, plant.startPulse - dt);
+    const stopPulse = Math.max(0, plant.stopPulse - dt);
+    const resetPulse = Math.max(0, plant.resetPulse - dt);
+
+    return {
+      next: {
+        ...plant,
+        rpm,
+        rotorAngle,
+        thermal,
+        startPulse,
+        stopPulse,
+        resetPulse,
+      },
+      inputs: {
+        start: startPulse > 0,
+        stop: stopPulse > 0,
+        overload: plant.overloadLatched,
+        reset: resetPulse > 0,
+      },
+    };
+  }
+
+  if (plant.kind === 'vending_sim') {
+    let coin10Pulse = Math.max(0, plant.coin10Pulse - dt);
+    let coin50Pulse = Math.max(0, plant.coin50Pulse - dt);
+    let buyPulse = Math.max(0, plant.buyPulse - dt);
+    let refundPulse = Math.max(0, plant.refundPulse - dt);
+    let coinDropY = plant.coinDropY >= 0 ? plant.coinDropY + dt * 155 : -1;
+    if (coinDropY > 100) coinDropY = -1;
+    let coinLabel = plant.coinLabel;
+    let canDropY = plant.canDropY >= 0 ? plant.canDropY + dt * 125 : -1;
+    let canColor = plant.canColor;
+    let cansDispensed = plant.cansDispensed;
+    if (canDropY > 115) canDropY = -1;
+    let refundFlash = Math.max(0, plant.refundFlash - dt);
+    let demoStep = plant.demoStep;
+    let demoTimer = plant.demoTimer - dt;
+
+    if (Boolean(plcVars.dispense)) {
+      canDropY = 0;
+      cansDispensed += 1;
+      canColor = ['#38bdf8', '#facc15', '#22c55e', '#f472b6'][cansDispensed % 4];
+    }
+
+    // Friendly 3-step showcase demo on first open (insert $50 -> buy -> idle for user)
+    if (demoStep === 0 && demoTimer <= 0) {
+      coin50Pulse = 0.25;
+      coinDropY = 0;
+      coinLabel = '$50';
+      demoStep = 1;
+      demoTimer = 1.4;
+    } else if (demoStep === 1 && demoTimer <= 0) {
+      buyPulse = 0.25;
+      demoStep = 2;
+      demoTimer = 0;
+    }
+
+    return {
+      next: {
+        ...plant,
+        coin10Pulse,
+        coin50Pulse,
+        buyPulse,
+        refundPulse,
+        coinDropY,
+        coinLabel,
+        canDropY,
+        canColor,
+        cansDispensed,
+        refundFlash,
+        demoStep,
+        demoTimer,
+      },
+      inputs: {
+        coin_10: coin10Pulse > 0,
+        coin_50: coin50Pulse > 0,
+        buy_btn: buyPulse > 0,
+        refund: refundPulse > 0,
+      },
+    };
+  }
+
+  if (plant.kind === 'crossing_sim') {
+    const gateDown = Boolean(plcVars.gate_down);
+    const bell = Boolean(plcVars.bell);
+    let trainX = plant.trainX;
+    let spawnTimer = plant.spawnTimer;
+
+    if (trainX > -25 && trainX < 126) {
+      trainX += dt * 11.5; // ~2.8s from sensor (5) to road edge (37) so 2s gate closes first!
+    } else if (plant.autoLoop) {
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        trainX = -24;
+        spawnTimer = 3.2;
+      }
+    }
+    if (trainX >= 126) {
+      trainX = -25;
+      spawnTimer = 2.8;
+    }
+
+    const gateAngle = gateDown
+      ? Math.min(0, plant.gateAngle + dt * 120)
+      : Math.max(-72, plant.gateAngle - dt * 110);
+    const bellPhase = bell ? (plant.bellPhase + dt * 14) % (Math.PI * 2) : 0;
+    const trainNear = trainX >= 5 && trainX <= 82;
+
+    return {
+      next: {
+        ...plant,
+        trainX,
+        gateAngle,
+        spawnTimer,
+        bellPhase,
+      },
+      inputs: {
+        train_near: trainNear,
+      },
+    };
+  }
+
+  if (plant.kind === 'inspect_line') {
+    const pusherCmd = Boolean(plcVars.pusher);
+    const pusherPos = pusherCmd
+      ? Math.min(1, plant.pusherPos + dt * 6.5)
+      : Math.max(0, plant.pusherPos - dt * 5.0);
+    const beltOffset = (plant.beltOffset + dt * 24) % 24;
+    let spawnTimer = plant.spawnTimer - dt;
+    let nextId = plant.nextId;
+    const nextItems: InspectBox[] = [];
+
+    for (const it of plant.items) {
+      if (it.rejected) {
+        const sp = it.sidePos + dt * 42;
+        if (sp < 105) nextItems.push({ ...it, sidePos: sp });
+      } else {
+        const np = it.pos + dt * 16;
+        const inKick = np >= 45 && np <= 58;
+        if (inKick && pusherCmd) {
+          nextItems.push({ ...it, pos: 51, rejected: true, sidePos: 8 });
+        } else if (np < 105) {
+          nextItems.push({ ...it, pos: np });
+        }
+      }
+    }
+
+    if (spawnTimer <= 0 && nextItems.filter((x) => !x.rejected && x.pos < 22).length === 0) {
+      const cycleDefects: ('ok' | 'height' | 'weight')[] = ['ok', 'height', 'ok', 'weight'];
+      nextItems.push({
+        id: nextId,
+        pos: 0,
+        defect: cycleDefects[nextId % cycleDefects.length],
+        rejected: false,
+        sidePos: 0,
+      });
+      nextId += 1;
+      spawnTimer = 2.6;
+    }
+
+    const activeBox = nextItems.find((x) => !x.rejected && x.pos >= 44 && x.pos <= 56);
+    const resetPulse = Math.max(0, plant.resetPulse - dt);
+
+    return {
+      next: {
+        ...plant,
+        items: nextItems,
+        nextId,
+        spawnTimer,
+        beltOffset,
+        pusherPos,
+        resetPulse,
+      },
+      inputs: {
+        part_present: Boolean(activeBox),
+        ng_height: activeBox?.defect === 'height',
+        ng_weight: activeBox?.defect === 'weight',
+        reset: resetPulse > 0,
+      },
+    };
+  }
+
+  if (plant.kind === 'corridor_pir') {
+    const lampOn = Boolean(plcVars.hall_lamp);
+    const lampGlow = lampOn
+      ? Math.min(1, plant.lampGlow + dt * 4.5)
+      : Math.max(0, plant.lampGlow - dt * 2.8);
+    let pedX = plant.pedX;
+    let pedDir = plant.pedDir;
+    let autoTimer = plant.autoTimer;
+
+    if (pedX >= 0) {
+      pedX += pedDir * dt * 21;
+      if (pedX > 106 || pedX < -6) {
+        pedX = -1;
+        autoTimer = 4.5; // let student watch full 3s TOF countdown + turn off!
+      }
+    } else {
+      autoTimer -= dt;
+      if (autoTimer <= 0) {
+        pedDir = pedDir === 1 ? -1 : 1;
+        pedX = pedDir === 1 ? 0 : 100;
+      }
+    }
+    const pir = pedX >= 28 && pedX <= 68;
+
+    return {
+      next: {
+        ...plant,
+        pedX,
+        pedDir,
+        autoTimer,
+        lampGlow,
+      },
+      inputs: {
+        pir,
+        manual_on: plant.manualOn,
+      },
+    };
+  }
+
+  if (plant.kind === 'stairs_2way') {
+    const lampOn = Boolean(plcVars.hall_lamp);
+    const lampGlow = lampOn
+      ? Math.min(1, plant.lampGlow + dt * 4.5)
+      : Math.max(0, plant.lampGlow - dt * 3.2);
+    let swDown = plant.swDown;
+    let swUp = plant.swUp;
+    let walkerPos = plant.walkerPos;
+    let walkerDir = plant.walkerDir;
+    let pauseTimer = plant.pauseTimer;
+
+    if (plant.autoWalk) {
+      if (pauseTimer > 0) {
+        pauseTimer -= dt;
+        if (pauseTimer <= 0) {
+          // Flip switch at current floor before climbing/descending
+          if (walkerDir === 1) swDown = !swDown;
+          else swUp = !swUp;
+        }
+      } else {
+        walkerPos += walkerDir * dt * 26;
+        if (walkerPos >= 96) {
+          walkerPos = 96;
+          swUp = !swUp; // arrived at 2F -> toggle 2F switch off!
+          walkerDir = -1;
+          pauseTimer = 1.6;
+        } else if (walkerPos <= 4) {
+          walkerPos = 4;
+          swDown = !swDown; // arrived at 1F -> toggle 1F switch off!
+          walkerDir = 1;
+          pauseTimer = 1.6;
+        }
+      }
+    }
+
+    return {
+      next: {
+        ...plant,
+        swDown,
+        swUp,
+        walkerPos,
+        walkerDir,
+        lampGlow,
+        pauseTimer,
+      },
+      inputs: {
+        sw_down: swDown,
+        sw_up: swUp,
       },
     };
   }

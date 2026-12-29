@@ -6,6 +6,7 @@ import type {
   RosterStudent,
   StudentProfile,
   TeacherConfig,
+  TeacherPreset,
 } from '../types/plc';
 
 /**
@@ -21,6 +22,7 @@ export const STORAGE_KEYS = {
   adminConfig: 'plcedu.adminConfig.v1',
   roster: 'plcedu.roster.v1',
   teacherSubmissions: 'plcedu.teacherSubmissions.v1',
+  teacherPresets: 'plcedu.teacherPresets.v1',
   theme: 'plcedu.theme',
 } as const;
 
@@ -41,6 +43,9 @@ export const DEFAULT_TEACHER_CONFIG_VALUE: TeacherConfig = {
   allowModeSwitch: true,
   lockedMode: null,
   pin: '',
+  courseName: '',
+  assignmentNote: '',
+  dueDate: '',
 };
 
 export interface KeyValueStore {
@@ -73,6 +78,9 @@ export interface StorageAdapter {
   loadAdminConfig(): TeacherConfig | null;
   saveAdminConfig(cfg: TeacherConfig): boolean;
 
+  loadTeacherPresets(): TeacherPreset[];
+  saveTeacherPresets(presets: TeacherPreset[]): boolean;
+
   loadRoster(): RosterStudent[];
   saveRoster(roster: RosterStudent[]): boolean;
 
@@ -100,6 +108,7 @@ export interface LocalDataSnapshot {
   history: Record<string, ExerciseHistorySummary>;
   unlocked: Record<string, boolean>;
   adminConfig: TeacherConfig | null;
+  teacherPresets?: TeacherPreset[];
   roster: RosterStudent[];
   teacherSubmissions: ImportedStudentRecord[];
 }
@@ -124,6 +133,9 @@ export function normalizeTeacherConfig(raw: unknown, fallbackPin = ''): TeacherC
     allowModeSwitch: p.allowModeSwitch !== false,
     lockedMode: p.lockedMode === 'LD' || p.lockedMode === 'ST' ? p.lockedMode : null,
     pin: typeof p.pin === 'string' ? p.pin : fallbackPin,
+    courseName: typeof p.courseName === 'string' ? p.courseName.trim().slice(0, 80) : '',
+    assignmentNote: typeof p.assignmentNote === 'string' ? p.assignmentNote.trim().slice(0, 160) : '',
+    dueDate: typeof p.dueDate === 'string' ? p.dueDate.trim().slice(0, 20) : '',
   };
 }
 
@@ -470,6 +482,43 @@ export class LocalStorageAdapter implements StorageAdapter {
     return this.writeJson(STORAGE_KEYS.adminConfig, cfg);
   }
 
+  loadTeacherPresets(): TeacherPreset[] {
+    const raw = this.readJson(STORAGE_KEYS.teacherPresets);
+    if (!Array.isArray(raw)) return [];
+    const out: TeacherPreset[] = [];
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') continue;
+      const p = item as Partial<TeacherPreset>;
+      const name = typeof p.name === 'string' ? p.name.trim().slice(0, 60) : '';
+      const normCfg = normalizeTeacherConfig(p.config, '');
+      if (!name || !normCfg) continue;
+      const { pin: _omitPin, ...safeCfg } = normCfg;
+      out.push({
+        id: typeof p.id === 'string' && p.id ? p.id : `preset-${out.length + 1}`,
+        name,
+        updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : '',
+        config: safeCfg,
+      });
+    }
+    return out;
+  }
+
+  saveTeacherPresets(presets: TeacherPreset[]): boolean {
+    const clean = presets
+      .filter((p) => p && typeof p.name === 'string' && p.name.trim())
+      .map((p) => {
+        const norm = normalizeTeacherConfig(p.config, '') || DEFAULT_TEACHER_CONFIG_VALUE;
+        const { pin: _omitPin, ...safeCfg } = norm;
+        return {
+          id: p.id || `preset-${Date.now().toString(36)}`,
+          name: p.name.trim().slice(0, 60),
+          updatedAt: p.updatedAt || new Date().toISOString(),
+          config: safeCfg,
+        };
+      });
+    return this.writeJson(STORAGE_KEYS.teacherPresets, clean);
+  }
+
   loadRoster(): RosterStudent[] {
     return normalizeRoster(this.readJson(STORAGE_KEYS.roster));
   }
@@ -515,6 +564,7 @@ export class LocalStorageAdapter implements StorageAdapter {
       history: this.loadHistory(),
       unlocked: this.loadUnlocked(),
       adminConfig: this.loadAdminConfig(),
+      teacherPresets: this.loadTeacherPresets(),
       roster: this.loadRoster(),
       teacherSubmissions: this.loadTeacherSubmissions(),
     };

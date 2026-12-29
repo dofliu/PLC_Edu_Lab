@@ -2,27 +2,31 @@ import React, { useMemo, useState } from 'react';
 import type {
   ExerciseCatalogItem,
   ImportedStudentRecord,
+  RosterStudent,
   TeacherConfig,
+  TeacherPreset,
 } from '../types/plc';
 import {
+  buildRosterGradebook,
+  buildRosterGradebookCsv,
+  buildSampleRosterCsv,
   buildSubmissionMatrix,
   buildTeacherMatrixCsv,
   formatReportTimestamp,
   mergeImportedSubmissions,
+  mergeRosterStudents,
+  parseRosterCsv,
   parseSubmissionPayload,
 } from '../utils/portfolio';
 import { storageAdapter } from '../utils/storageAdapter';
+import {
+  DEFAULT_TEACHER_CONFIG,
+  decodeTeacherConfig,
+  encodeTeacherConfig,
+} from '../utils/teacherConfig';
 import { SCENE_LABELS } from './TwinScenes';
 
-export const DEFAULT_TEACHER_CONFIG: TeacherConfig = {
-  enabledTiers: { warmup: true, basic: true, intermediate: true, advanced: true },
-  disabledIds: [],
-  allowRefPreview: true,
-  hideReferenceBtn: false,
-  allowModeSwitch: true,
-  lockedMode: null,
-  pin: '',
-};
+export { DEFAULT_TEACHER_CONFIG, decodeTeacherConfig, encodeTeacherConfig };
 
 const TIERS: { key: 'warmup' | 'basic' | 'intermediate' | 'advanced'; label: string }[] = [
   { key: 'warmup', label: '入門暖身' },
@@ -31,45 +35,8 @@ const TIERS: { key: 'warmup' | 'basic' | 'intermediate' | 'advanced'; label: str
   { key: 'advanced', label: '實戰挑戰' },
 ];
 
-type AdminTab = 'levels' | 'submissions' | 'account';
-
-export function encodeTeacherConfig(cfg: TeacherConfig): string {
-  const safe = {
-    t: TIERS.filter((x) => cfg.enabledTiers[x.key]).map((x) => x.key),
-    d: cfg.disabledIds,
-    rp: cfg.allowRefPreview ? 1 : 0,
-    hr: cfg.hideReferenceBtn ? 1 : 0,
-    ms: cfg.allowModeSwitch ? 1 : 0,
-    lm: cfg.lockedMode || '',
-  };
-  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(safe))));
-  return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
-}
-
-export function decodeTeacherConfig(raw: string): TeacherConfig | null {
-  try {
-    const padded = raw.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((raw.length + 3) % 4);
-    const obj = JSON.parse(decodeURIComponent(escape(atob(padded))));
-    if (!obj || typeof obj !== 'object') return null;
-    const enabled = new Set<string>(Array.isArray(obj.t) ? obj.t : ['warmup', 'basic', 'intermediate', 'advanced']);
-    return {
-      enabledTiers: {
-        warmup: enabled.has('warmup'),
-        basic: enabled.has('basic'),
-        intermediate: enabled.has('intermediate'),
-        advanced: enabled.has('advanced'),
-      },
-      disabledIds: Array.isArray(obj.d) ? obj.d.filter((x: unknown) => typeof x === 'string') : [],
-      allowRefPreview: obj.rp !== 0,
-      hideReferenceBtn: obj.hr === 1,
-      allowModeSwitch: obj.ms !== 0,
-      lockedMode: obj.lm === 'LD' || obj.lm === 'ST' ? obj.lm : null,
-      pin: '',
-    };
-  } catch {
-    return null;
-  }
-}
+type AdminTab = 'levels' | 'roster' | 'submissions' | 'account';
+type RosterFilter = 'all' | 'submitted' | 'missing';
 
 export interface LocalStorageSummary {
   hasProfile: boolean;
@@ -105,6 +72,22 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
   const [newPin, setNewPin] = useState(config.pin || '');
   const [q, setQ] = useState('');
 
+  // Saved classroom presets (B5)
+  const [savedPresets, setSavedPresets] = useState<TeacherPreset[]>(() =>
+    storageAdapter.loadTeacherPresets()
+  );
+  const [presetName, setPresetName] = useState('');
+
+  // Class roster state (B3)
+  const [roster, setRoster] = useState<RosterStudent[]>(() => storageAdapter.loadRoster());
+  const [newStuId, setNewStuId] = useState('');
+  const [newStuName, setNewStuName] = useState('');
+  const [newStuGroup, setNewStuGroup] = useState('');
+  const [newStuNote, setNewStuNote] = useState('');
+  const [rosterQuery, setRosterQuery] = useState('');
+  const [rosterFilter, setRosterFilter] = useState<RosterFilter>('all');
+  const [confirmClearRoster, setConfirmClearRoster] = useState(false);
+
   // Batch submission import state (B2)
   const [submissions, setSubmissions] = useState<ImportedStudentRecord[]>(() =>
     storageAdapter.loadTeacherSubmissions()
@@ -136,6 +119,28 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
     () => catalog.filter((it) => config.enabledTiers[it.tier] && !disabledSet.has(it.exercise_id)),
     [catalog, config.enabledTiers, disabledSet]
   );
+
+  const openExerciseIds = useMemo(() => openCatalog.map((it) => it.exercise_id), [openCatalog]);
+
+  const gradebook = useMemo(
+    () => buildRosterGradebook(roster, submissions, openExerciseIds),
+    [roster, submissions, openExerciseIds]
+  );
+
+  const filteredRosterRows = useMemo(() => {
+    const ql = rosterQuery.trim().toLowerCase();
+    return gradebook.rows.filter((r) => {
+      if (rosterFilter === 'submitted' && r.status === 'missing') return false;
+      if (rosterFilter === 'missing' && r.status !== 'missing') return false;
+      if (!ql) return true;
+      return (
+        r.studentId.toLowerCase().includes(ql) ||
+        r.name.toLowerCase().includes(ql) ||
+        r.group.toLowerCase().includes(ql) ||
+        r.note.toLowerCase().includes(ql)
+      );
+    });
+  }, [gradebook.rows, rosterFilter, rosterQuery]);
 
   const matrix = useMemo(
     () =>
@@ -245,6 +250,9 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
           allowModeSwitch: parsed.allowModeSwitch !== false,
           lockedMode: parsed.lockedMode === 'LD' || parsed.lockedMode === 'ST' ? parsed.lockedMode : null,
           pin: config.pin || '',
+          courseName: typeof parsed.courseName === 'string' ? parsed.courseName.trim().slice(0, 80) : '',
+          assignmentNote: typeof parsed.assignmentNote === 'string' ? parsed.assignmentNote.trim().slice(0, 160) : '',
+          dueDate: typeof parsed.dueDate === 'string' ? parsed.dueDate.trim().slice(0, 20) : '',
         });
         onToast('已匯入課堂管理設定！');
       } catch {
@@ -252,6 +260,124 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
       }
     });
     e.target.value = '';
+  };
+
+  // Saved classroom presets (B5)
+  const handleSavePreset = () => {
+    const nm = presetName.trim();
+    if (!nm) {
+      onToast('請先輸入範本名稱（例：第 1 週暖身）');
+      return;
+    }
+    const { pin: _omitPin, ...safeCfg } = config;
+    const existingIdx = savedPresets.findIndex((p) => p.name === nm);
+    const nextItem: TeacherPreset = {
+      id: existingIdx >= 0 ? savedPresets[existingIdx].id : `preset-${Date.now().toString(36)}`,
+      name: nm.slice(0, 60),
+      updatedAt: new Date().toISOString(),
+      config: safeCfg,
+    };
+    const next =
+      existingIdx >= 0
+        ? savedPresets.map((p, idx) => (idx === existingIdx ? nextItem : p))
+        : [nextItem, ...savedPresets];
+    setSavedPresets(next);
+    storageAdapter.saveTeacherPresets(next);
+    setPresetName('');
+    onToast(`已儲存課堂範本「${nextItem.name}」`);
+  };
+
+  const handleApplySavedPreset = (preset: TeacherPreset) => {
+    onChange({ ...preset.config, pin: config.pin || '' });
+    onToast(`已套用範本「${preset.name}」`);
+  };
+
+  const handleDeletePreset = (id: string) => {
+    const next = savedPresets.filter((p) => p.id !== id);
+    setSavedPresets(next);
+    storageAdapter.saveTeacherPresets(next);
+    onToast('已刪除該課堂範本');
+  };
+
+  // Class roster management (B3)
+  const handleAddRosterStudent = (e: React.FormEvent) => {
+    e.preventDefault();
+    const sid = newStuId.trim();
+    const nm = newStuName.trim();
+    if (!sid && !nm) {
+      onToast('請至少填寫學號或姓名');
+      return;
+    }
+    const next = mergeRosterStudents(roster, [
+      { studentId: sid, name: nm, group: newStuGroup.trim(), note: newStuNote.trim() },
+    ]);
+    setRoster(next);
+    storageAdapter.saveRoster(next);
+    setNewStuId('');
+    setNewStuName('');
+    setNewStuGroup('');
+    setNewStuNote('');
+    onToast(`已加入名單：${sid || nm}`);
+  };
+
+  const handleRemoveRosterStudent = (studentId: string, name: string) => {
+    const targetKey = (studentId.trim() || name.trim()).toLowerCase();
+    const next = roster.filter((s) => (s.studentId.trim() || s.name.trim()).toLowerCase() !== targetKey);
+    setRoster(next);
+    storageAdapter.saveRoster(next);
+    onToast(`已移除名單：${studentId || name}`);
+  };
+
+  const handleImportRosterCsv = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    file.text().then((txt) => {
+      const parsed = parseRosterCsv(txt);
+      if (parsed.length === 0) {
+        onToast('CSV 內找不到有效的學號／姓名資料');
+        return;
+      }
+      const merged = mergeRosterStudents(roster, parsed);
+      setRoster(merged);
+      storageAdapter.saveRoster(merged);
+      setConfirmClearRoster(false);
+      onToast(`已匯入 ${parsed.length} 筆名單（目前共 ${merged.length} 位）`);
+    });
+    e.target.value = '';
+  };
+
+  const handleDownloadSampleRosterCsv = () => {
+    const csv = buildSampleRosterCsv();
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'plcedu-roster-sample.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    onToast('已下載班級名單範例 CSV');
+  };
+
+  const handleExportGradebookCsv = () => {
+    if (roster.length === 0 && submissions.length === 0) {
+      onToast('請先建立名單或匯入學生繳交檔');
+      return;
+    }
+    const csv = buildRosterGradebookCsv(roster, submissions, openExerciseIds);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    a.download = `plcedu-gradebook-${stamp}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    onToast('已匯出班級成績總表 CSV（含未繳交名單）');
+  };
+
+  const handleClearRoster = () => {
+    setRoster([]);
+    storageAdapter.saveRoster([]);
+    setConfirmClearRoster(false);
+    onToast('已清空本機班級名單');
   };
 
   const handleBatchFiles = async (fileList: FileList | File[]) => {
@@ -390,6 +516,18 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
             <button
               type="button"
               role="tab"
+              aria-selected={tab === 'roster'}
+              className={`admin-tab-btn ${tab === 'roster' ? 'active' : ''}`}
+              onClick={() => setTab('roster')}
+            >
+              班級名單
+              {roster.length > 0 && (
+                <span className="admin-tab-badge">{roster.length}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={tab === 'submissions'}
               className={`admin-tab-btn ${tab === 'submissions' ? 'active' : ''}`}
               onClick={() => setTab('submissions')}
@@ -469,15 +607,85 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
                   </label>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--fg-muted)', marginTop: 6 }}>
-                  免架伺服器：將「課堂開放連結」貼到 LINE / 教學平台，學生手機開啟即自動套用相同關卡與測驗限制。
+                  免架伺服器：將「課堂開放連結」貼到 LINE / 教學平台，學生手機開啟即自動套用相同關卡、作業橫幅與測驗限制。
                 </div>
               </div>
 
-              {/* Presets */}
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-                <button type="button" className="btn btn-sm" onClick={() => applyPreset('all')}>🌐 全題庫開放</button>
-                <button type="button" className="btn btn-sm" onClick={() => applyPreset('intro')}>🌱 入門課堂</button>
-                <button type="button" className="btn btn-sm" onClick={() => applyPreset('quiz')}>📝 測驗鎖定</button>
+              {/* Classroom Assignment Metadata (B4) */}
+              <div className="step-card">
+                <div className="step-title">📣 課堂標籤與作業截止提醒（自動帶入 ?cfg= 連結）</div>
+                <div className="teacher-form-grid">
+                  <input
+                    value={config.courseName || ''}
+                    onChange={(e) => onChange({ ...config, courseName: e.target.value })}
+                    placeholder="課程／班級名稱（例：機電實習 A 班）"
+                    className="teacher-input"
+                  />
+                  <input
+                    type="date"
+                    value={config.dueDate || ''}
+                    onChange={(e) => onChange({ ...config, dueDate: e.target.value })}
+                    aria-label="作業截止日期"
+                    className="teacher-input"
+                  />
+                </div>
+                <input
+                  value={config.assignmentNote || ''}
+                  onChange={(e) => onChange({ ...config, assignmentNote: e.target.value })}
+                  placeholder="作業提醒（例：完成 B-01、L-01 與 L-02 後匯出歷程檔繳交）"
+                  className="teacher-input"
+                  style={{ width: '100%', marginTop: 6 }}
+                />
+              </div>
+
+              {/* Quick + Saved Classroom Presets (B5) */}
+              <div className="step-card">
+                <div className="step-title">🔖 快速預設與本機課堂範本</div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                  <button type="button" className="btn btn-sm" onClick={() => applyPreset('all')}>🌐 全題庫開放</button>
+                  <button type="button" className="btn btn-sm" onClick={() => applyPreset('intro')}>🌱 入門課堂</button>
+                  <button type="button" className="btn btn-sm" onClick={() => applyPreset('quiz')}>📝 測驗鎖定</button>
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    value={presetName}
+                    onChange={(e) => setPresetName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSavePreset();
+                    }}
+                    placeholder="儲存目前勾選為新範本（例：期中實作考）..."
+                    className="teacher-input"
+                    style={{ flex: 1 }}
+                  />
+                  <button type="button" className="btn btn-sm btn-primary" onClick={handleSavePreset}>
+                    儲存範本
+                  </button>
+                </div>
+                {savedPresets.length > 0 && (
+                  <div className="preset-chip-list">
+                    {savedPresets.map((pr) => (
+                      <div key={pr.id} className="preset-chip">
+                        <button
+                          type="button"
+                          className="preset-chip-apply"
+                          onClick={() => handleApplySavedPreset(pr)}
+                          title="套用此課堂範本"
+                        >
+                          📌 {pr.name}
+                        </button>
+                        <button
+                          type="button"
+                          className="preset-chip-del"
+                          onClick={() => handleDeletePreset(pr.id)}
+                          aria-label={`刪除範本 ${pr.name}`}
+                          title="刪除此範本"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Tier toggles */}
@@ -599,6 +807,190 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
                   })}
                 </div>
               </div>
+            </>
+          ) : tab === 'roster' ? (
+            <>
+              <div className="step-card" style={{ background: 'var(--ac-bg)', borderColor: 'var(--ac)' }}>
+                <div className="step-title">👥 本機班級名單與未繳交比對（成績冊）</div>
+                <div style={{ fontSize: 11.5, color: 'var(--fg-muted)', marginBottom: 8, lineHeight: 1.5 }}>
+                  匯入班級 CSV 名單後，系統會自動與「學生紀錄」頁籤中匯入的繳交檔比對學號／姓名，即時標出<strong>未繳交</strong>名單並匯出 Excel 成績總表。
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <label className="btn btn-sm btn-primary" style={{ cursor: 'pointer' }}>
+                    📥 匯入名單 CSV
+                    <input type="file" accept=".csv,.txt" hidden onChange={handleImportRosterCsv} />
+                  </label>
+                  <button type="button" className="btn btn-sm" onClick={handleDownloadSampleRosterCsv}>
+                    📄 範例 CSV
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ok"
+                    disabled={roster.length === 0 && submissions.length === 0}
+                    onClick={handleExportGradebookCsv}
+                  >
+                    📊 匯出成績總表 CSV
+                  </button>
+                  {roster.length > 0 && !confirmClearRoster && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      onClick={() => setConfirmClearRoster(true)}
+                    >
+                      清空名單
+                    </button>
+                  )}
+                  {roster.length > 0 && confirmClearRoster && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      onClick={handleClearRoster}
+                    >
+                      確認清空？
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Manual add student form */}
+              <form className="step-card" onSubmit={handleAddRosterStudent}>
+                <div className="step-title">➕ 新增學生至名單</div>
+                <div className="teacher-form-grid">
+                  <input
+                    value={newStuId}
+                    onChange={(e) => setNewStuId(e.target.value)}
+                    placeholder="學號（例：B11201001）"
+                    className="teacher-input"
+                  />
+                  <input
+                    value={newStuName}
+                    onChange={(e) => setNewStuName(e.target.value)}
+                    placeholder="姓名（例：王小明）"
+                    className="teacher-input"
+                  />
+                  <input
+                    value={newStuGroup}
+                    onChange={(e) => setNewStuGroup(e.target.value)}
+                    placeholder="組別／班級（選填）"
+                    className="teacher-input"
+                  />
+                  <input
+                    value={newStuNote}
+                    onChange={(e) => setNewStuNote(e.target.value)}
+                    placeholder="備註（選填）"
+                    className="teacher-input"
+                  />
+                </div>
+                <button type="submit" className="btn btn-sm btn-primary" style={{ marginTop: 8 }}>
+                  加入班級名單
+                </button>
+              </form>
+
+              {/* Roster Stats & Filter */}
+              <div className="progress-dash-chips" style={{ marginBottom: 10 }}>
+                <div className="progress-chip">
+                  <strong>{gradebook.stats.rosterCount}</strong>
+                  <span>名單人數</span>
+                </div>
+                <div className="progress-chip ok">
+                  <strong>{gradebook.stats.submittedCount}</strong>
+                  <span>已繳交</span>
+                </div>
+                <div className="progress-chip er">
+                  <strong>{gradebook.stats.missingCount}</strong>
+                  <span>未繳交</span>
+                </div>
+                <div className="progress-chip wn">
+                  <strong>{gradebook.stats.avgCompletionPercent}%</strong>
+                  <span>班級完成率</span>
+                </div>
+              </div>
+
+              <div className="teacher-filter-row">
+                <input
+                  value={rosterQuery}
+                  onChange={(e) => setRosterQuery(e.target.value)}
+                  placeholder="搜尋學號、姓名或組別..."
+                  className="teacher-search-input"
+                />
+                <div className="roster-filter-pills">
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${rosterFilter === 'all' ? 'btn-primary' : ''}`}
+                    onClick={() => setRosterFilter('all')}
+                  >
+                    全部
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${rosterFilter === 'submitted' ? 'btn-primary' : ''}`}
+                    onClick={() => setRosterFilter('submitted')}
+                  >
+                    已繳
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${rosterFilter === 'missing' ? 'btn-primary' : ''}`}
+                    onClick={() => setRosterFilter('missing')}
+                  >
+                    未繳
+                  </button>
+                </div>
+              </div>
+
+              {filteredRosterRows.length === 0 ? (
+                <div className="teacher-empty">
+                  <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>
+                    {roster.length === 0 ? '尚未建立班級名單' : '沒有符合篩選條件的學生'}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--fg-muted)' }}>
+                    {roster.length === 0
+                      ? '可點擊上方「匯入名單 CSV」或手動新增，系統會自動核對學生繳交狀態。'
+                      : '請嘗試切換篩選條件或清除搜尋關鍵字。'}
+                  </div>
+                </div>
+              ) : (
+                <div className="roster-list">
+                  {filteredRosterRows.map((row) => (
+                    <div key={row.rowKey} className={`roster-row ${row.status}`}>
+                      <div className="roster-row-main">
+                        <div className="roster-row-title">
+                          <strong className="mono">{row.studentId || '無學號'}</strong>
+                          <span>{row.name || '未具名'}</span>
+                          {row.group && <span className="pill">{row.group}</span>}
+                          <span
+                            className={`pill ${
+                              row.status === 'submitted' ? 'ok' : row.status === 'missing' ? 'er' : 'wn'
+                            }`}
+                          >
+                            {row.status === 'submitted'
+                              ? `✓ 已繳 ${row.passedCount}/${row.totalExercises}`
+                              : row.status === 'missing'
+                                ? '✕ 未繳交'
+                                : `＋名單外 ${row.passedCount}/${row.totalExercises}`}
+                          </span>
+                        </div>
+                        <div className="roster-row-sub">
+                          {row.status !== 'missing'
+                            ? `完成率 ${row.completionPercent}% · 最後繳交 ${formatReportTimestamp(row.lastSubmittedAt)}`
+                            : row.note || '尚未匯入此學生的繳交檔'}
+                        </div>
+                      </div>
+                      {row.status !== 'extra' && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-ghost"
+                          onClick={() => handleRemoveRosterStudent(row.studentId, row.name)}
+                          title="從名單移除"
+                          aria-label={`移除 ${row.studentId || row.name}`}
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </>
           ) : tab === 'submissions' ? (
             <>
@@ -913,8 +1305,16 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
                     </strong>
                   </div>
                   <div className="info-kv-cell">
+                    <span>班級名單人數</span>
+                    <strong className="mono">{roster.length} 位</strong>
+                  </div>
+                  <div className="info-kv-cell">
                     <span>已匯入繳交學生</span>
                     <strong className="mono">{submissions.length} 位</strong>
+                  </div>
+                  <div className="info-kv-cell">
+                    <span>已存課堂範本</span>
+                    <strong className="mono">{savedPresets.length} 組</strong>
                   </div>
                 </div>
               </div>
@@ -922,9 +1322,9 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
               <div className="step-card">
                 <div className="step-title">📌 課堂工作流程建議</div>
                 <ol style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 12, lineHeight: 1.65, color: 'var(--fg-muted)' }}>
-                  <li>在「關卡開放」勾選本週題目與測驗限制，複製 <code>?cfg=</code> 連結發送給學生。</li>
-                  <li>學生練習完成後，可至「題庫 → 學習進度總覽」匯出 <code>.plcedu-portfolio.json</code> 或 CSV 成績單繳交。</li>
-                  <li>教師在「學生紀錄」一次多選所有繳交檔，即可自動產生矩陣表格、檢視程式碼並匯出總表 CSV。</li>
+                  <li>在「關卡開放」填寫課程名稱／截止日並勾選本週題目，複製 <code>?cfg=</code> 連結發送給學生（亦可存成課堂範本重複使用）。</li>
+                  <li>在「班級名單」匯入班級 CSV 名單；學生練習完成後可至「題庫 → 學習進度總覽」匯出 <code>.plcedu-portfolio.json</code> 繳交。</li>
+                  <li>教師在「學生紀錄」批次拖放所有繳交檔，即可於「班級名單」一眼揪出未繳交名單並匯出 Excel 成績總表 CSV。</li>
                 </ol>
               </div>
             </>
@@ -934,3 +1334,6 @@ export const TeacherAdminDrawer: React.FC<Props> = ({
     </div>
   );
 };
+
+export default TeacherAdminDrawer;
+

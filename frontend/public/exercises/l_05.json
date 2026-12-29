@@ -1,0 +1,297 @@
+{
+  "exercise_id": "L-05",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "雙抽水機交替運轉（防磨耗＋備援並聯）",
+  "tags": [
+    "生活應用",
+    "台灣工配",
+    "交替運轉",
+    "備援"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "water_tank",
+  "description": "大樓水塔與工業給水最經典的「一主一備交替運轉」：\n- 當水位低請求抽水（`run_req = TRUE`）時，依 `duty_sel` 啟動主泵（`FALSE` 啟 `pump1`，`TRUE` 啟 `pump2`）。\n- 每次抽水結束（`run_req` 下降緣 `F_TRIG`）自動切換 `duty_sel := NOT duty_sel`，讓兩台馬達均勻磨耗。\n- 若主泵發生故障（`p1_fault` / `p2_fault`），立即切換由健康備援泵接手；故障泵嚴禁運轉。\n- 尖峰高負載（`hi_demand = TRUE` 且 `run_req = TRUE`）時，兩台健康泵同時並聯抽水。",
+  "variables": [
+    {
+      "name": "run_req",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "抽水需求訊號"
+    },
+    {
+      "name": "hi_demand",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "高負載並聯需求"
+    },
+    {
+      "name": "p1_fault",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "1 號泵過載故障"
+    },
+    {
+      "name": "p2_fault",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "2 號泵過載故障"
+    },
+    {
+      "name": "pump1",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "1 號抽水馬達"
+    },
+    {
+      "name": "pump2",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "2 號抽水馬達"
+    },
+    {
+      "name": "duty_sel",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "主泵輪替旗標（0=P1, 1=P2）"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM DualPumpDutyStandby\nVAR_INPUT\n  run_req : BOOL;\n  hi_demand : BOOL;\n  p1_fault : BOOL;\n  p2_fault : BOOL;\nEND_VAR\nVAR_OUTPUT\n  pump1 : BOOL;\n  pump2 : BOOL;\n  duty_sel : BOOL;\nEND_VAR\nVAR\n  stop_edge : F_TRIG;\nEND_VAR\n\nstop_edge(CLK := run_req);\nIF stop_edge.Q THEN\n  duty_sel := NOT duty_sel;\nEND_IF;\n\nIF NOT run_req THEN\n  pump1 := FALSE;\n  pump2 := FALSE;\nELSIF hi_demand THEN\n  pump1 := NOT p1_fault;\n  pump2 := NOT p2_fault;\nELSIF NOT duty_sel THEN\n  IF NOT p1_fault THEN\n    pump1 := TRUE;\n    pump2 := FALSE;\n  ELSE\n    pump1 := FALSE;\n    pump2 := NOT p2_fault;\n  END_IF;\nELSE\n  IF NOT p2_fault THEN\n    pump1 := FALSE;\n    pump2 := TRUE;\n  ELSE\n    pump1 := NOT p1_fault;\n    pump2 := FALSE;\n  END_IF;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：主泵啟動與故障自動備援",
+      "concept": "平常由 `duty_sel` 決定主泵，但故障保護優先：主泵故障時立即改啟另一台健康泵。",
+      "instruction_ld": "切換 ST 分頁撰寫主泵選擇與 `p1_fault` / `p2_fault` 故障保護。",
+      "instruction_st": "實作 `run_req=TRUE` 時啟動 `pump1`，當 `p1_fault=TRUE` 改啟 `pump2`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "1號故障不可運轉",
+            "expr": "NOT (pump1 AND p1_fault)"
+          },
+          {
+            "name": "2號故障不可運轉",
+            "expr": "NOT (pump2 AND p2_fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "待機",
+            "set": {
+              "run_req": false,
+              "hi_demand": false,
+              "p1_fault": false,
+              "p2_fault": false
+            },
+            "expect": {
+              "pump1": false,
+              "pump2": false
+            }
+          },
+          {
+            "name": "首次啟動1號主泵",
+            "set": {
+              "run_req": true
+            },
+            "expect": {
+              "pump1": true,
+              "pump2": false
+            }
+          },
+          {
+            "name": "1號故障切換2號備援",
+            "set": {
+              "p1_fault": true
+            },
+            "expect": {
+              "pump1": false,
+              "pump2": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：加入停機下降緣輪替（F_TRIG）與高負載並聯",
+      "concept": "用 `F_TRIG` 偵測抽水結束瞬間翻轉 `duty_sel`，下次抽水自然換 2 號泵當主泵；尖峰則雙泵齊開。",
+      "instruction_ld": "在 ST 分頁加入 `stop_edge : F_TRIG` 與 `ELSIF hi_demand` 並聯分支。",
+      "instruction_st": "補上 `stop_edge(CLK := run_req); IF stop_edge.Q THEN duty_sel := NOT duty_sel; END_IF;` 與 `hi_demand`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "1號故障不可運轉",
+            "expr": "NOT (pump1 AND p1_fault)"
+          },
+          {
+            "name": "2號故障不可運轉",
+            "expr": "NOT (pump2 AND p2_fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "初始待機",
+            "set": {
+              "run_req": false,
+              "hi_demand": false,
+              "p1_fault": false,
+              "p2_fault": false
+            },
+            "expect": {
+              "pump1": false,
+              "pump2": false,
+              "duty_sel": false
+            }
+          },
+          {
+            "name": "第1輪啟動1號泵",
+            "set": {
+              "run_req": true
+            },
+            "expect": {
+              "pump1": true,
+              "pump2": false
+            }
+          },
+          {
+            "name": "停機切換輪替旗標",
+            "set": {
+              "run_req": false
+            },
+            "expect": {
+              "pump1": false,
+              "pump2": false,
+              "duty_sel": true
+            }
+          },
+          {
+            "name": "第2輪改啟動2號泵",
+            "set": {
+              "run_req": true
+            },
+            "expect": {
+              "pump1": false,
+              "pump2": true
+            }
+          },
+          {
+            "name": "2號故障自動切換1號備援",
+            "set": {
+              "p2_fault": true
+            },
+            "expect": {
+              "pump1": true,
+              "pump2": false
+            }
+          },
+          {
+            "name": "故障排除且高負載雙泵並聯",
+            "set": {
+              "p2_fault": false,
+              "hi_demand": true
+            },
+            "expect": {
+              "pump1": true,
+              "pump2": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "1號故障不可運轉",
+        "expr": "NOT (pump1 AND p1_fault)"
+      },
+      {
+        "name": "2號故障不可運轉",
+        "expr": "NOT (pump2 AND p2_fault)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "初始待機",
+        "set": {
+          "run_req": false,
+          "hi_demand": false,
+          "p1_fault": false,
+          "p2_fault": false
+        },
+        "expect": {
+          "pump1": false,
+          "pump2": false,
+          "duty_sel": false
+        }
+      },
+      {
+        "name": "第1輪啟動1號泵",
+        "set": {
+          "run_req": true
+        },
+        "expect": {
+          "pump1": true,
+          "pump2": false
+        }
+      },
+      {
+        "name": "停機切換輪替旗標",
+        "set": {
+          "run_req": false
+        },
+        "expect": {
+          "pump1": false,
+          "pump2": false,
+          "duty_sel": true
+        }
+      },
+      {
+        "name": "第2輪改啟動2號泵",
+        "set": {
+          "run_req": true
+        },
+        "expect": {
+          "pump1": false,
+          "pump2": true
+        }
+      },
+      {
+        "name": "2號故障自動切換1號備援",
+        "set": {
+          "p2_fault": true
+        },
+        "expect": {
+          "pump1": true,
+          "pump2": false
+        }
+      },
+      {
+        "name": "故障排除且高負載雙泵並聯",
+        "set": {
+          "p2_fault": false,
+          "hi_demand": true
+        },
+        "expect": {
+          "pump1": true,
+          "pump2": true
+        }
+      }
+    ]
+  },
+  "hints": [
+    "輪替切換要綁在 `run_req` 結束的下降緣 `F_TRIG`，才不會在抽水中途一直跳換！"
+  ],
+  "starter_st": "PROGRAM P_L_05\nVAR_INPUT\n  run_req : BOOL;  (* 抽水需求訊號 *)\n  hi_demand : BOOL;  (* 高負載並聯需求 *)\n  p1_fault : BOOL;  (* 1 號泵過載故障 *)\n  p2_fault : BOOL;  (* 2 號泵過載故障 *)\nEND_VAR\nVAR_OUTPUT\n  pump1 : BOOL;  (* 1 號抽水馬達 *)\n  pump2 : BOOL;  (* 2 號抽水馬達 *)\n  duty_sel : BOOL;  (* 主泵輪替旗標（0=P1, 1=P2） *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

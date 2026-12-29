@@ -172,3 +172,5 @@ export const StudentProfileModal: React.FC<Props> = ({
     </div>
   );
 };
+
+export default StudentProfileModal;

@@ -8,6 +8,7 @@ import type {
 import { CLOSED_LOOP_EXERCISES } from '../sim/plantSim';
 import { formatShortDateTime, isExercisePassed } from '../utils/storageAdapter';
 import { formatStudentLabel, hasStudentIdentity } from '../utils/studentStorage';
+import { getDueDateBadge } from '../utils/teacherConfig';
 import { SCENE_LABELS } from './TwinScenes';
 
 interface Props {
@@ -117,6 +118,21 @@ export const ExerciseDrawer: React.FC<Props> = ({
           <button className="btn btn-sm" onClick={onClose}>關閉</button>
         </div>
         <div className="drawer-body">
+          {teacherConfig &&
+            (teacherConfig.courseName || teacherConfig.assignmentNote || teacherConfig.dueDate) && (() => {
+              const due = getDueDateBadge(teacherConfig.dueDate);
+              return (
+                <div className="classroom-drawer-banner" role="status">
+                  <div className="classroom-drawer-head">
+                    <strong>📣 {teacherConfig.courseName || '教師指定課堂任務'}</strong>
+                    {due && <span className={`pill ${due.tone}`}>{due.text}</span>}
+                  </div>
+                  {teacherConfig.assignmentNote && (
+                    <div className="classroom-drawer-note">{teacherConfig.assignmentNote}</div>
+                  )}
+                </div>
+              );
+            })()}
           {studentProfile && onOpenProfile && (
             <button
               type="button"
@@ -352,3 +368,5 @@ export const ExerciseDrawer: React.FC<Props> = ({
     </div>
   );
 };
+
+export default ExerciseDrawer;

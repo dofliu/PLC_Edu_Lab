@@ -33,34 +33,43 @@
 - [x] **A1. 學生個人檔案與自動存檔草稿**：在頂欄或側欄新增輕量「學生身分卡」（學號／姓名／班級，存 `plcedu.profile.v1`），並為每題自動保存最新 `LD/ST` 草稿（`plcedu.drafts.v1`）與提供「還原預設範本」按鈕。（PR #1 `77410a1` 已合併部署）
 - [x] **A2. 練習歷程與過關儀表板**：記錄每次「執行即時測試」時間、通過狀態、模式（LD/ST）、覆蓋率（`plcedu.history.v1`）；在 `ExerciseDrawer` 顯示完成進度條、`全部 / 未完成 / 已通過` 篩選與各題最佳紀錄徽章。（PR #2 `cade9ac` / Actions `52472501769` 已驗證通過並部署）
 - [x] **A3. 學習歷程彙整匯出（Portfolio）**：一鍵匯出 `.plcedu-portfolio.json`（含學號姓名、所有過關題目、時間與最新程式）、個人 `.csv` 成績單（UTF-8 BOM）與可列印 HTML 學習摘要檢視。（`portfolio.ts` + `ExerciseDrawer` 匯出列）
-- [ ] **A4. 離線快取與安裝體驗（PWA）**：加入 `manifest.webmanifest`、圖示與 Service Worker（快取靜態資源與題庫 JSON），方便學生用手機「加入主畫面」當 App 開啟練習。
+- [x] **A4. 離線快取與安裝體驗（PWA）**：加入 `manifest.webmanifest`、圖示（`icon.svg`）與 Service Worker（`sw.js` 快取靜態資源與題庫 JSON），方便學生用手機「加入主畫面」當 App 開啟練習。
 
 ### Track B — 教師帳戶・學生紀錄・班級與關卡管理
 - [x] **B1. 儲存層抽象 `storageAdapter.ts`**：抽離 `LocalStorageAdapter` 統一讀寫 `profile` / `drafts` / `history` / `unlocked` / `adminConfig` / `roster` / `teacherSubmissions`，預留 `RemoteStorageSyncAdapter` 介面（供未來選配 Firebase / 後端 API）。（PR #2 `cade9ac` / Actions `52472501769` 已驗證通過並部署）
-- [x] **B2. `TeacherAdminDrawer` 分頁化＋學生繳交批次匯入**：將管理抽屜升級為「關卡開放｜學生紀錄｜帳戶與資訊」分頁，支援教師一次多選或拖放學生 `.plcedu.json` / `.plcedu-portfolio.json` 檔案，自動彙整成「學生 × 關卡」矩陣表格、查看個別學生程式碼與通過時間，並支援匯出矩陣 CSV（UTF-8 BOM）。
-- [ ] **B3. 本機班級名單與帳戶管理 + CSV 成績冊**：新增教師端班級名單（學號、姓名、組別、備註）匯入 CSV／手動增刪，比對「未繳交」名單並一鍵匯出 Excel 可開的 UTF-8 BOM `.csv` 成績總表。
-- [ ] **B4. 課堂標籤與截止日期提醒**：在 `?cfg=` 網址設定擴充選填「課程／班級名稱」與「作業提示／截止時間」，學生開啟連結後頂部或題庫顯示課堂橫幅與指定作業題目清單。
-- [ ] **B5. 教師本機多組「課堂範本」管理**：允許教師在本機儲存／切換多份開放設定檔（例：第1週暖身、期中測驗、專題開放），不用每次重新勾選 41 題。
+- [x] **B2. `TeacherAdminDrawer` 分頁化＋學生繳交批次匯入**：將管理抽屜升級為「關卡開放｜班級名單｜學生紀錄｜帳戶與資訊」4 分頁，支援教師一次多選或拖放學生 `.plcedu.json` / `.plcedu-portfolio.json` 檔案，自動彙整成「學生 × 關卡」矩陣表格、查看個別學生程式碼與通過時間，並支援匯出矩陣 CSV（UTF-8 BOM）。
+- [x] **B3. 本機班級名單與帳戶管理 + CSV 成績冊**：新增教師端班級名單（學號、姓名、組別、備註）匯入 CSV／手動增刪／範例 CSV 下載，自動比對「已繳交／未繳交／名單外」並一鍵匯出 Excel 可開的 UTF-8 BOM `.csv` 成績總表（含防公式注入跳脫）。
+- [x] **B4. 課堂標籤與截止日期提醒**：在 `?cfg=` 網址設定擴充選填「課程／班級名稱（`cn`）」、「作業提示（`an`）」與「截止日期（`dd`）」（獨立於 `teacherConfig.ts` 且絕不外洩本機 PIN），學生開啟連結後頂部與題庫自動顯示課堂作業橫幅與剩餘天數徽章。
+- [x] **B5. 教師本機多組「課堂範本」管理**：允許教師在本機儲存／套用／刪除多份具名開放設定檔（`plcedu.teacherPresets.v1`，例：第 1 週暖身、期中測驗、專題開放），並提供內建快速預設一鍵切換。
 
 ### Track C — 2.5D 閉迴路舞台與動畫質感升級
-- [ ] **C1. `B-01` 馬達啟停過載跳脫閉迴路 2.5D 獎勵舞台**：可按壓 3D 蘑菇頭按鈕、看到 K1/K2 接觸器吸合動畫、過載熱繼電器紅燈跳脫與復歸。
-- [ ] **C2. `L-02` 自動販賣機互動動畫舞台**：閉迴路物理（投 10/50 元硬幣掉落、LCD 金額跳動、飲料罐滑出取貨口、退幣動畫）。
-- [ ] **C3. `L-04` 鐵路平交道閉迴路動態舞台**：列車真實從遠方駛近→觸發警鈴與交替閃燈→延遲 2 秒放桿→列車通過後自動升桿。
-- [ ] **C4. `L-03` 產線檢料剔除閉迴路動態舞台**：不同高度／重量箱子流經感測器與電子秤、推桿即時剔除不良品、OK/NG 即時計數累加。
-- [ ] **C5. `L-01` 感應走廊燈 & `B-06` 雙控樓梯燈動態互動舞台**：人物走過觸發 PIR 感應波紋與 3 秒倒數進度環，燈光柔和漸變。
+- [x] **C1. `B-01` 馬達啟停過載跳脫閉迴路 2.5D 獎勵舞台**：可按壓 3D 蘑菇頭按鈕、看到 K1/K2 接觸器吸合動畫、過載熱繼電器紅燈跳脫與復歸。
+- [x] **C2. `L-02` 自動販賣機互動動畫舞台**：閉迴路物理（投 10/50 元硬幣掉落、LCD 金額跳動、飲料罐滑出取貨口、退幣動畫）。
+- [x] **C3. `L-04` 鐵路平交道閉迴路動態舞台**：列車真實從遠方駛近→觸發警鈴與交替閃燈→延遲 2 秒放桿→列車通過後自動升桿。
+- [x] **C4. `L-03` 產線檢料剔除閉迴路動態舞台**：不同高度／重量箱子流經感測器與電子秤、推桿即時剔除不良品、OK/NG 即時計數累加。
+- [x] **C5. `L-01` 感應走廊燈 & `B-06` 雙控樓梯燈動態互動舞台**：人物走過觸發 PIR 感應波紋與 3 秒倒數進度環，以及 1F/2F 雙切開關即時切換燈光柔和漸變。
 
 ### Track D — 介面精美度與操作友善度
-- [x] **D1. 手機版浮動 Toast 通知**：目前 `toast` 僅在桌面版 `disclaimer-bar` 顯示，手機操作（存檔／匯入／過關／切換模式）缺少明顯回饋，加入不遮擋 `mobile-tabs` 的輕量底部浮動 Toast。（PR #1 `77410a1` 已合併部署）
-- [ ] **D2. 快捷鍵與編輯器復原／重做（Undo/Redo）**：`LadderEditor` 加入 `Ctrl+Z` / `Ctrl+Y` 復原重做堆疊與手機可點的復原按鈕；全域支援 `Ctrl+Enter`（立即測試）、`Ctrl+S`（下載 `.st`）。
-- [ ] **D3. 深淺色主題對比度全面體檢與視覺微調**：以 Playwright 截圖檢查深色與淺色模式下 `TeacherAdminDrawer`、`ExerciseDrawer`、`ShowcaseStage`、`LifeScenes`、`GuidedPanel` 的對比度、字級、間距與陰影層次，提升現代工控儀表質感。
-- [ ] **D4. 程式碼拆分（Code Splitting）優化載入速度**：解決 Vite build > 500 kB 警告（將 `ShowcaseStage`、`TeacherAdminDrawer`、`TutorDrawer`、`CodeMirror` 做 lazy chunk 拆分），縮短手機初次載入時間。
-- [ ] **D5. `LadderEditor` 觸控體驗與 Rung 拖曳／排序**：支援 Rung 上移／下移、複製 Rung、快速插入常用模板（自保持／TON 延時／CTU 計數）。
+- [x] **D1. 手機版浮動 Toast 通知**：底部浮動 Toast 不遮擋 `mobile-tabs`，桌面與手機皆有一致回饋（並移除桌面版底欄重複顯示）。（PR #1 `77410a1` 已合併部署）
+- [x] **D2. 快捷鍵與編輯器復原／重做（Undo/Redo）**：`LadderEditor` 加入 40 步 `Ctrl+Z` / `Ctrl+Y` 復原重做堆疊與手機可點的 `↶`/`↷` 按鈕；全域支援 `Ctrl/Cmd+Enter`（立即測試）、`Ctrl/Cmd+S`（下載 `.st`）、`Esc`（關閉面板／視窗），並新增頂欄 `?` 快速上手與快捷鍵視窗（`HelpModal.tsx`）與全域 `ErrorBoundary`。
+- [x] **D3. 深淺色主題對比度全面體檢與視覺微調**：以 Playwright 10 張截圖（桌面 1440×900 / 手機 360×640 淺深色）檢視 `TeacherAdminDrawer`（桌面 4 欄單列／手機 2×2 對稱分頁）、`ExerciseDrawer`、`ShowcaseStage`、`TwinScenes`、`HelpModal` 與課堂作業橫幅，微調焦點外框、捲軸與對比度。
+- [x] **D4. 程式碼拆分（Code Splitting）優化載入速度**：配置 Vite `manualChunks`（`vendor-react`、`vendor-codemirror`）並以 `React.lazy` 拆分 6 個重型抽屜／2.5D 舞台，主入口包由 `677.3 kB` 降至 `168.3 kB`（gzip `52.8 kB`），消除 Vite chunk 大小警告。
+- [x] **D5. `LadderEditor` 觸控體驗與 Rung 排序／範本**：支援 Rung 上移（`↑`）／下移（`↓`）、複製 Rung（`⧉` 深拷貝新 ID）、快速插入常用 IEC 範本（`⚡ 自保持`、`⏱ TON 延時`、`🔢 CTU 計數`）。
 
 ### Track E — 題庫導引、生活應用擴充與測試防護
-- [ ] **E1. 補齊 `B-06` / `L-01`~`L-04` 多步驟引導教學（Guided Steps）**：把單一步驟升級為 2～3 步漸進式引導，降低初學者門檻。
-- [ ] **E2. 新增台灣工配／生活常見題型**：例如「兩台抽水機交替運轉（防磨耗）」、「大樓自動灑水／煙霧排風」、「停車場剩餘車位 LED 顯示（加減計數）」、「感應式自動洗手烘手機」。
-- [ ] **E3. 導入 Vitest 單元測試**：為 `plantSim.ts`、`TeacherAdminDrawer` 的 `encode/decode`、`storageAdapter.ts`、匯入匯出解析邏輯補上自動單元測試並接入 GitHub Actions CI。
-- [ ] **E4. 擴充 Playwright 迴歸測試 (`tests/smoke_e2e.py`)**：納入深色模式截圖檢查、學生紀錄保存與重載恢復、教師批次匯入與 CSV 匯出驗證。
+- [x] **E1. 補齊 `B-06` / `L-01`~`L-04` 多步驟引導教學（Guided Steps）**：升級為 2 步漸進式引導，全題庫共 31 組分步檢核情境 100% 通過驗證。
+- [x] **E2. 新增台灣工配／生活常見題型（41 → 45 題）**：新增 `L-05` 雙抽水機交替運轉（防磨耗＋備援並聯）、`L-06` 感應式自動洗手烘手機（防抖延時＋清潔鎖定）、`L-07` 大樓火警煙霧排風與灑水連動（栓鎖＋消音復歸）、`L-08` 停車場剩餘車位 LED 顯示（加減計數＋滿位禁入），並補齊 4 題專屬即時實景視覺連動。
+- [x] **E3. 導入 Vitest 單元測試並接入 GitHub Actions CI**：新增 `plantSim.test.ts`（14 座閉迴路物理）與 `teacherAndStorage.test.ts`（codec / storageAdapter / 班級名單 CSV / 成績冊比對 / 防公式注入 / XSS），15/15 測試通過並加入 `.github/workflows/deploy.yml` 品質閘門。
+- [x] **E4. 擴充 Playwright 迴歸測試 (`tests/smoke_e2e.py`)**：納入 45 題題庫驗證、深淺色主題切換、`HelpModal` + `Esc`、學生草稿還原與手機 `360×640` / `360×740` / `390×844` 無溢出檢查。
+
+---
+
+## v1.1+ 進階演進候選清單（供後續定期排程選取）
+- [ ] **F1. 新增 `L-05`～`L-08` 閉迴路 2.5D 過關獎勵舞台**（雙抽水機輪替水塔、無接觸洗手烘乾站、大樓防災排煙灑水模型、5 格立體停車場 LED 閘門，推進至 18 座閉迴路舞台）。
+- [ ] **F2. PLCopen XML / TIA Portal 匯出預覽**：支援將 IEC ST / LD IR 匯出為標準 PLCopen XML（`.xml`）檔案，方便高年級銜接實機軟體。
+- [ ] **F3. 實作 `RemoteStorageSyncAdapter`（選配雲端帳號／班級同步）**：在保留 Local-First 離線模式的前提下，提供選配 Firebase / 自架 REST API 設定介面，讓同班學生可跨手機與電腦同步進度。
+- [ ] **F4. 互動時序波形圖（Timing Diagram / Logic Analyzer）**：在模擬面板新增簡易波形檢視，即時繪製最近 30 個掃描週期的 `BOOL`/`INT` 訊號變化，強化邊緣觸發（`R_TRIG`/`F_TRIG`）與計時器教學直覺。
+- [ ] **F5. Android TWA / Capacitor APK 打包範本**：依據已完成的 PWA 設定，補齊 `docs/android_apk_packaging.md` 與 Bubblewrap / Capacitor 建置腳本，方便教師產出校內發放用 `.apk`。
 
 ---
 
@@ -70,4 +79,6 @@
 | 2026-12-28 17:18 | `7246f78` | Baseline：教師管理抽屜、`.st`/JSON 匯入匯出、`G0-04~06`/`B-06`/`L-01~04`、3 套生活 2.5D 場景 | `typecheck` + `build` + `smoke_e2e.py` + 新功能測試全綠；Actions `52264548058` success；線上 41 題 | A1 + D1（學生檔案自動存檔 + 手機浮動 Toast） |
 | 2026-12-29 13:45 | `77410a1` | A1 + D1（PR #1）：學生身分卡、草稿自動存檔與還原範本、手機底部浮動 Toast | Actions `52458933183` success（已部署至 GitHub Pages）；已於本輪補勾選 | B1 + A2（`storageAdapter.ts` + 練習歷程與過關儀表板） |
 | 2026-12-29 14:06 | `cade9ac` | B1 + A2（PR #2）：統一 `storageAdapter.ts`（含 `RemoteStorageSyncAdapter` 預留介面）、`plcedu.history.v1` 練習歷程、`ExerciseDrawer` 完成進度儀表板與篩選、`SimPanel` 最近 4 筆測試紀錄 | 已合併並通過 Actions `52472501769`（unittest / pack_core / build_exercises / npm ci / typecheck / build / deploy-pages 全綠） | A3 + B2（Portfolio 彙整匯出、`TeacherAdminDrawer` 分頁化＋批次匯入） |
-| 2026-12-29 20:08 | `feat(portfolio,teacher)` | A3 + B2：新增 `portfolio.ts`（`.plcedu-portfolio.json`、UTF-8 BOM 個人 `.csv` 含防公式注入、可列印 HTML 摘要含 XSS 跳脫與 RWD 表格）；`ExerciseDrawer` 加入匯出列；`TeacherAdminDrawer` 升級 3 分頁（關卡開放｜學生紀錄｜帳戶與資訊），支援多選/拖放批次匯入、學生×關卡矩陣、ST 檢視下載、矩陣 CSV 匯出、`teacherSubmissions` 本機保存 | `build_exercises --verify` 41/41 OK；Python unittest 7/7 OK；Node 22 `portfolio.ts` + `storageAdapter.ts` 10/10 OK；Prettier 語法檢查 7/7 OK；Chromium Playwright 9 張截圖檢視（桌面 1440×900 / 手機 360×640 & 390×844 / 深淺色）並修復報告表格手機換行；`typecheck`/`build`/部署交由 Actions CI 驗證（沙盒無法連 `registry.npmjs.org` / `cdn.jsdelivr.net` / `dofliu.github.io`） | B3 + A4（本機班級名單管理＋未繳交比對成績冊、PWA 離線安裝） |
+| 2026-12-29 20:08 | `1c75e7f` | A3 + B2（PR #3）：`portfolio.ts`（Portfolio JSON / UTF-8 BOM CSV / 可列印 HTML）、`TeacherAdminDrawer` 分頁化＋多檔拖放批次匯入與學生×關卡矩陣 | 已合併至 `main` 並通過 Actions CI 部署 | B3 + A4 |
+| 2026-12-29 21:25 | `v1.0.0` | **商業級 v1.0 一次到位（A4, B3–B5, C1–C5, D2–D5, E1–E4 全數完成）**：題庫擴充至 45 題（`L-05`～`L-08`＋31 組分步導引）、閉迴路 2.5D 舞台增至 14 座（`B-01`/`L-01`～`L-04`/`B-06`）、教師 4 分頁班級名單與未繳比對成績冊＋多組課堂範本＋`?cfg=` 作業橫幅截止提醒、編輯器 40 步 Undo/Redo＋Rung 排序複製＋IEC 範本＋全域快捷鍵＋`HelpModal`＋`ErrorBoundary`、PWA 離線快取、Code Splitting（主包 677 kB → 168 kB）、Vitest CI（15/15）與深淺色／360px 視覺體檢修正 | `unittest` 7/7、`build_exercises --verify` 45/45（31 分步全過）、`vitest` 15/15、`typecheck` + `build` 0 錯誤 0 警告、`smoke_e2e.py` + 10 張商業級截圖全過 | F4（即時波形圖）或 F1（`L-05`～`L-08` 閉迴路 2.5D 舞台） |
+

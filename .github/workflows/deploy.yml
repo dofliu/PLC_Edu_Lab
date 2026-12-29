@@ -58,9 +58,10 @@ jobs:
         working-directory: PLC_Edu_Lab/frontend
         run: npm ci
 
-      - name: Typecheck and build Vite static site
+      - name: Run frontend unit tests, typecheck and build Vite static site
         working-directory: PLC_Edu_Lab/frontend
         run: |
+          npm test
           npm run typecheck
           npm run build
 
