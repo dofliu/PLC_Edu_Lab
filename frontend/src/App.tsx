@@ -34,6 +34,12 @@ import {
 } from './components/TeacherAdminDrawer';
 import { isExercisePassed, storageAdapter } from './utils/storageAdapter';
 import {
+  buildPortfolioFilename,
+  buildPrintablePortfolioHtml,
+  buildStudentCsv,
+  buildStudentPortfolio,
+} from './utils/portfolio';
+import {
   EMPTY_STUDENT_PROFILE,
   clearStudentProfile,
   formatShortTime,
@@ -908,6 +914,60 @@ export default function App() {
     showToast('已匯出練習紀錄 JSON');
   };
 
+  const getCurrentPortfolioSnapshot = () => {
+    flushDraftNow();
+    const latestDrafts = loadAllDrafts();
+    return buildStudentPortfolio({
+      profile: studentProfile,
+      catalog,
+      drafts: latestDrafts,
+      historyMap,
+      unlockedMap: unlockedRewards,
+    });
+  };
+
+  const handleExportPortfolioJson = () => {
+    const portfolio = getCurrentPortfolioSnapshot();
+    const blob = new Blob([JSON.stringify(portfolio, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = buildPortfolioFilename(studentProfile, 'plcedu-portfolio.json');
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast(`已匯出學習歷程包（含 ${portfolio.exercises.length} 題紀錄）`);
+  };
+
+  const handleExportPortfolioCsv = () => {
+    const portfolio = getCurrentPortfolioSnapshot();
+    const csv = buildStudentCsv(portfolio, catalog);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = buildPortfolioFilename(studentProfile, 'csv');
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('已匯出個人 CSV 成績單（UTF-8 BOM）');
+  };
+
+  const handleOpenPrintableReport = () => {
+    const portfolio = getCurrentPortfolioSnapshot();
+    const html = buildPrintablePortfolioHtml(portfolio, catalog);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const win = window.open(url, '_blank', 'noopener,noreferrer');
+    if (win) {
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showToast('已開啟可列印學習歷程摘要（可按列印／另存 PDF）');
+    } else {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = buildPortfolioFilename(studentProfile, 'html');
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('瀏覽器攔截新分頁，已改為下載 HTML 學習摘要報告');
+    }
+  };
+
   const handleExportSt = () => {
     const content = stCode.trim()
       ? stCode
@@ -1494,6 +1554,9 @@ export default function App() {
         onSelectExercise={openExercise}
         onOpenSandbox={() => openSandbox(false)}
         onOpenProfile={() => setProfileOpen(true)}
+        onExportPortfolioJson={handleExportPortfolioJson}
+        onExportPortfolioCsv={handleExportPortfolioCsv}
+        onOpenPrintableReport={handleOpenPrintableReport}
       />
 
       <StudentProfileModal
@@ -1527,6 +1590,17 @@ export default function App() {
         open={adminOpen}
         catalog={catalog}
         config={teacherConfig}
+        localSummary={{
+          hasProfile: hasStudentIdentity(studentProfile),
+          profileLabel: formatStudentLabel(studentProfile),
+          draftCount: Object.keys(drafts).length,
+          historyCount: Object.keys(historyMap).length,
+          passedCount: new Set([
+            ...Object.keys(unlockedRewards).filter((k) => unlockedRewards[k]),
+            ...Object.keys(historyMap).filter((k) => isExercisePassed(k, unlockedRewards, historyMap)),
+          ]).size,
+          rosterCount: storageAdapter.loadRoster().length,
+        }}
         onChange={updateTeacherConfig}
         onToast={showToast}
         onClose={() => setAdminOpen(false)}

@@ -23,6 +23,9 @@ interface Props {
   onSelectExercise: (item: ExerciseCatalogItem) => void;
   onOpenSandbox: () => void;
   onOpenProfile?: () => void;
+  onExportPortfolioJson?: () => void;
+  onExportPortfolioCsv?: () => void;
+  onOpenPrintableReport?: () => void;
 }
 
 const TIERS = [
@@ -48,6 +51,9 @@ export const ExerciseDrawer: React.FC<Props> = ({
   onSelectExercise,
   onOpenSandbox,
   onOpenProfile,
+  onExportPortfolioJson,
+  onExportPortfolioCsv,
+  onOpenPrintableReport,
 }) => {
   const [tier, setTier] = useState('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -173,6 +179,40 @@ export const ExerciseDrawer: React.FC<Props> = ({
                 <span>未完成</span>
               </div>
             </div>
+            {(onExportPortfolioJson || onExportPortfolioCsv || onOpenPrintableReport) && (
+              <div className="progress-export-row" role="group" aria-label="匯出學習歷程">
+                {onExportPortfolioJson && (
+                  <button
+                    type="button"
+                    className="progress-export-btn primary"
+                    onClick={onExportPortfolioJson}
+                    title="下載完整學習歷程 .plcedu-portfolio.json（含所有題目紀錄與程式）"
+                  >
+                    📦 匯出歷程
+                  </button>
+                )}
+                {onExportPortfolioCsv && (
+                  <button
+                    type="button"
+                    className="progress-export-btn"
+                    onClick={onExportPortfolioCsv}
+                    title="下載個人 CSV 成績單（UTF-8 BOM，Excel 可直接開啟）"
+                  >
+                    📊 CSV 成績單
+                  </button>
+                )}
+                {onOpenPrintableReport && (
+                  <button
+                    type="button"
+                    className="progress-export-btn"
+                    onClick={onOpenPrintableReport}
+                    title="產生可列印或另存 PDF 的 HTML 學習歷程摘要"
+                  >
+                    🖨 列印摘要
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <div
