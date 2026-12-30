@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { WAVE_LENGTH, type PlcSim } from '../hooks/usePlcSim';
 import type { PlcVariable, WaveSample } from '../types/plc';
 import { clockText, describeControl, isClock } from '../utils/ioStation';
+import { commentsOf } from '../utils/points';
 
 interface Props {
   sim: PlcSim;
@@ -34,7 +35,7 @@ function numberPath(wave: WaveSample[], name: string): string {
 }
 
 export const WavePanel: React.FC<Props> = ({ sim, variables, latch, onToggleLatch }) => {
-  const comments = useMemo(() => new Map(variables.map((v) => [v.name, v.comment || ''])), [variables]);
+  const comments = useMemo(() => commentsOf(variables), [variables]);
   const { bools, numbers } = useMemo(() => {
     const io = sim.schema.filter((v) => v.section === 'input' || v.section === 'output');
     const ins = io.filter((v) => v.type === 'BOOL' && v.section === 'input');

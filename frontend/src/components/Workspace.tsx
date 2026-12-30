@@ -349,8 +349,8 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
 
         <MachineStage
           exercise={exercise}
-          ldIr={p.ldIr}
           sim={sim}
+          loading={p.loading}
           covered={p.covered}
           enginePhase={p.engine.phase}
           engineMsg={p.engine.msg}

@@ -104,8 +104,12 @@ export interface SimFbState {
   type: string;
   Q?: boolean;
   Q1?: boolean;
+  /** 計時器走到哪、設定多久（毫秒）。還沒被呼叫過時 PT 是 0 */
   ET?: number;
+  PT?: number;
+  /** 計數器數到哪、設定幾次 */
   CV?: number;
+  PV?: number;
   IN?: boolean;
 }
 

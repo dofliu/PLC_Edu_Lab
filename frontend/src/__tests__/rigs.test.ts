@@ -6,7 +6,7 @@ const DT = 0.1;
 
 /** 用「讀感測器 → 執行程式 → 機台前進」的順序跑，和掃描迴圈相同。每次都確認狀態文字與畫面能產生 */
 function runRig(id: string, program: () => (v: Vars) => Vars) {
-  const rig = rigFor(id)!;
+  const rig = rigFor(id);
   const { machine } = rig;
   let logic = program();
   const s = machine.init();

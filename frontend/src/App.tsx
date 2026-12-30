@@ -21,7 +21,7 @@ import type { MenuItem } from './components/MoreMenu';
 import type { TutorAsk } from './components/TutorPanel';
 import type { CoachRun } from './coach/coach';
 import { Workspace } from './components/Workspace';
-import { rigFor } from './iso/rigs';
+import { RIGS, rigFor } from './iso/rigs';
 import { usePlcSim } from './hooks/usePlcSim';
 import { DEFAULT_TEACHER_CONFIG, decodeTeacherConfig } from './utils/teacherConfig';
 import { isExercisePassed, storageAdapter } from './utils/storageAdapter';
@@ -259,8 +259,10 @@ export default function App() {
 
   const onWork = route.page === 'work' && loadedId === route.id;
   const rig = rigFor(exercise?.exercise_id);
-  const hasRig = rig !== null;
-  const sim = usePlcSim(clientRef, onWork && !show && enginePhase === 'ready', rig);
+  /** 有專屬機台的題目才有過關動畫的劇本 */
+  const hasShow = exercise !== null && exercise.exercise_id in RIGS;
+  const currentVariables: PlcVariable[] = authorMode === 'LD' ? ldIr.variables : exercise?.variables || ldIr.variables;
+  const sim = usePlcSim(clientRef, onWork && !show && enginePhase === 'ready', rig, currentVariables);
 
   const showToast = useCallback((msg: string) => {
     if (toastTimerRef.current !== null) {
@@ -1102,7 +1104,6 @@ export default function App() {
     return found?.sourceLines || null;
   }, [hlRungId, authorMode, rungToStLines, ldIr.rungs]);
 
-  const currentVariables: PlcVariable[] = authorMode === 'LD' ? ldIr.variables : exercise?.variables || ldIr.variables;
 
   const runTestRef = useRef(handleRunTest);
   runTestRef.current = handleRunTest;
@@ -1184,8 +1185,8 @@ export default function App() {
   const workMenu: MenuItem[][] = [
     exercise
       ? [
-          ...(unlocked && hasRig ? [{ label: '看過關動畫', hint: '由你的程式驅動', onSelect: () => void openShow('student'), disabled: enginePhase !== 'ready' }] : []),
-          ...(teacherConfig.allowRefPreview && hasRig
+          ...(unlocked && hasShow ? [{ label: '看過關動畫', hint: '由你的程式驅動', onSelect: () => void openShow('student'), disabled: enginePhase !== 'ready' }] : []),
+          ...(teacherConfig.allowRefPreview && hasShow
             ? [{ label: '看參考解示範', hint: '不會動到你的程式', onSelect: () => void openShow('ref'), disabled: enginePhase !== 'ready' }]
             : []),
         ]
@@ -1302,7 +1303,7 @@ export default function App() {
           onNext={() => {
             if (upNext) window.location.hash = routeHash({ page: 'work', id: upNext.exercise_id });
           }}
-          onShowcase={hasRig ? () => void openShow('student') : null}
+          onShowcase={hasShow ? () => void openShow('student') : null}
           covered={show !== null}
           tutorOpen={tutorOpen}
           tutorAsk={tutorAsk}
@@ -1344,7 +1345,7 @@ export default function App() {
           />
         )}
 
-        {show && exercise && hasRig && (
+        {show && exercise && hasShow && (
           <ShowStage
             exercise={exercise}
             kind={show}

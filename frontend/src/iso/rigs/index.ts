@@ -5,6 +5,7 @@ import { crossing, crossingMachine } from '../scenes/crossing';
 import { elevator, elevatorMachine } from '../scenes/elevator';
 import { motor, motorMachine } from '../scenes/motor';
 import { tank, tankMachine } from '../scenes/tank';
+import { bench } from './bench';
 import * as building from './building';
 import * as fluids from './fluids';
 import * as lights from './lights';
@@ -60,4 +61,5 @@ export const RIGS: Record<string, Rig> = {
   'BM-30': motors.hourMeter,
 };
 
-export const rigFor = (exerciseId?: string): Rig | null => (exerciseId ? RIGS[exerciseId] ?? null : null);
+/** 沙盒和還沒有專屬機台的題目，用照點位表擺設備的實習台 */
+export const rigFor = (exerciseId?: string): Rig => (exerciseId && RIGS[exerciseId]) || bench;

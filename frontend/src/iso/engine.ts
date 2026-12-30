@@ -77,6 +77,8 @@ export interface Tag {
   text: string;
   on: boolean;
   tone: TagTone;
+  /** 畫面太擠時可以省略，例如操作盒上已經有名稱的按鈕 */
+  minor?: boolean;
 }
 
 interface CylOptions {

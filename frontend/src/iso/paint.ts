@@ -77,6 +77,8 @@ export interface TagBox {
 
 /** 標籤之間至少留的空隙 */
 const GAP = 3;
+/** 標籤最多可以佔畫面的比例 */
+const CROWDED = 0.1;
 
 /**
  * 決定標籤位置。字級以實際螢幕像素計，畫面縮小時字不會跟著變得看不見；unit 是一個螢幕像素等於幾個畫面單位。
@@ -95,12 +97,13 @@ export function placeTags(ctx: CanvasRenderingContext2D, tags: Tag[], vw: number
     const [w, h] = [corner[0] * unit, corner[1] * unit];
     if (b.x - b.w / 2 < left + w && b.y + b.h / 2 > bottom - h) b.y = bottom - h - b.h / 2;
   };
-  const boxes = tags.map((tag): TagBox => {
+  let boxes = tags.map((tag): TagBox => {
     const w = ctx.measureText(tag.text).width + fs * 1.1;
-    const b = { tag, w, h: fs * 1.75, x: tag.ax + tag.dx * spread, y: tag.ay + tag.dy * spread };
-    keep(b);
-    return b;
+    return { tag, w, h: fs * 1.75, x: tag.ax + tag.dx * spread, y: tag.ay + tag.dy * spread };
   });
+  // 標籤蓋掉太多畫面時，先省略不重要的
+  if (boxes.reduce((sum, b) => sum + b.w * b.h, 0) > vw * vh * CROWDED) boxes = boxes.filter((b) => !b.tag.minor);
+  boxes.forEach(keep);
   for (let round = 0; round < 24; round++) {
     let moved = false;
     for (let i = 0; i < boxes.length; i++) {

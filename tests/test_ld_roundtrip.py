@@ -216,7 +216,7 @@ END_PROGRAM"""
 
         call("sim.load", source=source, scanMs=100)
         first = call("sim.step", cycles=1, setInputs={"a": True})
-        self.assertEqual(first["t1"], {"type": "TON", "Q": False, "ET": 0, "IN": True})
+        self.assertEqual(first["t1"], {"type": "TON", "Q": False, "ET": 0, "PT": 300, "IN": True})
         self.assertTrue(first["r1"]["Q"])
         later = call("sim.step", cycles=2)
         self.assertEqual((later["t1"]["ET"], later["t1"]["Q"]), (200, False))
@@ -225,6 +225,32 @@ END_PROGRAM"""
         self.assertEqual((done["t1"]["ET"], done["t1"]["Q"]), (300, True))
         self.assertTrue(done["t2"]["Q"] and done["s1"]["Q1"] and done["c1"]["Q"])
         self.assertEqual((done["c1"]["CV"], done["c2"]["CV"]), (1, 1))
+        self.assertEqual((done["c1"]["PV"], done["c2"]["PV"]), (1, 5))
+
+    def test_declaration_comments_survive_both_directions(self) -> None:
+        source = """PROGRAM T
+VAR_INPUT go : BOOL; (* 啟動按鈕 *) END_VAR
+VAR_OUTPUT
+  Pump1, pump2 : BOOL;  // 抽水
+  lamp : BOOL := FALSE;   (* 紅色
+                             警示燈 *)
+  plain : BOOL;
+  level : INT;  (* 水位 *)
+END_VAR
+Pump1 := go;
+END_PROGRAM"""
+        ld = st_to_ld_ir(source)["ldIr"]
+        self.assertEqual(
+            {v["name"].lower(): v["comment"] for v in ld["variables"]},
+            {"go": "啟動按鈕", "pump1": "抽水", "pump2": "抽水", "lamp": "紅色 警示燈", "plain": "", "level": "水位"},
+        )
+        # 說明裡有註解結尾符號時，轉出來的 ST 仍要能編譯
+        ld["variables"][0]["comment"] = "啟動 *) 按鈕 (* 左邊"
+        out = compile_ld_to_st(ld)
+        self.assertTrue(out["ok"], out)
+        again = st_to_ld_ir(out["displaySt"])
+        self.assertTrue(again["ok"], again)
+        self.assertEqual(again["ldIr"]["variables"][0]["comment"], "啟動 * ) 按鈕 ( * 左邊")
 
     def test_zh_error_fuzzy_match(self) -> None:
         out = translate_issue({"severity": "error", "line": 4, "msg": "undeclared variable motr"}, ["motor", "start", "stop"])
