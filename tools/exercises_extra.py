@@ -501,17 +501,17 @@ def _cases() -> list[dict[str, Any]]:
         "4. 全紅 **1 秒**後，行人綠燈亮 **5 秒**，同時 `wait_lamp` 熄。\n5. 行人綠燈再閃 **3 秒**（亮 0.5 秒、熄 0.5 秒），提醒快走。閃爍時行人紅燈不亮。\n6. 行人紅燈，全紅 **1 秒**後，車道恢復綠燈。\n\n"
         "行人綠燈亮著的 5 秒內再按按鈕不算；開始閃爍之後才按的，要記到下一輪。車道的三個燈任何時候都只亮一個，行人綠燈亮的時候車道一定是紅燈。",
         v, program("PedCrossing", v,
-                   "IF ped_btn AND step <> 3 THEN\n  req := TRUE;\nEND_IF;\n\n"
-                   "CASE step OF\n  0, 3: dur := T#5s;\n  1: dur := T#2s;\n  4: dur := T#3s;\nELSE\n  dur := T#1s;\nEND_CASE;\n\n"
+                   "IF ped_btn AND step_no <> 3 THEN\n  req := TRUE;\nEND_IF;\n\n"
+                   "CASE step_no OF\n  0, 3: dur := T#5s;\n  1: dur := T#2s;\n  4: dur := T#3s;\nELSE\n  dur := T#1s;\nEND_CASE;\n\n"
                    "step_t(IN := TRUE, PT := dur);\n"
-                   "IF step_t.Q AND (step <> 0 OR req) THEN\n  step := step + 1;\n  IF step > 5 THEN\n    step := 0;\n  END_IF;\n  IF step = 3 THEN\n    req := FALSE;\n  END_IF;\n  step_t(IN := FALSE);\nEND_IF;\n\n"
-                   "IF step = 4 THEN\n  blink_t(IN := TRUE, PT := T#500ms);\n  IF blink_t.Q THEN\n    blink := NOT blink;\n    blink_t(IN := FALSE);\n  END_IF;\nELSE\n  blink := TRUE;\n  blink_t(IN := FALSE);\nEND_IF;\n\n"
-                   "car_green := step = 0;\ncar_yellow := step = 1;\ncar_red := step >= 2;\nwalk_green := step = 3 OR (step = 4 AND blink);\nwalk_red := step <= 2 OR step = 5;\nwait_lamp := req;",
-                   "step : INT;\nreq : BOOL;\nstep_t : TON;\ndur : TIME;\nblink_t : TON;\nblink : BOOL;"),
+                   "IF step_t.Q AND (step_no <> 0 OR req) THEN\n  step_no := step_no + 1;\n  IF step_no > 5 THEN\n    step_no := 0;\n  END_IF;\n  IF step_no = 3 THEN\n    req := FALSE;\n  END_IF;\n  step_t(IN := FALSE);\nEND_IF;\n\n"
+                   "IF step_no = 4 THEN\n  blink_t(IN := TRUE, PT := T#500ms);\n  IF blink_t.Q THEN\n    blink := NOT blink;\n    blink_t(IN := FALSE);\n  END_IF;\nELSE\n  blink := TRUE;\n  blink_t(IN := FALSE);\nEND_IF;\n\n"
+                   "car_green := step_no = 0;\ncar_yellow := step_no = 1;\ncar_red := step_no >= 2;\nwalk_green := step_no = 3 OR (step_no = 4 AND blink);\nwalk_red := step_no <= 2 OR step_no = 5;\nwait_lamp := req;",
+                   "step_no : INT;\nreq : BOOL;\nstep_t : TON;\ndur : TIME;\nblink_t : TON;\nblink : BOOL;"),
         [guide(1, "記住請求，照順序換燈",
                "把一輪分成六個步驟，用一個整數記住現在在第幾步，再用一個計時器數每一步的時間。第 0 步（車道綠燈）比較特別：時間到了，還要有人按過按鈕才往下走。",
                "這一題的步驟比較多，建議切換到 ST 來寫。",
-               "用 `step` 記步驟、`req` 記有沒有人按過。每一步的時間到了就加 1，回到 0 的時候重新計時。每個燈在哪幾步亮，直接用 `step` 比較。", scen(*first, invariants=safe)),
+               "用 `step_no` 記步驟、`req` 記有沒有人按過。每一步的時間到了就加 1，回到 0 的時候重新計時。每個燈在哪幾步亮，直接用 `step_no` 比較。", scen(*first, invariants=safe)),
          guide(2, "行人綠燈閃爍，再回到車道綠燈",
                "閃爍用另一個 0.5 秒的計時器，每滿一次就把一個旗標反相。進到閃爍那一步之前，旗標要先設成 TRUE，才會從「亮」開始閃。",
                "同上，建議用 ST。",
@@ -527,54 +527,54 @@ def _cases() -> list[dict[str, Any]]:
     # ---------- L-13 洗衣機 ----------
     v = [var("start", "啟動按鈕"), var("lid_closed", "上蓋關好感應開關"), var("level_hi", "高水位感測器"), var("level_empty", "排空感測器（沒有水是 TRUE）"),
          var("fill_valve", "進水閥", d=OUT), var("wash_cw", "洗滌正轉", d=OUT), var("wash_ccw", "洗滌逆轉", d=OUT), var("drain_pump", "排水泵", d=OUT),
-         var("spin", "高速脫水", d=OUT), var("done_lamp", "完成指示燈", d=OUT), var("step", "目前步驟", "INT", OUT)]
+         var("spin", "高速脫水", d=OUT), var("done_lamp", "完成指示燈", d=OUT), var("step_no", "目前步驟", "INT", OUT)]
     quiet = {"fill_valve": F, "wash_cw": F, "wash_ccw": F, "drain_pump": F, "spin": F}
-    fill = [st("上蓋開著按啟動，不會開始", {"lid_closed": F, "level_hi": F, "level_empty": T, "start": T}, {"step": 0, **quiet}, 2),
-            st("放開按鈕，蓋好上蓋", {"start": F, "lid_closed": T}, {"step": 0, **quiet}),
-            st("按啟動，開始進水", {"start": T}, {"step": 1, **quiet, "fill_valve": T}, 2),
-            st("水位上升", {"start": F, "level_empty": F}, {"step": 1, "fill_valve": T}, 5),
-            st("到高水位，關進水，開始正轉", {"level_hi": T}, {"step": 2, **quiet, "wash_cw": T}, 2)]
+    fill = [st("上蓋開著按啟動，不會開始", {"lid_closed": F, "level_hi": F, "level_empty": T, "start": T}, {"step_no": 0, **quiet}, 2),
+            st("放開按鈕，蓋好上蓋", {"start": F, "lid_closed": T}, {"step_no": 0, **quiet}),
+            st("按啟動，開始進水", {"start": T}, {"step_no": 1, **quiet, "fill_valve": T}, 2),
+            st("水位上升", {"start": F, "level_empty": F}, {"step_no": 1, "fill_valve": T}, 5),
+            st("到高水位，關進水，開始正轉", {"level_hi": T}, {"step_no": 2, **quiet, "wash_cw": T}, 2)]
     out.append(exercise(
         "L-13", "advanced", 4, "洗衣機行程（進水、正逆轉洗滌、排水、脫水）", ["生活應用", "順序控制", "CASE", "TON", "安全連鎖", "迴圈計數"],
         "單槽洗衣機的一次完整行程。蓋好上蓋、按一下 `start` 開始：\n\n"
         "1. **進水**：開 `fill_valve`，到高水位 `level_hi` 關閉。\n2. **洗滌**：正轉 3 秒 → 停 1 秒 → 逆轉 3 秒 → 停 1 秒，一共做 **3 輪**。\n"
         "3. **排水**：開 `drain_pump`，到 `level_empty` 為止。\n4. **脫水**：`spin` 和 `drain_pump` 一起開 **5 秒**。\n5. **完成**：`done_lamp` 亮，打開上蓋取衣後熄滅，回到待機。\n\n"
         "安全與例外：\n- 上蓋沒關好，按 `start` 不會開始。\n- 行程中打開上蓋：所有輸出立刻關閉；蓋回去之後從同一個動作繼續，這個動作的時間重新計。\n"
-        "- `wash_cw` 和 `wash_ccw` 不能同時動作；`fill_valve` 和 `drain_pump` 不能同時開。\n- `step` 輸出目前步驟：0 待機、1 進水、2 洗滌、3 排水、4 脫水、5 完成。",
+        "- `wash_cw` 和 `wash_ccw` 不能同時動作；`fill_valve` 和 `drain_pump` 不能同時開。\n- `step_no` 輸出目前步驟：0 待機、1 進水、2 洗滌、3 排水、4 脫水、5 完成。",
         v, program("WashingMachine", v,
                    "start_edge(CLK := start);\n\n"
                    "IF phase = 0 OR phase = 2 THEN\n  phase_len := T#3s;\nELSE\n  phase_len := T#1s;\nEND_IF;\n"
-                   "t_phase(IN := step = 2 AND lid_closed, PT := phase_len);\nt_spin(IN := step = 4 AND lid_closed, PT := T#5s);\n\n"
-                   "CASE step OF\n"
-                   "  0:\n    IF start_edge.Q AND lid_closed THEN\n      step := 1;\n    END_IF;\n"
-                   "  1:\n    IF lid_closed AND level_hi THEN\n      step := 2;\n      phase := 0;\n      rounds := 0;\n    END_IF;\n"
+                   "t_phase(IN := step_no = 2 AND lid_closed, PT := phase_len);\nt_spin(IN := step_no = 4 AND lid_closed, PT := T#5s);\n\n"
+                   "CASE step_no OF\n"
+                   "  0:\n    IF start_edge.Q AND lid_closed THEN\n      step_no := 1;\n    END_IF;\n"
+                   "  1:\n    IF lid_closed AND level_hi THEN\n      step_no := 2;\n      phase := 0;\n      rounds := 0;\n    END_IF;\n"
                    "  2:\n    IF t_phase.Q THEN\n      t_phase(IN := FALSE);\n      phase := phase + 1;\n      IF phase > 3 THEN\n        phase := 0;\n        rounds := rounds + 1;\n      END_IF;\n"
-                   "      IF rounds >= 3 THEN\n        step := 3;\n      END_IF;\n    END_IF;\n"
-                   "  3:\n    IF lid_closed AND level_empty THEN\n      step := 4;\n    END_IF;\n"
-                   "  4:\n    IF t_spin.Q THEN\n      step := 5;\n    END_IF;\n"
-                   "  5:\n    IF NOT lid_closed THEN\n      step := 0;\n    END_IF;\nEND_CASE;\n\n"
-                   "fill_valve := step = 1 AND lid_closed AND NOT level_hi;\nwash_cw := step = 2 AND lid_closed AND phase = 0;\nwash_ccw := step = 2 AND lid_closed AND phase = 2;\n"
-                   "drain_pump := (step = 3 OR step = 4) AND lid_closed;\nspin := step = 4 AND lid_closed;\ndone_lamp := step = 5;",
+                   "      IF rounds >= 3 THEN\n        step_no := 3;\n      END_IF;\n    END_IF;\n"
+                   "  3:\n    IF lid_closed AND level_empty THEN\n      step_no := 4;\n    END_IF;\n"
+                   "  4:\n    IF t_spin.Q THEN\n      step_no := 5;\n    END_IF;\n"
+                   "  5:\n    IF NOT lid_closed THEN\n      step_no := 0;\n    END_IF;\nEND_CASE;\n\n"
+                   "fill_valve := step_no = 1 AND lid_closed AND NOT level_hi;\nwash_cw := step_no = 2 AND lid_closed AND phase = 0;\nwash_ccw := step_no = 2 AND lid_closed AND phase = 2;\n"
+                   "drain_pump := (step_no = 3 OR step_no = 4) AND lid_closed;\nspin := step_no = 4 AND lid_closed;\ndone_lamp := step_no = 5;",
                    "start_edge : R_TRIG;\nphase : INT;\nrounds : INT;\nt_phase : TON;\nt_spin : TON;\nphase_len : TIME;"),
         [guide(1, "從待機到進水，再到開始洗滌",
-               "整個行程是一個步驟接一個步驟，每一步有自己的結束條件：進水看水位，洗滌看時間。用 `step` 記住現在在哪一步，輸出只看 `step` 決定。",
+               "整個行程是一個步驟接一個步驟，每一步有自己的結束條件：進水看水位，洗滌看時間。用 `step_no` 記住現在在哪一步，輸出只看 `step_no` 決定。",
                "這一題的步驟很多，建議切換到 ST 來寫。",
-               "用 `CASE step OF` 寫每一步的結束條件。啟動要抓 `start` 的上升緣，而且上蓋要關著。`fill_valve` 只在第 1 步、而且還沒到高水位時開。", scen(*fill)),
+               "用 `CASE step_no OF` 寫每一步的結束條件。啟動要抓 `start` 的上升緣，而且上蓋要關著。`fill_valve` 只在第 1 步、而且還沒到高水位時開。", scen(*fill)),
          guide(2, "洗滌的四個小動作做三輪",
                "洗滌裡面還有一層：正轉、停、逆轉、停。再用一個整數記小動作，一個計時器數時間，每做完一輪就把輪數加 1。",
                "同上，建議用 ST。",
                "宣告 `phase` 記小動作、`rounds` 記做了幾輪。計時器時間到就換下一個小動作，並且重新計時；滿 3 輪進到排水。",
-               scen(*fill, st("正轉 3 秒後停 1 秒", {}, {"step": 2, "wash_cw": F, "wash_ccw": F}, 35), st("接著逆轉", {}, {"step": 2, "wash_cw": F, "wash_ccw": T}, 9),
-                    st("做完 3 輪，開始排水", {}, {"step": 3, **quiet, "drain_pump": T}, 240))),
+               scen(*fill, st("正轉 3 秒後停 1 秒", {}, {"step_no": 2, "wash_cw": F, "wash_ccw": F}, 35), st("接著逆轉", {}, {"step_no": 2, "wash_cw": F, "wash_ccw": T}, 9),
+                    st("做完 3 輪，開始排水", {}, {"step_no": 3, **quiet, "drain_pump": T}, 240))),
          guide(3, "開蓋暫停、排水、脫水與完成",
                "安全條件要寫在輸出那一層：不管在哪一步，上蓋一開，輸出全部是 FALSE。計時器的輸入也要加上「上蓋關著」，開蓋時時間才會歸零重算。",
                "同上，建議用 ST。",
                "每個輸出的條件都加上 `lid_closed`。排水到 `level_empty` 進脫水，脫水 5 秒後完成；完成後打開上蓋才回到待機。")],
-        scen(*fill, st("正轉 3 秒後停 1 秒", {}, {"step": 2, "wash_cw": F, "wash_ccw": F}, 35), st("接著逆轉", {}, {"step": 2, "wash_cw": F, "wash_ccw": T}, 9),
-             st("洗滌中打開上蓋，全部停止", {"lid_closed": F}, {"step": 2, **quiet}, 2), st("蓋回去，逆轉重新計時", {"lid_closed": T}, {"step": 2, "wash_ccw": T, "wash_cw": F}, 25),
-             st("做完 3 輪，開始排水", {}, {"step": 3, **quiet, "drain_pump": T}, 240), st("水位下降", {"level_hi": F}, {"step": 3, "drain_pump": T, "fill_valve": F}, 5),
-             st("排空，開始脫水", {"level_empty": T}, {"step": 4, "spin": T, "drain_pump": T, "fill_valve": F}, 2),
-             st("脫水 5 秒後完成，完成燈亮", {}, {"step": 5, **quiet, "done_lamp": T}, 55), st("打開上蓋取衣，回到待機", {"lid_closed": F}, {"step": 0, "done_lamp": F, **quiet}, 2)),
+        scen(*fill, st("正轉 3 秒後停 1 秒", {}, {"step_no": 2, "wash_cw": F, "wash_ccw": F}, 35), st("接著逆轉", {}, {"step_no": 2, "wash_cw": F, "wash_ccw": T}, 9),
+             st("洗滌中打開上蓋，全部停止", {"lid_closed": F}, {"step_no": 2, **quiet}, 2), st("蓋回去，逆轉重新計時", {"lid_closed": T}, {"step_no": 2, "wash_ccw": T, "wash_cw": F}, 25),
+             st("做完 3 輪，開始排水", {}, {"step_no": 3, **quiet, "drain_pump": T}, 240), st("水位下降", {"level_hi": F}, {"step_no": 3, "drain_pump": T, "fill_valve": F}, 5),
+             st("排空，開始脫水", {"level_empty": T}, {"step_no": 4, "spin": T, "drain_pump": T, "fill_valve": F}, 2),
+             st("脫水 5 秒後完成，完成燈亮", {}, {"step_no": 5, **quiet, "done_lamp": T}, 55), st("打開上蓋取衣，回到待機", {"lid_closed": F}, {"step_no": 0, "done_lamp": F, **quiet}, 2)),
         mode="ST",
     ))
 

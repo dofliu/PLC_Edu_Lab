@@ -63,14 +63,14 @@
       "comment": "「請稍候」指示燈"
     }
   ],
-  "reference_st": "PROGRAM PedCrossing\nVAR_INPUT\n  ped_btn : BOOL;\nEND_VAR\nVAR_OUTPUT\n  car_green : BOOL;\n  car_yellow : BOOL;\n  car_red : BOOL;\n  walk_green : BOOL;\n  walk_red : BOOL;\n  wait_lamp : BOOL;\nEND_VAR\nVAR\n  step : INT;\n  req : BOOL;\n  step_t : TON;\n  dur : TIME;\n  blink_t : TON;\n  blink : BOOL;\nEND_VAR\n\nIF ped_btn AND step <> 3 THEN\n  req := TRUE;\nEND_IF;\n\nCASE step OF\n  0, 3: dur := T#5s;\n  1: dur := T#2s;\n  4: dur := T#3s;\nELSE\n  dur := T#1s;\nEND_CASE;\n\nstep_t(IN := TRUE, PT := dur);\nIF step_t.Q AND (step <> 0 OR req) THEN\n  step := step + 1;\n  IF step > 5 THEN\n    step := 0;\n  END_IF;\n  IF step = 3 THEN\n    req := FALSE;\n  END_IF;\n  step_t(IN := FALSE);\nEND_IF;\n\nIF step = 4 THEN\n  blink_t(IN := TRUE, PT := T#500ms);\n  IF blink_t.Q THEN\n    blink := NOT blink;\n    blink_t(IN := FALSE);\n  END_IF;\nELSE\n  blink := TRUE;\n  blink_t(IN := FALSE);\nEND_IF;\n\ncar_green := step = 0;\ncar_yellow := step = 1;\ncar_red := step >= 2;\nwalk_green := step = 3 OR (step = 4 AND blink);\nwalk_red := step <= 2 OR step = 5;\nwait_lamp := req;\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM PedCrossing\nVAR_INPUT\n  ped_btn : BOOL;\nEND_VAR\nVAR_OUTPUT\n  car_green : BOOL;\n  car_yellow : BOOL;\n  car_red : BOOL;\n  walk_green : BOOL;\n  walk_red : BOOL;\n  wait_lamp : BOOL;\nEND_VAR\nVAR\n  step_no : INT;\n  req : BOOL;\n  step_t : TON;\n  dur : TIME;\n  blink_t : TON;\n  blink : BOOL;\nEND_VAR\n\nIF ped_btn AND step_no <> 3 THEN\n  req := TRUE;\nEND_IF;\n\nCASE step_no OF\n  0, 3: dur := T#5s;\n  1: dur := T#2s;\n  4: dur := T#3s;\nELSE\n  dur := T#1s;\nEND_CASE;\n\nstep_t(IN := TRUE, PT := dur);\nIF step_t.Q AND (step_no <> 0 OR req) THEN\n  step_no := step_no + 1;\n  IF step_no > 5 THEN\n    step_no := 0;\n  END_IF;\n  IF step_no = 3 THEN\n    req := FALSE;\n  END_IF;\n  step_t(IN := FALSE);\nEND_IF;\n\nIF step_no = 4 THEN\n  blink_t(IN := TRUE, PT := T#500ms);\n  IF blink_t.Q THEN\n    blink := NOT blink;\n    blink_t(IN := FALSE);\n  END_IF;\nELSE\n  blink := TRUE;\n  blink_t(IN := FALSE);\nEND_IF;\n\ncar_green := step_no = 0;\ncar_yellow := step_no = 1;\ncar_red := step_no >= 2;\nwalk_green := step_no = 3 OR (step_no = 4 AND blink);\nwalk_red := step_no <= 2 OR step_no = 5;\nwait_lamp := req;\nEND_PROGRAM\n",
   "guided_steps": [
     {
       "id": "s1",
       "title": "第 1 步：記住請求，照順序換燈",
       "concept": "把一輪分成六個步驟，用一個整數記住現在在第幾步，再用一個計時器數每一步的時間。第 0 步（車道綠燈）比較特別：時間到了，還要有人按過按鈕才往下走。",
       "instruction_ld": "這一題的步驟比較多，建議切換到 ST 來寫。",
-      "instruction_st": "用 `step` 記步驟、`req` 記有沒有人按過。每一步的時間到了就加 1，回到 0 的時候重新計時。每個燈在哪幾步亮，直接用 `step` 比較。",
+      "instruction_st": "用 `step_no` 記步驟、`req` 記有沒有人按過。每一步的時間到了就加 1，回到 0 的時候重新計時。每個燈在哪幾步亮，直接用 `step_no` 比較。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

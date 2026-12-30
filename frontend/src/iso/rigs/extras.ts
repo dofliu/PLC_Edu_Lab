@@ -420,7 +420,7 @@ export const washer = defineRig({
   },
   status(s, io) {
     const [fill, cw, ccw, drain, spin, lid] = ['fill_valve', 'wash_cw', 'wash_ccw', 'drain_pump', 'spin', 'lid_closed'].map(io.on);
-    const step = io.num('step');
+    const step = io.num('step_no');
     if (cw && ccw) return ['warn', tr('正轉和逆轉同時吸合，馬達短路')];
     if (fill && drain) return ['warn', tr('進水和排水同時開，水一直流掉')];
     if (!lid && (fill || cw || ccw || drain || spin)) return ['warn', tr('上蓋開著，機器卻還在動')];
@@ -438,12 +438,12 @@ export const washer = defineRig({
     if (step === 3 && !io.on('level_empty')) return ['off', tr('在排水的步驟，排水泵浦還沒轉')];
     if (step === 0 && s.asked) return ['off', tr('start 按下了，行程還沒啟動')];
     if (step === 0) return ['off', lid ? tr('待機，按 start 開始') : tr('待機，上蓋開著不能啟動')];
-    return ['off', tr('step 是 {0}，沒有輸出在動作', step)];
+    return ['off', tr('step_no 是 {0}，沒有輸出在動作', step)];
   },
   draw(s, io) {
     const g = stage(T.deep, 10, 7.4, 5.6);
     const [fill, cw, ccw, drain, spin, lid, done] = ['fill_valve', 'wash_cw', 'wash_ccw', 'drain_pump', 'spin', 'lid_closed', 'done_lamp'].map(io.on);
-    const step = io.num('step');
+    const step = io.num('step_no');
     const [X, Y, W, D] = [2.7, 1.9, 3.4, 2.8];
     const [tubZ, tubH] = [0.9, 2.5];
     const [cx, cy] = [X + W / 2, Y + D / 2 - 0.1];
@@ -453,7 +453,7 @@ export const washer = defineRig({
     valve(g, 1.8, Y + 1, 4.5, fill, 0.85);
     // 控制面板
     g.box(X, Y - 0.05, 3.45, W, 0.3, 1.05, C.white);
-    panel(g, X + 0.2, Y + 0.41, 3.62, W - 1.15, 0.72, [[STEP_NAME()[step] ?? `step ${step}`, '#7CCDF0']], 0.36);
+    panel(g, X + 0.2, Y + 0.41, 3.62, W - 1.15, 0.72, [[STEP_NAME()[step] ?? `step_no ${step}`, '#7CCDF0']], 0.36);
     g.cyl('y', X + W - 0.5, Y + 0.25, 3.98, 0.2, 0.06, C.ink, { n: 8 });
     g.lamp(X + W - 0.5, Y + 0.32, 3.98, 0.14, C.green, done);
     // 機身與透明的洗衣槽
@@ -497,7 +497,7 @@ export const washer = defineRig({
     g.tag(X + 0.2, Y + D, tubZ + 1.1, -92, 6, drum, cw || ccw || spin);
     g.tag(X + W + 1.4, Y + 1.25, 1.2, 66, -30, 'drain_pump', drain);
     g.tag(X + W - 0.5, Y + 0.32, 4.1, 60, -46, 'done_lamp', done);
-    g.tag(X + 1, Y + 0.42, 4.3, -20, -52, `step ${step}`, step > 0, 'info');
+    g.tag(X + 1, Y + 0.42, 4.3, -20, -52, `step_no ${step}`, step > 0, 'info');
     g.tag(X + W - 0.2, Y + D - 0.14, tubZ + tubH * HI, 84, -34, 'level_hi', io.on('level_hi'), 'info');
     g.tag(X + W - 0.2, Y + D - 0.14, tubZ + 0.1, -70, 64, 'level_empty', io.on('level_empty'), 'info');
     g.tag(...p1, 72, -4, 'start', io.on('start'));

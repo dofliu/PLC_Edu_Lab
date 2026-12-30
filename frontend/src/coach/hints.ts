@@ -305,8 +305,8 @@ export const COACH_HINTS: Record<string, Record<string, HintPair>> = {
     ],
   },
   'L-13': {
-    step: [
-      tr('洗衣行程是一步接一步的順序控制：用 `step` 記住現在在哪一步，條件到了才換下一步。'),
+    step_no: [
+      tr('洗衣行程是一步接一步的順序控制：用 `step_no` 記住現在在哪一步，條件到了才換下一步。'),
       tr('照題目的順序檢查每一步的轉移條件：水位到了、洗滿三回合、水排空、脫水時間到、打開上蓋。'),
     ],
     fill_valve: [

@@ -19,7 +19,7 @@
   "default_mode": "ST",
   "scan_ms": 100,
   "widget": "io_panel",
-  "description": "單槽洗衣機的一次完整行程。蓋好上蓋、按一下 `start` 開始：\n\n1. **進水**：開 `fill_valve`，到高水位 `level_hi` 關閉。\n2. **洗滌**：正轉 3 秒 → 停 1 秒 → 逆轉 3 秒 → 停 1 秒，一共做 **3 輪**。\n3. **排水**：開 `drain_pump`，到 `level_empty` 為止。\n4. **脫水**：`spin` 和 `drain_pump` 一起開 **5 秒**。\n5. **完成**：`done_lamp` 亮，打開上蓋取衣後熄滅，回到待機。\n\n安全與例外：\n- 上蓋沒關好，按 `start` 不會開始。\n- 行程中打開上蓋：所有輸出立刻關閉；蓋回去之後從同一個動作繼續，這個動作的時間重新計。\n- `wash_cw` 和 `wash_ccw` 不能同時動作；`fill_valve` 和 `drain_pump` 不能同時開。\n- `step` 輸出目前步驟：0 待機、1 進水、2 洗滌、3 排水、4 脫水、5 完成。",
+  "description": "單槽洗衣機的一次完整行程。蓋好上蓋、按一下 `start` 開始：\n\n1. **進水**：開 `fill_valve`，到高水位 `level_hi` 關閉。\n2. **洗滌**：正轉 3 秒 → 停 1 秒 → 逆轉 3 秒 → 停 1 秒，一共做 **3 輪**。\n3. **排水**：開 `drain_pump`，到 `level_empty` 為止。\n4. **脫水**：`spin` 和 `drain_pump` 一起開 **5 秒**。\n5. **完成**：`done_lamp` 亮，打開上蓋取衣後熄滅，回到待機。\n\n安全與例外：\n- 上蓋沒關好，按 `start` 不會開始。\n- 行程中打開上蓋：所有輸出立刻關閉；蓋回去之後從同一個動作繼續，這個動作的時間重新計。\n- `wash_cw` 和 `wash_ccw` 不能同時動作；`fill_valve` 和 `drain_pump` 不能同時開。\n- `step_no` 輸出目前步驟：0 待機、1 進水、2 洗滌、3 排水、4 脫水、5 完成。",
   "variables": [
     {
       "name": "start",
@@ -82,20 +82,20 @@
       "comment": "完成指示燈"
     },
     {
-      "name": "step",
+      "name": "step_no",
       "type": "INT",
       "dir": "VAR_OUTPUT",
       "comment": "目前步驟"
     }
   ],
-  "reference_st": "PROGRAM WashingMachine\nVAR_INPUT\n  start : BOOL;\n  lid_closed : BOOL;\n  level_hi : BOOL;\n  level_empty : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fill_valve : BOOL;\n  wash_cw : BOOL;\n  wash_ccw : BOOL;\n  drain_pump : BOOL;\n  spin : BOOL;\n  done_lamp : BOOL;\n  step : INT;\nEND_VAR\nVAR\n  start_edge : R_TRIG;\n  phase : INT;\n  rounds : INT;\n  t_phase : TON;\n  t_spin : TON;\n  phase_len : TIME;\nEND_VAR\n\nstart_edge(CLK := start);\n\nIF phase = 0 OR phase = 2 THEN\n  phase_len := T#3s;\nELSE\n  phase_len := T#1s;\nEND_IF;\nt_phase(IN := step = 2 AND lid_closed, PT := phase_len);\nt_spin(IN := step = 4 AND lid_closed, PT := T#5s);\n\nCASE step OF\n  0:\n    IF start_edge.Q AND lid_closed THEN\n      step := 1;\n    END_IF;\n  1:\n    IF lid_closed AND level_hi THEN\n      step := 2;\n      phase := 0;\n      rounds := 0;\n    END_IF;\n  2:\n    IF t_phase.Q THEN\n      t_phase(IN := FALSE);\n      phase := phase + 1;\n      IF phase > 3 THEN\n        phase := 0;\n        rounds := rounds + 1;\n      END_IF;\n      IF rounds >= 3 THEN\n        step := 3;\n      END_IF;\n    END_IF;\n  3:\n    IF lid_closed AND level_empty THEN\n      step := 4;\n    END_IF;\n  4:\n    IF t_spin.Q THEN\n      step := 5;\n    END_IF;\n  5:\n    IF NOT lid_closed THEN\n      step := 0;\n    END_IF;\nEND_CASE;\n\nfill_valve := step = 1 AND lid_closed AND NOT level_hi;\nwash_cw := step = 2 AND lid_closed AND phase = 0;\nwash_ccw := step = 2 AND lid_closed AND phase = 2;\ndrain_pump := (step = 3 OR step = 4) AND lid_closed;\nspin := step = 4 AND lid_closed;\ndone_lamp := step = 5;\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM WashingMachine\nVAR_INPUT\n  start : BOOL;\n  lid_closed : BOOL;\n  level_hi : BOOL;\n  level_empty : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fill_valve : BOOL;\n  wash_cw : BOOL;\n  wash_ccw : BOOL;\n  drain_pump : BOOL;\n  spin : BOOL;\n  done_lamp : BOOL;\n  step_no : INT;\nEND_VAR\nVAR\n  start_edge : R_TRIG;\n  phase : INT;\n  rounds : INT;\n  t_phase : TON;\n  t_spin : TON;\n  phase_len : TIME;\nEND_VAR\n\nstart_edge(CLK := start);\n\nIF phase = 0 OR phase = 2 THEN\n  phase_len := T#3s;\nELSE\n  phase_len := T#1s;\nEND_IF;\nt_phase(IN := step_no = 2 AND lid_closed, PT := phase_len);\nt_spin(IN := step_no = 4 AND lid_closed, PT := T#5s);\n\nCASE step_no OF\n  0:\n    IF start_edge.Q AND lid_closed THEN\n      step_no := 1;\n    END_IF;\n  1:\n    IF lid_closed AND level_hi THEN\n      step_no := 2;\n      phase := 0;\n      rounds := 0;\n    END_IF;\n  2:\n    IF t_phase.Q THEN\n      t_phase(IN := FALSE);\n      phase := phase + 1;\n      IF phase > 3 THEN\n        phase := 0;\n        rounds := rounds + 1;\n      END_IF;\n      IF rounds >= 3 THEN\n        step_no := 3;\n      END_IF;\n    END_IF;\n  3:\n    IF lid_closed AND level_empty THEN\n      step_no := 4;\n    END_IF;\n  4:\n    IF t_spin.Q THEN\n      step_no := 5;\n    END_IF;\n  5:\n    IF NOT lid_closed THEN\n      step_no := 0;\n    END_IF;\nEND_CASE;\n\nfill_valve := step_no = 1 AND lid_closed AND NOT level_hi;\nwash_cw := step_no = 2 AND lid_closed AND phase = 0;\nwash_ccw := step_no = 2 AND lid_closed AND phase = 2;\ndrain_pump := (step_no = 3 OR step_no = 4) AND lid_closed;\nspin := step_no = 4 AND lid_closed;\ndone_lamp := step_no = 5;\nEND_PROGRAM\n",
   "guided_steps": [
     {
       "id": "s1",
       "title": "第 1 步：從待機到進水，再到開始洗滌",
-      "concept": "整個行程是一個步驟接一個步驟，每一步有自己的結束條件：進水看水位，洗滌看時間。用 `step` 記住現在在哪一步，輸出只看 `step` 決定。",
+      "concept": "整個行程是一個步驟接一個步驟，每一步有自己的結束條件：進水看水位，洗滌看時間。用 `step_no` 記住現在在哪一步，輸出只看 `step_no` 決定。",
       "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
-      "instruction_st": "用 `CASE step OF` 寫每一步的結束條件。啟動要抓 `start` 的上升緣，而且上蓋要關著。`fill_valve` 只在第 1 步、而且還沒到高水位時開。",
+      "instruction_st": "用 `CASE step_no OF` 寫每一步的結束條件。啟動要抓 `start` 的上升緣，而且上蓋要關著。`fill_valve` 只在第 1 步、而且還沒到高水位時開。",
       "check_scenario": {
         "scan_ms": 100,
         "steps": [
@@ -109,7 +109,7 @@
             },
             "cycles": 2,
             "expect": {
-              "step": 0,
+              "step_no": 0,
               "fill_valve": false,
               "wash_cw": false,
               "wash_ccw": false,
@@ -124,7 +124,7 @@
               "lid_closed": true
             },
             "expect": {
-              "step": 0,
+              "step_no": 0,
               "fill_valve": false,
               "wash_cw": false,
               "wash_ccw": false,
@@ -139,7 +139,7 @@
             },
             "cycles": 2,
             "expect": {
-              "step": 1,
+              "step_no": 1,
               "fill_valve": true,
               "wash_cw": false,
               "wash_ccw": false,
@@ -155,7 +155,7 @@
             },
             "cycles": 5,
             "expect": {
-              "step": 1,
+              "step_no": 1,
               "fill_valve": true
             }
           },
@@ -166,7 +166,7 @@
             },
             "cycles": 2,
             "expect": {
-              "step": 2,
+              "step_no": 2,
               "fill_valve": false,
               "wash_cw": true,
               "wash_ccw": false,
@@ -196,7 +196,7 @@
             },
             "cycles": 2,
             "expect": {
-              "step": 0,
+              "step_no": 0,
               "fill_valve": false,
               "wash_cw": false,
               "wash_ccw": false,
@@ -211,7 +211,7 @@
               "lid_closed": true
             },
             "expect": {
-              "step": 0,
+              "step_no": 0,
               "fill_valve": false,
               "wash_cw": false,
               "wash_ccw": false,
@@ -226,7 +226,7 @@
             },
             "cycles": 2,
             "expect": {
-              "step": 1,
+              "step_no": 1,
               "fill_valve": true,
               "wash_cw": false,
               "wash_ccw": false,
@@ -242,7 +242,7 @@
             },
             "cycles": 5,
             "expect": {
-              "step": 1,
+              "step_no": 1,
               "fill_valve": true
             }
           },
@@ -253,7 +253,7 @@
             },
             "cycles": 2,
             "expect": {
-              "step": 2,
+              "step_no": 2,
               "fill_valve": false,
               "wash_cw": true,
               "wash_ccw": false,
@@ -266,7 +266,7 @@
             "set": {},
             "cycles": 35,
             "expect": {
-              "step": 2,
+              "step_no": 2,
               "wash_cw": false,
               "wash_ccw": false
             }
@@ -276,7 +276,7 @@
             "set": {},
             "cycles": 9,
             "expect": {
-              "step": 2,
+              "step_no": 2,
               "wash_cw": false,
               "wash_ccw": true
             }
@@ -286,7 +286,7 @@
             "set": {},
             "cycles": 240,
             "expect": {
-              "step": 3,
+              "step_no": 3,
               "fill_valve": false,
               "wash_cw": false,
               "wash_ccw": false,
@@ -316,7 +316,7 @@
             },
             "cycles": 2,
             "expect": {
-              "step": 0,
+              "step_no": 0,
               "fill_valve": false,
               "wash_cw": false,
               "wash_ccw": false,
@@ -331,7 +331,7 @@
               "lid_closed": true
             },
             "expect": {
-              "step": 0,
+              "step_no": 0,
               "fill_valve": false,
               "wash_cw": false,
               "wash_ccw": false,
@@ -346,7 +346,7 @@
             },
             "cycles": 2,
             "expect": {
-              "step": 1,
+              "step_no": 1,
               "fill_valve": true,
               "wash_cw": false,
               "wash_ccw": false,
@@ -362,7 +362,7 @@
             },
             "cycles": 5,
             "expect": {
-              "step": 1,
+              "step_no": 1,
               "fill_valve": true
             }
           },
@@ -373,7 +373,7 @@
             },
             "cycles": 2,
             "expect": {
-              "step": 2,
+              "step_no": 2,
               "fill_valve": false,
               "wash_cw": true,
               "wash_ccw": false,
@@ -386,7 +386,7 @@
             "set": {},
             "cycles": 35,
             "expect": {
-              "step": 2,
+              "step_no": 2,
               "wash_cw": false,
               "wash_ccw": false
             }
@@ -396,7 +396,7 @@
             "set": {},
             "cycles": 9,
             "expect": {
-              "step": 2,
+              "step_no": 2,
               "wash_cw": false,
               "wash_ccw": true
             }
@@ -408,7 +408,7 @@
             },
             "cycles": 2,
             "expect": {
-              "step": 2,
+              "step_no": 2,
               "fill_valve": false,
               "wash_cw": false,
               "wash_ccw": false,
@@ -423,7 +423,7 @@
             },
             "cycles": 25,
             "expect": {
-              "step": 2,
+              "step_no": 2,
               "wash_ccw": true,
               "wash_cw": false
             }
@@ -433,7 +433,7 @@
             "set": {},
             "cycles": 240,
             "expect": {
-              "step": 3,
+              "step_no": 3,
               "fill_valve": false,
               "wash_cw": false,
               "wash_ccw": false,
@@ -448,7 +448,7 @@
             },
             "cycles": 5,
             "expect": {
-              "step": 3,
+              "step_no": 3,
               "drain_pump": true,
               "fill_valve": false
             }
@@ -460,7 +460,7 @@
             },
             "cycles": 2,
             "expect": {
-              "step": 4,
+              "step_no": 4,
               "spin": true,
               "drain_pump": true,
               "fill_valve": false
@@ -471,7 +471,7 @@
             "set": {},
             "cycles": 55,
             "expect": {
-              "step": 5,
+              "step_no": 5,
               "fill_valve": false,
               "wash_cw": false,
               "wash_ccw": false,
@@ -487,7 +487,7 @@
             },
             "cycles": 2,
             "expect": {
-              "step": 0,
+              "step_no": 0,
               "done_lamp": false,
               "fill_valve": false,
               "wash_cw": false,
@@ -513,7 +513,7 @@
         },
         "cycles": 2,
         "expect": {
-          "step": 0,
+          "step_no": 0,
           "fill_valve": false,
           "wash_cw": false,
           "wash_ccw": false,
@@ -528,7 +528,7 @@
           "lid_closed": true
         },
         "expect": {
-          "step": 0,
+          "step_no": 0,
           "fill_valve": false,
           "wash_cw": false,
           "wash_ccw": false,
@@ -543,7 +543,7 @@
         },
         "cycles": 2,
         "expect": {
-          "step": 1,
+          "step_no": 1,
           "fill_valve": true,
           "wash_cw": false,
           "wash_ccw": false,
@@ -559,7 +559,7 @@
         },
         "cycles": 5,
         "expect": {
-          "step": 1,
+          "step_no": 1,
           "fill_valve": true
         }
       },
@@ -570,7 +570,7 @@
         },
         "cycles": 2,
         "expect": {
-          "step": 2,
+          "step_no": 2,
           "fill_valve": false,
           "wash_cw": true,
           "wash_ccw": false,
@@ -583,7 +583,7 @@
         "set": {},
         "cycles": 35,
         "expect": {
-          "step": 2,
+          "step_no": 2,
           "wash_cw": false,
           "wash_ccw": false
         }
@@ -593,7 +593,7 @@
         "set": {},
         "cycles": 9,
         "expect": {
-          "step": 2,
+          "step_no": 2,
           "wash_cw": false,
           "wash_ccw": true
         }
@@ -605,7 +605,7 @@
         },
         "cycles": 2,
         "expect": {
-          "step": 2,
+          "step_no": 2,
           "fill_valve": false,
           "wash_cw": false,
           "wash_ccw": false,
@@ -620,7 +620,7 @@
         },
         "cycles": 25,
         "expect": {
-          "step": 2,
+          "step_no": 2,
           "wash_ccw": true,
           "wash_cw": false
         }
@@ -630,7 +630,7 @@
         "set": {},
         "cycles": 240,
         "expect": {
-          "step": 3,
+          "step_no": 3,
           "fill_valve": false,
           "wash_cw": false,
           "wash_ccw": false,
@@ -645,7 +645,7 @@
         },
         "cycles": 5,
         "expect": {
-          "step": 3,
+          "step_no": 3,
           "drain_pump": true,
           "fill_valve": false
         }
@@ -657,7 +657,7 @@
         },
         "cycles": 2,
         "expect": {
-          "step": 4,
+          "step_no": 4,
           "spin": true,
           "drain_pump": true,
           "fill_valve": false
@@ -668,7 +668,7 @@
         "set": {},
         "cycles": 55,
         "expect": {
-          "step": 5,
+          "step_no": 5,
           "fill_valve": false,
           "wash_cw": false,
           "wash_ccw": false,
@@ -684,7 +684,7 @@
         },
         "cycles": 2,
         "expect": {
-          "step": 0,
+          "step_no": 0,
           "done_lamp": false,
           "fill_valve": false,
           "wash_cw": false,
@@ -695,5 +695,5 @@
       }
     ]
   },
-  "starter_st": "PROGRAM P_L_13\nVAR_INPUT\n  start : BOOL;  (* 啟動按鈕 *)\n  lid_closed : BOOL;  (* 上蓋關好感應開關 *)\n  level_hi : BOOL;  (* 高水位感測器 *)\n  level_empty : BOOL;  (* 排空感測器（沒有水是 TRUE） *)\nEND_VAR\nVAR_OUTPUT\n  fill_valve : BOOL;  (* 進水閥 *)\n  wash_cw : BOOL;  (* 洗滌正轉 *)\n  wash_ccw : BOOL;  (* 洗滌逆轉 *)\n  drain_pump : BOOL;  (* 排水泵 *)\n  spin : BOOL;  (* 高速脫水 *)\n  done_lamp : BOOL;  (* 完成指示燈 *)\n  step : INT;  (* 目前步驟 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+  "starter_st": "PROGRAM P_L_13\nVAR_INPUT\n  start : BOOL;  (* 啟動按鈕 *)\n  lid_closed : BOOL;  (* 上蓋關好感應開關 *)\n  level_hi : BOOL;  (* 高水位感測器 *)\n  level_empty : BOOL;  (* 排空感測器（沒有水是 TRUE） *)\nEND_VAR\nVAR_OUTPUT\n  fill_valve : BOOL;  (* 進水閥 *)\n  wash_cw : BOOL;  (* 洗滌正轉 *)\n  wash_ccw : BOOL;  (* 洗滌逆轉 *)\n  drain_pump : BOOL;  (* 排水泵 *)\n  spin : BOOL;  (* 高速脫水 *)\n  done_lamp : BOOL;  (* 完成指示燈 *)\n  step_no : INT;  (* 目前步驟 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }
