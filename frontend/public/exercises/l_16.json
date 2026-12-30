@@ -1,0 +1,671 @@
+{
+  "exercise_id": "L-16",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "雙手啟動沖床（同步、防連沖）",
+  "tags": [
+    "工業應用",
+    "安全連鎖",
+    "TON",
+    "自保持",
+    "防連沖"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "沖床的滑塊壓下來的時候，手絕對不能在模具裡面。所以啟動按鈕有兩顆，分開裝在機台兩邊：**兩隻手都按著，滑塊才會下壓**。\n\n- **雙手**：`pb_left` 和 `pb_right` 都按著，`press_down` 才成立。任何一顆放開，`press_down` 馬上變成 FALSE，滑塊自己回升。\n- **同步**：兩顆要在 **0.5 秒內**先後按下。只按著一顆超過 0.5 秒，這一次就不算，再按另一顆也不啟動。\n- **防連沖**：壓到下死點 `bottom_ls`，`press_down` 就要變成 FALSE。兩手還按著，也不可以再壓第二次。\n- **重新放開**：不管是壓完了、中途放開，還是超過 0.5 秒，都要兩隻手都放開，才可以啟動下一次。這樣就不能用膠帶把其中一顆黏住。\n\n真實的機台要用通過認證的雙手控制安全繼電器（ISO 13851），不能只靠一般的 PLC 程式。這一題練習的是它裡面的邏輯。\n\n用滑鼠操作時，先在波形面板勾選「按鈕按下後不彈回（方便同時按兩顆）」，再在 0.5 秒內把兩顆都點下去。來不及的話，先按「暫停」，兩顆都點好再按「執行」。",
+  "variables": [
+    {
+      "name": "pb_left",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "左手啟動按鈕"
+    },
+    {
+      "name": "pb_right",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "右手啟動按鈕"
+    },
+    {
+      "name": "bottom_ls",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "下死點極限開關（壓到底是 TRUE）"
+    },
+    {
+      "name": "press_down",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "下壓電磁閥（FALSE 時滑塊自己回升）"
+    }
+  ],
+  "reference_st": "PROGRAM TwoHandPress\nVAR_INPUT\n  pb_left : BOOL;\n  pb_right : BOOL;\n  bottom_ls : BOOL;\nEND_VAR\nVAR_OUTPUT\n  press_down : BOOL;\nEND_VAR\nVAR\n  both : BOOL;\n  none : BOOL;\n  ready : BOOL;\n  t_sync : TON;\nEND_VAR\n\nboth := pb_left AND pb_right;\nnone := NOT pb_left AND NOT pb_right;\nt_sync(IN := NOT both AND NOT none, PT := T#500ms);\n\nIF none THEN\n  ready := TRUE;\nELSIF t_sync.Q THEN\n  ready := FALSE;\nEND_IF;\n\nIF both AND ready THEN\n  press_down := TRUE;\n  ready := FALSE;\nEND_IF;\nIF NOT both OR bottom_ls THEN\n  press_down := FALSE;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：兩手都按著才下壓，到底就停",
+      "concept": "「兩個都要」是串聯，也就是 AND。下死點的極限開關用來結束這一次下壓。",
+      "instruction_ld": "這一題要記住「這一次用掉了沒有」，建議切換到 ST 來寫。",
+      "instruction_st": "先讓 `press_down` 在兩顆都按著、而且還沒到 `bottom_ls` 的時候成立。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "少一隻手按著，就不可以下壓",
+            "expr": "NOT press_down OR (pb_left AND pb_right)"
+          },
+          {
+            "name": "到了下死點，就不可以再往下壓",
+            "expr": "NOT (press_down AND bottom_ls)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "兩手都沒按，滑塊停在上面",
+            "set": {
+              "pb_left": false,
+              "pb_right": false,
+              "bottom_ls": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "兩手同時按下，開始下壓",
+            "set": {
+              "pb_left": true,
+              "pb_right": true,
+              "bottom_ls": false
+            },
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "兩手按著，繼續下壓",
+            "set": {},
+            "cycles": 5,
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "壓到下死點，停止下壓",
+            "set": {
+              "bottom_ls": true
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "兩手都放開，滑塊回升",
+            "set": {
+              "pb_left": false,
+              "pb_right": false,
+              "bottom_ls": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "只按左手，不動",
+            "set": {
+              "pb_left": true
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "右手也按下，下壓",
+            "set": {
+              "pb_right": true
+            },
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "放開右手，馬上停",
+            "set": {
+              "pb_right": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：防連沖：兩手都放開，才有下一次",
+      "concept": "用一個旗標記住「可以啟動」。兩手都放開的時候把它設成 TRUE；一啟動就設回 FALSE，表示這一次用掉了。下壓本身改成自保持：啟動時設成 TRUE，放開任何一顆或到底時設成 FALSE。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `ready`。兩顆都沒按：`ready` 設成 TRUE。兩顆都按著而且 `ready` 成立：`press_down` 設成 TRUE，同時把 `ready` 設成 FALSE。少一顆或到了下死點：`press_down` 設成 FALSE。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "少一隻手按著，就不可以下壓",
+            "expr": "NOT press_down OR (pb_left AND pb_right)"
+          },
+          {
+            "name": "到了下死點，就不可以再往下壓",
+            "expr": "NOT (press_down AND bottom_ls)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "兩手都沒按，滑塊停在上面",
+            "set": {
+              "pb_left": false,
+              "pb_right": false,
+              "bottom_ls": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "兩手同時按下，開始下壓",
+            "set": {
+              "pb_left": true,
+              "pb_right": true,
+              "bottom_ls": false
+            },
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "兩手按著，繼續下壓",
+            "set": {},
+            "cycles": 5,
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "壓到下死點，停止下壓",
+            "set": {
+              "bottom_ls": true
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "滑塊回升，兩手還按著，不會再壓第二次",
+            "set": {
+              "bottom_ls": false
+            },
+            "cycles": 10,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "只放開左手",
+            "set": {
+              "pb_left": false
+            },
+            "cycles": 2,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "左手按回去，還是不行",
+            "set": {
+              "pb_left": true
+            },
+            "cycles": 3,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "兩手都放開",
+            "set": {
+              "pb_left": false,
+              "pb_right": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "兩手都放開之後再按，才有下一次",
+            "set": {
+              "pb_left": true,
+              "pb_right": true
+            },
+            "expect": {
+              "press_down": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：同步：0.5 秒內要兩顆都按下",
+      "concept": "「只按著一顆」的時間用 TON 來計。計時器到了還沒等到另一顆，就把 `ready` 設成 FALSE，這一次作廢。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告一個 0.5 秒的 TON，輸入是「剛好只按著一顆」。它的 `Q` 成立時把 `ready` 設成 FALSE。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "少一隻手按著，就不可以下壓",
+            "expr": "NOT press_down OR (pb_left AND pb_right)"
+          },
+          {
+            "name": "到了下死點，就不可以再往下壓",
+            "expr": "NOT (press_down AND bottom_ls)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "兩手都沒按，滑塊停在上面",
+            "set": {
+              "pb_left": false,
+              "pb_right": false,
+              "bottom_ls": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "先按左手，還不動",
+            "set": {
+              "pb_left": true
+            },
+            "cycles": 2,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "0.2 秒後右手也按下，開始下壓",
+            "set": {
+              "pb_right": true
+            },
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "兩手按著，繼續下壓",
+            "set": {},
+            "cycles": 5,
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "中途放開右手，馬上停止下壓",
+            "set": {
+              "pb_right": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "右手按回去，不會重新啟動",
+            "set": {
+              "pb_right": true
+            },
+            "cycles": 3,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "兩手都放開",
+            "set": {
+              "pb_left": false,
+              "pb_right": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "這次右手先按",
+            "set": {
+              "pb_right": true
+            },
+            "cycles": 3,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "0.3 秒後左手按下，下壓",
+            "set": {
+              "pb_left": true
+            },
+            "cycles": 3,
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "壓到下死點，停止下壓",
+            "set": {
+              "bottom_ls": true
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "滑塊回升，兩手還按著，不會再壓第二次",
+            "set": {
+              "bottom_ls": false
+            },
+            "cycles": 10,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "只放開左手",
+            "set": {
+              "pb_left": false
+            },
+            "cycles": 2,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "左手按回去，還是不行",
+            "set": {
+              "pb_left": true
+            },
+            "cycles": 3,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "兩手都放開",
+            "set": {
+              "pb_left": false,
+              "pb_right": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "只按左手，等了 0.8 秒",
+            "set": {
+              "pb_left": true
+            },
+            "cycles": 8,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "這時候才按右手，太慢了，不啟動",
+            "set": {
+              "pb_right": true
+            },
+            "cycles": 5,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "兩手都放開",
+            "set": {
+              "pb_left": false,
+              "pb_right": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "兩手同時按下，可以啟動",
+            "set": {
+              "pb_left": true,
+              "pb_right": true
+            },
+            "cycles": 2,
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "壓到下死點，停止下壓",
+            "set": {
+              "bottom_ls": true
+            },
+            "expect": {
+              "press_down": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "少一隻手按著，就不可以下壓",
+        "expr": "NOT press_down OR (pb_left AND pb_right)"
+      },
+      {
+        "name": "到了下死點，就不可以再往下壓",
+        "expr": "NOT (press_down AND bottom_ls)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "兩手都沒按，滑塊停在上面",
+        "set": {
+          "pb_left": false,
+          "pb_right": false,
+          "bottom_ls": false
+        },
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "先按左手，還不動",
+        "set": {
+          "pb_left": true
+        },
+        "cycles": 2,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "0.2 秒後右手也按下，開始下壓",
+        "set": {
+          "pb_right": true
+        },
+        "expect": {
+          "press_down": true
+        }
+      },
+      {
+        "name": "兩手按著，繼續下壓",
+        "set": {},
+        "cycles": 5,
+        "expect": {
+          "press_down": true
+        }
+      },
+      {
+        "name": "中途放開右手，馬上停止下壓",
+        "set": {
+          "pb_right": false
+        },
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "右手按回去，不會重新啟動",
+        "set": {
+          "pb_right": true
+        },
+        "cycles": 3,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "兩手都放開",
+        "set": {
+          "pb_left": false,
+          "pb_right": false
+        },
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "這次右手先按",
+        "set": {
+          "pb_right": true
+        },
+        "cycles": 3,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "0.3 秒後左手按下，下壓",
+        "set": {
+          "pb_left": true
+        },
+        "cycles": 3,
+        "expect": {
+          "press_down": true
+        }
+      },
+      {
+        "name": "壓到下死點，停止下壓",
+        "set": {
+          "bottom_ls": true
+        },
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "滑塊回升，兩手還按著，不會再壓第二次",
+        "set": {
+          "bottom_ls": false
+        },
+        "cycles": 10,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "只放開左手",
+        "set": {
+          "pb_left": false
+        },
+        "cycles": 2,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "左手按回去，還是不行",
+        "set": {
+          "pb_left": true
+        },
+        "cycles": 3,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "兩手都放開",
+        "set": {
+          "pb_left": false,
+          "pb_right": false
+        },
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "只按左手，等了 0.8 秒",
+        "set": {
+          "pb_left": true
+        },
+        "cycles": 8,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "這時候才按右手，太慢了，不啟動",
+        "set": {
+          "pb_right": true
+        },
+        "cycles": 5,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "兩手都放開",
+        "set": {
+          "pb_left": false,
+          "pb_right": false
+        },
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "兩手同時按下，可以啟動",
+        "set": {
+          "pb_left": true,
+          "pb_right": true
+        },
+        "cycles": 2,
+        "expect": {
+          "press_down": true
+        }
+      },
+      {
+        "name": "壓到下死點，停止下壓",
+        "set": {
+          "bottom_ls": true
+        },
+        "expect": {
+          "press_down": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_16\nVAR_INPUT\n  pb_left : BOOL;  (* 左手啟動按鈕 *)\n  pb_right : BOOL;  (* 右手啟動按鈕 *)\n  bottom_ls : BOOL;  (* 下死點極限開關（壓到底是 TRUE） *)\nEND_VAR\nVAR_OUTPUT\n  press_down : BOOL;  (* 下壓電磁閥（FALSE 時滑塊自己回升） *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

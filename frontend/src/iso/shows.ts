@@ -271,6 +271,33 @@ export const SHOWS: Record<string, ShowStep[]> = {
     { say: tr('`spin` 高速脫水 5 秒'), until: '洗好了', rate: 2 },
     { say: tr('`done_lamp` 亮；打開上蓋取衣，才回到待機'), set: { lid_closed: false }, until: '待機', hold: 1 },
   ],
+  'L-14': [
+    { say: tr('打開 `run`，`lamp1` 先亮'), set: { run: true }, until: '第 1 輪：1 號燈亮' },
+    { say: tr('每盞亮 1 秒，接著換 `lamp2`、`lamp3`、`lamp4`'), until: '4 號燈亮' },
+    { say: tr('4 號亮完，四個計時器一起歸零，回到 `lamp1`，第 2 輪開始'), until: '第 2 輪', hold: 2 },
+    { say: tr('關掉 `run`，燈全熄'), set: { run: false }, until: '開關關著', hold: 1 },
+    { say: tr('再打開：不管剛才停在哪一盞，都從 `lamp1` 重新開始'), set: { run: true }, until: '第 1 輪：1 號燈亮', hold: 2.5 },
+  ],
+  'L-15': [
+    { say: tr('密碼是 2、4、1。先按 `k2`'), press: 'k2', until: '已經按對 1 碼' },
+    { say: tr('再按 `k4`'), press: 'k4', until: '已經按對 2 碼' },
+    { say: tr('最後按 `k1`：三碼都對，`unlock` 打開'), press: 'k1', until: '密碼正確，開鎖' },
+    { say: tr('3 秒後自動鎖回去'), until: '鎖著，等待輸入密碼' },
+    { say: tr('這次故意按錯：`k3` 不是第一碼'), press: 'k3', until: '按錯 1 次了' },
+    { say: tr('再錯一次'), press: 'k3', until: '按錯 2 次了' },
+    { say: tr('第三次按錯，`alarm` 響，鍵盤鎖住'), press: 'k3', until: '警報響', hold: 1.5 },
+    { say: tr('管理員按 `admin_reset`，警報解除，錯誤次數歸零'), press: 'admin_reset', until: '鎖著，等待輸入密碼', hold: 1 },
+  ],
+  'L-16': [
+    { say: tr('只按左手的 `pb_left`：一隻手，滑塊不動'), set: { pb_left: true }, until: '只按了一顆' },
+    { say: tr('隔了超過 0.5 秒才按 `pb_right`：太慢了，不啟動'), set: { pb_right: true }, until: '相隔超過 0.5 秒', hold: 1 },
+    { say: tr('兩手都放開，重新來'), set: { pb_left: false, pb_right: false }, until: '等待雙手啟動' },
+    { say: tr('兩手同時按下，`press_down` 成立，滑塊下壓'), set: { pb_left: true, pb_right: true }, until: '滑塊下壓中' },
+    { say: tr('壓到下死點 `bottom_ls`，滑塊自己回升'), until: '沖壓完成' },
+    { say: tr('兩手一直按著，也不會再壓第二次'), until: '沖壓完成', hold: 1.5 },
+    { say: tr('兩手都放開，才能沖下一件'), set: { pb_left: false, pb_right: false }, until: '等待雙手啟動' },
+    { say: tr('再沖一件：每一次都要兩手重新按下'), set: { pb_left: true, pb_right: true }, until: '沖壓完成', hold: 1 },
+  ],
 
   /* ---------- 進階控制 ---------- */
   'BM-04': [

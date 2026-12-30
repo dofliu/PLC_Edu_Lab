@@ -1,0 +1,1375 @@
+{
+  "exercise_id": "L-15",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "密碼鎖（照順序按對三碼才開）",
+  "tags": [
+    "生活應用",
+    "順序控制",
+    "上升緣",
+    "計數",
+    "TON"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "門口的密碼鎖有四顆按鍵 `k1`–`k4`，密碼是 **2 → 4 → 1**，三碼要照順序按。\n\n- 三碼都按對，電磁鎖 `unlock` 打開 **3 秒**，然後自動鎖回去。\n- 按錯任何一顆，前面按對的都不算，要從第一碼重新輸入。按錯的那一下本身也不算第一碼。\n- **累計按錯 3 次**，警報 `alarm` 響，鍵盤鎖住，再按什麼都沒有用，要管理員按 `admin_reset` 才解除。\n- 開鎖成功或管理員復歸，錯誤次數歸零。\n- 按鍵只在按下去的那一瞬間算一次，按著不放不會重複算。開鎖的 3 秒內按鍵不算。",
+  "variables": [
+    {
+      "name": "k1",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "1 號按鍵"
+    },
+    {
+      "name": "k2",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "2 號按鍵"
+    },
+    {
+      "name": "k3",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "3 號按鍵"
+    },
+    {
+      "name": "k4",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "4 號按鍵"
+    },
+    {
+      "name": "admin_reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "管理員復歸鍵"
+    },
+    {
+      "name": "unlock",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "電磁鎖（TRUE 是開鎖）"
+    },
+    {
+      "name": "alarm",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "警報器"
+    }
+  ],
+  "reference_st": "PROGRAM CodeLock\nVAR_INPUT\n  k1 : BOOL;\n  k2 : BOOL;\n  k3 : BOOL;\n  k4 : BOOL;\n  admin_reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  unlock : BOOL;\n  alarm : BOOL;\nEND_VAR\nVAR\n  e1 : R_TRIG;\n  e2 : R_TRIG;\n  e3 : R_TRIG;\n  e4 : R_TRIG;\n  pressed : BOOL;\n  good : BOOL;\n  pos : INT;\n  fails : INT;\n  t_open : TON;\nEND_VAR\n\ne1(CLK := k1);\ne2(CLK := k2);\ne3(CLK := k3);\ne4(CLK := k4);\npressed := e1.Q OR e2.Q OR e3.Q OR e4.Q;\ngood := (pos = 0 AND e2.Q) OR (pos = 1 AND e4.Q) OR (pos = 2 AND e1.Q);\n\nt_open(IN := unlock, PT := T#3s);\nIF t_open.Q THEN\n  unlock := FALSE;\nEND_IF;\n\nIF admin_reset THEN\n  alarm := FALSE;\n  fails := 0;\n  pos := 0;\nELSIF pressed AND NOT unlock AND NOT alarm THEN\n  IF good THEN\n    pos := pos + 1;\n    IF pos >= 3 THEN\n      unlock := TRUE;\n      pos := 0;\n      fails := 0;\n    END_IF;\n  ELSE\n    pos := 0;\n    fails := fails + 1;\n    IF fails >= 3 THEN\n      alarm := TRUE;\n    END_IF;\n  END_IF;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：照順序按對三碼，開鎖 3 秒",
+      "concept": "用一個整數 `pos` 記住「已經按對幾碼」。每一碼只認一顆鍵：`pos` 是 0 的時候等 2，是 1 的時候等 4，是 2 的時候等 1。按鍵要抓上升緣，不然按著不放會被當成按了好幾次。",
+      "instruction_ld": "這一題要記順序和次數，建議切換到 ST 來寫。",
+      "instruction_st": "幫四顆鍵各宣告一個 `R_TRIG`。按對了 `pos` 加 1，加到 3 就把 `unlock` 設成 TRUE、`pos` 歸零。再用一個 3 秒的 TON 計 `unlock` 開了多久，時間到就設回 FALSE。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "沒有人按，鎖著",
+            "set": {
+              "k1": false,
+              "k2": false,
+              "k3": false,
+              "k4": false,
+              "admin_reset": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 2，第一碼對了",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 4，第二碼對了",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 1，三碼都對，開鎖",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "第 2.5 秒，鎖還開著",
+            "set": {},
+            "cycles": 22,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "過了 3 秒，自動鎖回去",
+            "set": {},
+            "cycles": 10,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "只按前兩碼",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "還差一碼，不會開",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：按錯就從頭來",
+      "concept": "每次有鍵按下，先判斷是不是現在等的那一顆。不是的話把 `pos` 歸零。開鎖的那 3 秒不要理會按鍵。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "先算出「有鍵按下」和「按對了」兩個條件。有鍵按下、而且鎖沒有開著的時候才處理：按對了往下一碼，按錯了 `pos` 歸零。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "按 2",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 4",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "第三碼按成 3，錯了",
+            "set": {
+              "k3": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 3",
+            "set": {
+              "k3": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "這時候補按 1，不會開",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "從頭來：按住 2 不放",
+            "set": {
+              "k2": true
+            },
+            "cycles": 5,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 4",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 1，開鎖",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：錯 3 次響警報，管理員才能解除",
+      "concept": "再用一個整數記錯了幾次。警報響的時候鍵盤要鎖住，所以「處理按鍵」的條件還要加上警報沒有響。`admin_reset` 寫在最前面，優先權最高。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "按錯時 `fails` 加 1，滿 3 就把 `alarm` 設成 TRUE。開鎖成功時 `fails` 歸零。`admin_reset` 成立時清掉 `alarm`、`fails` 和 `pos`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "沒有人按，鎖著",
+            "set": {
+              "k1": false,
+              "k2": false,
+              "k3": false,
+              "k4": false,
+              "admin_reset": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 2，第一碼對了",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 4，第二碼對了",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 1，三碼都對，開鎖",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "開鎖的時候按鍵不算",
+            "set": {
+              "k3": true
+            },
+            "cycles": 3,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 3",
+            "set": {
+              "k3": false
+            },
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "第 2.5 秒，鎖還開著",
+            "set": {},
+            "cycles": 22,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "過了 3 秒，自動鎖回去",
+            "set": {},
+            "cycles": 10,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "再輸入一次：按 2",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 4",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "第三碼按成 3，錯了",
+            "set": {
+              "k3": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 3",
+            "set": {
+              "k3": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "這時候補按 1，不會開",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "從頭來：按住 2 不放，只算一次",
+            "set": {
+              "k2": true
+            },
+            "cycles": 5,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 4",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 1，開鎖，錯誤次數歸零",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "第 2.5 秒，鎖還開著",
+            "set": {},
+            "cycles": 22,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "過了 3 秒，自動鎖回去",
+            "set": {},
+            "cycles": 10,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按錯第 1 次",
+            "set": {
+              "k3": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 3",
+            "set": {
+              "k3": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按錯第 2 次，還沒有警報",
+            "set": {
+              "k3": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 3",
+            "set": {
+              "k3": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按錯第 3 次，警報響",
+            "set": {
+              "k3": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "放開 3",
+            "set": {
+              "k3": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "警報中輸入正確密碼",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "放開 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "按 4",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "放開 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "按 1，鎖不會開",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "放開 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "管理員復歸，警報解除",
+            "set": {
+              "admin_reset": true
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開復歸鍵",
+            "set": {
+              "admin_reset": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "復歸之後：按 2",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 4",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "按 1，正常開鎖",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "放開 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "沒有人按，鎖著",
+        "set": {
+          "k1": false,
+          "k2": false,
+          "k3": false,
+          "k4": false,
+          "admin_reset": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "按 2，第一碼對了",
+        "set": {
+          "k2": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 2",
+        "set": {
+          "k2": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "按 4，第二碼對了",
+        "set": {
+          "k4": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 4",
+        "set": {
+          "k4": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "按 1，三碼都對，開鎖",
+        "set": {
+          "k1": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 1",
+        "set": {
+          "k1": false
+        },
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "開鎖的時候按鍵不算",
+        "set": {
+          "k3": true
+        },
+        "cycles": 3,
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 3",
+        "set": {
+          "k3": false
+        },
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "第 2.5 秒，鎖還開著",
+        "set": {},
+        "cycles": 22,
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "過了 3 秒，自動鎖回去",
+        "set": {},
+        "cycles": 10,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "再輸入一次：按 2",
+        "set": {
+          "k2": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 2",
+        "set": {
+          "k2": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "按 4",
+        "set": {
+          "k4": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 4",
+        "set": {
+          "k4": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "第三碼按成 3，錯了",
+        "set": {
+          "k3": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 3",
+        "set": {
+          "k3": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "這時候補按 1，不會開",
+        "set": {
+          "k1": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 1",
+        "set": {
+          "k1": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "從頭來：按住 2 不放，只算一次",
+        "set": {
+          "k2": true
+        },
+        "cycles": 5,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 2",
+        "set": {
+          "k2": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "按 4",
+        "set": {
+          "k4": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 4",
+        "set": {
+          "k4": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "按 1，開鎖，錯誤次數歸零",
+        "set": {
+          "k1": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 1",
+        "set": {
+          "k1": false
+        },
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "第 2.5 秒，鎖還開著",
+        "set": {},
+        "cycles": 22,
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "過了 3 秒，自動鎖回去",
+        "set": {},
+        "cycles": 10,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "按錯第 1 次",
+        "set": {
+          "k3": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 3",
+        "set": {
+          "k3": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "按錯第 2 次，還沒有警報",
+        "set": {
+          "k3": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 3",
+        "set": {
+          "k3": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "按錯第 3 次，警報響",
+        "set": {
+          "k3": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "放開 3",
+        "set": {
+          "k3": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "警報中輸入正確密碼",
+        "set": {
+          "k2": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "放開 2",
+        "set": {
+          "k2": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "按 4",
+        "set": {
+          "k4": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "放開 4",
+        "set": {
+          "k4": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "按 1，鎖不會開",
+        "set": {
+          "k1": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "放開 1",
+        "set": {
+          "k1": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "管理員復歸，警報解除",
+        "set": {
+          "admin_reset": true
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開復歸鍵",
+        "set": {
+          "admin_reset": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "復歸之後：按 2",
+        "set": {
+          "k2": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 2",
+        "set": {
+          "k2": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "按 4",
+        "set": {
+          "k4": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 4",
+        "set": {
+          "k4": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "按 1，正常開鎖",
+        "set": {
+          "k1": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "放開 1",
+        "set": {
+          "k1": false
+        },
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_15\nVAR_INPUT\n  k1 : BOOL;  (* 1 號按鍵 *)\n  k2 : BOOL;  (* 2 號按鍵 *)\n  k3 : BOOL;  (* 3 號按鍵 *)\n  k4 : BOOL;  (* 4 號按鍵 *)\n  admin_reset : BOOL;  (* 管理員復歸鍵 *)\nEND_VAR\nVAR_OUTPUT\n  unlock : BOOL;  (* 電磁鎖（TRUE 是開鎖） *)\n  alarm : BOOL;  (* 警報器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

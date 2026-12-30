@@ -1,0 +1,671 @@
+{
+  "exercise_id": "L-16",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Two-hand start press (synchronous, anti-repeat)",
+  "tags": [
+    "Industrial application",
+    "Safety interlock",
+    "TON",
+    "Seal-in",
+    "Anti-repeat"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "When the slide of a press comes down, hands must never be inside the die. So there are two start buttons, mounted apart on the two sides of the machine: **the slide comes down only while both hands are pressing**.\n\n- **Two hands**: `press_down` is TRUE only while both `pb_left` and `pb_right` are held. When either one is released, `press_down` turns FALSE at once and the slide rises by itself.\n- **Synchronous**: the two buttons must be pressed within **0.5 seconds** of each other. If only one is held for more than 0.5 seconds, this try does not count, and pressing the other one does not start the press.\n- **Anti-repeat**: at the bottom limit `bottom_ls`, `press_down` must turn FALSE. Even with both hands still pressing, it must not press a second time.\n- **Release first**: whether the stroke finished, was released halfway, or went over 0.5 seconds, both hands must be released before the next start. This way one button cannot be taped down.\n\nA real machine must use a certified two-hand control safety relay (ISO 13851), not an ordinary PLC program alone. This exercise practices the logic inside it.\n\nWhen you use a mouse, first tick \"Buttons stay down after a press (easier to press two at once)\" in the waveform panel, then click both buttons within 0.5 seconds. If that is too fast, press \"Pause\" first, click both buttons, and then press \"Run\".",
+  "variables": [
+    {
+      "name": "pb_left",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Left-hand start button"
+    },
+    {
+      "name": "pb_right",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Right-hand start button"
+    },
+    {
+      "name": "bottom_ls",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Bottom limit switch (TRUE at the bottom of the stroke)"
+    },
+    {
+      "name": "press_down",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Down solenoid valve (when FALSE the slide rises by itself)"
+    }
+  ],
+  "reference_st": "PROGRAM TwoHandPress\nVAR_INPUT\n  pb_left : BOOL;\n  pb_right : BOOL;\n  bottom_ls : BOOL;\nEND_VAR\nVAR_OUTPUT\n  press_down : BOOL;\nEND_VAR\nVAR\n  both : BOOL;\n  none : BOOL;\n  ready : BOOL;\n  t_sync : TON;\nEND_VAR\n\nboth := pb_left AND pb_right;\nnone := NOT pb_left AND NOT pb_right;\nt_sync(IN := NOT both AND NOT none, PT := T#500ms);\n\nIF none THEN\n  ready := TRUE;\nELSIF t_sync.Q THEN\n  ready := FALSE;\nEND_IF;\n\nIF both AND ready THEN\n  press_down := TRUE;\n  ready := FALSE;\nEND_IF;\nIF NOT both OR bottom_ls THEN\n  press_down := FALSE;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Press down only with both hands on, and stop at the bottom",
+      "concept": "\"Both are needed\" is a series connection, which is AND. The bottom limit switch ends this down stroke.",
+      "instruction_ld": "This exercise has to remember \"whether this try is used up\", so it is better to switch to ST to write it.",
+      "instruction_st": "First make `press_down` TRUE while both buttons are held and `bottom_ls` is not reached yet.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "With one hand missing, it must not press down",
+            "expr": "NOT press_down OR (pb_left AND pb_right)"
+          },
+          {
+            "name": "At the bottom, it must not press down any further",
+            "expr": "NOT (press_down AND bottom_ls)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "No hands on, slide stays up",
+            "set": {
+              "pb_left": false,
+              "pb_right": false,
+              "bottom_ls": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Both pressed together, starts coming down",
+            "set": {
+              "pb_left": true,
+              "pb_right": true,
+              "bottom_ls": false
+            },
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "Both held, keeps coming down",
+            "set": {},
+            "cycles": 5,
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "Bottom reached, stops pressing down",
+            "set": {
+              "bottom_ls": true
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Both released, slide rises",
+            "set": {
+              "pb_left": false,
+              "pb_right": false,
+              "bottom_ls": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Left only, no movement",
+            "set": {
+              "pb_left": true
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Right pressed too, comes down",
+            "set": {
+              "pb_right": true
+            },
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "Right released, stops at once",
+            "set": {
+              "pb_right": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Anti-repeat: release both hands before the next stroke",
+      "concept": "Use a flag to remember \"ready to start\". Set it to TRUE when both hands are released; set it back to FALSE as soon as the press starts, which means this try is used up. Change the down stroke itself into a seal-in: set it to TRUE at the start, and to FALSE when either button is released or the bottom is reached.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare `ready`. Neither button pressed: set `ready` to TRUE. Both held and `ready` is TRUE: set `press_down` to TRUE and set `ready` to FALSE at the same time. One button missing or the bottom reached: set `press_down` to FALSE.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "With one hand missing, it must not press down",
+            "expr": "NOT press_down OR (pb_left AND pb_right)"
+          },
+          {
+            "name": "At the bottom, it must not press down any further",
+            "expr": "NOT (press_down AND bottom_ls)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "No hands on, slide stays up",
+            "set": {
+              "pb_left": false,
+              "pb_right": false,
+              "bottom_ls": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Both pressed together, starts coming down",
+            "set": {
+              "pb_left": true,
+              "pb_right": true,
+              "bottom_ls": false
+            },
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "Both held, keeps coming down",
+            "set": {},
+            "cycles": 5,
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "Bottom reached, stops pressing down",
+            "set": {
+              "bottom_ls": true
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Slide rises, both still held, no second stroke",
+            "set": {
+              "bottom_ls": false
+            },
+            "cycles": 10,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Release the left hand only",
+            "set": {
+              "pb_left": false
+            },
+            "cycles": 2,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Left pressed again, still no start",
+            "set": {
+              "pb_left": true
+            },
+            "cycles": 3,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Release both hands",
+            "set": {
+              "pb_left": false,
+              "pb_right": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Press again after releasing both, next stroke starts",
+            "set": {
+              "pb_left": true,
+              "pb_right": true
+            },
+            "expect": {
+              "press_down": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Synchronous: both buttons within 0.5 seconds",
+      "concept": "Time \"only one button held\" with a TON. If the timer is done and the other button has not come, set `ready` to FALSE and this try is void.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare a 0.5-second TON whose input is \"exactly one button is held\". When its `Q` is TRUE, set `ready` to FALSE.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "With one hand missing, it must not press down",
+            "expr": "NOT press_down OR (pb_left AND pb_right)"
+          },
+          {
+            "name": "At the bottom, it must not press down any further",
+            "expr": "NOT (press_down AND bottom_ls)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "No hands on, slide stays up",
+            "set": {
+              "pb_left": false,
+              "pb_right": false,
+              "bottom_ls": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Left first, no movement yet",
+            "set": {
+              "pb_left": true
+            },
+            "cycles": 2,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Right pressed 0.2 s later, starts coming down",
+            "set": {
+              "pb_right": true
+            },
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "Both held, keeps coming down",
+            "set": {},
+            "cycles": 5,
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "Right released halfway, stops pressing at once",
+            "set": {
+              "pb_right": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Right pressed again, does not restart",
+            "set": {
+              "pb_right": true
+            },
+            "cycles": 3,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Release both hands",
+            "set": {
+              "pb_left": false,
+              "pb_right": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "This time the right hand first",
+            "set": {
+              "pb_right": true
+            },
+            "cycles": 3,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Left pressed 0.3 s later, comes down",
+            "set": {
+              "pb_left": true
+            },
+            "cycles": 3,
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "Bottom reached, stops pressing down",
+            "set": {
+              "bottom_ls": true
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Slide rises, both still held, no second stroke",
+            "set": {
+              "bottom_ls": false
+            },
+            "cycles": 10,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Release the left hand only",
+            "set": {
+              "pb_left": false
+            },
+            "cycles": 2,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Left pressed again, still no start",
+            "set": {
+              "pb_left": true
+            },
+            "cycles": 3,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Release both hands",
+            "set": {
+              "pb_left": false,
+              "pb_right": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Left only, held for 0.8 s",
+            "set": {
+              "pb_left": true
+            },
+            "cycles": 8,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Right pressed only now, too slow, no start",
+            "set": {
+              "pb_right": true
+            },
+            "cycles": 5,
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Release both hands",
+            "set": {
+              "pb_left": false,
+              "pb_right": false
+            },
+            "expect": {
+              "press_down": false
+            }
+          },
+          {
+            "name": "Both pressed together, starts",
+            "set": {
+              "pb_left": true,
+              "pb_right": true
+            },
+            "cycles": 2,
+            "expect": {
+              "press_down": true
+            }
+          },
+          {
+            "name": "Bottom reached, stops pressing down",
+            "set": {
+              "bottom_ls": true
+            },
+            "expect": {
+              "press_down": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "With one hand missing, it must not press down",
+        "expr": "NOT press_down OR (pb_left AND pb_right)"
+      },
+      {
+        "name": "At the bottom, it must not press down any further",
+        "expr": "NOT (press_down AND bottom_ls)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "No hands on, slide stays up",
+        "set": {
+          "pb_left": false,
+          "pb_right": false,
+          "bottom_ls": false
+        },
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "Left first, no movement yet",
+        "set": {
+          "pb_left": true
+        },
+        "cycles": 2,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "Right pressed 0.2 s later, starts coming down",
+        "set": {
+          "pb_right": true
+        },
+        "expect": {
+          "press_down": true
+        }
+      },
+      {
+        "name": "Both held, keeps coming down",
+        "set": {},
+        "cycles": 5,
+        "expect": {
+          "press_down": true
+        }
+      },
+      {
+        "name": "Right released halfway, stops pressing at once",
+        "set": {
+          "pb_right": false
+        },
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "Right pressed again, does not restart",
+        "set": {
+          "pb_right": true
+        },
+        "cycles": 3,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "Release both hands",
+        "set": {
+          "pb_left": false,
+          "pb_right": false
+        },
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "This time the right hand first",
+        "set": {
+          "pb_right": true
+        },
+        "cycles": 3,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "Left pressed 0.3 s later, comes down",
+        "set": {
+          "pb_left": true
+        },
+        "cycles": 3,
+        "expect": {
+          "press_down": true
+        }
+      },
+      {
+        "name": "Bottom reached, stops pressing down",
+        "set": {
+          "bottom_ls": true
+        },
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "Slide rises, both still held, no second stroke",
+        "set": {
+          "bottom_ls": false
+        },
+        "cycles": 10,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "Release the left hand only",
+        "set": {
+          "pb_left": false
+        },
+        "cycles": 2,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "Left pressed again, still no start",
+        "set": {
+          "pb_left": true
+        },
+        "cycles": 3,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "Release both hands",
+        "set": {
+          "pb_left": false,
+          "pb_right": false
+        },
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "Left only, held for 0.8 s",
+        "set": {
+          "pb_left": true
+        },
+        "cycles": 8,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "Right pressed only now, too slow, no start",
+        "set": {
+          "pb_right": true
+        },
+        "cycles": 5,
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "Release both hands",
+        "set": {
+          "pb_left": false,
+          "pb_right": false
+        },
+        "expect": {
+          "press_down": false
+        }
+      },
+      {
+        "name": "Both pressed together, starts",
+        "set": {
+          "pb_left": true,
+          "pb_right": true
+        },
+        "cycles": 2,
+        "expect": {
+          "press_down": true
+        }
+      },
+      {
+        "name": "Bottom reached, stops pressing down",
+        "set": {
+          "bottom_ls": true
+        },
+        "expect": {
+          "press_down": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_16\nVAR_INPUT\n  pb_left : BOOL;  (* Left-hand start button *)\n  pb_right : BOOL;  (* Right-hand start button *)\n  bottom_ls : BOOL;  (* Bottom limit switch (TRUE at the bottom of the stroke) *)\nEND_VAR\nVAR_OUTPUT\n  press_down : BOOL;  (* Down solenoid valve (when FALSE the slide rises by itself) *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

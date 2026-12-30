@@ -1,0 +1,1375 @@
+{
+  "exercise_id": "L-15",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Code lock (opens only for three digits in the right order)",
+  "tags": [
+    "Everyday application",
+    "Sequence control",
+    "Rising edge",
+    "Counting",
+    "TON"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "The code lock at the door has four keys, `k1`–`k4`. The code is **2 → 4 → 1**, and the three digits must be pressed in order.\n\n- When all three digits are correct, the solenoid lock `unlock` opens for **3 seconds** and then locks again by itself.\n- A wrong key cancels the digits that were correct so far, and the code must be entered again from the first digit. The wrong press itself does not count as the first digit either.\n- After **3 wrong presses in total**, the alarm `alarm` sounds and the keypad is locked. No key does anything until the admin presses `admin_reset`.\n- A successful unlock or an admin reset sets the wrong count back to zero.\n- A key counts once, at the moment it is pressed. Holding it down does not count again. Keys do not count during the 3 seconds the lock is open.",
+  "variables": [
+    {
+      "name": "k1",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Key 1"
+    },
+    {
+      "name": "k2",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Key 2"
+    },
+    {
+      "name": "k3",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Key 3"
+    },
+    {
+      "name": "k4",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Key 4"
+    },
+    {
+      "name": "admin_reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Admin reset key"
+    },
+    {
+      "name": "unlock",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Solenoid lock (TRUE means unlocked)"
+    },
+    {
+      "name": "alarm",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Alarm sounder"
+    }
+  ],
+  "reference_st": "PROGRAM CodeLock\nVAR_INPUT\n  k1 : BOOL;\n  k2 : BOOL;\n  k3 : BOOL;\n  k4 : BOOL;\n  admin_reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  unlock : BOOL;\n  alarm : BOOL;\nEND_VAR\nVAR\n  e1 : R_TRIG;\n  e2 : R_TRIG;\n  e3 : R_TRIG;\n  e4 : R_TRIG;\n  pressed : BOOL;\n  good : BOOL;\n  pos : INT;\n  fails : INT;\n  t_open : TON;\nEND_VAR\n\ne1(CLK := k1);\ne2(CLK := k2);\ne3(CLK := k3);\ne4(CLK := k4);\npressed := e1.Q OR e2.Q OR e3.Q OR e4.Q;\ngood := (pos = 0 AND e2.Q) OR (pos = 1 AND e4.Q) OR (pos = 2 AND e1.Q);\n\nt_open(IN := unlock, PT := T#3s);\nIF t_open.Q THEN\n  unlock := FALSE;\nEND_IF;\n\nIF admin_reset THEN\n  alarm := FALSE;\n  fails := 0;\n  pos := 0;\nELSIF pressed AND NOT unlock AND NOT alarm THEN\n  IF good THEN\n    pos := pos + 1;\n    IF pos >= 3 THEN\n      unlock := TRUE;\n      pos := 0;\n      fails := 0;\n    END_IF;\n  ELSE\n    pos := 0;\n    fails := fails + 1;\n    IF fails >= 3 THEN\n      alarm := TRUE;\n    END_IF;\n  END_IF;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Three correct digits in order unlock for 3 seconds",
+      "concept": "Use an integer `pos` to remember \"how many digits are already correct\". Each digit accepts only one key: when `pos` is 0 it waits for 2, when it is 1 it waits for 4, and when it is 2 it waits for 1. Catch the rising edge of each key, or a held key will be taken as several presses.",
+      "instruction_ld": "This exercise has to remember an order and a count, so it is better to switch to ST to write it.",
+      "instruction_st": "Declare one `R_TRIG` for each of the four keys. A correct key adds 1 to `pos`; when it reaches 3, set `unlock` to TRUE and reset `pos` to zero. Then use a 3-second TON to time how long `unlock` has been on, and set it back to FALSE when the time is up.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Nobody presses, locked",
+            "set": {
+              "k1": false,
+              "k2": false,
+              "k3": false,
+              "k4": false,
+              "admin_reset": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 2, first digit correct",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 4, second digit correct",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 1, all three correct, unlocked",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "At 2.5 s, still unlocked",
+            "set": {},
+            "cycles": 22,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "After 3 s, locks again by itself",
+            "set": {},
+            "cycles": 10,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Only the first two digits",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "One digit missing, does not open",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: A wrong key starts over",
+      "concept": "Each time a key is pressed, first check whether it is the one being waited for. If it is not, reset `pos` to zero. Ignore keys during the 3 seconds the lock is open.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "First work out two conditions: \"a key was pressed\" and \"it was the right key\". Handle a press only when a key was pressed and the lock is not open: a right key moves to the next digit, and a wrong key resets `pos` to zero.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Press 2",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 4",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Third digit pressed as 3, wrong",
+            "set": {
+              "k3": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 3",
+            "set": {
+              "k3": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Pressing 1 now does not open it",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Start over: press and hold 2",
+            "set": {
+              "k2": true
+            },
+            "cycles": 5,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 4",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 1, unlocked",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: 3 wrong presses sound the alarm, and only the admin can clear it",
+      "concept": "Use another integer to count the wrong presses. The keypad must be locked while the alarm is sounding, so the \"handle a press\" condition also needs the alarm to be off. Put `admin_reset` first so that it has the highest priority.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "On a wrong press add 1 to `fails`, and at 3 set `alarm` to TRUE. On a successful unlock reset `fails` to zero. When `admin_reset` is TRUE, clear `alarm`, `fails` and `pos`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Nobody presses, locked",
+            "set": {
+              "k1": false,
+              "k2": false,
+              "k3": false,
+              "k4": false,
+              "admin_reset": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 2, first digit correct",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 4, second digit correct",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 1, all three correct, unlocked",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Keys do not count while unlocked",
+            "set": {
+              "k3": true
+            },
+            "cycles": 3,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 3",
+            "set": {
+              "k3": false
+            },
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "At 2.5 s, still unlocked",
+            "set": {},
+            "cycles": 22,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "After 3 s, locks again by itself",
+            "set": {},
+            "cycles": 10,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Enter it again: press 2",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 4",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Third digit pressed as 3, wrong",
+            "set": {
+              "k3": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 3",
+            "set": {
+              "k3": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Pressing 1 now does not open it",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Start over: press and hold 2, counted once",
+            "set": {
+              "k2": true
+            },
+            "cycles": 5,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 4",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 1, unlocked, wrong count reset to zero",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "At 2.5 s, still unlocked",
+            "set": {},
+            "cycles": 22,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "After 3 s, locks again by itself",
+            "set": {},
+            "cycles": 10,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Wrong press 1",
+            "set": {
+              "k3": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 3",
+            "set": {
+              "k3": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Wrong press 2, no alarm yet",
+            "set": {
+              "k3": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 3",
+            "set": {
+              "k3": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Wrong press 3, alarm sounds",
+            "set": {
+              "k3": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "Release 3",
+            "set": {
+              "k3": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "Correct code entered during the alarm",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "Release 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "Press 4",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "Release 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "Press 1, lock does not open",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "Release 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "Admin reset, alarm cleared",
+            "set": {
+              "admin_reset": true
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release the reset key",
+            "set": {
+              "admin_reset": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "After the reset: press 2",
+            "set": {
+              "k2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 2",
+            "set": {
+              "k2": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 4",
+            "set": {
+              "k4": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 4",
+            "set": {
+              "k4": false
+            },
+            "expect": {
+              "unlock": false,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Press 1, unlocks normally",
+            "set": {
+              "k1": true
+            },
+            "cycles": 1,
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          },
+          {
+            "name": "Release 1",
+            "set": {
+              "k1": false
+            },
+            "expect": {
+              "unlock": true,
+              "alarm": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Nobody presses, locked",
+        "set": {
+          "k1": false,
+          "k2": false,
+          "k3": false,
+          "k4": false,
+          "admin_reset": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Press 2, first digit correct",
+        "set": {
+          "k2": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 2",
+        "set": {
+          "k2": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Press 4, second digit correct",
+        "set": {
+          "k4": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 4",
+        "set": {
+          "k4": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Press 1, all three correct, unlocked",
+        "set": {
+          "k1": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 1",
+        "set": {
+          "k1": false
+        },
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Keys do not count while unlocked",
+        "set": {
+          "k3": true
+        },
+        "cycles": 3,
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 3",
+        "set": {
+          "k3": false
+        },
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "At 2.5 s, still unlocked",
+        "set": {},
+        "cycles": 22,
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "After 3 s, locks again by itself",
+        "set": {},
+        "cycles": 10,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Enter it again: press 2",
+        "set": {
+          "k2": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 2",
+        "set": {
+          "k2": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Press 4",
+        "set": {
+          "k4": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 4",
+        "set": {
+          "k4": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Third digit pressed as 3, wrong",
+        "set": {
+          "k3": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 3",
+        "set": {
+          "k3": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Pressing 1 now does not open it",
+        "set": {
+          "k1": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 1",
+        "set": {
+          "k1": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Start over: press and hold 2, counted once",
+        "set": {
+          "k2": true
+        },
+        "cycles": 5,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 2",
+        "set": {
+          "k2": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Press 4",
+        "set": {
+          "k4": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 4",
+        "set": {
+          "k4": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Press 1, unlocked, wrong count reset to zero",
+        "set": {
+          "k1": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 1",
+        "set": {
+          "k1": false
+        },
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "At 2.5 s, still unlocked",
+        "set": {},
+        "cycles": 22,
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "After 3 s, locks again by itself",
+        "set": {},
+        "cycles": 10,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Wrong press 1",
+        "set": {
+          "k3": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 3",
+        "set": {
+          "k3": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Wrong press 2, no alarm yet",
+        "set": {
+          "k3": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 3",
+        "set": {
+          "k3": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Wrong press 3, alarm sounds",
+        "set": {
+          "k3": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "Release 3",
+        "set": {
+          "k3": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "Correct code entered during the alarm",
+        "set": {
+          "k2": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "Release 2",
+        "set": {
+          "k2": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "Press 4",
+        "set": {
+          "k4": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "Release 4",
+        "set": {
+          "k4": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "Press 1, lock does not open",
+        "set": {
+          "k1": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "Release 1",
+        "set": {
+          "k1": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "Admin reset, alarm cleared",
+        "set": {
+          "admin_reset": true
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release the reset key",
+        "set": {
+          "admin_reset": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "After the reset: press 2",
+        "set": {
+          "k2": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 2",
+        "set": {
+          "k2": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Press 4",
+        "set": {
+          "k4": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 4",
+        "set": {
+          "k4": false
+        },
+        "expect": {
+          "unlock": false,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Press 1, unlocks normally",
+        "set": {
+          "k1": true
+        },
+        "cycles": 1,
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Release 1",
+        "set": {
+          "k1": false
+        },
+        "expect": {
+          "unlock": true,
+          "alarm": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_15\nVAR_INPUT\n  k1 : BOOL;  (* Key 1 *)\n  k2 : BOOL;  (* Key 2 *)\n  k3 : BOOL;  (* Key 3 *)\n  k4 : BOOL;  (* Key 4 *)\n  admin_reset : BOOL;  (* Admin reset key *)\nEND_VAR\nVAR_OUTPUT\n  unlock : BOOL;  (* Solenoid lock (TRUE means unlocked) *)\n  alarm : BOOL;  (* Alarm sounder *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

@@ -287,6 +287,8 @@ RIG_RUNS = [
     ("L-11", "t_off3", ["start"], ["3 號先轉", "2 號也轉了", "三段都在運轉"]),
     ("L-12", "blink_t", ["ped_btn"], ["車道黃燈", "行人綠燈，可以通行"]),
     ("L-13", "t_spin", ["start"], ["進水中", "洗滌：正轉"]),
+    ("L-14", "AND NOT done", ["run"], ["1 號燈亮", "3 號燈亮", "第 2 輪"]),
+    ("L-15", "t_open", ["k2", "k4", "k1"], ["密碼正確，開鎖", "鎖著，等待輸入密碼"]),
     ("BM-29", "dark_on_t", [], ["主照明亮"]),
 ]
 
@@ -431,6 +433,29 @@ def run_machines(page, url: str) -> None:
         page.wait_for_selector(".ws-stage canvas", timeout=10000)
         page.wait_for_selector(".ws-status:not(:empty)", timeout=10000)
     print(f"All {len(catalog)} exercises open with their own 2.5D machine!")
+
+    # 雙手啟動要兩顆同時按著：打開「按鈕按下後不彈回」再各點一下。
+    # 兩次點擊相隔多久要看電腦忙不忙，所以先暫停、兩顆都按好再繼續，同一次掃描一起成立。
+    # 參考解要先真的載入、掃描過（兩手都放開的那幾次掃描會把「可以啟動」設起來），才開始按。
+    open_with_reference(page, url, "L-16", "t_sync")
+    page.wait_for_function(
+        "() => document.querySelector('.wv-rows')?.innerText.includes('t_sync')"
+        " && parseInt((document.querySelector('.wv-head h2 span')?.innerText.match(/\\d+/) || ['0'])[0]) >= 2",
+        timeout=10000,
+    )
+    page.check(".wv-latch input")
+    page.click(".wv-head button:has-text('暫停')")
+    for name in ("pb_left", "pb_right"):
+        page.click(f".cs-btn:has(strong:text-is('{name}'))")
+    page.click(".wv-head button:has-text('執行')")
+    wait_status(page, "滑塊下壓中")
+    wait_status(page, "沖壓完成")
+    assert page.inner_text(".cs-sensors").count("bottom_ls") == 1, "bottom_ls belongs to the machine's sensor row"
+    for name in ("pb_left", "pb_right"):
+        page.click(f".cs-btn:has(strong:text-is('{name}'))")
+    wait_status(page, "等待雙手啟動")
+    page.uncheck(".wv-latch input")
+    print("The two-hand press runs one stroke with both buttons held!")
 
     for eid, done, pressed, texts in RIG_RUNS:
         open_with_reference(page, url, eid, done)

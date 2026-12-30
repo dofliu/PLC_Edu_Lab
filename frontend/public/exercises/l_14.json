@@ -1,0 +1,837 @@
+{
+  "exercise_id": "L-14",
+  "tier": "basic",
+  "tier_label": "基礎核心",
+  "difficulty": 2,
+  "title": "跑馬燈（四盞燈輪流亮）",
+  "tags": [
+    "生活應用",
+    "TON",
+    "順序控制",
+    "循環"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "招牌上有四盞燈 `lamp1`–`lamp4`。打開 `run`，燈從 1 號開始 **一次只亮一盞、每盞亮 1 秒**，4 號亮完回到 1 號，一直循環。關掉 `run`，燈全熄；下次打開要從 1 號重新開始。\n\n做法是讓四個計時器同時開始計時，設定值分別是 1、2、3、4 秒：\n\n- 第 1 個還沒到：1 號亮。\n- 第 1 個到了、第 2 個還沒到：2 號亮。3 號、4 號依此類推。\n- 第 4 個也到了：把四個計時器一起歸零，從頭再來。",
+  "variables": [
+    {
+      "name": "run",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "跑馬燈開關"
+    },
+    {
+      "name": "lamp1",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "1 號燈"
+    },
+    {
+      "name": "lamp2",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "2 號燈"
+    },
+    {
+      "name": "lamp3",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "3 號燈"
+    },
+    {
+      "name": "lamp4",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "4 號燈"
+    },
+    {
+      "name": "go",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "這一輪還在跑"
+    },
+    {
+      "name": "t1",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "1 號燈亮到第幾秒"
+    },
+    {
+      "name": "t2",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "2 號燈亮到第幾秒"
+    },
+    {
+      "name": "t3",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "3 號燈亮到第幾秒"
+    },
+    {
+      "name": "t4",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "4 號燈亮到第幾秒"
+    },
+    {
+      "name": "m1",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "滿 1 秒"
+    },
+    {
+      "name": "m2",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "滿 2 秒"
+    },
+    {
+      "name": "m3",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "滿 3 秒"
+    },
+    {
+      "name": "done",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "滿 4 秒，一輪跑完"
+    }
+  ],
+  "reference_st": "PROGRAM ChaserLights\nVAR_INPUT\n  run : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp1 : BOOL;\n  lamp2 : BOOL;\n  lamp3 : BOOL;\n  lamp4 : BOOL;\nEND_VAR\nVAR\n  go : BOOL;\n  t1 : TON;\n  t2 : TON;\n  t3 : TON;\n  t4 : TON;\n  m1 : BOOL;\n  m2 : BOOL;\n  m3 : BOOL;\n  done : BOOL;\nEND_VAR\n\ngo := run AND NOT done;\n\nt1(IN := go, PT := T#1s);\nm1 := t1.Q;\nt2(IN := go, PT := T#2s);\nm2 := t2.Q;\nt3(IN := go, PT := T#3s);\nm3 := t3.Q;\nt4(IN := go, PT := T#4s);\ndone := t4.Q;\n\nlamp1 := run AND NOT m1;\nlamp2 := m1 AND NOT m2;\nlamp3 := m2 AND NOT m3;\nlamp4 := m3;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：2 號燈亮滿 1 秒要熄掉",
+      "concept": "每一盞燈都夾在兩個計時器中間：前一個到了才亮，自己的那一個到了就熄。「到了才亮」用常開接點，「到了就熄」用常閉接點。",
+      "instruction_ld": "先執行，看 2 號燈亮了之後就不熄了。然後選 `lamp2` 那一條迴路，按「＋串聯 NC」，把新接點選成 `m2`。",
+      "instruction_st": "`lamp1` 在 `run` 成立、而且 `m1` 還沒成立時亮；`lamp2` 在 `m1` 成立、而且 `m2` 還沒成立時亮。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "打開 0.5 秒，1 號亮",
+            "set": {
+              "run": true
+            },
+            "cycles": 5,
+            "expect": {
+              "lamp1": true,
+              "lamp2": false
+            }
+          },
+          {
+            "name": "到 1.6 秒，換 2 號",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": true
+            }
+          },
+          {
+            "name": "到 2.7 秒，2 號要熄了",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：照樣做出 3 號和 4 號",
+      "concept": "3 號夾在 `m2` 和 `m3` 中間。4 號是最後一盞，`m3` 成立就亮，一直亮到這一輪結束。",
+      "instruction_ld": "按兩次「＋ 新增階梯迴路」。第一條放 `m2` 的常開接點串 `m3` 的常閉接點，輸出 `lamp3`；第二條只放 `m3` 的常開接點，輸出 `lamp4`。",
+      "instruction_st": "`lamp3` 在 `m2` 成立、而且 `m3` 還沒成立時亮；`lamp4` 直接跟著 `m3`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "打開 0.5 秒，1 號亮",
+            "set": {
+              "run": true
+            },
+            "cycles": 5,
+            "expect": {
+              "lamp1": true,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "到 1.6 秒，換 2 號",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "到 2.7 秒，換 3 號",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": true,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "到 3.9 秒，換 4 號",
+            "set": {},
+            "cycles": 12,
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：跑完一輪，從頭再來",
+      "concept": "四個計時器都由 `go` 推動。`done` 成立的下一次掃描，讓 `go` 斷開一下，四個計時器就一起歸零；再下一次掃描 `go` 又成立，新的一輪開始。這和「閃爍警示燈」用的是同一招。",
+      "instruction_ld": "選第 1 條迴路，按「＋串聯 NC」，把新接點選成 `done`。",
+      "instruction_st": "`go` 在 `run` 成立、而且 `done` 還沒成立時成立。四個計時器的 IN 都接 `go`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "同一時間最多只亮一盞",
+            "expr": "NOT (lamp1 AND lamp2) AND NOT (lamp1 AND lamp3) AND NOT (lamp1 AND lamp4) AND NOT (lamp2 AND lamp3) AND NOT (lamp2 AND lamp4) AND NOT (lamp3 AND lamp4)"
+          },
+          {
+            "name": "開關開著的時候，一定有一盞亮著",
+            "expr": "NOT run OR lamp1 OR lamp2 OR lamp3 OR lamp4"
+          },
+          {
+            "name": "開關關著的時候，不可以有燈亮",
+            "expr": "run OR NOT (lamp1 OR lamp2 OR lamp3 OR lamp4)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "還沒打開，四盞都熄",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "打開 0.5 秒，1 號亮",
+            "set": {
+              "run": true
+            },
+            "cycles": 5,
+            "expect": {
+              "lamp1": true,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "到 1.6 秒，換 2 號",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "到 2.7 秒，換 3 號",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": true,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "到 3.9 秒，換 4 號",
+            "set": {},
+            "cycles": 12,
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": true
+            }
+          },
+          {
+            "name": "到 5.1 秒，回到 1 號",
+            "set": {},
+            "cycles": 12,
+            "expect": {
+              "lamp1": true,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "再看 5 秒，四盞輪流亮",
+            "set": {},
+            "ms": 5000,
+            "observe": {
+              "lamp1": [
+                true,
+                false
+              ],
+              "lamp2": [
+                true,
+                false
+              ],
+              "lamp3": [
+                true,
+                false
+              ],
+              "lamp4": [
+                true,
+                false
+              ]
+            },
+            "expect": {}
+          },
+          {
+            "name": "關掉開關，全熄",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "再打開，1 號亮",
+            "set": {
+              "run": true
+            },
+            "cycles": 4,
+            "expect": {
+              "lamp1": true,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "過 1.1 秒，換 2 號",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "2 號亮著的時候關掉，全熄",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "再打開，要從 1 號重新開始",
+            "set": {
+              "run": true
+            },
+            "cycles": 3,
+            "expect": {
+              "lamp1": true,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "同一時間最多只亮一盞",
+        "expr": "NOT (lamp1 AND lamp2) AND NOT (lamp1 AND lamp3) AND NOT (lamp1 AND lamp4) AND NOT (lamp2 AND lamp3) AND NOT (lamp2 AND lamp4) AND NOT (lamp3 AND lamp4)"
+      },
+      {
+        "name": "開關開著的時候，一定有一盞亮著",
+        "expr": "NOT run OR lamp1 OR lamp2 OR lamp3 OR lamp4"
+      },
+      {
+        "name": "開關關著的時候，不可以有燈亮",
+        "expr": "run OR NOT (lamp1 OR lamp2 OR lamp3 OR lamp4)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "還沒打開，四盞都熄",
+        "set": {
+          "run": false
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "打開 0.5 秒，1 號亮",
+        "set": {
+          "run": true
+        },
+        "cycles": 5,
+        "expect": {
+          "lamp1": true,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "到 1.6 秒，換 2 號",
+        "set": {},
+        "cycles": 11,
+        "expect": {
+          "lamp1": false,
+          "lamp2": true,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "到 2.7 秒，換 3 號",
+        "set": {},
+        "cycles": 11,
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": true,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "到 3.9 秒，換 4 號",
+        "set": {},
+        "cycles": 12,
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": true
+        }
+      },
+      {
+        "name": "到 5.1 秒，回到 1 號",
+        "set": {},
+        "cycles": 12,
+        "expect": {
+          "lamp1": true,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "再看 5 秒，四盞輪流亮",
+        "set": {},
+        "ms": 5000,
+        "observe": {
+          "lamp1": [
+            true,
+            false
+          ],
+          "lamp2": [
+            true,
+            false
+          ],
+          "lamp3": [
+            true,
+            false
+          ],
+          "lamp4": [
+            true,
+            false
+          ]
+        },
+        "expect": {}
+      },
+      {
+        "name": "關掉開關，全熄",
+        "set": {
+          "run": false
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "再打開，1 號亮",
+        "set": {
+          "run": true
+        },
+        "cycles": 4,
+        "expect": {
+          "lamp1": true,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "過 1.1 秒，換 2 號",
+        "set": {},
+        "cycles": 11,
+        "expect": {
+          "lamp1": false,
+          "lamp2": true,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "2 號亮著的時候關掉，全熄",
+        "set": {
+          "run": false
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "再打開，要從 1 號重新開始",
+        "set": {
+          "run": true
+        },
+        "cycles": 3,
+        "expect": {
+          "lamp1": true,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_L_14",
+    "variables": [
+      {
+        "name": "run",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "跑馬燈開關"
+      },
+      {
+        "name": "lamp1",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "1 號燈"
+      },
+      {
+        "name": "lamp2",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "2 號燈"
+      },
+      {
+        "name": "lamp3",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "3 號燈"
+      },
+      {
+        "name": "lamp4",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "4 號燈"
+      },
+      {
+        "name": "go",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "這一輪還在跑"
+      },
+      {
+        "name": "t1",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "1 號燈亮到第幾秒"
+      },
+      {
+        "name": "t2",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "2 號燈亮到第幾秒"
+      },
+      {
+        "name": "t3",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "3 號燈亮到第幾秒"
+      },
+      {
+        "name": "t4",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "4 號燈亮到第幾秒"
+      },
+      {
+        "name": "m1",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "滿 1 秒"
+      },
+      {
+        "name": "m2",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "滿 2 秒"
+      },
+      {
+        "name": "m3",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "滿 3 秒"
+      },
+      {
+        "name": "done",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "滿 4 秒，一輪跑完"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "這一輪還在跑：現在跑完一輪不會重來",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "run"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "go"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "四個計時器一起開始，設定值一個比一個長",
+        "logic": {
+          "kind": "contact",
+          "id": "n2",
+          "op": "NO",
+          "var": "go"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "TON",
+            "instance": "t1",
+            "params": {
+              "PT": "T#1s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c2",
+                "op": "NORMAL",
+                "var": "m1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "comment": "",
+        "logic": {
+          "kind": "contact",
+          "id": "n3",
+          "op": "NO",
+          "var": "go"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb2",
+            "fb_type": "TON",
+            "instance": "t2",
+            "params": {
+              "PT": "T#2s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c3",
+                "op": "NORMAL",
+                "var": "m2"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "comment": "",
+        "logic": {
+          "kind": "contact",
+          "id": "n4",
+          "op": "NO",
+          "var": "go"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb3",
+            "fb_type": "TON",
+            "instance": "t3",
+            "params": {
+              "PT": "T#3s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c4",
+                "op": "NORMAL",
+                "var": "m3"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "comment": "",
+        "logic": {
+          "kind": "contact",
+          "id": "n5",
+          "op": "NO",
+          "var": "go"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb4",
+            "fb_type": "TON",
+            "instance": "t4",
+            "params": {
+              "PT": "T#4s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c5",
+                "op": "NORMAL",
+                "var": "done"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "comment": "1 號：第 1 個計時器還沒到的時候亮",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "contact",
+              "id": "n6",
+              "op": "NO",
+              "var": "run"
+            },
+            {
+              "kind": "contact",
+              "id": "n7",
+              "op": "NC",
+              "var": "m1"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c6",
+            "op": "NORMAL",
+            "var": "lamp1"
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "comment": "2 號：亮了之後還不會熄",
+        "logic": {
+          "kind": "contact",
+          "id": "n8",
+          "op": "NO",
+          "var": "m1"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c7",
+            "op": "NORMAL",
+            "var": "lamp2"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_14\nVAR_INPUT\n  run : BOOL;  (* 跑馬燈開關 *)\nEND_VAR\nVAR_OUTPUT\n  lamp1 : BOOL;  (* 1 號燈 *)\n  lamp2 : BOOL;  (* 2 號燈 *)\n  lamp3 : BOOL;  (* 3 號燈 *)\n  lamp4 : BOOL;  (* 4 號燈 *)\nEND_VAR\nVAR\n  go : BOOL;  (* 這一輪還在跑 *)\n  t1 : TON;  (* 1 號燈亮到第幾秒 *)\n  t2 : TON;  (* 2 號燈亮到第幾秒 *)\n  t3 : TON;  (* 3 號燈亮到第幾秒 *)\n  t4 : TON;  (* 4 號燈亮到第幾秒 *)\n  m1 : BOOL;  (* 滿 1 秒 *)\n  m2 : BOOL;  (* 滿 2 秒 *)\n  m3 : BOOL;  (* 滿 3 秒 *)\n  done : BOOL;  (* 滿 4 秒，一輪跑完 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

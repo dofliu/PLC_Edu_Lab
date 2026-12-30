@@ -501,17 +501,17 @@ def _cases() -> list[dict[str, Any]]:
         "4. 全紅 **1 秒**後，行人綠燈亮 **5 秒**，同時 `wait_lamp` 熄。\n5. 行人綠燈再閃 **3 秒**（亮 0.5 秒、熄 0.5 秒），提醒快走。閃爍時行人紅燈不亮。\n6. 行人紅燈，全紅 **1 秒**後，車道恢復綠燈。\n\n"
         "行人綠燈亮著的 5 秒內再按按鈕不算；開始閃爍之後才按的，要記到下一輪。車道的三個燈任何時候都只亮一個，行人綠燈亮的時候車道一定是紅燈。",
         v, program("PedCrossing", v,
-                   "IF ped_btn AND step <> 3 THEN\n  req := TRUE;\nEND_IF;\n\n"
-                   "CASE step OF\n  0, 3: dur := T#5s;\n  1: dur := T#2s;\n  4: dur := T#3s;\nELSE\n  dur := T#1s;\nEND_CASE;\n\n"
+                   "IF ped_btn AND step_no <> 3 THEN\n  req := TRUE;\nEND_IF;\n\n"
+                   "CASE step_no OF\n  0, 3: dur := T#5s;\n  1: dur := T#2s;\n  4: dur := T#3s;\nELSE\n  dur := T#1s;\nEND_CASE;\n\n"
                    "step_t(IN := TRUE, PT := dur);\n"
-                   "IF step_t.Q AND (step <> 0 OR req) THEN\n  step := step + 1;\n  IF step > 5 THEN\n    step := 0;\n  END_IF;\n  IF step = 3 THEN\n    req := FALSE;\n  END_IF;\n  step_t(IN := FALSE);\nEND_IF;\n\n"
-                   "IF step = 4 THEN\n  blink_t(IN := TRUE, PT := T#500ms);\n  IF blink_t.Q THEN\n    blink := NOT blink;\n    blink_t(IN := FALSE);\n  END_IF;\nELSE\n  blink := TRUE;\n  blink_t(IN := FALSE);\nEND_IF;\n\n"
-                   "car_green := step = 0;\ncar_yellow := step = 1;\ncar_red := step >= 2;\nwalk_green := step = 3 OR (step = 4 AND blink);\nwalk_red := step <= 2 OR step = 5;\nwait_lamp := req;",
-                   "step : INT;\nreq : BOOL;\nstep_t : TON;\ndur : TIME;\nblink_t : TON;\nblink : BOOL;"),
+                   "IF step_t.Q AND (step_no <> 0 OR req) THEN\n  step_no := step_no + 1;\n  IF step_no > 5 THEN\n    step_no := 0;\n  END_IF;\n  IF step_no = 3 THEN\n    req := FALSE;\n  END_IF;\n  step_t(IN := FALSE);\nEND_IF;\n\n"
+                   "IF step_no = 4 THEN\n  blink_t(IN := TRUE, PT := T#500ms);\n  IF blink_t.Q THEN\n    blink := NOT blink;\n    blink_t(IN := FALSE);\n  END_IF;\nELSE\n  blink := TRUE;\n  blink_t(IN := FALSE);\nEND_IF;\n\n"
+                   "car_green := step_no = 0;\ncar_yellow := step_no = 1;\ncar_red := step_no >= 2;\nwalk_green := step_no = 3 OR (step_no = 4 AND blink);\nwalk_red := step_no <= 2 OR step_no = 5;\nwait_lamp := req;",
+                   "step_no : INT;\nreq : BOOL;\nstep_t : TON;\ndur : TIME;\nblink_t : TON;\nblink : BOOL;"),
         [guide(1, "記住請求，照順序換燈",
                "把一輪分成六個步驟，用一個整數記住現在在第幾步，再用一個計時器數每一步的時間。第 0 步（車道綠燈）比較特別：時間到了，還要有人按過按鈕才往下走。",
                "這一題的步驟比較多，建議切換到 ST 來寫。",
-               "用 `step` 記步驟、`req` 記有沒有人按過。每一步的時間到了就加 1，回到 0 的時候重新計時。每個燈在哪幾步亮，直接用 `step` 比較。", scen(*first, invariants=safe)),
+               "用 `step_no` 記步驟、`req` 記有沒有人按過。每一步的時間到了就加 1，回到 0 的時候重新計時。每個燈在哪幾步亮，直接用 `step_no` 比較。", scen(*first, invariants=safe)),
          guide(2, "行人綠燈閃爍，再回到車道綠燈",
                "閃爍用另一個 0.5 秒的計時器，每滿一次就把一個旗標反相。進到閃爍那一步之前，旗標要先設成 TRUE，才會從「亮」開始閃。",
                "同上，建議用 ST。",
@@ -527,54 +527,201 @@ def _cases() -> list[dict[str, Any]]:
     # ---------- L-13 洗衣機 ----------
     v = [var("start", "啟動按鈕"), var("lid_closed", "上蓋關好感應開關"), var("level_hi", "高水位感測器"), var("level_empty", "排空感測器（沒有水是 TRUE）"),
          var("fill_valve", "進水閥", d=OUT), var("wash_cw", "洗滌正轉", d=OUT), var("wash_ccw", "洗滌逆轉", d=OUT), var("drain_pump", "排水泵", d=OUT),
-         var("spin", "高速脫水", d=OUT), var("done_lamp", "完成指示燈", d=OUT), var("step", "目前步驟", "INT", OUT)]
+         var("spin", "高速脫水", d=OUT), var("done_lamp", "完成指示燈", d=OUT), var("step_no", "目前步驟", "INT", OUT)]
     quiet = {"fill_valve": F, "wash_cw": F, "wash_ccw": F, "drain_pump": F, "spin": F}
-    fill = [st("上蓋開著按啟動，不會開始", {"lid_closed": F, "level_hi": F, "level_empty": T, "start": T}, {"step": 0, **quiet}, 2),
-            st("放開按鈕，蓋好上蓋", {"start": F, "lid_closed": T}, {"step": 0, **quiet}),
-            st("按啟動，開始進水", {"start": T}, {"step": 1, **quiet, "fill_valve": T}, 2),
-            st("水位上升", {"start": F, "level_empty": F}, {"step": 1, "fill_valve": T}, 5),
-            st("到高水位，關進水，開始正轉", {"level_hi": T}, {"step": 2, **quiet, "wash_cw": T}, 2)]
+    fill = [st("上蓋開著按啟動，不會開始", {"lid_closed": F, "level_hi": F, "level_empty": T, "start": T}, {"step_no": 0, **quiet}, 2),
+            st("放開按鈕，蓋好上蓋", {"start": F, "lid_closed": T}, {"step_no": 0, **quiet}),
+            st("按啟動，開始進水", {"start": T}, {"step_no": 1, **quiet, "fill_valve": T}, 2),
+            st("水位上升", {"start": F, "level_empty": F}, {"step_no": 1, "fill_valve": T}, 5),
+            st("到高水位，關進水，開始正轉", {"level_hi": T}, {"step_no": 2, **quiet, "wash_cw": T}, 2)]
     out.append(exercise(
         "L-13", "advanced", 4, "洗衣機行程（進水、正逆轉洗滌、排水、脫水）", ["生活應用", "順序控制", "CASE", "TON", "安全連鎖", "迴圈計數"],
         "單槽洗衣機的一次完整行程。蓋好上蓋、按一下 `start` 開始：\n\n"
         "1. **進水**：開 `fill_valve`，到高水位 `level_hi` 關閉。\n2. **洗滌**：正轉 3 秒 → 停 1 秒 → 逆轉 3 秒 → 停 1 秒，一共做 **3 輪**。\n"
         "3. **排水**：開 `drain_pump`，到 `level_empty` 為止。\n4. **脫水**：`spin` 和 `drain_pump` 一起開 **5 秒**。\n5. **完成**：`done_lamp` 亮，打開上蓋取衣後熄滅，回到待機。\n\n"
         "安全與例外：\n- 上蓋沒關好，按 `start` 不會開始。\n- 行程中打開上蓋：所有輸出立刻關閉；蓋回去之後從同一個動作繼續，這個動作的時間重新計。\n"
-        "- `wash_cw` 和 `wash_ccw` 不能同時動作；`fill_valve` 和 `drain_pump` 不能同時開。\n- `step` 輸出目前步驟：0 待機、1 進水、2 洗滌、3 排水、4 脫水、5 完成。",
+        "- `wash_cw` 和 `wash_ccw` 不能同時動作；`fill_valve` 和 `drain_pump` 不能同時開。\n- `step_no` 輸出目前步驟：0 待機、1 進水、2 洗滌、3 排水、4 脫水、5 完成。",
         v, program("WashingMachine", v,
                    "start_edge(CLK := start);\n\n"
                    "IF phase = 0 OR phase = 2 THEN\n  phase_len := T#3s;\nELSE\n  phase_len := T#1s;\nEND_IF;\n"
-                   "t_phase(IN := step = 2 AND lid_closed, PT := phase_len);\nt_spin(IN := step = 4 AND lid_closed, PT := T#5s);\n\n"
-                   "CASE step OF\n"
-                   "  0:\n    IF start_edge.Q AND lid_closed THEN\n      step := 1;\n    END_IF;\n"
-                   "  1:\n    IF lid_closed AND level_hi THEN\n      step := 2;\n      phase := 0;\n      rounds := 0;\n    END_IF;\n"
+                   "t_phase(IN := step_no = 2 AND lid_closed, PT := phase_len);\nt_spin(IN := step_no = 4 AND lid_closed, PT := T#5s);\n\n"
+                   "CASE step_no OF\n"
+                   "  0:\n    IF start_edge.Q AND lid_closed THEN\n      step_no := 1;\n    END_IF;\n"
+                   "  1:\n    IF lid_closed AND level_hi THEN\n      step_no := 2;\n      phase := 0;\n      rounds := 0;\n    END_IF;\n"
                    "  2:\n    IF t_phase.Q THEN\n      t_phase(IN := FALSE);\n      phase := phase + 1;\n      IF phase > 3 THEN\n        phase := 0;\n        rounds := rounds + 1;\n      END_IF;\n"
-                   "      IF rounds >= 3 THEN\n        step := 3;\n      END_IF;\n    END_IF;\n"
-                   "  3:\n    IF lid_closed AND level_empty THEN\n      step := 4;\n    END_IF;\n"
-                   "  4:\n    IF t_spin.Q THEN\n      step := 5;\n    END_IF;\n"
-                   "  5:\n    IF NOT lid_closed THEN\n      step := 0;\n    END_IF;\nEND_CASE;\n\n"
-                   "fill_valve := step = 1 AND lid_closed AND NOT level_hi;\nwash_cw := step = 2 AND lid_closed AND phase = 0;\nwash_ccw := step = 2 AND lid_closed AND phase = 2;\n"
-                   "drain_pump := (step = 3 OR step = 4) AND lid_closed;\nspin := step = 4 AND lid_closed;\ndone_lamp := step = 5;",
+                   "      IF rounds >= 3 THEN\n        step_no := 3;\n      END_IF;\n    END_IF;\n"
+                   "  3:\n    IF lid_closed AND level_empty THEN\n      step_no := 4;\n    END_IF;\n"
+                   "  4:\n    IF t_spin.Q THEN\n      step_no := 5;\n    END_IF;\n"
+                   "  5:\n    IF NOT lid_closed THEN\n      step_no := 0;\n    END_IF;\nEND_CASE;\n\n"
+                   "fill_valve := step_no = 1 AND lid_closed AND NOT level_hi;\nwash_cw := step_no = 2 AND lid_closed AND phase = 0;\nwash_ccw := step_no = 2 AND lid_closed AND phase = 2;\n"
+                   "drain_pump := (step_no = 3 OR step_no = 4) AND lid_closed;\nspin := step_no = 4 AND lid_closed;\ndone_lamp := step_no = 5;",
                    "start_edge : R_TRIG;\nphase : INT;\nrounds : INT;\nt_phase : TON;\nt_spin : TON;\nphase_len : TIME;"),
         [guide(1, "從待機到進水，再到開始洗滌",
-               "整個行程是一個步驟接一個步驟，每一步有自己的結束條件：進水看水位，洗滌看時間。用 `step` 記住現在在哪一步，輸出只看 `step` 決定。",
+               "整個行程是一個步驟接一個步驟，每一步有自己的結束條件：進水看水位，洗滌看時間。用 `step_no` 記住現在在哪一步，輸出只看 `step_no` 決定。",
                "這一題的步驟很多，建議切換到 ST 來寫。",
-               "用 `CASE step OF` 寫每一步的結束條件。啟動要抓 `start` 的上升緣，而且上蓋要關著。`fill_valve` 只在第 1 步、而且還沒到高水位時開。", scen(*fill)),
+               "用 `CASE step_no OF` 寫每一步的結束條件。啟動要抓 `start` 的上升緣，而且上蓋要關著。`fill_valve` 只在第 1 步、而且還沒到高水位時開。", scen(*fill)),
          guide(2, "洗滌的四個小動作做三輪",
                "洗滌裡面還有一層：正轉、停、逆轉、停。再用一個整數記小動作，一個計時器數時間，每做完一輪就把輪數加 1。",
                "同上，建議用 ST。",
                "宣告 `phase` 記小動作、`rounds` 記做了幾輪。計時器時間到就換下一個小動作，並且重新計時；滿 3 輪進到排水。",
-               scen(*fill, st("正轉 3 秒後停 1 秒", {}, {"step": 2, "wash_cw": F, "wash_ccw": F}, 35), st("接著逆轉", {}, {"step": 2, "wash_cw": F, "wash_ccw": T}, 9),
-                    st("做完 3 輪，開始排水", {}, {"step": 3, **quiet, "drain_pump": T}, 240))),
+               scen(*fill, st("正轉 3 秒後停 1 秒", {}, {"step_no": 2, "wash_cw": F, "wash_ccw": F}, 35), st("接著逆轉", {}, {"step_no": 2, "wash_cw": F, "wash_ccw": T}, 9),
+                    st("做完 3 輪，開始排水", {}, {"step_no": 3, **quiet, "drain_pump": T}, 240))),
          guide(3, "開蓋暫停、排水、脫水與完成",
                "安全條件要寫在輸出那一層：不管在哪一步，上蓋一開，輸出全部是 FALSE。計時器的輸入也要加上「上蓋關著」，開蓋時時間才會歸零重算。",
                "同上，建議用 ST。",
                "每個輸出的條件都加上 `lid_closed`。排水到 `level_empty` 進脫水，脫水 5 秒後完成；完成後打開上蓋才回到待機。")],
-        scen(*fill, st("正轉 3 秒後停 1 秒", {}, {"step": 2, "wash_cw": F, "wash_ccw": F}, 35), st("接著逆轉", {}, {"step": 2, "wash_cw": F, "wash_ccw": T}, 9),
-             st("洗滌中打開上蓋，全部停止", {"lid_closed": F}, {"step": 2, **quiet}, 2), st("蓋回去，逆轉重新計時", {"lid_closed": T}, {"step": 2, "wash_ccw": T, "wash_cw": F}, 25),
-             st("做完 3 輪，開始排水", {}, {"step": 3, **quiet, "drain_pump": T}, 240), st("水位下降", {"level_hi": F}, {"step": 3, "drain_pump": T, "fill_valve": F}, 5),
-             st("排空，開始脫水", {"level_empty": T}, {"step": 4, "spin": T, "drain_pump": T, "fill_valve": F}, 2),
-             st("脫水 5 秒後完成，完成燈亮", {}, {"step": 5, **quiet, "done_lamp": T}, 55), st("打開上蓋取衣，回到待機", {"lid_closed": F}, {"step": 0, "done_lamp": F, **quiet}, 2)),
+        scen(*fill, st("正轉 3 秒後停 1 秒", {}, {"step_no": 2, "wash_cw": F, "wash_ccw": F}, 35), st("接著逆轉", {}, {"step_no": 2, "wash_cw": F, "wash_ccw": T}, 9),
+             st("洗滌中打開上蓋，全部停止", {"lid_closed": F}, {"step_no": 2, **quiet}, 2), st("蓋回去，逆轉重新計時", {"lid_closed": T}, {"step_no": 2, "wash_ccw": T, "wash_cw": F}, 25),
+             st("做完 3 輪，開始排水", {}, {"step_no": 3, **quiet, "drain_pump": T}, 240), st("水位下降", {"level_hi": F}, {"step_no": 3, "drain_pump": T, "fill_valve": F}, 5),
+             st("排空，開始脫水", {"level_empty": T}, {"step_no": 4, "spin": T, "drain_pump": T, "fill_valve": F}, 2),
+             st("脫水 5 秒後完成，完成燈亮", {}, {"step_no": 5, **quiet, "done_lamp": T}, 55), st("打開上蓋取衣，回到待機", {"lid_closed": F}, {"step_no": 0, "done_lamp": F, **quiet}, 2)),
+        mode="ST",
+    ))
+
+    # ---------- L-14 跑馬燈 ----------
+    v = [var("run", "跑馬燈開關"), var("lamp1", "1 號燈", d=OUT), var("lamp2", "2 號燈", d=OUT), var("lamp3", "3 號燈", d=OUT), var("lamp4", "4 號燈", d=OUT),
+         var("go", "這一輪還在跑", d=VAR), var("t1", "1 號燈亮到第幾秒", "TON", VAR), var("t2", "2 號燈亮到第幾秒", "TON", VAR),
+         var("t3", "3 號燈亮到第幾秒", "TON", VAR), var("t4", "4 號燈亮到第幾秒", "TON", VAR),
+         var("m1", "滿 1 秒", d=VAR), var("m2", "滿 2 秒", d=VAR), var("m3", "滿 3 秒", d=VAR), var("done", "滿 4 秒，一輪跑完", d=VAR)]
+    dark = {"lamp1": F, "lamp2": F, "lamp3": F, "lamp4": F}
+    one = lambda n: {**dark, f"lamp{n}": T}  # noqa: E731
+    pairs = " AND ".join(f"NOT (lamp{a} AND lamp{b})" for a in range(1, 5) for b in range(a + 1, 5))
+    chase_rules = [rule("同一時間最多只亮一盞", pairs), rule("開關開著的時候，一定有一盞亮著", "NOT run OR lamp1 OR lamp2 OR lamp3 OR lamp4"),
+                   rule("開關關著的時候，不可以有燈亮", "run OR NOT (lamp1 OR lamp2 OR lamp3 OR lamp4)")]
+    lap = [st("打開 0.5 秒，1 號亮", {"run": T}, one(1), 5), st("到 1.6 秒，換 2 號", {}, one(2), 11), st("到 2.7 秒，換 3 號", {}, one(3), 11), st("到 3.9 秒，換 4 號", {}, one(4), 12)]
+    out.append(exercise(
+        "L-14", "basic", 2, "跑馬燈（四盞燈輪流亮）", ["生活應用", "TON", "順序控制", "循環"],
+        "招牌上有四盞燈 `lamp1`–`lamp4`。打開 `run`，燈從 1 號開始 **一次只亮一盞、每盞亮 1 秒**，4 號亮完回到 1 號，一直循環。關掉 `run`，燈全熄；下次打開要從 1 號重新開始。\n\n"
+        "做法是讓四個計時器同時開始計時，設定值分別是 1、2、3、4 秒：\n\n"
+        "- 第 1 個還沒到：1 號亮。\n- 第 1 個到了、第 2 個還沒到：2 號亮。3 號、4 號依此類推。\n- 第 4 個也到了：把四個計時器一起歸零，從頭再來。",
+        v, program("ChaserLights", v,
+                   "go := run AND NOT done;\n\n"
+                   "t1(IN := go, PT := T#1s);\nm1 := t1.Q;\nt2(IN := go, PT := T#2s);\nm2 := t2.Q;\nt3(IN := go, PT := T#3s);\nm3 := t3.Q;\nt4(IN := go, PT := T#4s);\ndone := t4.Q;\n\n"
+                   "lamp1 := run AND NOT m1;\nlamp2 := m1 AND NOT m2;\nlamp3 := m2 AND NOT m3;\nlamp4 := m3;"),
+        [guide(1, "2 號燈亮滿 1 秒要熄掉",
+               "每一盞燈都夾在兩個計時器中間：前一個到了才亮，自己的那一個到了就熄。「到了才亮」用常開接點，「到了就熄」用常閉接點。",
+               "先執行，看 2 號燈亮了之後就不熄了。然後選 `lamp2` 那一條迴路，按「＋串聯 NC」，把新接點選成 `m2`。",
+               "`lamp1` 在 `run` 成立、而且 `m1` 還沒成立時亮；`lamp2` 在 `m1` 成立、而且 `m2` 還沒成立時亮。",
+               scen(st("打開 0.5 秒，1 號亮", {"run": T}, {"lamp1": T, "lamp2": F}, 5), st("到 1.6 秒，換 2 號", {}, {"lamp1": F, "lamp2": T}, 11), st("到 2.7 秒，2 號要熄了", {}, {"lamp1": F, "lamp2": F}, 11))),
+         guide(2, "照樣做出 3 號和 4 號",
+               "3 號夾在 `m2` 和 `m3` 中間。4 號是最後一盞，`m3` 成立就亮，一直亮到這一輪結束。",
+               "按兩次「＋ 新增階梯迴路」。第一條放 `m2` 的常開接點串 `m3` 的常閉接點，輸出 `lamp3`；第二條只放 `m3` 的常開接點，輸出 `lamp4`。",
+               "`lamp3` 在 `m2` 成立、而且 `m3` 還沒成立時亮；`lamp4` 直接跟著 `m3`。", scen(*lap)),
+         guide(3, "跑完一輪，從頭再來",
+               "四個計時器都由 `go` 推動。`done` 成立的下一次掃描，讓 `go` 斷開一下，四個計時器就一起歸零；再下一次掃描 `go` 又成立，新的一輪開始。這和「閃爍警示燈」用的是同一招。",
+               "選第 1 條迴路，按「＋串聯 NC」，把新接點選成 `done`。",
+               "`go` 在 `run` 成立、而且 `done` 還沒成立時成立。四個計時器的 IN 都接 `go`。")],
+        scen(st("還沒打開，四盞都熄", {"run": F}, dark), *lap, st("到 5.1 秒，回到 1 號", {}, one(1), 12),
+             st("再看 5 秒，四盞輪流亮", {}, {}, ms=5000, observe={f"lamp{n}": [T, F] for n in range(1, 5)}),
+             st("關掉開關，全熄", {"run": F}, dark), st("再打開，1 號亮", {"run": T}, one(1), 4), st("過 1.1 秒，換 2 號", {}, one(2), 11),
+             st("2 號亮著的時候關掉，全熄", {"run": F}, dark), st("再打開，要從 1 號重新開始", {"run": T}, one(1), 3), invariants=chase_rules),
+        rungs=[rung(1, "這一輪還在跑：現在跑完一輪不會重來", contact(1, "run"), coil(1, "go")),
+               rung(2, "四個計時器一起開始，設定值一個比一個長", contact(2, "go"), fb(1, "TON", "t1", {"PT": "T#1s"}, coil(2, "m1"))),
+               rung(3, "", contact(3, "go"), fb(2, "TON", "t2", {"PT": "T#2s"}, coil(3, "m2"))),
+               rung(4, "", contact(4, "go"), fb(3, "TON", "t3", {"PT": "T#3s"}, coil(4, "m3"))),
+               rung(5, "", contact(5, "go"), fb(4, "TON", "t4", {"PT": "T#4s"}, coil(5, "done"))),
+               rung(6, "1 號：第 1 個計時器還沒到的時候亮", series(1, contact(6, "run"), contact(7, "m1", "NC")), coil(6, "lamp1")),
+               rung(7, "2 號：亮了之後還不會熄", contact(8, "m1"), coil(7, "lamp2"))],
+    ))
+
+    # ---------- L-15 密碼鎖 ----------
+    v = [var("k1", "1 號按鍵"), var("k2", "2 號按鍵"), var("k3", "3 號按鍵"), var("k4", "4 號按鍵"), var("admin_reset", "管理員復歸鍵"),
+         var("unlock", "電磁鎖（TRUE 是開鎖）", d=OUT), var("alarm", "警報器", d=OUT)]
+    locked, opened = {"unlock": F, "alarm": F}, {"unlock": T, "alarm": F}
+
+    def tap(n: int, name: str, expect: dict[str, Any], hold: int = 1) -> list[dict[str, Any]]:
+        return [st(name, {f"k{n}": T}, expect, hold), st(f"放開 {n}", {f"k{n}": F}, expect)]
+
+    code = [*tap(2, "按 2，第一碼對了", locked), *tap(4, "按 4，第二碼對了", locked), *tap(1, "按 1，三碼都對，開鎖", opened)]
+    relock = [st("第 2.5 秒，鎖還開著", {}, opened, 22), st("過了 3 秒，自動鎖回去", {}, locked, 10)]
+    out.append(exercise(
+        "L-15", "intermediate", 3, "密碼鎖（照順序按對三碼才開）", ["生活應用", "順序控制", "上升緣", "計數", "TON"],
+        "門口的密碼鎖有四顆按鍵 `k1`–`k4`，密碼是 **2 → 4 → 1**，三碼要照順序按。\n\n"
+        "- 三碼都按對，電磁鎖 `unlock` 打開 **3 秒**，然後自動鎖回去。\n"
+        "- 按錯任何一顆，前面按對的都不算，要從第一碼重新輸入。按錯的那一下本身也不算第一碼。\n"
+        "- **累計按錯 3 次**，警報 `alarm` 響，鍵盤鎖住，再按什麼都沒有用，要管理員按 `admin_reset` 才解除。\n"
+        "- 開鎖成功或管理員復歸，錯誤次數歸零。\n"
+        "- 按鍵只在按下去的那一瞬間算一次，按著不放不會重複算。開鎖的 3 秒內按鍵不算。",
+        v, program("CodeLock", v,
+                   "e1(CLK := k1);\ne2(CLK := k2);\ne3(CLK := k3);\ne4(CLK := k4);\n"
+                   "pressed := e1.Q OR e2.Q OR e3.Q OR e4.Q;\n"
+                   "good := (pos = 0 AND e2.Q) OR (pos = 1 AND e4.Q) OR (pos = 2 AND e1.Q);\n\n"
+                   "t_open(IN := unlock, PT := T#3s);\nIF t_open.Q THEN\n  unlock := FALSE;\nEND_IF;\n\n"
+                   "IF admin_reset THEN\n  alarm := FALSE;\n  fails := 0;\n  pos := 0;\n"
+                   "ELSIF pressed AND NOT unlock AND NOT alarm THEN\n"
+                   "  IF good THEN\n    pos := pos + 1;\n    IF pos >= 3 THEN\n      unlock := TRUE;\n      pos := 0;\n      fails := 0;\n    END_IF;\n"
+                   "  ELSE\n    pos := 0;\n    fails := fails + 1;\n    IF fails >= 3 THEN\n      alarm := TRUE;\n    END_IF;\n  END_IF;\nEND_IF;",
+                   "e1 : R_TRIG;\ne2 : R_TRIG;\ne3 : R_TRIG;\ne4 : R_TRIG;\npressed : BOOL;\ngood : BOOL;\npos : INT;\nfails : INT;\nt_open : TON;"),
+        [guide(1, "照順序按對三碼，開鎖 3 秒",
+               "用一個整數 `pos` 記住「已經按對幾碼」。每一碼只認一顆鍵：`pos` 是 0 的時候等 2，是 1 的時候等 4，是 2 的時候等 1。按鍵要抓上升緣，不然按著不放會被當成按了好幾次。",
+               "這一題要記順序和次數，建議切換到 ST 來寫。",
+               "幫四顆鍵各宣告一個 `R_TRIG`。按對了 `pos` 加 1，加到 3 就把 `unlock` 設成 TRUE、`pos` 歸零。再用一個 3 秒的 TON 計 `unlock` 開了多久，時間到就設回 FALSE。",
+               scen(st("沒有人按，鎖著", {"k1": F, "k2": F, "k3": F, "k4": F, "admin_reset": F}, locked), *code, *relock,
+                    *tap(2, "只按前兩碼", locked), *tap(4, "還差一碼，不會開", locked))),
+         guide(2, "按錯就從頭來",
+               "每次有鍵按下，先判斷是不是現在等的那一顆。不是的話把 `pos` 歸零。開鎖的那 3 秒不要理會按鍵。",
+               "同上，建議用 ST。",
+               "先算出「有鍵按下」和「按對了」兩個條件。有鍵按下、而且鎖沒有開著的時候才處理：按對了往下一碼，按錯了 `pos` 歸零。",
+               scen(*tap(2, "按 2", locked), *tap(4, "按 4", locked), *tap(3, "第三碼按成 3，錯了", locked), *tap(1, "這時候補按 1，不會開", locked),
+                    *tap(2, "從頭來：按住 2 不放", locked, 5), *tap(4, "按 4", locked), *tap(1, "按 1，開鎖", opened))),
+         guide(3, "錯 3 次響警報，管理員才能解除",
+               "再用一個整數記錯了幾次。警報響的時候鍵盤要鎖住，所以「處理按鍵」的條件還要加上警報沒有響。`admin_reset` 寫在最前面，優先權最高。",
+               "同上，建議用 ST。",
+               "按錯時 `fails` 加 1，滿 3 就把 `alarm` 設成 TRUE。開鎖成功時 `fails` 歸零。`admin_reset` 成立時清掉 `alarm`、`fails` 和 `pos`。")],
+        scen(st("沒有人按，鎖著", {"k1": F, "k2": F, "k3": F, "k4": F, "admin_reset": F}, locked), *code,
+             *tap(3, "開鎖的時候按鍵不算", opened, 3), *relock,
+             *tap(2, "再輸入一次：按 2", locked), *tap(4, "按 4", locked), *tap(3, "第三碼按成 3，錯了", locked), *tap(1, "這時候補按 1，不會開", locked),
+             *tap(2, "從頭來：按住 2 不放，只算一次", locked, 5), *tap(4, "按 4", locked), *tap(1, "按 1，開鎖，錯誤次數歸零", opened), *relock,
+             *tap(3, "按錯第 1 次", locked), *tap(3, "按錯第 2 次，還沒有警報", locked), *tap(3, "按錯第 3 次，警報響", {"unlock": F, "alarm": T}),
+             *tap(2, "警報中輸入正確密碼", {"unlock": F, "alarm": T}), *tap(4, "按 4", {"unlock": F, "alarm": T}), *tap(1, "按 1，鎖不會開", {"unlock": F, "alarm": T}),
+             st("管理員復歸，警報解除", {"admin_reset": T}, locked), st("放開復歸鍵", {"admin_reset": F}, locked),
+             *tap(2, "復歸之後：按 2", locked), *tap(4, "按 4", locked), *tap(1, "按 1，正常開鎖", opened)),
+        mode="ST",
+    ))
+
+    # ---------- L-16 雙手啟動沖床 ----------
+    v = [var("pb_left", "左手啟動按鈕"), var("pb_right", "右手啟動按鈕"), var("bottom_ls", "下死點極限開關（壓到底是 TRUE）"),
+         var("press_down", "下壓電磁閥（FALSE 時滑塊自己回升）", d=OUT)]
+    up, down = {"press_down": F}, {"press_down": T}
+    hands_off = st("兩手都放開", {"pb_left": F, "pb_right": F}, up)
+    idle = st("兩手都沒按，滑塊停在上面", {"pb_left": F, "pb_right": F, "bottom_ls": F}, up)
+    press_rules = [rule("少一隻手按著，就不可以下壓", "NOT press_down OR (pb_left AND pb_right)"), rule("到了下死點，就不可以再往下壓", "NOT (press_down AND bottom_ls)")]
+    stroke = [st("兩手同時按下，開始下壓", {"pb_left": T, "pb_right": T, "bottom_ls": F}, down), st("兩手按著，繼續下壓", {}, down, 5), st("壓到下死點，停止下壓", {"bottom_ls": T}, up)]
+    repeat = [st("滑塊回升，兩手還按著，不會再壓第二次", {"bottom_ls": F}, up, 10), st("只放開左手", {"pb_left": F}, up, 2), st("左手按回去，還是不行", {"pb_left": T}, up, 3), hands_off]
+    out.append(exercise(
+        "L-16", "intermediate", 3, "雙手啟動沖床（同步、防連沖）", ["工業應用", "安全連鎖", "TON", "自保持", "防連沖"],
+        "沖床的滑塊壓下來的時候，手絕對不能在模具裡面。所以啟動按鈕有兩顆，分開裝在機台兩邊：**兩隻手都按著，滑塊才會下壓**。\n\n"
+        "- **雙手**：`pb_left` 和 `pb_right` 都按著，`press_down` 才成立。任何一顆放開，`press_down` 馬上變成 FALSE，滑塊自己回升。\n"
+        "- **同步**：兩顆要在 **0.5 秒內**先後按下。只按著一顆超過 0.5 秒，這一次就不算，再按另一顆也不啟動。\n"
+        "- **防連沖**：壓到下死點 `bottom_ls`，`press_down` 就要變成 FALSE。兩手還按著，也不可以再壓第二次。\n"
+        "- **重新放開**：不管是壓完了、中途放開，還是超過 0.5 秒，都要兩隻手都放開，才可以啟動下一次。這樣就不能用膠帶把其中一顆黏住。\n\n"
+        "真實的機台要用通過認證的雙手控制安全繼電器（ISO 13851），不能只靠一般的 PLC 程式。這一題練習的是它裡面的邏輯。\n\n"
+        "用滑鼠操作時，先在波形面板勾選「按鈕按下後不彈回（方便同時按兩顆）」，再在 0.5 秒內把兩顆都點下去。來不及的話，先按「暫停」，兩顆都點好再按「執行」。",
+        v, program("TwoHandPress", v,
+                   "both := pb_left AND pb_right;\nnone := NOT pb_left AND NOT pb_right;\nt_sync(IN := NOT both AND NOT none, PT := T#500ms);\n\n"
+                   "IF none THEN\n  ready := TRUE;\nELSIF t_sync.Q THEN\n  ready := FALSE;\nEND_IF;\n\n"
+                   "IF both AND ready THEN\n  press_down := TRUE;\n  ready := FALSE;\nEND_IF;\n"
+                   "IF NOT both OR bottom_ls THEN\n  press_down := FALSE;\nEND_IF;",
+                   "both : BOOL;\nnone : BOOL;\nready : BOOL;\nt_sync : TON;"),
+        [guide(1, "兩手都按著才下壓，到底就停",
+               "「兩個都要」是串聯，也就是 AND。下死點的極限開關用來結束這一次下壓。",
+               "這一題要記住「這一次用掉了沒有」，建議切換到 ST 來寫。",
+               "先讓 `press_down` 在兩顆都按著、而且還沒到 `bottom_ls` 的時候成立。",
+               scen(idle, *stroke, st("兩手都放開，滑塊回升", {"pb_left": F, "pb_right": F, "bottom_ls": F}, up), st("只按左手，不動", {"pb_left": T}, up), st("右手也按下，下壓", {"pb_right": T}, down), st("放開右手，馬上停", {"pb_right": F}, up), invariants=press_rules)),
+         guide(2, "防連沖：兩手都放開，才有下一次",
+               "用一個旗標記住「可以啟動」。兩手都放開的時候把它設成 TRUE；一啟動就設回 FALSE，表示這一次用掉了。下壓本身改成自保持：啟動時設成 TRUE，放開任何一顆或到底時設成 FALSE。",
+               "同上，建議用 ST。",
+               "宣告 `ready`。兩顆都沒按：`ready` 設成 TRUE。兩顆都按著而且 `ready` 成立：`press_down` 設成 TRUE，同時把 `ready` 設成 FALSE。少一顆或到了下死點：`press_down` 設成 FALSE。",
+               scen(idle, *stroke, *repeat, st("兩手都放開之後再按，才有下一次", {"pb_left": T, "pb_right": T}, down), invariants=press_rules)),
+         guide(3, "同步：0.5 秒內要兩顆都按下",
+               "「只按著一顆」的時間用 TON 來計。計時器到了還沒等到另一顆，就把 `ready` 設成 FALSE，這一次作廢。",
+               "同上，建議用 ST。",
+               "宣告一個 0.5 秒的 TON，輸入是「剛好只按著一顆」。它的 `Q` 成立時把 `ready` 設成 FALSE。")],
+        scen(idle, st("先按左手，還不動", {"pb_left": T}, up, 2), st("0.2 秒後右手也按下，開始下壓", {"pb_right": T}, down), st("兩手按著，繼續下壓", {}, down, 5),
+             st("中途放開右手，馬上停止下壓", {"pb_right": F}, up), st("右手按回去，不會重新啟動", {"pb_right": T}, up, 3), hands_off,
+             st("這次右手先按", {"pb_right": T}, up, 3), st("0.3 秒後左手按下，下壓", {"pb_left": T}, down, 3), st("壓到下死點，停止下壓", {"bottom_ls": T}, up), *repeat,
+             st("只按左手，等了 0.8 秒", {"pb_left": T}, up, 8), st("這時候才按右手，太慢了，不啟動", {"pb_right": T}, up, 5), hands_off,
+             st("兩手同時按下，可以啟動", {"pb_left": T, "pb_right": T}, down, 2), st("壓到下死點，停止下壓", {"bottom_ls": T}, up), invariants=press_rules),
         mode="ST",
     ))
     return out

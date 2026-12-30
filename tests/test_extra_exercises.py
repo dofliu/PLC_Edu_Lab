@@ -83,6 +83,11 @@ def solve(eid: str, ld: dict) -> None:
                        latch(3, "p3", "lamp3", "host_reset", "lamp1", "lamp2")]
     elif eid == "L-10":
         ld["rungs"] = [latch(1, "up_pb", "motor_up", "stop_pb top_ls motor_down"), latch(2, "down_pb", "motor_down", "stop_pb bottom_ls motor_up")]
+    elif eid == "L-14":
+        r[6]["logic"] = series(90, r[6]["logic"], contact(91, "m2", "NC"))
+        r.append(rung(8, "", series(92, contact(93, "m2"), contact(94, "m3", "NC")), coil(8, "lamp3")))
+        r.append(rung(9, "", contact(95, "m3"), coil(9, "lamp4")))
+        r[0]["logic"] = series(96, r[0]["logic"], contact(97, "done", "NC"))
     else:
         raise KeyError(eid)
 
@@ -133,8 +138,11 @@ class ExtraExercises(unittest.TestCase):
             "L-09": (" AND NOT lamp1 AND NOT lamp3", ""),
             "L-10": (" AND NOT motor_down", ""),
             "L-11": ("(conv2 AND t_off2.Q)", "(NOT run AND t_off2.Q)"),
-            "L-12": ("step_t.Q AND (step <> 0 OR req)", "step_t.Q"),
-            "L-13": ("wash_ccw := step = 2 AND lid_closed AND phase = 2", "wash_ccw := step = 2 AND phase = 2"),
+            "L-12": ("step_t.Q AND (step_no <> 0 OR req)", "step_t.Q"),
+            "L-13": ("wash_ccw := step_no = 2 AND lid_closed AND phase = 2", "wash_ccw := step_no = 2 AND phase = 2"),
+            "L-14": ("lamp2 := m1 AND NOT m2", "lamp2 := m1"),
+            "L-15": ("    pos := 0;\n    fails := fails + 1;", "    fails := fails + 1;"),
+            "L-16": ("ELSIF t_sync.Q THEN\n  ready := FALSE;\nEND_IF;", "END_IF;"),
         }
         for eid, (old, new) in wrong.items():
             ex = EXERCISES[eid]
