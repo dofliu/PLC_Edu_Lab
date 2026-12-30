@@ -208,8 +208,5 @@
       }
     ]
   },
-  "hints": [
-    "可用 `blink_t(IN := NOT blink_t.Q, PT := T#500ms);` 做出穩定的 0.5 秒方波交替閃爍。"
-  ],
   "starter_st": "PROGRAM P_L_04\nVAR_INPUT\n  train_near : BOOL;  (* 列車接近軌道感測 *)\nEND_VAR\nVAR_OUTPUT\n  bell : BOOL;  (* 平交道警鈴 *)\n  flash_a : BOOL;  (* 左紅警示燈 *)\n  flash_b : BOOL;  (* 右紅警示燈 *)\n  gate_down : BOOL;  (* 柵欄放下控制 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

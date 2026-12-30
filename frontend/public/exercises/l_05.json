@@ -290,8 +290,5 @@
       }
     ]
   },
-  "hints": [
-    "輪替切換要綁在 `run_req` 結束的下降緣 `F_TRIG`，才不會在抽水中途一直跳換！"
-  ],
   "starter_st": "PROGRAM P_L_05\nVAR_INPUT\n  run_req : BOOL;  (* 抽水需求訊號 *)\n  hi_demand : BOOL;  (* 高負載並聯需求 *)\n  p1_fault : BOOL;  (* 1 號泵過載故障 *)\n  p2_fault : BOOL;  (* 2 號泵過載故障 *)\nEND_VAR\nVAR_OUTPUT\n  pump1 : BOOL;  (* 1 號抽水馬達 *)\n  pump2 : BOOL;  (* 2 號抽水馬達 *)\n  duty_sel : BOOL;  (* 主泵輪替旗標（0=P1, 1=P2） *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

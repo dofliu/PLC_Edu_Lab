@@ -1,175 +1,107 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import type { StudentProfile } from '../types/plc';
+import { buildPortfolioFilename } from '../utils/portfolio';
 import { EMPTY_STUDENT_PROFILE, hasStudentIdentity } from '../utils/studentStorage';
+import { Dialog } from './Dialog';
+import { ConfirmButton } from './teacher/parts';
 
 interface Props {
-  open: boolean;
   profile: StudentProfile;
   draftCount: number;
-  unlockedCount: number;
-  totalAttempts?: number;
+  passedCount: number;
+  attempts: number;
   onSave: (next: StudentProfile) => void;
   onClear: () => void;
   onClose: () => void;
 }
 
-export const StudentProfileModal: React.FC<Props> = ({
-  open,
-  profile,
-  draftCount,
-  unlockedCount,
-  totalAttempts = 0,
-  onSave,
-  onClear,
-  onClose,
-}) => {
-  const [studentId, setStudentId] = useState(profile.studentId);
-  const [name, setName] = useState(profile.name);
-  const [className, setClassName] = useState(profile.className);
-  const [confirmClear, setConfirmClear] = useState(false);
+const FIELDS = [
+  { key: 'studentId', label: '學號', hint: '例：1130101', max: 32 },
+  { key: 'name', label: '姓名', hint: '例：王小明', max: 32 },
+  { key: 'className', label: '班級或組別', hint: '例：電機二甲 / 第 2 組', max: 40 },
+] as const;
 
-  useEffect(() => {
-    if (open) {
-      setStudentId(profile.studentId);
-      setName(profile.name);
-      setClassName(profile.className);
-      setConfirmClear(false);
-    }
-  }, [open, profile]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
-  const isFilled = hasStudentIdentity(profile);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSave({
-      studentId: studentId.trim(),
-      name: name.trim(),
-      className: className.trim(),
-      updatedAt: new Date().toISOString(),
-    });
-    onClose();
-  };
+export const StudentProfileModal: React.FC<Props> = ({ profile, draftCount, passedCount, attempts, onSave, onClear, onClose }) => {
+  const [draft, setDraft] = useState(profile);
+  const changed = FIELDS.some(({ key }) => draft[key].trim() !== profile[key].trim());
 
   return (
-    <div className="backdrop profile-backdrop" onClick={onClose}>
-      <div
-        className="profile-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="student-profile-title"
-        onClick={(e) => e.stopPropagation()}
+    <Dialog title="學生身分" className="pf" onClose={onClose}>
+      <form
+        id="pf-form"
+        className="pf-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave({ ...draft, updatedAt: new Date().toISOString() });
+          onClose();
+        }}
       >
-        <div className="drawer-head">
-          <span id="student-profile-title">👤 學生身分卡</span>
-          <button type="button" className="btn btn-sm" onClick={onClose}>
-            關閉
-          </button>
+        {/* 邊填邊看：匯出的紀錄上會怎麼寫 */}
+        <div className="nameplate pf-plate" role="group" aria-label="匯出時會這樣寫">
+          <strong>{draft.name.trim() || <i>姓名</i>}</strong>
+          <dl>
+            <div>
+              <dt>學號</dt>
+              <dd>{draft.studentId.trim() || <i>還沒填</i>}</dd>
+            </div>
+            <div>
+              <dt>班級</dt>
+              <dd>{draft.className.trim() || <i>還沒填</i>}</dd>
+            </div>
+            <div className="long">
+              <dt>檔名</dt>
+              <dd className="file">{buildPortfolioFilename(draft, 'plcedu-portfolio.json')}</dd>
+            </div>
+          </dl>
         </div>
 
-        <form className="drawer-body profile-form" onSubmit={handleSubmit}>
-          <div className="profile-stats profile-stats-3">
-            <div className="profile-stat-chip">
-              <span className="profile-stat-num">{draftCount}</span>
-              <span className="profile-stat-lbl">自動存檔草稿</span>
-            </div>
-            <div className="profile-stat-chip ok">
-              <span className="profile-stat-num">{unlockedCount}</span>
-              <span className="profile-stat-lbl">已過關題數</span>
-            </div>
-            <div className="profile-stat-chip ac">
-              <span className="profile-stat-num">{totalAttempts}</span>
-              <span className="profile-stat-lbl">累計測試次數</span>
-            </div>
-          </div>
+        <p className="pf-local">
+          資料只存在這台裝置的瀏覽器，不會上傳。
+          {draftCount + passedCount + attempts > 0 && `目前有 ${passedCount} 題過關、${attempts} 次測試、${draftCount} 份草稿；清除身分不會刪掉它們。`}
+        </p>
 
-          <label className="profile-field">
-            <span>學號（選填）</span>
-            <input
-              type="text"
-              value={studentId}
-              onChange={(e) => setStudentId(e.target.value)}
-              placeholder="例：1130101"
-              maxLength={32}
-              autoComplete="off"
-            />
-          </label>
+        <div className="pf-fields">
+          {FIELDS.map(({ key, label, hint, max }) => (
+            <label key={key}>
+              {label}
+              <input
+                type="text"
+                value={draft[key]}
+                onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                placeholder={hint}
+                maxLength={max}
+                autoComplete="off"
+                autoCapitalize="none"
+                enterKeyHint="done"
+              />
+            </label>
+          ))}
+          <p>匯出學習紀錄或備份時會附上這些資料，老師才知道是誰的。三格都可以不填。</p>
+        </div>
 
-          <label className="profile-field">
-            <span>姓名（選填）</span>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="例：王小明"
-              maxLength={32}
-              autoComplete="off"
-            />
-          </label>
-
-          <label className="profile-field">
-            <span>班級／組別（選填）</span>
-            <input
-              type="text"
-              value={className}
-              onChange={(e) => setClassName(e.target.value)}
-              placeholder="例：電機二甲 / 第 2 組"
-              maxLength={40}
-              autoComplete="off"
-            />
-          </label>
-
-          <div className="profile-note">
-            <strong>本機優先隱私說明：</strong>
-            身分與每題 LD/ST 草稿僅保存在此瀏覽器（Local-First），不會上傳至外部伺服器。匯出 <code>.plcedu.json</code> 練習紀錄時會自動附上上述資訊，方便繳交給老師彙整。
-          </div>
-
-          <div className="profile-actions">
-            {isFilled && !confirmClear && (
-              <button
-                type="button"
-                className="btn btn-sm btn-danger"
-                onClick={() => setConfirmClear(true)}
-              >
-                清除身分
-              </button>
-            )}
-            {isFilled && confirmClear && (
-              <button
-                type="button"
-                className="btn btn-sm btn-danger"
-                onClick={() => {
-                  onClear();
-                  setStudentId(EMPTY_STUDENT_PROFILE.studentId);
-                  setName(EMPTY_STUDENT_PROFILE.name);
-                  setClassName(EMPTY_STUDENT_PROFILE.className);
-                  setConfirmClear(false);
-                }}
-              >
-                確認清除？
-              </button>
-            )}
-            <div style={{ flex: 1 }} />
-            <button type="button" className="btn" onClick={onClose}>
-              取消
-            </button>
-            <button type="submit" className="btn btn-primary">
-              儲存身分
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="pf-foot">
+          {hasStudentIdentity(profile) && (
+            <ConfirmButton
+              className="btn-plain"
+              confirm="再按一次清除"
+              onConfirm={() => {
+                onClear();
+                setDraft(EMPTY_STUDENT_PROFILE);
+              }}
+            >
+              清除身分
+            </ConfirmButton>
+          )}
+          <span />
+          <button type="button" className="btn-plain" onClick={onClose}>
+            取消
+          </button>
+          <button type="submit" className="btn-ink" disabled={!changed}>
+            儲存身分
+          </button>
+        </div>
+      </form>
+    </Dialog>
   );
 };
 

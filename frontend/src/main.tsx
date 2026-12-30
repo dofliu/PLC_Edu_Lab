@@ -11,6 +11,8 @@ import './styles.css';
 import './styles/home.css';
 import './styles/workspace.css';
 import './styles/ladder.css';
+import './styles/dialog.css';
+import './styles/tutor.css';
 import './styles/show.css';
 import './styles/teacher.css';
 

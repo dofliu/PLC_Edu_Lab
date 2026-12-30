@@ -271,8 +271,5 @@
       }
     ]
   },
-  "hints": [
-    "把 `NOT maint_stop` 同時放在 `TOF.IN` 與最終輸出，才能在倒數期間瞬間切斷！"
-  ],
   "starter_st": "PROGRAM P_L_06\nVAR_INPUT\n  hand_wash : BOOL;  (* 水龍頭紅外線感應 *)\n  hand_dry : BOOL;  (* 烘手機紅外線感應 *)\n  maint_stop : BOOL;  (* 清潔保養鎖定開關 *)\nEND_VAR\nVAR_OUTPUT\n  water_valve : BOOL;  (* 電磁給水閥 *)\n  dryer_fan : BOOL;  (* 熱風烘乾馬達 *)\nEND_VAR\nVAR\n  t_water : TOF;  (* 給水 1 秒防抖計時 *)\n  t_dry : TOF;  (* 烘乾 2 秒延時停機 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

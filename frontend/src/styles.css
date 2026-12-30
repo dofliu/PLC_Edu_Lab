@@ -158,10 +158,6 @@ body {
   font: inherit;
   color: inherit;
 }
-/* 抽屜與對話框沿用較緊湊的字級 */
-:where(.backdrop, .profile-backdrop) :where(button, select, input, textarea) {
-  font-size: 12px;
-}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -175,44 +171,6 @@ body {
   outline-offset: 2px;
 }
 
-/* ===== 抽屜與對話框共用元件 ===== */
-.btn {
-  border: 1px solid var(--bd);
-  background: var(--surface);
-  color: var(--fg);
-  padding: 5px 10px;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-  transition: all 0.12s;
-}
-.btn:hover:not(:disabled) {
-  background: var(--surface-2); border-color: var(--bd-strong);
-}
-.btn:disabled {
-  opacity: 0.45; cursor: not-allowed;
-}
-.btn-primary {
-  background: var(--ac);
-  color: var(--ac-fg);
-  border-color: var(--ac);
-}
-.btn-primary:hover:not(:disabled) {
-  background: var(--ac-hover); border-color: var(--ac-hover);
-}
-.btn-sm {
-  padding: 3px 7px; font-size: 11px;
-}
-.btn-danger {
-  color: var(--er);
-}
-.btn-danger:hover:not(:disabled) {
-  background: var(--er-bg); border-color: var(--er);
-}
 .pill {
   display: inline-flex;
   align-items: center;
@@ -235,87 +193,20 @@ body {
 .pill.wn {
   background: var(--wn-bg); color: var(--wn); border-color: color-mix(in srgb, var(--wn) 35%, transparent);
 }
-.pill.ac {
-  background: var(--ac-bg); color: var(--ac); border-color: color-mix(in srgb, var(--ac) 35%, transparent);
-}
 .dot {
   width: 7px; height: 7px; border-radius: 50%; background: currentColor;
 }
-/* ===== Guided Steps & Diagnostics ===== */
-.step-card {
-  border: 1px solid var(--bd);
-  border-radius: var(--r-md);
-  padding: 10px;
-  margin-bottom: 10px;
-  background: var(--surface);
-}
-.step-card.active {
-  border-color: var(--ac); box-shadow: 0 0 0 2px var(--ac-bg);
-}
-.step-card.done {
-  border-color: var(--pf); background: var(--pf-bg);
-}
-.step-title {
-  font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px;
-}
-/* Table */
 .mono {
   font-family: var(--font-code);
 }
 .inline-code {
-  font-family: var(--font-code);
-  font-size: 11px;
-  background: var(--surface-3);
-  border: 1px solid var(--bd);
+  padding: 1px 5px;
   border-radius: 4px;
-  padding: 0 4px;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  font-family: var(--font-code);
+  font-size: 0.92em;
+  font-weight: 500;
 }
-/* ===== Drawers & Modals ===== */
-.backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(10, 15, 25, 0.45);
-  z-index: 40;
-  display: flex;
-}
-.drawer-right {
-  margin-left: auto;
-  width: min(440px, 94vw);
-  height: 100%;
-  background: var(--surface);
-  box-shadow: var(--shadow-2);
-  display: flex;
-  flex-direction: column;
-}
-.drawer-head {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--bd);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 700;
-  font-size: 14px;
-}
-.drawer-body {
-  flex: 1;
-  overflow: auto;
-  padding: 14px 16px;
-}
-.chat-msg {
-  padding: 9px 11px;
-  border-radius: 10px;
-  margin-bottom: 9px;
-  max-width: 92%;
-  line-height: 1.5;
-  white-space: pre-wrap;
-}
-.chat-msg.bot {
-  background: var(--surface-2); border: 1px solid var(--bd);
-}
-.chat-msg.user {
-  background: var(--ac-bg); margin-left: auto; border: 1px solid color-mix(in srgb, var(--ac) 30%, transparent);
-}
-/* Waveform */
 /* ===== Live Twin Mode (2.5D Scene + High-Contrast Glowing Ladder + Dark I/O Strip) ===== */
 @keyframes ltSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .lt-spin-fwd {
@@ -453,215 +344,4 @@ body {
   transform-box: fill-box;
   transform-origin: center;
   animation: ltAgitate 0.7s ease-in-out infinite;
-}
-/* ===== Student Profile Card, Modal & Draft Strip (A1) ===== */
-.profile-backdrop {
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 50;
-}
-.profile-modal {
-  width: min(420px, 100%);
-  max-height: 92dvh;
-  background: var(--surface);
-  border: 1px solid var(--bd-strong);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-2);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.profile-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.profile-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.profile-stat-chip {
-  background: var(--surface-2);
-  border: 1px solid var(--bd);
-  border-radius: var(--r-md);
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-}
-.profile-stat-chip.ok {
-  background: var(--ok-bg);
-  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
-}
-.profile-stat-num {
-  font-family: var(--font-code);
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--fg);
-  line-height: 1.2;
-}
-.profile-stat-chip.ok .profile-stat-num {
-  color: var(--ok);
-}
-.profile-stat-lbl {
-  font-size: 11px;
-  color: var(--fg-muted);
-}
-.profile-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--fg);
-}
-.profile-field input {
-  padding: 8px 10px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--bd-strong);
-  background: var(--surface);
-  font-size: 13px;
-  font-weight: 400;
-  outline: none;
-  transition: border-color 0.12s, box-shadow 0.12s;
-}
-.profile-field input:focus {
-  border-color: var(--ac);
-  box-shadow: 0 0 0 2px var(--ac-bg);
-}
-.profile-note {
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--fg-muted);
-  background: var(--surface-2);
-  border-left: 3px solid var(--ac);
-  border-radius: 4px;
-  padding: 8px 10px;
-}
-.profile-note code {
-  font-family: var(--font-code);
-  font-size: 10.5px;
-  background: var(--surface-3);
-  padding: 0 4px;
-  border-radius: 3px;
-}
-.profile-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: 4px;
-}
-/* ===== Practice History & Progress Dashboard (A2) ===== */
-.profile-stats-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.profile-stat-chip.ac {
-  background: var(--ac-bg);
-  border-color: color-mix(in srgb, var(--ac) 35%, transparent);
-}
-.profile-stat-chip.ac .profile-stat-num {
-  color: var(--ac);
-}
-.step-card code {
-  font-family: var(--font-code);
-  font-size: 10.5px;
-  background: var(--surface-3);
-  color: var(--fg);
-  padding: 0 4px;
-  border-radius: 3px;
-}
-/* ===== 抽屜捲軸 ===== */
-.drawer-body::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-.drawer-body::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--bd-strong) 70%, transparent);
-  border-radius: 999px;
-}
-/* Quick-Start Help & Shortcuts Modal */
-.modal-card.help-modal-card {
-  width: min(720px, 95vw);
-  max-height: 88dvh;
-  margin: auto;
-  background: var(--surface);
-  border: 1px solid var(--bd);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-2);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.help-hero {
-  background: linear-gradient(135deg, var(--ac-bg), color-mix(in srgb, var(--pf-bg) 55%, var(--surface)));
-  border: 1px solid color-mix(in srgb, var(--ac) 35%, var(--bd));
-  border-radius: var(--r-md);
-  padding: 14px 16px;
-  margin-bottom: 12px;
-}
-.help-hero-title {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--fg);
-  margin-bottom: 4px;
-}
-.help-hero-sub {
-  font-size: 12px;
-  color: var(--fg-muted);
-  line-height: 1.55;
-  margin-bottom: 10px;
-}
-.help-hero-actions {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.help-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.help-list {
-  margin: 4px 0 0;
-  padding-left: 18px;
-  font-size: 12px;
-  line-height: 1.65;
-  color: var(--fg-muted);
-}
-.help-list strong {
-  color: var(--fg);
-}
-.shortcut-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  font-size: 12px;
-}
-.shortcut-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  color: var(--fg-muted);
-}
-.shortcut-item kbd {
-  display: inline-block;
-  padding: 2px 6px;
-  border-radius: 5px;
-  border: 1px solid var(--bd-strong);
-  background: var(--surface-2);
-  color: var(--fg);
-  font-family: var(--font-code);
-  font-size: 11px;
-  font-weight: 700;
-  box-shadow: 0 1px 0 var(--bd);
-}
-@media (max-width: 900px) {
-  .help-grid,
-  .shortcut-grid {
-    grid-template-columns: 1fr;
-  }
 }

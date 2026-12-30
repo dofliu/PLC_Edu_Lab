@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import type {
   Diagnostic,
   ExerciseHistorySummary,
@@ -10,6 +10,7 @@ import type {
   ViewMode,
   WorkTab,
 } from '../types/plc';
+import type { CoachRun, CoachTarget } from '../coach/coach';
 import type { PlcSim } from '../hooks/usePlcSim';
 import { useViewport } from '../hooks/useViewport';
 import { ControlStation } from './ControlStation';
@@ -21,7 +22,10 @@ import { MoreMenu, type MenuItem } from './MoreMenu';
 import { StEditor, type StEditorHandle } from './StEditor';
 import { StepsPanel } from './StepsPanel';
 import { TestSheet } from './TestSheet';
+import type { TutorAsk } from './TutorPanel';
 import { WavePanel } from './WavePanel';
+
+const TutorPanel = lazy(() => import('./TutorPanel'));
 
 export interface WorkspaceProps {
   /** 題目還在下載時為 true，先把框架畫出來 */
@@ -77,7 +81,12 @@ export interface WorkspaceProps {
   onShowcase: (() => void) | null;
   /** 過關動畫蓋在上面時，底下不能操作，也不必繼續畫機台 */
   covered: boolean;
-  onOpenTutor: () => void;
+  tutorOpen: boolean;
+  tutorAsk: TutorAsk;
+  /** full：直接看完整測試卡在哪裡，不從步驟看起 */
+  onOpenTutor: (full?: boolean) => void;
+  onCloseTutor: () => void;
+  onCoachCheck: (full: boolean) => Promise<CoachRun>;
 }
 
 const ST_SNIPPETS = [':= ', 'AND ', 'OR ', 'NOT ', ';', '(', ')', 'IF ', 'THEN\n  ', 'ELSE\n  ', 'END_IF;', 'TRUE', 'FALSE', 'T#1s'];
@@ -112,17 +121,26 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
   const lockText = authorMode === 'LD' ? '老師限定用階梯圖作答' : '老師限定用 ST 作答';
 
   const goTab = (t: WorkTab, v: ViewMode) => (wide ? p.onView(v) : p.onTab(t));
-  const jump = (d: Diagnostic) => {
+  const jump = (d: { rung_id?: string; line?: number }) => {
     if (d.rung_id) {
       if (!showLd) goTab('ld', 'SPLIT');
       p.onHighlightRung(d.rung_id);
       window.setTimeout(() => {
-        document.querySelector(`[data-rung="${CSS.escape(d.rung_id!)}"]`)?.scrollIntoView({ block: 'center' });
+        const rung = document.querySelector(`.ws [data-rung="${CSS.escape(d.rung_id!)}"]`);
+        rung?.scrollIntoView({ block: 'center' });
+        // 亮一下框線，讓人一眼找到是哪一條
+        rung?.animate([{ outline: '4px solid var(--mark)' }, { outline: '4px solid var(--mark)', offset: 0.6 }, { outline: '4px solid transparent' }], 1800);
       }, 60);
     } else if (d.line) {
       if (!showSt) goTab('st', 'SPLIT');
       window.setTimeout(() => stRef.current?.goToLine(d.line!), 60);
     }
+  };
+
+  const jumpFromTutor = (t: CoachTarget) => {
+    // 手機上助教蓋住程式，先收起來；內容會留著，再打開還在
+    if (phone) p.onCloseTutor();
+    jump({ rung_id: t.rungId, line: t.line });
   };
 
   const stepsTab = steps.length ? `步驟 ${doneCount}/${steps.length}` : exercise ? '題目' : '點位';
@@ -182,7 +200,7 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
             {engineReady ? '引擎就緒' : p.engine.phase === 'error' ? '引擎停止' : '引擎載入中'}
           </span>
         )}
-        <button type="button" className="ws-tutor" onClick={p.onOpenTutor} aria-label="引導助教">
+        <button type="button" className="ws-tutor" onClick={() => (p.tutorOpen ? p.onCloseTutor() : p.onOpenTutor())} aria-label="引導助教" aria-expanded={p.tutorOpen}>
           <TutorIcon />
           {!phone && '引導助教'}
         </button>
@@ -196,6 +214,25 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
 
       <main className="ws-main" aria-busy={p.loading}>
         <section className="ws-edit" aria-label="程式與步驟">
+          {p.tutorAsk.n > 0 && (
+            <Suspense fallback={null}>
+              <TutorPanel
+                key={exercise?.exercise_id ?? 'sandbox'}
+                open={p.tutorOpen}
+                ask={p.tutorAsk}
+                exercise={exercise}
+                mode={authorMode}
+                st={p.stCode}
+                diagnostics={p.diagnostics}
+                engineReady={engineReady}
+                testing={p.testing}
+                onCheck={p.onCoachCheck}
+                onJump={jumpFromTutor}
+                onRunTest={p.onRunTest}
+                onClose={p.onCloseTutor}
+              />
+            </Suspense>
+          )}
           {wide && stepsPanel}
           <div className="ws-program">
             <div className="ws-bar">
@@ -342,6 +379,7 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
             p.onCloseSheet();
             if (!wide) p.onTab('steps');
           }}
+          onHint={() => p.onOpenTutor(true)}
           onNext={p.onNext}
           onShowcase={p.onShowcase}
         />

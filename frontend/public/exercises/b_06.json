@@ -235,8 +235,5 @@
       }
     ]
   },
-  "hints": [
-    "在 ST 中可以直接使用 `XOR` 運算子，也可以在 LD 用兩條並聯分支組出 `(A AND NOT B) OR (NOT A AND B)`。"
-  ],
   "starter_st": "PROGRAM P_B_06\nVAR_INPUT\n  sw_down : BOOL;  (* 1F 樓下開關 *)\n  sw_up : BOOL;  (* 2F 樓上開關 *)\nEND_VAR\nVAR_OUTPUT\n  hall_lamp : BOOL;  (* 樓梯走廊燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

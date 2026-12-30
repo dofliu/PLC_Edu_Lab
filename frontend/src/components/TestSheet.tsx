@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import type { ExerciseHistorySummary, TestRunResult } from '../types/plc';
 import { formatShortDateTime } from '../utils/storageAdapter';
-import { explainFailure } from '../utils/testText';
+import { renderInline } from '../utils/richText';
+import { checkText, explainFailure } from '../utils/testText';
 import { CloseIcon } from './Icons';
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
   nextTitle: string | null;
   onClose: () => void;
   onGoStep: () => void;
+  onHint: () => void;
   onNext: () => void;
   /** 沒有 2.5D 機台的題目為 null */
   onShowcase: (() => void) | null;
@@ -42,6 +44,7 @@ export const TestSheet: React.FC<Props> = ({
   nextTitle,
   onClose,
   onGoStep,
+  onHint,
   onNext,
   onShowcase,
 }) => {
@@ -64,7 +67,7 @@ export const TestSheet: React.FC<Props> = ({
         </button>
       </div>
 
-      <p className={result.passed ? '' : 'sh-why'}>{explainFailure(result) ?? '每個情境都正確，這一題完成了。'}</p>
+      <p className={result.passed ? '' : 'sh-why'}>{renderInline(explainFailure(result) ?? '每個情境都正確，這一題完成了。')}</p>
       {result.passed && hasDoubleCoil && (
         <p className="sh-warn">同一個輸出寫了兩個線圈（LD-W01）。情境雖然通過，建議合併到同一條迴路。</p>
       )}
@@ -80,10 +83,7 @@ export const TestSheet: React.FC<Props> = ({
                   s.checks
                     .filter((c) => !c.pass)
                     .map((c, i) => (
-                      <small key={i}>
-                        {c.expr ? `違反規則：${c.var}` : `${c.var} 應為 ${String(c.expected).toUpperCase()}，實際 ${String(c.actual).toUpperCase()}`}
-                        {c.cycle ? `（第 ${c.cycle} 次掃描）` : ''}
-                      </small>
+                      <small key={i}>{checkText(c)}</small>
                     ))}
               </span>
             </li>
@@ -113,14 +113,23 @@ export const TestSheet: React.FC<Props> = ({
               </button>
             )}
           </>
-        ) : total > 0 && pendingStep !== null ? (
-          <button type="button" className="btn-ink" onClick={onGoStep}>
-            回到第 {pendingStep} 步
-          </button>
         ) : (
-          <button type="button" className="btn-ink" onClick={onClose}>
-            回去修改程式
-          </button>
+          <>
+            {total > 0 && pendingStep !== null ? (
+              <button type="button" className="btn-ink" onClick={onGoStep}>
+                回到第 {pendingStep} 步
+              </button>
+            ) : (
+              <button type="button" className="btn-ink" onClick={onClose}>
+                回去修改程式
+              </button>
+            )}
+            {total > 0 && (
+              <button type="button" className="btn-plain" onClick={onHint}>
+                給我提示
+              </button>
+            )}
+          </>
         )}
       </div>
     </section>

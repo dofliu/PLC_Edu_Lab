@@ -74,7 +74,8 @@
 - [x] **F8. 其餘 40 題的 2.5D 工作台機台**：45 題全部改成 `src/iso` 場景。新增機台的做法：在 `src/iso/rigs/` 用 `defineRig` 寫 `sense` / `scan` / `move` / `status` / `draw`（零件在 `src/iso/parts.ts`），到 `rigs/index.ts` 登記題號，再到 `rigs.reference.test.js` 補操作劇本、到 `rigs.wrong.test.js` 補一個寫錯的例子，最後在 `src/iso/shows.ts` 寫過關動畫的劇本；漏補會測試失敗。
 - [x] **F9. 「工控盤面」UI 改版第三階段**：過關動畫改用工作台的 2.5D 機台與同一個掃描迴圈，45 題各有操作劇本、旁白與即時時序圖。
 - [x] **F10. 「工控盤面」UI 改版第四階段**：教師管理從抽屜改成獨立頁面（`src/components/teacher/`，網址 `#/teacher`、`/roster`、`/records`、`/device`）。關卡開放畫成配電盤，每題一顆分路開關；名單與紀錄在手機改成逐人清單。
-- [ ] **F11. 剩下的對話框套用新版面**：學生身分卡、使用說明、助教仍是舊樣式，字級偏小。
+- [x] **F11. 「工控盤面」UI 改版第五階段**：學生身分卡（邊打字邊看到銘牌）、使用說明（六條可以操作的小迴路）、引導助教。助教改在瀏覽器端判斷（`src/coach/`）：`coach.ts` 讀測試結果和階梯圖，算出電卡在哪個接點；`hints.ts` 是每題每個輸出的觀念與方向，新增題目時要一起補，漏補會測試失敗。對話框共用 `Dialog.tsx`。
+- [ ] **F12. 自由沙盒的機台**：沙盒仍用舊的 `TwinScenes` 平面圖，和 45 題的 2.5D 機台不一致；換掉之後可以移除 `TwinScenes.tsx`、`LifeScenes.tsx` 與 `styles.css` 裡的 `.lt-*`。
 - [ ] **F5. Android TWA / Capacitor APK 打包範本**：依據已完成的 PWA 設定，補齊 `docs/android_apk_packaging.md` 與 Bubblewrap / Capacitor 建置腳本，方便教師產出校內發放用 `.apk`。
 
 ---
@@ -92,3 +93,4 @@
 | 2026-12-30 00:10 | （本次 PR） | F8：其餘 40 題的 2.5D 工作台機台；標籤會自動互相讓開；`BM-29` 快轉時間並以時分顯示。順帶修正：`L-02` 購買鍵被畫成旋鈕。測試新增：44 座機台都用真正的執行環境跑參考解、亂按與重新載入、故意寫錯的程式三種閉迴路測試；`smoke_e2e.py` 可分成 `workspace` 與 `machines` 兩段平行跑 | `unittest` 8/8、`vitest` 236/236、45 題參考解驗證、`typecheck` + `build` + `smoke_e2e.py` 全綠 | F9 |
 | 2026-12-30 01:40 | （本次 PR） | F9 + F1：45 題的過關動畫。劇本在 `src/iso/shows.ts`，由 `src/iso/show.ts` 的導演執行；`B-01` 也改用共用的機台架構。移除 `ShowcaseStage`、`IsometricStages*` 與獨立的 `plantSim` 物理（含其測試）。順帶修正：`L-01`、`L-05`、`BM-13`、`BM-15`、`BM-29` 在程式正確時偶爾仍顯示責怪學生的文字 | `unittest` 8/8、`vitest` 278/278、45 題參考解驗證、45 份劇本在桌面與 360px 手機瀏覽器全部演完、`typecheck` + `build` + `smoke_e2e.py` 全綠 | F10 |
 | 2026-12-30 08:55 | （本次 PR） | F10：教師管理改成獨立頁面，功能全部保留。名單可直接跳到該生的紀錄；刪除、移除、清空都要按兩下。順帶修正：套用「全題庫開放」會洗掉課程名稱、截止日與提醒；匯入學生繳交檔當設定檔會變成全部開放。移除 `TeacherAdminDrawer` 與約 520 行舊樣式 | `unittest` 8/8、`vitest` 280/280、45 題參考解驗證、`typecheck` + `build` + `smoke_e2e.py`（新增 `teacher` 段）全綠 | F11 |
+| 2026-12-30 10:25 | （本次 PR） | F11：學生身分卡、使用說明、引導助教重做。助教先試跑程式再給提示，測試沒過時可以直接從結果要提示。順帶修正：編譯錯誤的中文規則和引擎實際輸出對不上，漏分號等語法錯誤一直顯示英文；階梯圖警告顯示內部編號而不是第幾條；測試結果露出引擎內部標記。移除 `TutorDrawer`、`rule_coach.py`、題庫裡的舊 `hints` 與約 290 行舊樣式 | `unittest` 11/11、`vitest` 298/298、45 題參考解驗證、`typecheck` + `build` + `smoke_e2e.py` 三段全綠 | F12 |

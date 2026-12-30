@@ -199,14 +199,6 @@ export interface ExercisePack {
   reference_st: string;
   guided_steps: GuidedStep[];
   scenario: Record<string, unknown>;
-  hints: string[];
-}
-
-export interface CoachHint {
-  stage: number;
-  source: string;
-  message: string;
-  question: string;
 }
 
 /** 寬螢幕的檢視：只看階梯圖、並排、只看 ST */

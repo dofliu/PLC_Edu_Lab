@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { ExercisePack, PlcVariable, VarDir } from '../types/plc';
 import { RichText, renderInline } from '../utils/richText';
+import { stepTitle } from '../utils/testText';
 import { CheckIcon } from './Icons';
 
 interface Props {
@@ -177,7 +178,7 @@ export const StepsPanel: React.FC<Props> = ({
                     aria-current={now ? 'step' : undefined}
                     onClick={() => setOpened(open && !now ? null : s.id)}
                   >
-                    {s.title.replace(/^第\s*\d+\s*步[：:]\s*/, '')}
+                    {stepTitle(s.title)}
                     <span className="sr-only">
                       ，第 {i + 1} 步{done ? '，已通過' : ''}
                     </span>
@@ -196,7 +197,7 @@ export const StepsPanel: React.FC<Props> = ({
                       </button>
                       {failed && !busy && (
                         <p className="st-fail" role="alert">
-                          {failed}
+                          {renderInline(failed)}
                         </p>
                       )}
                     </>

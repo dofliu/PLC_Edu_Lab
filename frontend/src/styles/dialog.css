@@ -1,0 +1,592 @@
+/* ===== 對話框：控制箱的門板，黑色門頭、白色內頁 ===== */
+.dlg-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: 24px;
+  background: rgba(10, 15, 20, 0.6);
+}
+.dlg {
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-2);
+  font-size: 15px;
+  line-height: 1.65;
+  outline: none;
+}
+.dlg :is(h2, h3, h4, p, ol, ul, dl, dd, pre) {
+  margin: 0;
+}
+.dlg :is(ol, ul) {
+  padding: 0;
+  list-style: none;
+}
+.dlg button {
+  cursor: pointer;
+}
+.dlg button:disabled {
+  cursor: not-allowed;
+}
+.dlg-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 4px 6px 4px 24px;
+  background: #14191d;
+  color: #ffffff;
+}
+.dlg-head h2 {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.dlg-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+.dlg-close:hover {
+  background: #2b343a;
+}
+.dlg-head :focus-visible {
+  outline-color: #f4b720;
+}
+.dlg-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 24px;
+}
+
+/* ----- 銘牌：黃底、四角鉚釘 ----- */
+.nameplate {
+  --rivet: radial-gradient(circle, #14191d 0 3.5px, transparent 4px);
+  border: 2px solid #14191d;
+  border-radius: 8px;
+  background:
+    var(--rivet) 6px 6px / 14px 14px no-repeat,
+    var(--rivet) calc(100% - 6px) 6px / 14px 14px no-repeat,
+    var(--rivet) 6px calc(100% - 6px) / 14px 14px no-repeat,
+    var(--rivet) calc(100% - 6px) calc(100% - 6px) / 14px 14px no-repeat,
+    #f4b720;
+  color: #14191d;
+}
+
+/* ----- 學生身分 ----- */
+.pf {
+  width: 760px;
+}
+.pf-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 16px 28px;
+}
+.pf-plate {
+  padding: 28px 28px 24px;
+}
+.pf-plate strong {
+  display: block;
+  min-height: 1.4em;
+  padding-bottom: 14px;
+  border-bottom: 2px solid #14191d;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.pf-plate i {
+  font-style: normal;
+  font-weight: 500;
+  opacity: 0.62;
+}
+.pf-plate dl {
+  padding-top: 12px;
+}
+.pf-plate dl div {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 8px;
+  padding: 2px 0;
+}
+.pf-plate dd {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.pf-plate .file {
+  font-family: var(--font-code);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.9;
+}
+.pf-fields {
+  grid-area: 1 / 2 / span 2;
+  display: grid;
+  gap: 16px;
+}
+.pf-fields label,
+.tu-set label {
+  display: grid;
+  gap: 4px;
+  font-weight: 700;
+}
+.pf-fields input,
+.tu-set input,
+.tu-ask input {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid var(--bd-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 16px;
+  font-weight: 500;
+}
+.pf-fields ::placeholder,
+.tu ::placeholder {
+  color: var(--fg-muted);
+  opacity: 0.75;
+}
+.pf-fields p,
+.pf-local {
+  color: var(--fg-muted);
+  font-size: 14px;
+}
+.pf-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+}
+.pf-foot span {
+  flex: 1 1 0;
+}
+.pf-foot button {
+  min-height: 48px;
+}
+
+/* ----- 使用說明 ----- */
+.hp {
+  width: 1080px;
+}
+.hp .dlg-body {
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+}
+.hp h3 {
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.4;
+}
+.hp-primer {
+  padding: 24px 28px 28px;
+  background: var(--surface-2);
+}
+.hp-flow {
+  padding: 24px 28px 28px;
+}
+.hp-flow ol {
+  margin-top: 14px;
+}
+.hp-flow li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 14px;
+  padding-bottom: 16px;
+}
+.hp-flow li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 32px;
+  bottom: 0;
+  width: 2px;
+  background: var(--bd-strong);
+}
+.hp-flow li i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ac);
+  color: var(--ac-fg);
+  font-style: normal;
+  font-weight: 700;
+}
+.hp-flow h4 {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 32px;
+}
+.hp-flow li p,
+.hp-more p {
+  color: var(--fg-muted);
+}
+.hp-go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.hp-more {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 28px 32px;
+  padding: 28px;
+  border-top: 1px solid var(--bd);
+}
+.hp-more > div {
+  grid-column: span 4;
+}
+.hp-more > div:nth-child(4) {
+  grid-column: span 6;
+}
+.hp-more > div:nth-child(5) {
+  grid-column: span 6;
+}
+.hp-more h3 {
+  margin-bottom: 4px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.hp-more button {
+  margin-top: 12px;
+}
+.hp-keys dl {
+  margin-bottom: 6px;
+}
+.hp-keys dl div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+}
+.hp-keys dt {
+  flex: 0 0 112px;
+  display: flex;
+  gap: 4px;
+}
+.hp-keys kbd {
+  padding: 1px 8px;
+  border: 1px solid var(--bd-strong);
+  border-bottom-width: 3px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-family: var(--font-code);
+  font-size: 13px;
+}
+/* 沒有實體鍵盤的裝置不必看快捷鍵；桌機不必看主畫面 */
+@media (hover: none) and (pointer: coarse) {
+  .hp-more .hp-keys {
+    display: none;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .hp-more .hp-phone {
+    display: none;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  .hp-more > div:nth-child(5) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 24px;
+    padding-top: 24px;
+    border-top: 1px solid var(--bd);
+  }
+  .hp-more > div:nth-child(5) h3 {
+    grid-column: 1;
+  }
+  .hp-more > div:nth-child(5) button {
+    grid-area: 1 / 2 / span 2;
+    margin: 0;
+  }
+}
+
+/* ----- 會動的階梯圖入門 ----- */
+.lp {
+  margin-top: 14px;
+}
+.lp-tabs,
+.tu-pick {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--bd-strong);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.lp-tabs button,
+.tu-pick button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  font-size: 15px;
+}
+.lp-tabs button + button,
+.tu-pick button + button {
+  border-left: 1px solid var(--bd);
+}
+.lp-tabs button:hover,
+.tu-pick button:hover {
+  background: var(--surface-3);
+}
+.lp-tabs button[aria-pressed='true'],
+.tu-pick button[aria-pressed='true'] {
+  background: var(--ac);
+  color: var(--ac-fg);
+}
+.lp-tabs button:focus-visible,
+.tu-pick button:focus-visible {
+  outline-offset: -4px;
+}
+/* 換迴路時高度不變，下面的按鈕才不會跳走 */
+.lp-text {
+  min-height: 3.3em;
+  margin-top: 14px !important;
+}
+.lp-rung {
+  --pad: 0px;
+  height: 208px;
+  margin-top: 12px;
+  display: grid;
+  align-items: center;
+  border: 1px solid var(--bd);
+  border-radius: 8px 8px 0 0;
+  background: var(--surface);
+  overflow: hidden;
+}
+.lp-rung :is(.ld-editor, .ld-scroll) {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+.lp-rung .ld-rung {
+  border: 0;
+  border-radius: 0;
+}
+.lp-rung .ld-head {
+  display: none;
+}
+.lp-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px 16px;
+  border-radius: 0 0 8px 8px;
+  background: #f4b720;
+  color: #14191d;
+}
+.lp-dock > p {
+  font-weight: 700;
+}
+.lp-dock > div {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+}
+.lp-dock .cs-btn {
+  width: 72px;
+  touch-action: none;
+}
+.lp-dock :focus-visible {
+  outline-color: #14191d;
+}
+.lp-lamp {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 58px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.lp-lamp i {
+  width: 46px;
+  height: 46px;
+  margin-bottom: 12px;
+  border: 6px solid #14191d;
+  border-radius: 50%;
+  background: #4d5a60;
+}
+.lp-lamp.on i {
+  background: #2bd98f;
+  box-shadow: 0 0 0 6px rgba(43, 217, 143, 0.35);
+}
+
+/* 其他會遇到的符號 */
+.lp-more {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px !important;
+}
+.lp-more div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+.lp-more svg {
+  display: block;
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 2.5;
+}
+.lp-more text {
+  fill: var(--fg);
+  stroke: none;
+  font: 700 13px var(--font-code);
+  text-anchor: middle;
+}
+.lp-more dd {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+@media (max-width: 1023px) {
+  .hp .dlg-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hp-flow {
+    order: 1;
+  }
+  .hp-more {
+    order: 2;
+  }
+  .hp-more > div,
+  .hp-more > div:nth-child(4),
+  .hp-more > div:nth-child(5) {
+    grid-column: span 6;
+  }
+}
+
+/* ----- 手機：說明佔滿整頁，身分卡貼著下緣 ----- */
+@media (max-width: 719px) {
+  .dlg-back {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .dlg {
+    width: auto;
+    max-height: calc(100% - env(safe-area-inset-top, 0px));
+    border-radius: 12px 12px 0 0;
+  }
+  .dlg-head {
+    padding-left: 16px;
+  }
+  .dlg-body {
+    padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  .hp,
+  .tc-dlg {
+    height: 100%;
+    border-radius: 0;
+  }
+  .hp .dlg-body {
+    display: block;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .hp-primer,
+  .hp-flow {
+    padding: 20px 16px 24px;
+  }
+  .hp-more {
+    display: block;
+    padding: 0 16px 8px;
+  }
+  .hp-more > div {
+    padding: 18px 0;
+  }
+  .hp-more > div + div {
+    border-top: 1px solid var(--bd);
+  }
+  .lp-tabs {
+    flex-wrap: wrap;
+  }
+  .lp-tabs button {
+    flex: 1 1 33%;
+  }
+  .lp-tabs button:nth-child(4) {
+    border-left: 0;
+  }
+  .lp-tabs button:nth-child(n + 4) {
+    border-top: 1px solid var(--bd);
+  }
+  .lp-text {
+    min-height: 5em;
+  }
+  .pf-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .pf-plate {
+    align-self: stretch;
+    padding: 14px 26px 12px;
+  }
+  .pf-plate strong {
+    padding-bottom: 6px;
+    font-size: 20px;
+  }
+  .pf-plate dl {
+    padding-top: 6px;
+    font-size: 14px;
+  }
+  .pf-plate dl div {
+    padding: 0;
+  }
+  .pf-fields {
+    gap: 12px;
+  }
+  .pf-foot button {
+    padding: 0 14px;
+  }
+  .pf-plate .long {
+    display: none;
+  }
+  .pf-foot {
+    order: 1;
+    position: sticky;
+    bottom: calc(-20px - env(safe-area-inset-bottom, 0px));
+    margin: 0 -16px calc(-20px - env(safe-area-inset-bottom, 0px));
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--bd);
+    background: var(--surface);
+  }
+}

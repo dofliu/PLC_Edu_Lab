@@ -172,8 +172,5 @@
       }
     ]
   },
-  "hints": [
-    "PT 欄位必須使用 IEC 時間格式，例如 `T#2s`（2000ms）。"
-  ],
   "starter_st": "PROGRAM P_G0_05\nVAR_INPUT\n  sw_start : BOOL;  (* 啟動開關（需持續維持 ON） *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;  (* 風扇馬達輸出 *)\nEND_VAR\nVAR\n  t_delay : TON;  (* 2 秒延時計時器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

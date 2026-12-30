@@ -406,8 +406,5 @@
       }
     ]
   },
-  "hints": [
-    "宣告 `free_spots : INT := 5;` 設定初始值，並確認 `e_in.Q` 與 `e_out.Q` 都受 0..5 邊界保護。"
-  ],
   "starter_st": "PROGRAM P_L_08\nVAR_INPUT\n  car_enter : BOOL;  (* 入口車輛通過感測 *)\n  car_exit : BOOL;  (* 出口車輛通過感測 *)\n  reset_lot : BOOL;  (* 重置空車位回 5 *)\nEND_VAR\nVAR_OUTPUT\n  free_spots : INT := 5;  (* 目前剩餘空車位（0..5） *)\n  full_lamp : BOOL;  (* 滿位紅燈 *)\n  open_lamp : BOOL;  (* 尚有車位綠燈 *)\n  gate_allow : BOOL;  (* 允許入口閘門放行 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

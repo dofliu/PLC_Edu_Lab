@@ -245,8 +245,5 @@
       }
     ]
   },
-  "hints": [
-    "Rung 1 的點動燈不用改；重點在於 Rung 2 把 `lamp_latch` 並聯、`btn_off` 常閉串聯在最外側。"
-  ],
   "starter_st": "PROGRAM P_G0_04\nVAR_INPUT\n  btn_jog : BOOL;  (* 點動按鈕（按住 TRUE） *)\n  btn_latch : BOOL;  (* 自保持啟動鍵 *)\n  btn_off : BOOL;  (* 自保持停止鍵 *)\nEND_VAR\nVAR_OUTPUT\n  lamp_jog : BOOL;  (* 點動指示燈 *)\n  lamp_latch : BOOL;  (* 自保持指示燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

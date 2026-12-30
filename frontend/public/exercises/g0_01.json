@@ -269,9 +269,5 @@
       }
     ]
   },
-  "hints": [
-    "先確認 sw1 與 sw2 是串聯（AND），再把 override 並聯（OR）在整組串聯外面。",
-    "試著切換成 ST 檢視，看看並聯群組是如何對應括號與 OR 的。"
-  ],
   "starter_st": "PROGRAM P_G0_01\nVAR_INPUT\n  sw1 : BOOL;  (* 開關 1 (NO) *)\n  sw2 : BOOL;  (* 開關 2 (NO) *)\n  override : BOOL;  (* 強制點燈鍵 (NO) *)\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;  (* 指示燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

@@ -62,14 +62,14 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn-ink"
               onClick={() => window.location.reload()}
             >
-              ↺ 重新載入頁面
+              重新載入頁面
             </button>
             <button
               type="button"
-              className="btn"
+              className="btn-plain"
               onClick={() => this.setState({ hasError: false, message: '' })}
             >
               嘗試繼續
