@@ -808,7 +808,11 @@ def run_teacher(page, url: str) -> None:
     sp = student.new_page()
     sp.goto(link, wait_until="domcontentloaded")
     sp.wait_for_selector(".hm-class:has-text('機電實習 A 班')", timeout=15000)
-    assert sp.locator(".hm-cell").count() == kept, sp.locator(".hm-cell").count()
+    # 課程名稱從連結來，題目格子要等題庫目錄下載完才畫出來：等到數量對了再往下
+    try:
+        sp.wait_for_function("n => document.querySelectorAll('.hm-cell').length === n", arg=kept, timeout=15000)
+    except Exception:
+        raise AssertionError(f"class link should show {kept} exercises, got {sp.locator('.hm-cell').count()}") from None
     sp.click(".hm-profile")
     sp.wait_for_selector(".home[inert]", timeout=5000)  # 對話框後面的頁面不能操作
     sp.fill("input[placeholder='例：1130101']", "B11201002")
