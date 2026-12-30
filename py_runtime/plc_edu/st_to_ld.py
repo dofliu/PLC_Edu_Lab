@@ -14,6 +14,7 @@ Key properties:
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .ld_ir import VALID_FB_TYPES
@@ -92,6 +93,22 @@ def _strip_outer_parens(s: str) -> str:
     return s
 
 
+_DECL_COMMENT = re.compile(
+    r"([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*:(?!=)[^;]*;[ \t]*(?:\(\*(.*?)\*\)|//([^\n]*))", re.DOTALL
+)
+
+
+def _decl_comments(st_code: str) -> dict[str, str]:
+    """宣告同一行後面的註解。parser 會丟掉註解，點位表、操作盒與沙盒機台卻要靠它知道這個點位是什麼。"""
+    head = st_code[: st_code.upper().rfind("END_VAR")]
+    found: dict[str, str] = {}
+    for names, block, line in _DECL_COMMENT.findall(head):
+        text = " ".join((block or line).split())
+        for name in names.split(","):
+            found[name.strip().lower()] = text
+    return found
+
+
 def st_to_ld_ir(st_code: str, max_rungs: int = 80) -> dict[str, Any]:
     """Convert IEC 61131-3 ST source to Canonical LD IR v1 using plc_st.parser.parse."""
     from plc_st.parser import parse as parse_st
@@ -105,6 +122,7 @@ def st_to_ld_ir(st_code: str, max_rungs: int = 80) -> dict[str, Any]:
         return {"ok": False, "error": "找不到 PROGRAM 主程式區段", "ldIr": None, "stLineToRung": {}, "mode": "hybrid"}
 
     src_lines = st_code.splitlines()
+    comments = _decl_comments(st_code)
     prog_name = str(ast.get("name") or "Main")
     variables: list[dict[str, Any]] = []
     fb_types: dict[str, str] = {}
@@ -142,7 +160,7 @@ def st_to_ld_ir(st_code: str, max_rungs: int = 80) -> dict[str, Any]:
             "dir": vdir,
             "init": init_val,
             "retain": bool(d.get("retain", False)),
-            "comment": "",
+            "comment": comments.get(name.lower(), ""),
         })
         var_types[name.lower()] = dtype
         if dtype in VALID_FB_TYPES:

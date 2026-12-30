@@ -1,49 +1,37 @@
 import React from 'react';
-import type { ExercisePack, LdIr } from '../types/plc';
+import type { ExercisePack } from '../types/plc';
 import type { PlcSim } from '../hooks/usePlcSim';
 import { rigFor } from '../iso/rigs';
 import type { StageStatus } from '../iso/machine';
 import { IsoStage } from './IsoStage';
-import { TwinScene } from './TwinScenes';
 
 interface Props {
   exercise: ExercisePack | null;
-  ldIr: LdIr;
   sim: PlcSim;
+  /** 題目還在載入：先不畫機台，免得閃過一座不相干的 */
+  loading?: boolean;
   covered?: boolean;
   enginePhase: string;
   engineMsg: string;
   onRestartEngine: () => void;
 }
 
-export const MachineStage: React.FC<Props> = ({ exercise, ldIr, sim, covered = false, enginePhase, engineMsg, onRestartEngine }) => {
+export const MachineStage: React.FC<Props> = ({ exercise, sim, loading = false, covered = false, enginePhase, engineMsg, onRestartEngine }) => {
   const rig = rigFor(exercise?.exercise_id);
+  // 換題的瞬間，掃描迴圈手上可能還是上一題的機台
+  const frame = !loading && sim.frame?.machine === rig.machine ? sim.frame : null;
 
   let status: StageStatus | null = null;
   if (sim.error) {
     status = { text: sim.loaded ? '程式有錯誤，機台仍執行上一版' : '程式還不能執行，請查看診斷', tone: 'warn' };
   } else if (sim.state) {
-    if (rig && sim.frame) status = rig.machine.status(sim.frame.next, sim.state.vars);
+    if (frame) status = rig.machine.status(frame.next, sim.state.vars);
     if (!sim.running) status = { text: status ? `已暫停：${status.text}` : '已暫停', tone: status?.tone ?? 'off' };
   }
 
   return (
     <section className="ws-stage" aria-label="機台實景">
-      {covered ? null : rig ? (
-        <IsoStage key={exercise?.exercise_id} rig={rig} frame={sim.frame} />
-      ) : sim.state ? (
-        <div className="ws-twin">
-          <TwinScene
-            exercise={exercise}
-            ldIr={ldIr}
-            simState={sim.state}
-            schema={sim.schema}
-            pendingInputs={sim.inputs}
-            onSetInput={sim.setInput}
-            hideBoolPills
-          />
-        </div>
-      ) : null}
+      {!covered && !loading && <IsoStage key={exercise?.exercise_id ?? 'sandbox'} rig={rig} frame={frame} />}
 
       <p className={`ws-status ${status?.tone ?? 'off'}`} role="status" hidden={!status}>
         <i aria-hidden="true" />

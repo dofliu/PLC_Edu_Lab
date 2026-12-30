@@ -1,6 +1,6 @@
 """Playwright E2E smoke test for built static PLC_Edu_Lab frontend with REAL Pyodide.
 
-不帶參數會全部跑；也可以分成 workspace、machines、teacher 三段，同時在不同終端機執行。
+不帶參數會全部跑；也可以分成 workspace、machines、sandbox、teacher 四段，同時在不同終端機執行。
 """
 
 from __future__ import annotations
@@ -294,6 +294,115 @@ def open_with_reference(page, url: str, eid: str, done: str) -> None:
     page.click("button:has-text('載入參考解')")
     wait_st(page, done)
     page.wait_for_selector(DOCK_READY, timeout=10000)
+
+
+SANDBOX_ST = """PROGRAM SandboxMain
+VAR_INPUT
+  Go : BOOL; (* 啟動選擇開關 *)
+END_VAR
+VAR_OUTPUT
+  Q1 : BOOL; (* 抽水泵浦 *)
+  Total : INT;
+END_VAR
+Q1 := Go;
+IF Go THEN
+  Total := 7;
+END_IF;
+END_PROGRAM
+"""
+
+STAGE_PIXELS = "document.querySelector('.ws-stage canvas').toDataURL()"
+
+
+def run_sandbox(page, url: str) -> None:
+    """自由沙盒用實習台：照點位表擺設備、跟著程式動；加點位、改寫 ST 與手機寬度都正常。"""
+    tab = lambda name: page.click(f".ws-tabs button:has-text('{name}')")
+
+    page.set_viewport_size({"width": 1440, "height": 900})
+    go(page, url, "sandbox")
+    page.wait_for_selector(".ws-top h1:has-text('自由沙盒')", timeout=10000)
+    page.wait_for_selector(".cs-btn:enabled:has-text('start')", timeout=60000)
+    page.wait_for_selector(".ws-stage canvas[aria-label*='實習台']", timeout=5000)
+    assert page.locator(".ws-twin, .lt-scene-wrap").count() == 0, "the old flat scene is still rendered"
+    wait_status(page, "輸出都是 FALSE")
+    colors = page.evaluate("""() => {
+      const c = document.querySelector('.ws-stage canvas');
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      const seen = new Set();
+      for (let i = 0; i < d.length; i += 4 * 97) seen.add(`${d[i]},${d[i + 1]},${d[i + 2]}`);
+      return seen.size;
+    }""")
+    assert colors > 20, f"the bench is not drawn: only {colors} colours on the canvas"
+    assert_layout(page, "1440x900-sandbox")
+
+    # 預設程式：start 自保持馬達，2 秒後燈亮
+    press_control(page, "start")
+    wait_status(page, "motor 運轉，t1 計時中")
+    wait_status(page, "motor 運轉，run_lamp 亮")
+    shot(page, "sandbox_running")
+    press_control(page, "stop")
+    wait_status(page, "輸出都是 FALSE")
+
+    # 新增輸出點位：畫面靜止時多出一台設備；輸入點位則多一顆按鈕
+    page.wait_for_timeout(1200)
+    still = page.evaluate(STAGE_PIXELS)
+    page.wait_for_timeout(400)
+    assert page.evaluate(STAGE_PIXELS) == still, "the bench keeps repainting while every output is FALSE"
+    form = ".st-addvar"
+    page.fill(f"{form} input >> nth=0", "pump1")
+    page.select_option(f"{form} select >> nth=1", "VAR_OUTPUT")
+    page.fill(f"{form} input >> nth=1", "抽水泵浦")
+    page.click(f"{form} button:has-text('加入點位')")
+    page.wait_for_selector(".st-vars tr:has-text('pump1'):has-text('抽水泵浦')", timeout=5000)
+    page.wait_for_function(f"before => {STAGE_PIXELS} !== before", arg=still, timeout=10000)
+    wait_status(page, "輸出都是 FALSE")
+    page.fill(f"{form} input >> nth=0", "door_sw")
+    page.select_option(f"{form} select >> nth=1", "VAR_INPUT")
+    page.fill(f"{form} input >> nth=1", "門極限開關")
+    page.click(f"{form} button:has-text('加入點位')")
+    page.wait_for_selector(".cs-btn.knob:enabled:has(strong:text-is('door_sw'))", timeout=10000)
+    assert_layout(page, "1440x900-sandbox-added")
+
+    # 手機與平板寬度
+    for w, h in ((360, 640), (390, 844), (820, 1180), (1024, 768)):
+        page.set_viewport_size({"width": w, "height": h})
+        page.wait_for_selector(".cs-btn:enabled:has-text('start')", timeout=10000)
+        wait_status(page, "輸出都是 FALSE")
+        assert_layout(page, f"{w}x{h}-sandbox")
+    page.set_viewport_size({"width": 360, "height": 640})
+    press_control(page, "start")
+    wait_status(page, "motor 運轉")
+    assert_layout(page, "360x640-sandbox-running")
+    shot(page, "sandbox_360")
+    tab("點位")
+    page.wait_for_selector(".st-addvar", timeout=5000)
+    page.locator(".st-addvar button").scroll_into_view_if_needed()
+    assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, "sandbox steps scroll sideways at 360"
+
+    # 改用 ST：名稱保留學生寫的大小寫，宣告後面的註解決定按鈕與設備
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.click("button:has-text('改用 ST 編輯')")
+    page.click(".ws-pane.st .cm-content")
+    page.keyboard.press("Control+a")
+    page.keyboard.insert_text(SANDBOX_ST)
+    page.wait_for_selector(".cs-btn.knob:enabled:has(strong:text-is('go'))", timeout=10000)
+    assert "啟動選擇開關" in page.inner_text(".cs-btn.knob"), "the declaration comment did not reach the control station"
+    assert page.locator(".cs-btn").count() == 1, "inputs of the previous program are still on the control station"
+    wait_status(page, "輸出都是 FALSE")
+    press_control(page, "go")
+    wait_status(page, "Q1 運轉")
+    shot(page, "sandbox_st")
+    press_control(page, "go")
+    wait_status(page, "輸出都是 FALSE")
+    page.wait_for_selector(".wv-row.num:has(span:text-is('total')) b:text-is('7')", timeout=5000)
+
+    # 還原之後回到預設的實習台
+    page.click("button:has-text('還原預設範本')")
+    page.click("button:has-text('確認還原')")
+    page.wait_for_selector(".cs-btn:enabled:has-text('start')", timeout=10000)
+    wait_status(page, "輸出都是 FALSE")
+    assert page.locator(".cs-btn").count() == 2, "reset did not bring back the default inputs"
+    print("Sandbox bench verified: default program, added points, ST comments, 360–1440 widths!")
 
 
 def run_machines(page, url: str) -> None:
@@ -604,6 +713,7 @@ def run_teacher(page, url: str) -> None:
 PARTS = {
     "workspace": (run_desktop, run_rigs, run_phone),
     "machines": (run_machines,),
+    "sandbox": (run_sandbox,),
     "teacher": (run_teacher,),
 }
 

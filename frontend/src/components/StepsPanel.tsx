@@ -36,6 +36,7 @@ const AddVariable: React.FC<{ variables: PlcVariable[]; onAdd: (v: PlcVariable) 
   const [name, setName] = useState('');
   const [type, setType] = useState('BOOL');
   const [dir, setDir] = useState<VarDir>('VAR_INPUT');
+  const [comment, setComment] = useState('');
   const [error, setError] = useState('');
 
   const submit = (e: React.FormEvent) => {
@@ -50,8 +51,9 @@ const AddVariable: React.FC<{ variables: PlcVariable[]; onAdd: (v: PlcVariable) 
       return;
     }
     const isFb = type === 'TON' || type === 'CTU';
-    onAdd({ name: nm, type, dir: isFb ? 'VAR' : dir, comment: '' });
+    onAdd({ name: nm, type, dir: isFb ? 'VAR' : dir, comment: comment.trim() });
     setName('');
+    setComment('');
     setError('');
   };
 
@@ -86,6 +88,11 @@ const AddVariable: React.FC<{ variables: PlcVariable[]; onAdd: (v: PlcVariable) 
           <option value="VAR">內部</option>
         </select>
       </label>
+      <label className="wide">
+        說明（可以不填）
+        <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="例如 抽水泵浦" maxLength={30} />
+      </label>
+      <p className="st-note">機台會照輸出的名稱或說明擺設備：motor 馬達、pump 泵浦、fan 風扇、valve 閥、lamp 燈、alarm 警報，認不出來的擺成繼電器。</p>
       {error && (
         <p className="st-fail" role="alert">
           {error}
@@ -149,7 +156,7 @@ export const StepsPanel: React.FC<Props> = ({
       ) : (
         <div className="st-intro">
           <h2>自由沙盒</h2>
-          <p>沒有題目，也不會評分。加入點位，用階梯圖或 ST 寫任何邏輯，機台會照著跑。</p>
+          <p>沒有題目，也不會評分。加入點位，用階梯圖或 ST 寫任何邏輯，實習台會照點位表擺出按鈕和設備，跟著你的程式動。</p>
         </div>
       )}
 
@@ -246,7 +253,11 @@ export const StepsPanel: React.FC<Props> = ({
       </details>
 
       {!exercise && authorMode === 'LD' && <AddVariable variables={variables} onAdd={onAddVariable} />}
-      {!exercise && authorMode === 'ST' && <p className="st-note">用 ST 作答時，點位直接寫在程式開頭的 VAR 區塊。</p>}
+      {!exercise && authorMode === 'ST' && (
+        <p className="st-note">
+          用 ST 作答時，點位直接寫在程式開頭的 VAR 區塊。宣告後面的註解就是說明，例如 <code className="inline-code">p1 : BOOL; (* 抽水泵浦 *)</code>，實習台會照它擺設備。
+        </p>
+      )}
 
       <div className="st-foot">
         {draftSavedAt && <p className="st-saved">已自動存檔 {draftSavedAt}</p>}

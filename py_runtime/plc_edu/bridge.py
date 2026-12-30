@@ -81,10 +81,12 @@ def _read_plc_state(plc: Any, pf_ids: list[str]) -> dict[str, Any]:
         if ftype in {"TON", "TOF", "TP"}:
             info["Q"] = bool(vals.get("Q", False))
             info["ET"] = int(vals.get("ET", 0))
+            info["PT"] = int(vals.get("PT", 0))
             info["IN"] = bool(vals.get("IN", False))
         elif ftype in {"CTU", "CTD", "CTUD"}:
             info["Q"] = bool(vals.get("Q", vals.get("QU", False)))
             info["CV"] = int(vals.get("CV", 0))
+            info["PV"] = int(vals.get("PV", 0))
         elif ftype in {"RS", "SR"}:
             info["Q1"] = bool(vals.get("Q1", False))
         elif ftype in {"R_TRIG", "F_TRIG"}:

@@ -119,7 +119,11 @@ export const IsoStage: React.FC<Props> = ({ scene = 'motor', drive, rig, frame, 
         if (now - drawn < FRAME_MS) return;
         if (reduced.matches && !dirty) {
           // 減少動態：訊號有變化才換畫面，其餘每秒更新一次位置
-          const sig = f ? Object.values(f.next).filter((v) => typeof (Array.isArray(v) ? v[0] : v) === 'boolean').join() : '';
+          const booleans = (state: object) =>
+            Object.values(state)
+              .filter((v) => typeof (Array.isArray(v) ? v[0] : v) === 'boolean')
+              .join();
+          const sig = f ? (rig!.machine.signature?.(f.next) ?? booleans(f.next)) : '';
           if (sig === signals && now - drawn < 1000) return;
           signals = sig;
         }

@@ -2,6 +2,8 @@
  * 會跟 PLC 對話的機台：每次掃描讀走感測器（sense），掃描後依程式輸出前進一格（advance）。
  * 機台的時間就是 PLC 的時間，所以暫停、單步與重置都會連機台一起生效。
  */
+import type { SimFbState } from '../types/plc';
+
 export type Vars = Record<string, unknown>;
 export type SensorValues = Record<string, boolean | number>;
 
@@ -9,6 +11,17 @@ export interface StageStatus {
   text: string;
   /** warn 只用在「不該發生卻發生了」；還沒寫好的動作用 off */
   tone: 'on' | 'off' | 'warn';
+}
+
+/** 程式宣告的一個點位 */
+export interface Point {
+  /** 執行環境裡的名稱，一律小寫 */
+  id: string;
+  /** 學生寫的名稱 */
+  name: string;
+  type: string;
+  section: string;
+  comment: string;
 }
 
 export interface Machine<S> {
@@ -23,10 +36,14 @@ export interface Machine<S> {
   init(): S;
   sense(s: S): SensorValues;
   /** auto 為 false 時，感測器由學生手動切換，機台改成移到感測器所說的位置 */
-  advance(s: S, dt: number, vars: Vars, auto: boolean): void;
+  advance(s: S, dt: number, vars: Vars, auto: boolean, fbs?: Record<string, SimFbState>): void;
+  /** 設備由程式的點位決定的機台：每次換程式都照新的點位重新擺 */
+  wire?(s: S, points: readonly Point[]): void;
   /** 換上新程式：PLC 的記憶清空了，機台上會因此對不起來的東西也要清掉 */
   reload?(s: S): void;
   status(s: S, vars: Vars): StageStatus;
+  /** 減少動態時，這串文字變了才換畫面；沒有給就看狀態裡的布林值 */
+  signature?(s: S): string;
 }
 
 /** 兩次掃描的機台狀態；at 與 span 是畫面要用多久從 prev 走到 next（毫秒） */

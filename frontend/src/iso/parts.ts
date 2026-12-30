@@ -37,7 +37,7 @@ export const T = {
   sage: { bg: '#7FA88F', leader: '#14191D', floor: '#E4EDE3', grid: '#CFDDCF' },
   slate: { bg: '#2C3B45', leader: '#FFFFFF', floor: '#5B6C76', grid: '#687A85' },
 } as const;
-export type Theme = (typeof T)[keyof typeof T];
+export type Theme = Record<'bg' | 'leader' | 'floor' | 'grid', string>;
 
 /** 依底板大小開一個舞台並鋪好底板 */
 export function stage(theme: Theme, w: number, d: number, h: number): Iso {

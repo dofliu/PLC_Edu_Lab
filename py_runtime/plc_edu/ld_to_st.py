@@ -83,7 +83,8 @@ def _emit_decls(variables: list[dict[str, Any]], extra_vars: list[tuple[str, str
             if init_s is not None:
                 decl += f" := {init_s}"
             decl += ";"
-            cmt = str(v.get("comment") or "").strip()
+            # 說明是學生自己打的，不能讓裡面的 *) 提早結束註解
+            cmt = " ".join(str(v.get("comment") or "").replace("(*", "( *").replace("*)", "* )").split())
             if cmt:
                 decl += f"  (* {cmt} *)"
             lines.append(decl)

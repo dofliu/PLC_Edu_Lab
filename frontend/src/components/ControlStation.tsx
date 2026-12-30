@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { PlcSim } from '../hooks/usePlcSim';
 import type { PlcVariable } from '../types/plc';
+import { commentsOf } from '../utils/points';
 import { clockMs, clockText, describeControl, isClock, type StationControl } from '../utils/ioStation';
 
 interface Props {
@@ -96,7 +97,7 @@ const SensorBar: React.FC<{ sim: PlcSim; sensors: { name: string; type: string }
 );
 
 export const ControlStation: React.FC<Props> = ({ sim, variables, latch }) => {
-  const comments = useMemo(() => new Map(variables.map((v) => [v.name, v.comment || ''])), [variables]);
+  const comments = useMemo(() => commentsOf(variables), [variables]);
   // 程式還在編譯時先照點位表畫出按鈕，載入完成才能按，版面不會跳動
   const inputs = useMemo(
     () =>

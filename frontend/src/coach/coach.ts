@@ -322,7 +322,10 @@ function lookAtNumber(name: string, expected: number, actual: number, where: str
 function lookAtSt(program: CoachProgram, clue: Clue, known: Known): { text: string; target: CoachTarget | null } {
   const { name, expected, actual } = clue;
   const lines = stLines(program.st, name);
-  if (lines.length === 0) return { text: `程式裡還沒有任何一行寫到 \`${name}\`。先想好它什麼時候要成立，再加上那一行。`, target: null };
+  if (lines.length === 0) {
+    const when = typeof expected === 'number' ? '改變、變成多少' : '成立';
+    return { text: `程式裡還沒有任何一行寫到 \`${name}\`。先想好它什麼時候要${when}，再加上那一行。`, target: null };
+  }
   const target: CoachTarget = { line: lines[lines.length - 1], label: `第 ${lines[lines.length - 1]} 行` };
   if (typeof expected === 'number' && typeof actual === 'number') {
     return { text: lookAtNumber(name, expected, actual, `第 ${lines.join('、')} 行`), target };

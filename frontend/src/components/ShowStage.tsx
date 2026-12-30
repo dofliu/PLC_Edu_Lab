@@ -35,7 +35,7 @@ const passedOn = (history: ExerciseHistorySummary | null): string => {
 
 export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, programText, designer, history, nextTitle, onNext, onExit }) => {
   const id = exercise.exercise_id;
-  const rig = rigFor(id)!;
+  const rig = rigFor(id);
   const steps = useMemo(() => showFor(id), [id]);
   const show = useShow(sim, steps);
   const comments = useMemo(() => new Map(exercise.variables.map((v) => [v.name, v.comment || ''])), [exercise]);

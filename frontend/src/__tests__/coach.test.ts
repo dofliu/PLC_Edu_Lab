@@ -148,6 +148,15 @@ describe('第一個提示：從測試結果推出要看哪裡', () => {
     expect(inSt('BM-11', 'seq_step := 2;', [scene('加 A', {}, [check('seq_step', 1, 2)])]).hints[0]).toContain('應該還在 1，現在已經是 2');
   });
 
+  it('ST 還沒寫到這個輸出：數值問什麼時候改變，開關問什麼時候成立', () => {
+    const number = inSt('G0-06', 'done := FALSE;', [scene('第一次', {}, [check('cnt', 1, 0)])]).hints[0];
+    expect(number).toContain('還沒有任何一行寫到 `cnt`');
+    expect(number).toContain('什麼時候要改變、變成多少');
+    expect(number).not.toContain('成立');
+    const flag = inSt('B-01', 'fault_lamp := FALSE;', [scene('按啟動', { start: true }, [check('motor', true, false)])]).hints[0];
+    expect(flag).toContain('什麼時候要成立');
+  });
+
   it('ST 的 IF 分支：說出該走到的那一行', () => {
     const st = 'IF stop THEN\n  motor := FALSE;\nELSIF start THEN\n  motor := TRUE;\nEND_IF;';
     const r = inSt('B-01', st, [press, scene('過載', { overload: true }, [check('motor', false, true)])]);
