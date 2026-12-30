@@ -1,0 +1,237 @@
+{
+  "exercise_id": "E-05",
+  "tier": "element",
+  "tier_label": "元件練習",
+  "difficulty": 1,
+  "title": "SET 與 RESET 線圈：記住發生過的事",
+  "tags": [
+    "SET",
+    "RESET",
+    "栓鎖"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "感測器 `sensor` 只要被觸發過一次，警報燈 `alarm_lamp` 就要一直亮著，感測器恢復了也不熄，等人按確認鍵 `ack` 才熄。\n\n一般線圈每次掃描都跟著條件變。SET 線圈只負責把訊號設成 TRUE，RESET 線圈只負責清成 FALSE，兩個搭配起來就能「記住」。",
+  "variables": [
+    {
+      "name": "sensor",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "入侵感測器"
+    },
+    {
+      "name": "ack",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "確認鍵"
+    },
+    {
+      "name": "alarm_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "警報燈"
+    }
+  ],
+  "reference_st": "PROGRAM SetReset\nVAR_INPUT\n  sensor : BOOL;\n  ack : BOOL;\nEND_VAR\nVAR_OUTPUT\n  alarm_lamp : BOOL;\nEND_VAR\n\nIF sensor THEN\n  alarm_lamp := TRUE;\nEND_IF;\nIF ack THEN\n  alarm_lamp := FALSE;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：把線圈改成 SET",
+      "concept": "SET 線圈在條件成立時把訊號設成 TRUE，條件不成立時什麼都不做，所以訊號會留著。",
+      "instruction_ld": "點一下 `alarm_lamp` 這個線圈，切換到 SET（括號中間出現 S）。",
+      "instruction_st": "寫成 `IF sensor THEN alarm_lamp := TRUE; END_IF;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "還沒觸發，燈熄",
+            "set": {
+              "sensor": false,
+              "ack": false
+            },
+            "expect": {
+              "alarm_lamp": false
+            }
+          },
+          {
+            "name": "感測器觸發，燈亮",
+            "set": {
+              "sensor": true
+            },
+            "expect": {
+              "alarm_lamp": true
+            }
+          },
+          {
+            "name": "感測器恢復，燈還亮著",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "alarm_lamp": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：加一條 RESET 把它清掉",
+      "concept": "有 SET 就要有 RESET，不然設定之後永遠不會熄。",
+      "instruction_ld": "按「＋ 新增階梯迴路」，接點選成 `ack`，線圈選成 `alarm_lamp` 並切換到 RESET（括號中間出現 R）。",
+      "instruction_st": "再加一段 `IF ack THEN alarm_lamp := FALSE; END_IF;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "還沒觸發，燈熄",
+            "set": {
+              "sensor": false,
+              "ack": false
+            },
+            "expect": {
+              "alarm_lamp": false
+            }
+          },
+          {
+            "name": "感測器觸發，燈亮",
+            "set": {
+              "sensor": true
+            },
+            "expect": {
+              "alarm_lamp": true
+            }
+          },
+          {
+            "name": "感測器恢復，燈還亮著",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "alarm_lamp": true
+            }
+          },
+          {
+            "name": "按確認鍵，燈熄",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "alarm_lamp": false
+            }
+          },
+          {
+            "name": "放開確認鍵，燈維持熄",
+            "set": {
+              "ack": false
+            },
+            "expect": {
+              "alarm_lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "還沒觸發，燈熄",
+        "set": {
+          "sensor": false,
+          "ack": false
+        },
+        "expect": {
+          "alarm_lamp": false
+        }
+      },
+      {
+        "name": "感測器觸發，燈亮",
+        "set": {
+          "sensor": true
+        },
+        "expect": {
+          "alarm_lamp": true
+        }
+      },
+      {
+        "name": "感測器恢復，燈還亮著",
+        "set": {
+          "sensor": false
+        },
+        "expect": {
+          "alarm_lamp": true
+        }
+      },
+      {
+        "name": "按確認鍵，燈熄",
+        "set": {
+          "ack": true
+        },
+        "expect": {
+          "alarm_lamp": false
+        }
+      },
+      {
+        "name": "放開確認鍵，燈維持熄",
+        "set": {
+          "ack": false
+        },
+        "expect": {
+          "alarm_lamp": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_05",
+    "variables": [
+      {
+        "name": "sensor",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "入侵感測器"
+      },
+      {
+        "name": "ack",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "確認鍵"
+      },
+      {
+        "name": "alarm_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "警報燈"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "一般線圈：感測器一恢復，燈就熄了",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "sensor"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "alarm_lamp"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_05\nVAR_INPUT\n  sensor : BOOL;  (* 入侵感測器 *)\n  ack : BOOL;  (* 確認鍵 *)\nEND_VAR\nVAR_OUTPUT\n  alarm_lamp : BOOL;  (* 警報燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

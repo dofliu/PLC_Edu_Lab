@@ -1,6 +1,6 @@
 """Playwright E2E smoke test for built static PLC_Edu_Lab frontend with REAL Pyodide.
 
-不帶參數會全部跑；也可以分成 workspace、machines、sandbox、teacher 四段，同時在不同終端機執行。
+不帶參數會全部跑；也可以分成 workspace、machines、sandbox、drills、teacher 五段，同時在不同終端機執行。
 """
 
 from __future__ import annotations
@@ -23,6 +23,12 @@ SHOTS = REPO_ROOT / "tests"
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:
         pass
+
+
+def counts() -> tuple[int, int]:
+    """題庫總題數，以及關掉「實戰挑戰」整區和 B-05 之後剩下的題數。"""
+    catalog = json.loads((DIST_DIR / "exercises" / "catalog.json").read_text(encoding="utf-8"))
+    return len(catalog), sum(1 for x in catalog if x["tier"] != "advanced") - 1
 
 
 def shot(page, name: str) -> None:
@@ -102,15 +108,19 @@ def assert_window(page, label: str, selector: str) -> None:
 
 
 def run_desktop(page, url: str) -> None:
-    # 題庫首頁：45 題都在，沒有做過的題目
+    # 題庫首頁：每一題都在，沒有做過的題目；元件練習排在最前面
+    total, _ = counts()
+    assert total >= 64, total
     page.goto(url, wait_until="domcontentloaded")
     page.wait_for_selector(".hm-cell", timeout=15000)
-    assert page.locator(".hm-cell").count() == 45, page.locator(".hm-cell").count()
+    assert page.locator(".hm-cell").count() == total, page.locator(".hm-cell").count()
+    assert "E-01" in page.locator(".hm-cell").first.inner_text(), page.locator(".hm-cell").first.inner_text()
+    page.wait_for_selector("text=元件練習", timeout=5000)
     page.fill(".hm-search input", "B-01")
-    page.wait_for_function("document.querySelectorAll('.hm-cell').length < 45")
+    page.wait_for_function("n => document.querySelectorAll('.hm-cell').length < n", arg=total)
     page.fill(".hm-search input", "")
     shot(page, "home_desktop")
-    print("Home shows all 45 exercises and search filters them!")
+    print(f"Home shows all {total} exercises and search filters them!")
 
     # 從首頁打開 B-01，等真正的 Pyodide 引擎
     page.click(".hm-cell:has-text('B-01')")
@@ -272,11 +282,17 @@ RIG_RUNS = [
     ("BM-16", "step_t", ["start"], ["B 缸下壓", "兩缸在原點"]),
     ("BM-18", "hold_t", [], ["有人通過"]),
     ("BM-20", "push_t", [], ["推桿推出中", "裝箱中"]),
+    ("L-09", "lamp3 :=", ["p2", "p1"], ["2 號搶到了"]),
+    ("L-10", "motor_down :=", ["up_pb"], ["上升中", "門全開，停在上限"]),
+    ("L-11", "t_off3", ["start"], ["3 號先轉", "2 號也轉了", "三段都在運轉"]),
+    ("L-12", "blink_t", ["ped_btn"], ["車道黃燈", "行人綠燈，可以通行"]),
+    ("L-13", "t_spin", ["start"], ["進水中", "洗滌：正轉"]),
     ("BM-29", "dark_on_t", [], ["主照明亮"]),
 ]
 
 
-DOCK_READY = ".ws-dock button:enabled"
+# E-12 的操作盒只有一個數值欄位，沒有按鈕
+DOCK_READY = ".ws-dock button:enabled, .ws-dock input:enabled"
 
 
 def wait_status(page, text: str, ms: int = 10000) -> None:
@@ -479,6 +495,156 @@ def run_rigs(page, url: str) -> None:
     print("BM-06, BM-13, BM-05 and L-04 machines run in closed loop with the student's program!")
 
 
+def open_exercise(page, url: str, eid: str) -> None:
+    go(page, url, f"x/{eid}")
+    page.wait_for_selector(f".ws-top h1:has-text('{eid}')", timeout=10000)
+    page.wait_for_selector(DOCK_READY, timeout=60000)
+
+
+def hold_control(page, name: str) -> None:
+    page.hover(f".cs-btn:has(strong:text-is('{name}'))")
+    page.mouse.down()
+
+
+CONTACT = ".ld-node:not(.coil) .ld-sym"
+COIL = ".ld-node.coil .ld-sym"
+
+
+def run_drills(page, url: str) -> None:
+    """元件練習：只照步驟說明在階梯圖上點，每一題都要過關，實習台也要說對現在的狀況。"""
+    status = lambda text, ms=10000: wait_status(page, text, ms)
+    pin = lambda inst, name: f"input[aria-label='{inst} 的 {name}']"
+    page.set_viewport_size({"width": 1440, "height": 900})
+
+    # E-01 從空白開始畫第一條階梯
+    open_exercise(page, url, "E-01")
+    assert page.locator(".ld-node").count() == 0, "E-01 starts with an empty ladder"
+    page.wait_for_selector(".ws-stage canvas[aria-label*='實習台']", timeout=5000)
+    page.click("button:has-text('＋ 新增階梯迴路')")
+    wait_st(page, "lamp := pb")
+    check_step(page, 1)
+    hold_control(page, "pb")
+    status("按著 pb，接點接通，燈亮")
+    page.mouse.up()
+    status("沒有按 pb")
+    shot(page, "e01")
+
+    # E-02 常開改常閉；門一開始是關著的
+    open_exercise(page, url, "E-02")
+    status("門關著，燈卻亮著")
+    page.click(CONTACT)
+    ladder_tool(page, "改成常閉 NC")
+    wait_st(page, "NOT door_closed")
+    check_step(page, 1)
+    status("門關著，常閉接點斷開，燈熄")
+
+    # E-03、E-04 串聯與並聯
+    open_exercise(page, url, "E-03")
+    ladder_tool(page, "＋串聯 NO")
+    wait_st(page, "run_sw AND guard_ok")
+    check_step(page, 1)
+    open_exercise(page, url, "E-04")
+    ladder_tool(page, "＋並聯整條 (OR)")
+    wait_st(page, "pb_front OR pb_back")
+    check_step(page, 1)
+
+    # E-05 SET 與 RESET 線圈
+    open_exercise(page, url, "E-05")
+    page.click(COIL)
+    check_step(page, 1)
+    page.click("button:has-text('＋ 新增階梯迴路')")
+    page.locator(".ld-node:not(.coil) select.ld-name").last.select_option("ack")
+    page.locator(".ld-node.coil select.ld-name").last.select_option("alarm_lamp")
+    page.locator(COIL).last.click()
+    page.locator(COIL).last.click()
+    check_step(page, 2)
+    press_control(page, "sensor")  # 感測器是扳過去就停住的開關
+    status("感測器觸發，警報燈亮")
+    press_control(page, "sensor")
+    status("感測器恢復了，警報燈還記著")
+    press_control(page, "ack")
+    status("沒有警報")
+
+    # E-06 正緣接點：改之前數字會一直加
+    open_exercise(page, url, "E-06")
+    hold_control(page, "pb")
+    status("按著不放，數字卻一直加")
+    page.mouse.up()
+    for _ in range(3):  # 第一下只是選取，接著常閉、正緣
+        page.click(CONTACT)
+    wait_st(page, "R_TRIG")
+    check_step(page, 1)
+
+    # E-07 到 E-09 三種計時器：改時間、點方塊上的名稱換種類
+    open_exercise(page, url, "E-07")
+    page.fill(pin("t1", "PT"), "T#3s")
+    check_step(page, 1)
+    open_exercise(page, url, "E-08")
+    page.click(".ld-fb-type:has-text('TON')")
+    page.wait_for_selector(".ld-fb-type:has-text('TOF')", timeout=5000)
+    wait_st(page, "t1 : TOF")
+    check_step(page, 1)
+    press_control(page, "sw")
+    press_control(page, "sw")
+    status("開關關了，風扇多轉 3 秒")
+    status("風扇停止")
+    shot(page, "e08")
+    open_exercise(page, url, "E-09")
+    page.click(".ld-fb-type")
+    page.click(".ld-fb-type")
+    wait_st(page, "t1 : TP")
+    check_step(page, 1)
+    press_control(page, "pb")
+    status("噴霧中，固定 2 秒")
+
+    # E-10、E-11 計數器：填設定值與歸零、載入的訊號
+    open_exercise(page, url, "E-10")
+    page.fill(pin("c1", "PV"), "5")
+    check_step(page, 1)
+    page.fill(pin("c1", "R"), "rst")
+    check_step(page, 2)
+    open_exercise(page, url, "E-11")
+    page.fill(pin("c1", "PV"), "5")
+    page.fill(pin("c1", "LD"), "refill")
+    check_step(page, 1)
+    press_control(page, "refill")
+    status("還剩 5 個")
+    # 補料鍵還按著的時候載入優先，等它彈回再拿
+    page.wait_for_selector(".cs-btn:not(.on):has(strong:text-is('refill'))", timeout=5000)
+    press_control(page, "take")
+    press_control(page, "take")
+    status("還剩 4 個")
+
+    # E-12 比較接點：改數字；比較方式也能切換
+    open_exercise(page, url, "E-12")
+    page.fill(".ld-cmp input", "30")
+    wait_st(page, "temp > 30")
+    check_step(page, 1)
+    page.fill(".cs-num input", "31")
+    status("31 度，超過 30，風扇運轉")
+    page.click(".ld-cmp button")
+    wait_st(page, "temp >= 30")
+    page.fill(".cs-num input", "30")
+    status("剛好 30 度不算超過，風扇卻轉了")
+    shot(page, "e12")
+
+    # 整題測試與過關：E-08 用換過種類的計時器
+    open_exercise(page, url, "E-08")
+    page.wait_for_selector(".ld-fb-type:has-text('TOF')", timeout=5000)
+    page.click(".ws-test")
+    page.wait_for_selector(".sh-head:has-text('測試通過')", timeout=15000)
+    page.keyboard.press("Escape")
+
+    # 手機寬度：新的按鈕按得到，畫面不會左右捲動
+    page.set_viewport_size({"width": 360, "height": 640})
+    for eid in ("E-08", "E-12", "L-13"):
+        open_exercise(page, url, eid)
+        assert_layout(page, f"360x640-{eid}")
+    shot(page, "360_l13")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    print("12 element drills pass by following their steps in the ladder editor!")
+
+
 def run_phone(page, url: str) -> None:
     tab = lambda name: page.click(f".ws-tabs button:has-text('{name}')")
 
@@ -582,7 +748,8 @@ def run_teacher(page, url: str) -> None:
     page.wait_for_selector(".hm-cell", timeout=15000)
     page.click(".more-trigger")
     page.click(".more-panel button:has-text('教師管理')")
-    page.wait_for_selector(".tc-link:has-text('開放 45 題')", timeout=15000)
+    total, kept = counts()
+    page.wait_for_selector(f".tc-link:has-text('開放 {total} 題')", timeout=15000)
 
     # 開題：關掉一整區、關掉一題、鎖定階梯圖
     page.fill(".tc-form label:has-text('課程或班級') input", "機電實習 A 班")
@@ -590,17 +757,17 @@ def run_teacher(page, url: str) -> None:
     page.click("[role=switch][aria-label='實戰挑戰主開關']")
     page.click("[role=switch][aria-label^='B-05']")
     page.click(".tc-segments button:has-text('只用階梯圖')")
-    page.wait_for_selector(".tc-link:has-text('開放 29 題'):has-text('只用階梯圖')", timeout=5000)
-    assert page.locator(".tc-breaker.live").count() == 29, page.locator(".tc-breaker.live").count()
+    page.wait_for_selector(f".tc-link:has-text('開放 {kept} 題'):has-text('只用階梯圖')", timeout=5000)
+    assert page.locator(".tc-breaker.live").count() == kept, page.locator(".tc-breaker.live").count()
 
     # 範本：存起來、改掉、再套用；套用內建範本不能洗掉課程名稱
     page.fill("input[aria-label='範本名稱']", "第一週")
     page.click(".tc-inline button:has-text('儲存')")
     page.click(".tc-presets button:has-text('全題庫開放')")
-    page.wait_for_selector(".tc-link:has-text('開放 45 題')", timeout=5000)
+    page.wait_for_selector(f".tc-link:has-text('開放 {total} 題')", timeout=5000)
     assert page.input_value(".tc-form label:has-text('課程或班級') input") == "機電實習 A 班"
     page.click(".tc-presets button:has-text('第一週') >> nth=0")
-    page.wait_for_selector(".tc-link:has-text('開放 29 題')", timeout=5000)
+    page.wait_for_selector(f".tc-link:has-text('開放 {kept} 題')", timeout=5000)
     assert_teacher_layout(page, "teacher-levels-1440")
     shot(page, "teacher_levels")
 
@@ -609,14 +776,14 @@ def run_teacher(page, url: str) -> None:
     page.wait_for_selector(".toast-float:has-text('已複製課堂連結')", timeout=5000)
     link = page.evaluate("navigator.clipboard.readText()")
     assert link.startswith(f"{url}?cfg="), link
-    print("Teacher opens 29 exercises, reuses a preset and copies the class link!")
+    print(f"Teacher opens {kept} exercises, reuses a preset and copies the class link!")
 
     # 學生：另一個乾淨的瀏覽器
     student = page.context.browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
     sp = student.new_page()
     sp.goto(link, wait_until="domcontentloaded")
     sp.wait_for_selector(".hm-class:has-text('機電實習 A 班')", timeout=15000)
-    assert sp.locator(".hm-cell").count() == 29, sp.locator(".hm-cell").count()
+    assert sp.locator(".hm-cell").count() == kept, sp.locator(".hm-cell").count()
     sp.click(".hm-profile")
     sp.wait_for_selector(".home[inert]", timeout=5000)  # 對話框後面的頁面不能操作
     sp.fill("input[placeholder='例：1130101']", "B11201002")
@@ -659,7 +826,7 @@ def run_teacher(page, url: str) -> None:
     assert page.locator(".tc-roster tbody tr").count() == 1
     assert "王小明" in page.inner_text(".tc-roster tbody")
     page.click(".tc-segments button:has-text('全部 2')")
-    assert "1 / 29" in page.inner_text(".tc-roster tr:has-text('林美華')")
+    assert f"1 / {kept}" in page.inner_text(".tc-roster tr:has-text('林美華')")
     with page.expect_download() as got:
         page.click("button:has-text('下載成績總表')")
     csv = pathlib.Path(got.value.path()).read_text(encoding="utf-8-sig")
@@ -706,7 +873,7 @@ def run_teacher(page, url: str) -> None:
     assert page.locator(".tc-tabs").count() == 0
     page.fill("#tc-unlock", "2468")
     page.keyboard.press("Enter")
-    page.wait_for_selector(".tc-link:has-text('開放 29 題')", timeout=5000)
+    page.wait_for_selector(f".tc-link:has-text('開放 {kept} 題')", timeout=5000)
     print("Two-step delete, Back and the PIN lock work!")
 
 
@@ -714,6 +881,7 @@ PARTS = {
     "workspace": (run_desktop, run_rigs, run_phone),
     "machines": (run_machines,),
     "sandbox": (run_sandbox,),
+    "drills": (run_drills,),
     "teacher": (run_teacher,),
 }
 

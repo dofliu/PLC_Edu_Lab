@@ -1,0 +1,355 @@
+{
+  "exercise_id": "G0-07",
+  "tier": "warmup",
+  "tier_label": "入門暖身",
+  "difficulty": 1,
+  "title": "閃爍警示燈（兩個計時器輪流計時）",
+  "tags": [
+    "閃爍",
+    "TON",
+    "振盪電路"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "打開 `run`，警示燈 `lamp` 以 **亮 1 秒、熄 1 秒** 的節奏一直閃；關掉 `run` 就熄。\n\n閃爍是兩個計時器互相接力：第一個計「亮多久」，時間到了換第二個計「熄多久」；第二個也到了，就把第一個歸零，從頭再來。警報燈和方向燈都是這樣做的。",
+  "variables": [
+    {
+      "name": "run",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "閃爍開關"
+    },
+    {
+      "name": "lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "警示燈"
+    },
+    {
+      "name": "t_on",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "亮的時間"
+    },
+    {
+      "name": "t_off",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "熄的時間"
+    },
+    {
+      "name": "m_on",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "亮滿 1 秒"
+    },
+    {
+      "name": "m_off",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "熄滿 1 秒"
+    }
+  ],
+  "reference_st": "PROGRAM BlinkLamp\nVAR_INPUT\n  run : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;\nEND_VAR\nVAR\n  t_on : TON;\n  t_off : TON;\n  m_on : BOOL;\n  m_off : BOOL;\nEND_VAR\n\nt_on(IN := run AND NOT m_off, PT := T#1s);\nm_on := t_on.Q;\nt_off(IN := m_on, PT := T#1s);\nm_off := t_off.Q;\nlamp := run AND NOT m_on;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：讓燈在後半段熄掉",
+      "concept": "`m_on` 在亮滿 1 秒之後變成 TRUE，一直到整個循環結束。燈只要在它還是 FALSE 的那一半亮著就行。",
+      "instruction_ld": "先執行，看兩個計時器怎麼接力。然後選第 3 條迴路，按「＋串聯 NC」，把新接點選成 `m_on`。",
+      "instruction_st": "第一個計時器在 `run` 成立、而且 `m_off` 還沒成立時計時，第二個計時器在 `m_on` 成立時計時；`lamp` 在 `run` 成立、而且 `m_on` 還沒成立時亮。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "還沒打開，燈熄",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "打開 0.5 秒，燈亮著",
+            "set": {
+              "run": true
+            },
+            "cycles": 5,
+            "expect": {
+              "lamp": true
+            }
+          },
+          {
+            "name": "到 1.5 秒，燈熄了",
+            "set": {
+              "run": true
+            },
+            "cycles": 10,
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "到 2.6 秒，又亮了",
+            "set": {
+              "run": true
+            },
+            "cycles": 11,
+            "expect": {
+              "lamp": true
+            }
+          },
+          {
+            "name": "到 3.6 秒，又熄了",
+            "set": {
+              "run": true
+            },
+            "cycles": 10,
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "再看 3 秒，一直在閃",
+            "set": {
+              "run": true
+            },
+            "ms": 3000,
+            "observe": {
+              "lamp": [
+                true,
+                false
+              ]
+            },
+            "expect": {}
+          },
+          {
+            "name": "關掉開關，燈熄",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "還沒打開，燈熄",
+        "set": {
+          "run": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "打開 0.5 秒，燈亮著",
+        "set": {
+          "run": true
+        },
+        "cycles": 5,
+        "expect": {
+          "lamp": true
+        }
+      },
+      {
+        "name": "到 1.5 秒，燈熄了",
+        "set": {
+          "run": true
+        },
+        "cycles": 10,
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "到 2.6 秒，又亮了",
+        "set": {
+          "run": true
+        },
+        "cycles": 11,
+        "expect": {
+          "lamp": true
+        }
+      },
+      {
+        "name": "到 3.6 秒，又熄了",
+        "set": {
+          "run": true
+        },
+        "cycles": 10,
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "再看 3 秒，一直在閃",
+        "set": {
+          "run": true
+        },
+        "ms": 3000,
+        "observe": {
+          "lamp": [
+            true,
+            false
+          ]
+        },
+        "expect": {}
+      },
+      {
+        "name": "關掉開關，燈熄",
+        "set": {
+          "run": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_G0_07",
+    "variables": [
+      {
+        "name": "run",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "閃爍開關"
+      },
+      {
+        "name": "lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "警示燈"
+      },
+      {
+        "name": "t_on",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "亮的時間"
+      },
+      {
+        "name": "t_off",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "熄的時間"
+      },
+      {
+        "name": "m_on",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "亮滿 1 秒"
+      },
+      {
+        "name": "m_off",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "熄滿 1 秒"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "亮的時間：熄的時間到了就重新開始",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "contact",
+              "id": "n1",
+              "op": "NO",
+              "var": "run"
+            },
+            {
+              "kind": "contact",
+              "id": "n2",
+              "op": "NC",
+              "var": "m_off"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "TON",
+            "instance": "t_on",
+            "params": {
+              "PT": "T#1s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "m_on"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "熄的時間：亮滿之後才開始計",
+        "logic": {
+          "kind": "contact",
+          "id": "n3",
+          "op": "NO",
+          "var": "m_on"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb2",
+            "fb_type": "TON",
+            "instance": "t_off",
+            "params": {
+              "PT": "T#1s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c2",
+                "op": "NORMAL",
+                "var": "m_off"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "comment": "燈現在只會一直亮，還不會閃",
+        "logic": {
+          "kind": "contact",
+          "id": "n4",
+          "op": "NO",
+          "var": "run"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c3",
+            "op": "NORMAL",
+            "var": "lamp"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_G0_07\nVAR_INPUT\n  run : BOOL;  (* 閃爍開關 *)\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;  (* 警示燈 *)\nEND_VAR\nVAR\n  t_on : TON;  (* 亮的時間 *)\n  t_off : TON;  (* 熄的時間 *)\n  m_on : BOOL;  (* 亮滿 1 秒 *)\n  m_off : BOOL;  (* 熄滿 1 秒 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

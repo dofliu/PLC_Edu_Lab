@@ -38,9 +38,9 @@ const QUICK: { name: string; note: string; patch: Partial<TeacherConfig> }[] = [
   },
   {
     name: '入門課堂',
-    note: '只開暖身與基礎，看得到參考解',
+    note: '只開元件練習、暖身與基礎，看得到參考解',
     patch: {
-      enabledTiers: { warmup: true, basic: true, intermediate: false, advanced: false },
+      enabledTiers: { element: true, warmup: true, basic: true, intermediate: false, advanced: false },
       disabledIds: [],
       allowRefPreview: true,
       hideReferenceBtn: false,

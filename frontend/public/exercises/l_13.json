@@ -1,0 +1,699 @@
+{
+  "exercise_id": "L-13",
+  "tier": "advanced",
+  "tier_label": "實戰挑戰",
+  "difficulty": 4,
+  "title": "洗衣機行程（進水、正逆轉洗滌、排水、脫水）",
+  "tags": [
+    "生活應用",
+    "順序控制",
+    "CASE",
+    "TON",
+    "安全連鎖",
+    "迴圈計數"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "單槽洗衣機的一次完整行程。蓋好上蓋、按一下 `start` 開始：\n\n1. **進水**：開 `fill_valve`，到高水位 `level_hi` 關閉。\n2. **洗滌**：正轉 3 秒 → 停 1 秒 → 逆轉 3 秒 → 停 1 秒，一共做 **3 輪**。\n3. **排水**：開 `drain_pump`，到 `level_empty` 為止。\n4. **脫水**：`spin` 和 `drain_pump` 一起開 **5 秒**。\n5. **完成**：`done_lamp` 亮，打開上蓋取衣後熄滅，回到待機。\n\n安全與例外：\n- 上蓋沒關好，按 `start` 不會開始。\n- 行程中打開上蓋：所有輸出立刻關閉；蓋回去之後從同一個動作繼續，這個動作的時間重新計。\n- `wash_cw` 和 `wash_ccw` 不能同時動作；`fill_valve` 和 `drain_pump` 不能同時開。\n- `step` 輸出目前步驟：0 待機、1 進水、2 洗滌、3 排水、4 脫水、5 完成。",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "啟動按鈕"
+    },
+    {
+      "name": "lid_closed",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "上蓋關好感應開關"
+    },
+    {
+      "name": "level_hi",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "高水位感測器"
+    },
+    {
+      "name": "level_empty",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "排空感測器（沒有水是 TRUE）"
+    },
+    {
+      "name": "fill_valve",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "進水閥"
+    },
+    {
+      "name": "wash_cw",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "洗滌正轉"
+    },
+    {
+      "name": "wash_ccw",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "洗滌逆轉"
+    },
+    {
+      "name": "drain_pump",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "排水泵"
+    },
+    {
+      "name": "spin",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "高速脫水"
+    },
+    {
+      "name": "done_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "完成指示燈"
+    },
+    {
+      "name": "step",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "目前步驟"
+    }
+  ],
+  "reference_st": "PROGRAM WashingMachine\nVAR_INPUT\n  start : BOOL;\n  lid_closed : BOOL;\n  level_hi : BOOL;\n  level_empty : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fill_valve : BOOL;\n  wash_cw : BOOL;\n  wash_ccw : BOOL;\n  drain_pump : BOOL;\n  spin : BOOL;\n  done_lamp : BOOL;\n  step : INT;\nEND_VAR\nVAR\n  start_edge : R_TRIG;\n  phase : INT;\n  rounds : INT;\n  t_phase : TON;\n  t_spin : TON;\n  phase_len : TIME;\nEND_VAR\n\nstart_edge(CLK := start);\n\nIF phase = 0 OR phase = 2 THEN\n  phase_len := T#3s;\nELSE\n  phase_len := T#1s;\nEND_IF;\nt_phase(IN := step = 2 AND lid_closed, PT := phase_len);\nt_spin(IN := step = 4 AND lid_closed, PT := T#5s);\n\nCASE step OF\n  0:\n    IF start_edge.Q AND lid_closed THEN\n      step := 1;\n    END_IF;\n  1:\n    IF lid_closed AND level_hi THEN\n      step := 2;\n      phase := 0;\n      rounds := 0;\n    END_IF;\n  2:\n    IF t_phase.Q THEN\n      t_phase(IN := FALSE);\n      phase := phase + 1;\n      IF phase > 3 THEN\n        phase := 0;\n        rounds := rounds + 1;\n      END_IF;\n      IF rounds >= 3 THEN\n        step := 3;\n      END_IF;\n    END_IF;\n  3:\n    IF lid_closed AND level_empty THEN\n      step := 4;\n    END_IF;\n  4:\n    IF t_spin.Q THEN\n      step := 5;\n    END_IF;\n  5:\n    IF NOT lid_closed THEN\n      step := 0;\n    END_IF;\nEND_CASE;\n\nfill_valve := step = 1 AND lid_closed AND NOT level_hi;\nwash_cw := step = 2 AND lid_closed AND phase = 0;\nwash_ccw := step = 2 AND lid_closed AND phase = 2;\ndrain_pump := (step = 3 OR step = 4) AND lid_closed;\nspin := step = 4 AND lid_closed;\ndone_lamp := step = 5;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：從待機到進水，再到開始洗滌",
+      "concept": "整個行程是一個步驟接一個步驟，每一步有自己的結束條件：進水看水位，洗滌看時間。用 `step` 記住現在在哪一步，輸出只看 `step` 決定。",
+      "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
+      "instruction_st": "用 `CASE step OF` 寫每一步的結束條件。啟動要抓 `start` 的上升緣，而且上蓋要關著。`fill_valve` 只在第 1 步、而且還沒到高水位時開。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "上蓋開著按啟動，不會開始",
+            "set": {
+              "lid_closed": false,
+              "level_hi": false,
+              "level_empty": true,
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 0,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "放開按鈕，蓋好上蓋",
+            "set": {
+              "start": false,
+              "lid_closed": true
+            },
+            "expect": {
+              "step": 0,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "按啟動，開始進水",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 1,
+              "fill_valve": true,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "水位上升",
+            "set": {
+              "start": false,
+              "level_empty": false
+            },
+            "cycles": 5,
+            "expect": {
+              "step": 1,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "到高水位，關進水，開始正轉",
+            "set": {
+              "level_hi": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 2,
+              "fill_valve": false,
+              "wash_cw": true,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：洗滌的四個小動作做三輪",
+      "concept": "洗滌裡面還有一層：正轉、停、逆轉、停。再用一個整數記小動作，一個計時器數時間，每做完一輪就把輪數加 1。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `phase` 記小動作、`rounds` 記做了幾輪。計時器時間到就換下一個小動作，並且重新計時；滿 3 輪進到排水。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "上蓋開著按啟動，不會開始",
+            "set": {
+              "lid_closed": false,
+              "level_hi": false,
+              "level_empty": true,
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 0,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "放開按鈕，蓋好上蓋",
+            "set": {
+              "start": false,
+              "lid_closed": true
+            },
+            "expect": {
+              "step": 0,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "按啟動，開始進水",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 1,
+              "fill_valve": true,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "水位上升",
+            "set": {
+              "start": false,
+              "level_empty": false
+            },
+            "cycles": 5,
+            "expect": {
+              "step": 1,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "到高水位，關進水，開始正轉",
+            "set": {
+              "level_hi": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 2,
+              "fill_valve": false,
+              "wash_cw": true,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "正轉 3 秒後停 1 秒",
+            "set": {},
+            "cycles": 35,
+            "expect": {
+              "step": 2,
+              "wash_cw": false,
+              "wash_ccw": false
+            }
+          },
+          {
+            "name": "接著逆轉",
+            "set": {},
+            "cycles": 9,
+            "expect": {
+              "step": 2,
+              "wash_cw": false,
+              "wash_ccw": true
+            }
+          },
+          {
+            "name": "做完 3 輪，開始排水",
+            "set": {},
+            "cycles": 240,
+            "expect": {
+              "step": 3,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": true,
+              "spin": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：開蓋暫停、排水、脫水與完成",
+      "concept": "安全條件要寫在輸出那一層：不管在哪一步，上蓋一開，輸出全部是 FALSE。計時器的輸入也要加上「上蓋關著」，開蓋時時間才會歸零重算。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "每個輸出的條件都加上 `lid_closed`。排水到 `level_empty` 進脫水，脫水 5 秒後完成；完成後打開上蓋才回到待機。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "上蓋開著按啟動，不會開始",
+            "set": {
+              "lid_closed": false,
+              "level_hi": false,
+              "level_empty": true,
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 0,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "放開按鈕，蓋好上蓋",
+            "set": {
+              "start": false,
+              "lid_closed": true
+            },
+            "expect": {
+              "step": 0,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "按啟動，開始進水",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 1,
+              "fill_valve": true,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "水位上升",
+            "set": {
+              "start": false,
+              "level_empty": false
+            },
+            "cycles": 5,
+            "expect": {
+              "step": 1,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "到高水位，關進水，開始正轉",
+            "set": {
+              "level_hi": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 2,
+              "fill_valve": false,
+              "wash_cw": true,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "正轉 3 秒後停 1 秒",
+            "set": {},
+            "cycles": 35,
+            "expect": {
+              "step": 2,
+              "wash_cw": false,
+              "wash_ccw": false
+            }
+          },
+          {
+            "name": "接著逆轉",
+            "set": {},
+            "cycles": 9,
+            "expect": {
+              "step": 2,
+              "wash_cw": false,
+              "wash_ccw": true
+            }
+          },
+          {
+            "name": "洗滌中打開上蓋，全部停止",
+            "set": {
+              "lid_closed": false
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 2,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "蓋回去，逆轉重新計時",
+            "set": {
+              "lid_closed": true
+            },
+            "cycles": 25,
+            "expect": {
+              "step": 2,
+              "wash_ccw": true,
+              "wash_cw": false
+            }
+          },
+          {
+            "name": "做完 3 輪，開始排水",
+            "set": {},
+            "cycles": 240,
+            "expect": {
+              "step": 3,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": true,
+              "spin": false
+            }
+          },
+          {
+            "name": "水位下降",
+            "set": {
+              "level_hi": false
+            },
+            "cycles": 5,
+            "expect": {
+              "step": 3,
+              "drain_pump": true,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "排空，開始脫水",
+            "set": {
+              "level_empty": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 4,
+              "spin": true,
+              "drain_pump": true,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "脫水 5 秒後完成，完成燈亮",
+            "set": {},
+            "cycles": 55,
+            "expect": {
+              "step": 5,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false,
+              "done_lamp": true
+            }
+          },
+          {
+            "name": "打開上蓋取衣，回到待機",
+            "set": {
+              "lid_closed": false
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 0,
+              "done_lamp": false,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "上蓋開著按啟動，不會開始",
+        "set": {
+          "lid_closed": false,
+          "level_hi": false,
+          "level_empty": true,
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "step": 0,
+          "fill_valve": false,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false
+        }
+      },
+      {
+        "name": "放開按鈕，蓋好上蓋",
+        "set": {
+          "start": false,
+          "lid_closed": true
+        },
+        "expect": {
+          "step": 0,
+          "fill_valve": false,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false
+        }
+      },
+      {
+        "name": "按啟動，開始進水",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "step": 1,
+          "fill_valve": true,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false
+        }
+      },
+      {
+        "name": "水位上升",
+        "set": {
+          "start": false,
+          "level_empty": false
+        },
+        "cycles": 5,
+        "expect": {
+          "step": 1,
+          "fill_valve": true
+        }
+      },
+      {
+        "name": "到高水位，關進水，開始正轉",
+        "set": {
+          "level_hi": true
+        },
+        "cycles": 2,
+        "expect": {
+          "step": 2,
+          "fill_valve": false,
+          "wash_cw": true,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false
+        }
+      },
+      {
+        "name": "正轉 3 秒後停 1 秒",
+        "set": {},
+        "cycles": 35,
+        "expect": {
+          "step": 2,
+          "wash_cw": false,
+          "wash_ccw": false
+        }
+      },
+      {
+        "name": "接著逆轉",
+        "set": {},
+        "cycles": 9,
+        "expect": {
+          "step": 2,
+          "wash_cw": false,
+          "wash_ccw": true
+        }
+      },
+      {
+        "name": "洗滌中打開上蓋，全部停止",
+        "set": {
+          "lid_closed": false
+        },
+        "cycles": 2,
+        "expect": {
+          "step": 2,
+          "fill_valve": false,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false
+        }
+      },
+      {
+        "name": "蓋回去，逆轉重新計時",
+        "set": {
+          "lid_closed": true
+        },
+        "cycles": 25,
+        "expect": {
+          "step": 2,
+          "wash_ccw": true,
+          "wash_cw": false
+        }
+      },
+      {
+        "name": "做完 3 輪，開始排水",
+        "set": {},
+        "cycles": 240,
+        "expect": {
+          "step": 3,
+          "fill_valve": false,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": true,
+          "spin": false
+        }
+      },
+      {
+        "name": "水位下降",
+        "set": {
+          "level_hi": false
+        },
+        "cycles": 5,
+        "expect": {
+          "step": 3,
+          "drain_pump": true,
+          "fill_valve": false
+        }
+      },
+      {
+        "name": "排空，開始脫水",
+        "set": {
+          "level_empty": true
+        },
+        "cycles": 2,
+        "expect": {
+          "step": 4,
+          "spin": true,
+          "drain_pump": true,
+          "fill_valve": false
+        }
+      },
+      {
+        "name": "脫水 5 秒後完成，完成燈亮",
+        "set": {},
+        "cycles": 55,
+        "expect": {
+          "step": 5,
+          "fill_valve": false,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false,
+          "done_lamp": true
+        }
+      },
+      {
+        "name": "打開上蓋取衣，回到待機",
+        "set": {
+          "lid_closed": false
+        },
+        "cycles": 2,
+        "expect": {
+          "step": 0,
+          "done_lamp": false,
+          "fill_valve": false,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_13\nVAR_INPUT\n  start : BOOL;  (* 啟動按鈕 *)\n  lid_closed : BOOL;  (* 上蓋關好感應開關 *)\n  level_hi : BOOL;  (* 高水位感測器 *)\n  level_empty : BOOL;  (* 排空感測器（沒有水是 TRUE） *)\nEND_VAR\nVAR_OUTPUT\n  fill_valve : BOOL;  (* 進水閥 *)\n  wash_cw : BOOL;  (* 洗滌正轉 *)\n  wash_ccw : BOOL;  (* 洗滌逆轉 *)\n  drain_pump : BOOL;  (* 排水泵 *)\n  spin : BOOL;  (* 高速脫水 *)\n  done_lamp : BOOL;  (* 完成指示燈 *)\n  step : INT;  (* 目前步驟 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

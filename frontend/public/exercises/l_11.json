@@ -1,0 +1,472 @@
+{
+  "exercise_id": "L-11",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "三段輸送帶（順序啟動、逆序停止）",
+  "tags": [
+    "生活應用",
+    "順序控制",
+    "TON",
+    "TOF",
+    "過載保護"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "三段輸送帶接成一條線，料從 1 號進、3 號出。為了不讓料堆在還沒轉的那一段：\n\n- **啟動從出料端開始**：按 `start`，`conv3` 先轉；2 秒後 `conv2`；再 2 秒後 `conv1`。\n- **停止從進料端開始**：按 `stop`，`conv1` 先停；2 秒後 `conv2`；再 2 秒後 `conv3`，讓線上的料走完。\n- 還沒全部啟動就按 `stop`：還沒轉的那幾段不可以再啟動。\n- `ol` 過載：三段同時立刻停，排除後要重新按 `start`。",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "啟動按鈕"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "停止按鈕"
+    },
+    {
+      "name": "ol",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "過載跳脫（任何一台過載）"
+    },
+    {
+      "name": "conv1",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "1 號輸送帶（進料端）"
+    },
+    {
+      "name": "conv2",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "2 號輸送帶"
+    },
+    {
+      "name": "conv3",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "3 號輸送帶（出料端）"
+    }
+  ],
+  "reference_st": "PROGRAM ConveyorChain\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\n  ol : BOOL;\nEND_VAR\nVAR_OUTPUT\n  conv1 : BOOL;\n  conv2 : BOOL;\n  conv3 : BOOL;\nEND_VAR\nVAR\n  run : BOOL;\n  t_on2 : TON;\n  t_on1 : TON;\n  t_off2 : TOF;\n  t_off3 : TOF;\nEND_VAR\n\nrun := (start OR run) AND NOT stop AND NOT ol;\n\nt_on2(IN := run, PT := T#2s);\nt_on1(IN := run, PT := T#4s);\nt_off2(IN := run, PT := T#2s);\nt_off3(IN := run, PT := T#4s);\n\nconv3 := (run OR (conv3 AND t_off3.Q)) AND NOT ol;\nconv2 := (t_on2.Q OR (conv2 AND t_off2.Q)) AND NOT ol;\nconv1 := t_on1.Q AND NOT ol;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：記住運轉指令，再依序啟動",
+      "concept": "先用自保持記住「正在運轉」。同一個運轉指令推動兩個 TON：2 秒的給 2 號，4 秒的給 1 號，3 號不必等。",
+      "instruction_ld": "先做一條自保持迴路記住運轉指令，再讓它各推動一個 TON 去啟動 2 號和 1 號。",
+      "instruction_st": "宣告一個 `run` 記住運轉指令，再宣告兩個 TON。`conv3` 跟著 `run`，`conv2`、`conv1` 跟著各自計時器的 `Q`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "按啟動，3 號先轉",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "1 秒後，還是只有 3 號",
+            "set": {
+              "start": false
+            },
+            "cycles": 10,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "過了 2 秒，2 號加入",
+            "set": {},
+            "cycles": 15,
+            "expect": {
+              "conv1": false,
+              "conv2": true,
+              "conv3": true
+            }
+          },
+          {
+            "name": "過了 4 秒，三段都在轉",
+            "set": {},
+            "cycles": 20,
+            "expect": {
+              "conv1": true,
+              "conv2": true,
+              "conv3": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：逆序停止與過載",
+      "concept": "停止時 `run` 一消失，TON 的 `Q` 會馬上變 FALSE，所以要另外用 TOF 把 2 號、3 號多留幾秒。TOF 在 `run` 成立時 `Q` 也是 TRUE，要加上「自己本來就在轉」的條件，才不會把還沒啟動的那一段帶起來。",
+      "instruction_ld": "停止的延遲用 TOF；用輸出自己的接點串上 TOF 的 Q，做成「原本在轉才繼續轉」。",
+      "instruction_st": "再宣告兩個 TOF（2 秒與 4 秒）。`conv2` 多一條路：「自己正在轉，而且 2 秒的 TOF 還沒結束」；`conv3` 同理用 4 秒的。過載時三個輸出都要擋掉。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "按啟動，3 號先轉",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "1 秒後，還是只有 3 號",
+            "set": {
+              "start": false
+            },
+            "cycles": 10,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "過了 2 秒，2 號加入",
+            "set": {},
+            "cycles": 15,
+            "expect": {
+              "conv1": false,
+              "conv2": true,
+              "conv3": true
+            }
+          },
+          {
+            "name": "過了 4 秒，三段都在轉",
+            "set": {},
+            "cycles": 20,
+            "expect": {
+              "conv1": true,
+              "conv2": true,
+              "conv3": true
+            }
+          },
+          {
+            "name": "按停止，1 號先停",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "conv1": false,
+              "conv2": true,
+              "conv3": true
+            }
+          },
+          {
+            "name": "1 秒後，2、3 號還在送料",
+            "set": {
+              "stop": false
+            },
+            "cycles": 10,
+            "expect": {
+              "conv1": false,
+              "conv2": true,
+              "conv3": true
+            }
+          },
+          {
+            "name": "過了 2 秒，2 號停",
+            "set": {},
+            "cycles": 15,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "過了 4 秒，全部停止",
+            "set": {},
+            "cycles": 20,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": false
+            }
+          },
+          {
+            "name": "重新啟動 1 秒",
+            "set": {
+              "start": true
+            },
+            "cycles": 10,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "這時候按停止",
+            "set": {
+              "start": false,
+              "stop": true
+            },
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "2 號不可以再啟動",
+            "set": {
+              "stop": false
+            },
+            "cycles": 20,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "3 號轉滿 4 秒後停",
+            "set": {},
+            "cycles": 25,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": false
+            }
+          },
+          {
+            "name": "再啟動到三段都在轉",
+            "set": {
+              "start": true
+            },
+            "cycles": 50,
+            "expect": {
+              "conv1": true,
+              "conv2": true,
+              "conv3": true
+            }
+          },
+          {
+            "name": "過載，三段同時停",
+            "set": {
+              "start": false,
+              "ol": true
+            },
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": false
+            }
+          },
+          {
+            "name": "過載排除，不會自己啟動",
+            "set": {
+              "ol": false
+            },
+            "cycles": 50,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "按啟動，3 號先轉",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": true
+        }
+      },
+      {
+        "name": "1 秒後，還是只有 3 號",
+        "set": {
+          "start": false
+        },
+        "cycles": 10,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": true
+        }
+      },
+      {
+        "name": "過了 2 秒，2 號加入",
+        "set": {},
+        "cycles": 15,
+        "expect": {
+          "conv1": false,
+          "conv2": true,
+          "conv3": true
+        }
+      },
+      {
+        "name": "過了 4 秒，三段都在轉",
+        "set": {},
+        "cycles": 20,
+        "expect": {
+          "conv1": true,
+          "conv2": true,
+          "conv3": true
+        }
+      },
+      {
+        "name": "按停止，1 號先停",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "conv1": false,
+          "conv2": true,
+          "conv3": true
+        }
+      },
+      {
+        "name": "1 秒後，2、3 號還在送料",
+        "set": {
+          "stop": false
+        },
+        "cycles": 10,
+        "expect": {
+          "conv1": false,
+          "conv2": true,
+          "conv3": true
+        }
+      },
+      {
+        "name": "過了 2 秒，2 號停",
+        "set": {},
+        "cycles": 15,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": true
+        }
+      },
+      {
+        "name": "過了 4 秒，全部停止",
+        "set": {},
+        "cycles": 20,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": false
+        }
+      },
+      {
+        "name": "重新啟動 1 秒",
+        "set": {
+          "start": true
+        },
+        "cycles": 10,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": true
+        }
+      },
+      {
+        "name": "這時候按停止",
+        "set": {
+          "start": false,
+          "stop": true
+        },
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": true
+        }
+      },
+      {
+        "name": "2 號不可以再啟動",
+        "set": {
+          "stop": false
+        },
+        "cycles": 20,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": true
+        }
+      },
+      {
+        "name": "3 號轉滿 4 秒後停",
+        "set": {},
+        "cycles": 25,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": false
+        }
+      },
+      {
+        "name": "再啟動到三段都在轉",
+        "set": {
+          "start": true
+        },
+        "cycles": 50,
+        "expect": {
+          "conv1": true,
+          "conv2": true,
+          "conv3": true
+        }
+      },
+      {
+        "name": "過載，三段同時停",
+        "set": {
+          "start": false,
+          "ol": true
+        },
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": false
+        }
+      },
+      {
+        "name": "過載排除，不會自己啟動",
+        "set": {
+          "ol": false
+        },
+        "cycles": 50,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_11\nVAR_INPUT\n  start : BOOL;  (* 啟動按鈕 *)\n  stop : BOOL;  (* 停止按鈕 *)\n  ol : BOOL;  (* 過載跳脫（任何一台過載） *)\nEND_VAR\nVAR_OUTPUT\n  conv1 : BOOL;  (* 1 號輸送帶（進料端） *)\n  conv2 : BOOL;  (* 2 號輸送帶 *)\n  conv3 : BOOL;  (* 3 號輸送帶（出料端） *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

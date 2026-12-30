@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { RIGS } from '../iso/rigs';
+import { pointsOf } from '../utils/points';
 
 const at = (p) => fileURLToPath(new URL(`../../public/${p}`, import.meta.url));
 const ZIP = at('py_runtime/plc_edu_runtime.zip');
@@ -43,6 +44,8 @@ export async function closedLoop(plc, id, edit = (st) => st) {
   const source = edit(pack.reference_st);
   const load = () => plc.call('sim.load', { source, scanMs: pack.scan_ms, pfIds: [] });
   const { schema } = await load();
+  /** 照點位擺設備的實習台，每次換程式都要重新接線 */
+  const wire = () => machine.wire?.(loop.s, pointsOf(schema, pack.variables));
   const tick = (machine.pace ? machine.pace.tickMs : pack.scan_ms) / 1000;
   const loop = {
     machine,
@@ -65,6 +68,7 @@ export async function closedLoop(plc, id, edit = (st) => st) {
     async reload() {
       await load();
       machine.reload?.(loop.s);
+      wire();
     },
     async scan(seconds, patch = {}, manual = false) {
       Object.assign(loop.given, patch);
@@ -74,7 +78,7 @@ export async function closedLoop(plc, id, edit = (st) => st) {
         const setInputs = manual ? loop.given : { ...loop.given, ...machine.sense(loop.s) };
         const { state } = await plc.call('sim.step', { cycles, setInputs });
         const prev = structuredClone(loop.s);
-        machine.advance(loop.s, (state.scanMs / 1000) * cycles, state.vars, !manual);
+        machine.advance(loop.s, (state.scanMs / 1000) * cycles, state.vars, !manual, state.fbs);
         loop.vars = state.vars;
         const { text, tone } = machine.status(loop.s, state.vars);
         loop.t += tick;
@@ -87,5 +91,6 @@ export async function closedLoop(plc, id, edit = (st) => st) {
       }
     },
   };
+  wire();
   return loop;
 }

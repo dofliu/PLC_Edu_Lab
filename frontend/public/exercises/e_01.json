@@ -1,0 +1,128 @@
+{
+  "exercise_id": "E-01",
+  "tier": "element",
+  "tier_label": "元件練習",
+  "difficulty": 1,
+  "title": "常開接點（NO）：按著才亮",
+  "tags": [
+    "常開接點",
+    "線圈",
+    "第一條階梯"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "畫出你的第一條階梯：按鈕 `pb` 按著的時候，指示燈 `lamp` 亮；一放開就熄。\n\n常開接點（NO）平常是斷開的，它看的訊號變成 TRUE 才接通。線圈畫在最右邊，左邊的路通了它就動作。",
+  "variables": [
+    {
+      "name": "pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "按鈕"
+    },
+    {
+      "name": "lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "指示燈"
+    }
+  ],
+  "reference_st": "PROGRAM NoContact\nVAR_INPUT\n  pb : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;\nEND_VAR\n\nlamp := pb;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：畫一條階梯：接點在左，線圈在右",
+      "concept": "一條階梯由左往右讀：左邊的接點是條件，右邊的線圈是結果。常開接點看的訊號是 TRUE 的時候才讓電通過。",
+      "instruction_ld": "按「＋ 新增階梯迴路」，編輯器會放好一個常開接點和一個線圈。確認接點是 `pb`、線圈是 `lamp`，按「執行」後按住操作盒上的 `pb` 看看。",
+      "instruction_st": "寫成 `lamp := pb;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "還沒按，燈是熄的",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "按住按鈕，燈亮",
+            "set": {
+              "pb": true
+            },
+            "expect": {
+              "lamp": true
+            }
+          },
+          {
+            "name": "放開按鈕，燈熄",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "還沒按，燈是熄的",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "按住按鈕，燈亮",
+        "set": {
+          "pb": true
+        },
+        "expect": {
+          "lamp": true
+        }
+      },
+      {
+        "name": "放開按鈕，燈熄",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_01",
+    "variables": [
+      {
+        "name": "pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "按鈕"
+      },
+      {
+        "name": "lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "指示燈"
+      }
+    ],
+    "rungs": []
+  },
+  "starter_st": "PROGRAM P_E_01\nVAR_INPUT\n  pb : BOOL;  (* 按鈕 *)\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;  (* 指示燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

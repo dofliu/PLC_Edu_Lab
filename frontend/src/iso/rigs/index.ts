@@ -7,6 +7,8 @@ import { motor, motorMachine } from '../scenes/motor';
 import { tank, tankMachine } from '../scenes/tank';
 import { bench } from './bench';
 import * as building from './building';
+import * as drills from './drills';
+import * as extras from './extras';
 import * as fluids from './fluids';
 import * as lights from './lights';
 import * as lines from './lines';
@@ -14,18 +16,32 @@ import * as motors from './motors';
 import * as process from './process';
 
 export const RIGS: Record<string, Rig> = {
+  'E-01': drills.noContact,
+  'E-02': drills.ncContact,
+  'E-03': drills.seriesAnd,
+  'E-04': drills.parallelOr,
+  'E-05': drills.setReset,
+  'E-06': drills.edgeCount,
+  'E-07': drills.tonDrill,
+  'E-08': drills.tofDrill,
+  'E-09': drills.tpDrill,
+  'E-10': drills.ctuDrill,
+  'E-11': drills.ctdDrill,
+  'E-12': drills.compareDrill,
   'G0-01': lights.circuitBoard,
   'G0-02': fluids.gateValve,
   'G0-03': motors.twoButtons,
   'G0-04': lights.jogLatch,
   'G0-05': motors.delayFan,
   'G0-06': lines.pulseCounter,
+  'G0-07': drills.blinker,
   'B-01': { view: motor, machine: motorMachine },
   'B-02': motors.fwdRev,
   'B-03': motors.safetyCell,
   'B-04': motors.starDelta,
   'B-05': building.parkingRetain,
   'B-06': lights.stairs,
+  'B-07': drills.toggle,
   'L-01': lights.corridor,
   'L-02': building.vending,
   'L-03': lines.inspection,
@@ -34,6 +50,11 @@ export const RIGS: Record<string, Rig> = {
   'L-06': building.washroom,
   'L-07': building.fireFloor,
   'L-08': building.parkingFive,
+  'L-09': extras.quizShow,
+  'L-10': extras.shutter,
+  'L-11': extras.conveyorChain,
+  'L-12': extras.pedCrossing,
+  'L-13': extras.washer,
   'BM-04': building.crossroads,
   'BM-05': { view: tank, machine: tankMachine },
   'BM-06': { view: conveyor, machine: conveyorMachine },

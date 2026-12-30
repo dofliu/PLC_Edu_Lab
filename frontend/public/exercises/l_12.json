@@ -1,0 +1,440 @@
+{
+  "exercise_id": "L-12",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "行人穿越號誌（按鈕請求＋最短綠燈時間）",
+  "tags": [
+    "生活應用",
+    "狀態機",
+    "CASE",
+    "TON",
+    "閃爍"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "路段中間的行人穿越道。平常車道綠燈、行人紅燈，有人按了按鈕才換燈。\n\n1. 按下 `ped_btn`，`wait_lamp` 亮，表示已經收到。\n2. 車道綠燈從變綠算起，至少要亮滿 **5 秒**才可以換燈。\n3. 車道黃燈 **2 秒**，接著車道紅燈。\n4. 全紅 **1 秒**後，行人綠燈亮 **5 秒**，同時 `wait_lamp` 熄。\n5. 行人綠燈再閃 **3 秒**（亮 0.5 秒、熄 0.5 秒），提醒快走。閃爍時行人紅燈不亮。\n6. 行人紅燈，全紅 **1 秒**後，車道恢復綠燈。\n\n行人綠燈亮著的 5 秒內再按按鈕不算；開始閃爍之後才按的，要記到下一輪。車道的三個燈任何時候都只亮一個，行人綠燈亮的時候車道一定是紅燈。",
+  "variables": [
+    {
+      "name": "ped_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "行人按鈕"
+    },
+    {
+      "name": "car_green",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "車道綠燈"
+    },
+    {
+      "name": "car_yellow",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "車道黃燈"
+    },
+    {
+      "name": "car_red",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "車道紅燈"
+    },
+    {
+      "name": "walk_green",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "行人綠燈"
+    },
+    {
+      "name": "walk_red",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "行人紅燈"
+    },
+    {
+      "name": "wait_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "「請稍候」指示燈"
+    }
+  ],
+  "reference_st": "PROGRAM PedCrossing\nVAR_INPUT\n  ped_btn : BOOL;\nEND_VAR\nVAR_OUTPUT\n  car_green : BOOL;\n  car_yellow : BOOL;\n  car_red : BOOL;\n  walk_green : BOOL;\n  walk_red : BOOL;\n  wait_lamp : BOOL;\nEND_VAR\nVAR\n  step : INT;\n  req : BOOL;\n  step_t : TON;\n  dur : TIME;\n  blink_t : TON;\n  blink : BOOL;\nEND_VAR\n\nIF ped_btn AND step <> 3 THEN\n  req := TRUE;\nEND_IF;\n\nCASE step OF\n  0, 3: dur := T#5s;\n  1: dur := T#2s;\n  4: dur := T#3s;\nELSE\n  dur := T#1s;\nEND_CASE;\n\nstep_t(IN := TRUE, PT := dur);\nIF step_t.Q AND (step <> 0 OR req) THEN\n  step := step + 1;\n  IF step > 5 THEN\n    step := 0;\n  END_IF;\n  IF step = 3 THEN\n    req := FALSE;\n  END_IF;\n  step_t(IN := FALSE);\nEND_IF;\n\nIF step = 4 THEN\n  blink_t(IN := TRUE, PT := T#500ms);\n  IF blink_t.Q THEN\n    blink := NOT blink;\n    blink_t(IN := FALSE);\n  END_IF;\nELSE\n  blink := TRUE;\n  blink_t(IN := FALSE);\nEND_IF;\n\ncar_green := step = 0;\ncar_yellow := step = 1;\ncar_red := step >= 2;\nwalk_green := step = 3 OR (step = 4 AND blink);\nwalk_red := step <= 2 OR step = 5;\nwait_lamp := req;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：記住請求，照順序換燈",
+      "concept": "把一輪分成六個步驟，用一個整數記住現在在第幾步，再用一個計時器數每一步的時間。第 0 步（車道綠燈）比較特別：時間到了，還要有人按過按鈕才往下走。",
+      "instruction_ld": "這一題的步驟比較多，建議切換到 ST 來寫。",
+      "instruction_st": "用 `step` 記步驟、`req` 記有沒有人按過。每一步的時間到了就加 1，回到 0 的時候重新計時。每個燈在哪幾步亮，直接用 `step` 比較。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "行人綠燈亮的時候，車道一定是紅燈",
+            "expr": "NOT walk_green OR car_red"
+          },
+          {
+            "name": "車道的燈只亮一個",
+            "expr": "(car_green AND NOT car_yellow AND NOT car_red) OR (NOT car_green AND car_yellow AND NOT car_red) OR (NOT car_green AND NOT car_yellow AND car_red)"
+          },
+          {
+            "name": "行人的紅燈和綠燈不同時亮",
+            "expr": "NOT (walk_green AND walk_red)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "沒有人按，車道一直是綠燈",
+            "set": {
+              "ped_btn": false
+            },
+            "cycles": 80,
+            "invariants": [
+              {
+                "name": "沒有請求就不換燈",
+                "expr": "car_green"
+              }
+            ],
+            "expect": {
+              "car_green": true,
+              "car_yellow": false,
+              "car_red": false,
+              "walk_green": false,
+              "walk_red": true,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "有人按了按鈕：請稍候燈亮，綠燈早就超過 5 秒，馬上換黃燈",
+            "set": {
+              "ped_btn": true
+            },
+            "cycles": 2,
+            "expect": {
+              "car_green": false,
+              "car_yellow": true,
+              "car_red": false,
+              "walk_green": false,
+              "walk_red": true,
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "黃燈 2 秒、全紅 1 秒之後，行人綠燈亮，請稍候燈熄",
+            "set": {
+              "ped_btn": false
+            },
+            "ms": 4000,
+            "expect": {
+              "car_green": false,
+              "car_yellow": false,
+              "car_red": true,
+              "walk_green": true,
+              "walk_red": false,
+              "wait_lamp": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：行人綠燈閃爍，再回到車道綠燈",
+      "concept": "閃爍用另一個 0.5 秒的計時器，每滿一次就把一個旗標反相。進到閃爍那一步之前，旗標要先設成 TRUE，才會從「亮」開始閃。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "再宣告一個 0.5 秒的計時器和一個 `blink` 旗標。`walk_green` 在第 3 步恆亮，在第 4 步跟著 `blink`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "行人綠燈亮的時候，車道一定是紅燈",
+            "expr": "NOT walk_green OR car_red"
+          },
+          {
+            "name": "車道的燈只亮一個",
+            "expr": "(car_green AND NOT car_yellow AND NOT car_red) OR (NOT car_green AND car_yellow AND NOT car_red) OR (NOT car_green AND NOT car_yellow AND car_red)"
+          },
+          {
+            "name": "行人的紅燈和綠燈不同時亮",
+            "expr": "NOT (walk_green AND walk_red)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "沒有人按，車道一直是綠燈",
+            "set": {
+              "ped_btn": false
+            },
+            "cycles": 80,
+            "invariants": [
+              {
+                "name": "沒有請求就不換燈",
+                "expr": "car_green"
+              }
+            ],
+            "expect": {
+              "car_green": true,
+              "car_yellow": false,
+              "car_red": false,
+              "walk_green": false,
+              "walk_red": true,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "有人按了按鈕：請稍候燈亮，綠燈早就超過 5 秒，馬上換黃燈",
+            "set": {
+              "ped_btn": true
+            },
+            "cycles": 2,
+            "expect": {
+              "car_green": false,
+              "car_yellow": true,
+              "car_red": false,
+              "walk_green": false,
+              "walk_red": true,
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "黃燈 2 秒、全紅 1 秒之後，行人綠燈亮，請稍候燈熄",
+            "set": {
+              "ped_btn": false
+            },
+            "ms": 4000,
+            "expect": {
+              "car_green": false,
+              "car_yellow": false,
+              "car_red": true,
+              "walk_green": true,
+              "walk_red": false,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "行人綠燈第 4 秒，還亮著",
+            "set": {},
+            "ms": 3000,
+            "invariants": [
+              {
+                "name": "這段時間行人綠燈一直亮著",
+                "expr": "walk_green"
+              }
+            ],
+            "expect": {
+              "car_green": false,
+              "car_yellow": false,
+              "car_red": true,
+              "walk_green": true,
+              "walk_red": false,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "開始閃爍，行人紅燈不亮",
+            "set": {},
+            "ms": 2500,
+            "observe": {
+              "walk_green": [
+                true,
+                false
+              ]
+            },
+            "expect": {
+              "car_red": true,
+              "walk_red": false
+            }
+          },
+          {
+            "name": "閃爍的時候又有人按",
+            "set": {
+              "ped_btn": true
+            },
+            "cycles": 2,
+            "expect": {
+              "car_red": true,
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "閃完換行人紅燈，全紅 1 秒後車道恢復綠燈，請求還記著",
+            "set": {
+              "ped_btn": false
+            },
+            "ms": 4000,
+            "expect": {
+              "car_green": true,
+              "car_yellow": false,
+              "car_red": false,
+              "walk_green": false,
+              "walk_red": true,
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "綠燈滿 5 秒，再換一輪",
+            "set": {},
+            "ms": 4500,
+            "expect": {
+              "car_green": false,
+              "car_yellow": true,
+              "car_red": false,
+              "walk_green": false,
+              "walk_red": true,
+              "wait_lamp": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "行人綠燈亮的時候，車道一定是紅燈",
+        "expr": "NOT walk_green OR car_red"
+      },
+      {
+        "name": "車道的燈只亮一個",
+        "expr": "(car_green AND NOT car_yellow AND NOT car_red) OR (NOT car_green AND car_yellow AND NOT car_red) OR (NOT car_green AND NOT car_yellow AND car_red)"
+      },
+      {
+        "name": "行人的紅燈和綠燈不同時亮",
+        "expr": "NOT (walk_green AND walk_red)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "沒有人按，車道一直是綠燈",
+        "set": {
+          "ped_btn": false
+        },
+        "cycles": 80,
+        "invariants": [
+          {
+            "name": "沒有請求就不換燈",
+            "expr": "car_green"
+          }
+        ],
+        "expect": {
+          "car_green": true,
+          "car_yellow": false,
+          "car_red": false,
+          "walk_green": false,
+          "walk_red": true,
+          "wait_lamp": false
+        }
+      },
+      {
+        "name": "有人按了按鈕：請稍候燈亮，綠燈早就超過 5 秒，馬上換黃燈",
+        "set": {
+          "ped_btn": true
+        },
+        "cycles": 2,
+        "expect": {
+          "car_green": false,
+          "car_yellow": true,
+          "car_red": false,
+          "walk_green": false,
+          "walk_red": true,
+          "wait_lamp": true
+        }
+      },
+      {
+        "name": "黃燈 2 秒、全紅 1 秒之後，行人綠燈亮，請稍候燈熄",
+        "set": {
+          "ped_btn": false
+        },
+        "ms": 4000,
+        "expect": {
+          "car_green": false,
+          "car_yellow": false,
+          "car_red": true,
+          "walk_green": true,
+          "walk_red": false,
+          "wait_lamp": false
+        }
+      },
+      {
+        "name": "行人綠燈第 4 秒，還亮著",
+        "set": {},
+        "ms": 3000,
+        "invariants": [
+          {
+            "name": "這段時間行人綠燈一直亮著",
+            "expr": "walk_green"
+          }
+        ],
+        "expect": {
+          "car_green": false,
+          "car_yellow": false,
+          "car_red": true,
+          "walk_green": true,
+          "walk_red": false,
+          "wait_lamp": false
+        }
+      },
+      {
+        "name": "開始閃爍，行人紅燈不亮",
+        "set": {},
+        "ms": 2500,
+        "observe": {
+          "walk_green": [
+            true,
+            false
+          ]
+        },
+        "expect": {
+          "car_red": true,
+          "walk_red": false
+        }
+      },
+      {
+        "name": "閃爍的時候又有人按",
+        "set": {
+          "ped_btn": true
+        },
+        "cycles": 2,
+        "expect": {
+          "car_red": true,
+          "wait_lamp": true
+        }
+      },
+      {
+        "name": "閃完換行人紅燈，全紅 1 秒後車道恢復綠燈，請求還記著",
+        "set": {
+          "ped_btn": false
+        },
+        "ms": 4000,
+        "expect": {
+          "car_green": true,
+          "car_yellow": false,
+          "car_red": false,
+          "walk_green": false,
+          "walk_red": true,
+          "wait_lamp": true
+        }
+      },
+      {
+        "name": "綠燈滿 5 秒，再換一輪",
+        "set": {},
+        "ms": 4500,
+        "expect": {
+          "car_green": false,
+          "car_yellow": true,
+          "car_red": false,
+          "walk_green": false,
+          "walk_red": true,
+          "wait_lamp": true
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_12\nVAR_INPUT\n  ped_btn : BOOL;  (* 行人按鈕 *)\nEND_VAR\nVAR_OUTPUT\n  car_green : BOOL;  (* 車道綠燈 *)\n  car_yellow : BOOL;  (* 車道黃燈 *)\n  car_red : BOOL;  (* 車道紅燈 *)\n  walk_green : BOOL;  (* 行人綠燈 *)\n  walk_red : BOOL;  (* 行人紅燈 *)\n  wait_lamp : BOOL;  (* 「請稍候」指示燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

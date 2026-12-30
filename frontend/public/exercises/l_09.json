@@ -1,0 +1,456 @@
+{
+  "exercise_id": "L-09",
+  "tier": "basic",
+  "tier_label": "基礎核心",
+  "difficulty": 2,
+  "title": "搶答器（先按先贏＋主持人復歸）",
+  "tags": [
+    "生活應用",
+    "自保持",
+    "互鎖"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "三位參賽者各有一顆按鈕 `p1`、`p2`、`p3` 和一盞燈。最先按下的人，他的燈亮起來並且保持；之後其他人再按都沒有用。主持人按 `host_reset`，三盞燈全熄，才能搶下一題。\n\n- 燈要自保持：手放開還亮著。\n- 三盞燈互鎖：已經有人亮了，其他兩盞就不能亮。\n- 復歸優先：按著 `host_reset` 的時候誰按都不亮。\n- 同一次掃描有兩個人一起按，號碼小的贏。",
+  "variables": [
+    {
+      "name": "p1",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "1 號搶答按鈕"
+    },
+    {
+      "name": "p2",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "2 號搶答按鈕"
+    },
+    {
+      "name": "p3",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "3 號搶答按鈕"
+    },
+    {
+      "name": "host_reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "主持人復歸鍵"
+    },
+    {
+      "name": "lamp1",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "1 號台燈"
+    },
+    {
+      "name": "lamp2",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "2 號台燈"
+    },
+    {
+      "name": "lamp3",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "3 號台燈"
+    }
+  ],
+  "reference_st": "PROGRAM QuizBuzzer\nVAR_INPUT\n  p1 : BOOL;\n  p2 : BOOL;\n  p3 : BOOL;\n  host_reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp1 : BOOL;\n  lamp2 : BOOL;\n  lamp3 : BOOL;\nEND_VAR\n\nlamp1 := ((p1 AND NOT lamp2 AND NOT lamp3) OR lamp1) AND NOT host_reset;\nlamp2 := ((p2 AND NOT lamp1 AND NOT lamp3) OR lamp2) AND NOT host_reset;\nlamp3 := ((p3 AND NOT lamp1 AND NOT lamp2) OR lamp3) AND NOT host_reset;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：幫 1 號加上互鎖",
+      "concept": "互鎖是把別人的輸出的常閉接點串進自己的啟動條件：別人亮了，自己的按鈕就送不出電。互鎖只擋按鈕，不能擋住自保持的那條路，不然自己亮了之後會被擋掉。",
+      "instruction_ld": "點選 `p1` 接點，按兩次「＋串聯 NC」，新接點分別選成 `lamp2` 和 `lamp3`。它們要和 `p1` 在同一條分支裡。",
+      "instruction_st": "讓 `lamp1` 在「`p1` 按下，而且 `lamp2`、`lamp3` 都沒亮」或「`lamp1` 已經亮著」時成立，最後再用 `host_reset` 擋掉。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "1 號按下，燈亮",
+            "set": {
+              "p1": true
+            },
+            "expect": {
+              "lamp1": true
+            }
+          },
+          {
+            "name": "放開，燈保持",
+            "set": {
+              "p1": false
+            },
+            "expect": {
+              "lamp1": true
+            }
+          },
+          {
+            "name": "主持人復歸，燈熄",
+            "set": {
+              "host_reset": true
+            },
+            "expect": {
+              "lamp1": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：照樣做出 2 號和 3 號",
+      "concept": "三條迴路長得一樣，只是換了名字。PLC 由上往下掃描，同一瞬間兩個人一起按的時候，寫在上面的那一條先算，所以號碼小的贏。",
+      "instruction_ld": "按兩次「＋ 新增階梯迴路」，照第 1 條的樣子完成 `lamp2`、`lamp3`。",
+      "instruction_st": "照 `lamp1` 的寫法完成 `lamp2`、`lamp3`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "都沒按，全熄",
+            "set": {
+              "p1": false,
+              "p2": false,
+              "p3": false,
+              "host_reset": false
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "2 號先按，2 號燈亮",
+            "set": {
+              "p2": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "2 號放開，燈保持",
+            "set": {
+              "p2": false
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "1 號慢了一步，沒有用",
+            "set": {
+              "p1": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "3 號也按，沒有用",
+            "set": {
+              "p1": false,
+              "p3": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "主持人復歸，全熄",
+            "set": {
+              "p3": false,
+              "host_reset": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "復歸鍵還按著，搶答無效",
+            "set": {
+              "p1": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "放開復歸，3 號搶到",
+            "set": {
+              "host_reset": false,
+              "p1": false,
+              "p3": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": true
+            }
+          },
+          {
+            "name": "再復歸一次",
+            "set": {
+              "p3": false,
+              "host_reset": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "1 號和 2 號同時按，1 號贏",
+            "set": {
+              "host_reset": false,
+              "p1": true,
+              "p2": true
+            },
+            "expect": {
+              "lamp1": true,
+              "lamp2": false,
+              "lamp3": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "都沒按，全熄",
+        "set": {
+          "p1": false,
+          "p2": false,
+          "p3": false,
+          "host_reset": false
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "2 號先按，2 號燈亮",
+        "set": {
+          "p2": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": true,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "2 號放開，燈保持",
+        "set": {
+          "p2": false
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": true,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "1 號慢了一步，沒有用",
+        "set": {
+          "p1": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": true,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "3 號也按，沒有用",
+        "set": {
+          "p1": false,
+          "p3": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": true,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "主持人復歸，全熄",
+        "set": {
+          "p3": false,
+          "host_reset": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "復歸鍵還按著，搶答無效",
+        "set": {
+          "p1": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "放開復歸，3 號搶到",
+        "set": {
+          "host_reset": false,
+          "p1": false,
+          "p3": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": true
+        }
+      },
+      {
+        "name": "再復歸一次",
+        "set": {
+          "p3": false,
+          "host_reset": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "1 號和 2 號同時按，1 號贏",
+        "set": {
+          "host_reset": false,
+          "p1": true,
+          "p2": true
+        },
+        "expect": {
+          "lamp1": true,
+          "lamp2": false,
+          "lamp3": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_L_09",
+    "variables": [
+      {
+        "name": "p1",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "1 號搶答按鈕"
+      },
+      {
+        "name": "p2",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "2 號搶答按鈕"
+      },
+      {
+        "name": "p3",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "3 號搶答按鈕"
+      },
+      {
+        "name": "host_reset",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "主持人復歸鍵"
+      },
+      {
+        "name": "lamp1",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "1 號台燈"
+      },
+      {
+        "name": "lamp2",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "2 號台燈"
+      },
+      {
+        "name": "lamp3",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "3 號台燈"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "1 號：有自保持，還沒有互鎖",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "parallel",
+              "id": "p1",
+              "branches": [
+                {
+                  "kind": "contact",
+                  "id": "n1",
+                  "op": "NO",
+                  "var": "p1"
+                },
+                {
+                  "kind": "contact",
+                  "id": "n2",
+                  "op": "NO",
+                  "var": "lamp1"
+                }
+              ]
+            },
+            {
+              "kind": "contact",
+              "id": "n3",
+              "op": "NC",
+              "var": "host_reset"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "lamp1"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_09\nVAR_INPUT\n  p1 : BOOL;  (* 1 號搶答按鈕 *)\n  p2 : BOOL;  (* 2 號搶答按鈕 *)\n  p3 : BOOL;  (* 3 號搶答按鈕 *)\n  host_reset : BOOL;  (* 主持人復歸鍵 *)\nEND_VAR\nVAR_OUTPUT\n  lamp1 : BOOL;  (* 1 號台燈 *)\n  lamp2 : BOOL;  (* 2 號台燈 *)\n  lamp3 : BOOL;  (* 3 號台燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

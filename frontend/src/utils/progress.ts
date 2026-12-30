@@ -9,7 +9,8 @@ import { isExercisePassed } from './storageAdapter';
 export type TierKey = ExerciseCatalogItem['tier'];
 
 export const TIERS: { key: TierKey; name: string; note: string }[] = [
-  { key: 'warmup', name: '入門暖身', note: '接點、線圈、計時器與計數器' },
+  { key: 'element', name: '元件練習', note: '一題只練一個元件：接點、線圈、計時器、計數器' },
+  { key: 'warmup', name: '入門暖身', note: '串並聯、自保持、延時與閃爍' },
   { key: 'basic', name: '基礎核心', note: '自保持、互鎖、邊緣觸發' },
   { key: 'intermediate', name: '進階控制', note: '狀態機、回差、警報' },
   { key: 'advanced', name: '實戰挑戰', note: '佇列、輪替、PI 與順序控制' },

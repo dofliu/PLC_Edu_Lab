@@ -1,0 +1,232 @@
+{
+  "exercise_id": "E-08",
+  "tier": "element",
+  "tier_label": "元件練習",
+  "difficulty": 1,
+  "title": "斷電延遲（TOF）：關掉後多轉 3 秒",
+  "tags": [
+    "TOF",
+    "計時器",
+    "斷電延遲"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "浴室的電燈開關 `sw` 一打開，排風扇 `fan` 馬上轉；關掉開關之後，風扇要多轉 **3 秒**才停，把濕氣抽完。\n\nTOF 是斷電延遲：IN 接通時 Q 立刻是 TRUE；IN 斷開後開始計時，滿了設定時間 Q 才變 FALSE。",
+  "variables": [
+    {
+      "name": "sw",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "浴室電燈開關"
+    },
+    {
+      "name": "fan",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "排風扇"
+    },
+    {
+      "name": "t1",
+      "type": "TOF",
+      "dir": "VAR",
+      "comment": "延遲計時器"
+    }
+  ],
+  "reference_st": "PROGRAM TofDrill\nVAR_INPUT\n  sw : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fan : BOOL;\nEND_VAR\nVAR\n  t1 : TOF;\nEND_VAR\n\nt1(IN := sw, PT := T#3s);\nfan := t1.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：把 TON 換成 TOF",
+      "concept": "TON 延後的是「開始」，TOF 延後的是「結束」。兩種方塊的接腳一樣，只是計時的時機不同。",
+      "instruction_ld": "點一下方塊上的 `TON`，換成 `TOF`。執行後打開再關掉 `sw`，看 ET 在關掉之後才開始加。",
+      "instruction_st": "把 `t1` 宣告成 `TOF`，寫成 `t1(IN := sw, PT := T#3s);` 和 `fan := t1.Q;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "打開開關，風扇馬上轉",
+            "set": {
+              "sw": true
+            },
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "關掉 2 秒，風扇還在轉",
+            "set": {
+              "sw": false
+            },
+            "cycles": 20,
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "再過 1.5 秒，風扇停",
+            "set": {
+              "sw": false
+            },
+            "cycles": 15,
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "再打開，馬上轉",
+            "set": {
+              "sw": true
+            },
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "關掉 1 秒，還在轉",
+            "set": {
+              "sw": false
+            },
+            "cycles": 10,
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "這時候又打開，風扇沒有停過",
+            "set": {
+              "sw": true
+            },
+            "cycles": 30,
+            "expect": {
+              "fan": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "打開開關，風扇馬上轉",
+        "set": {
+          "sw": true
+        },
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "關掉 2 秒，風扇還在轉",
+        "set": {
+          "sw": false
+        },
+        "cycles": 20,
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "再過 1.5 秒，風扇停",
+        "set": {
+          "sw": false
+        },
+        "cycles": 15,
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "再打開，馬上轉",
+        "set": {
+          "sw": true
+        },
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "關掉 1 秒，還在轉",
+        "set": {
+          "sw": false
+        },
+        "cycles": 10,
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "這時候又打開，風扇沒有停過",
+        "set": {
+          "sw": true
+        },
+        "cycles": 30,
+        "expect": {
+          "fan": true
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_08",
+    "variables": [
+      {
+        "name": "sw",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "浴室電燈開關"
+      },
+      {
+        "name": "fan",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "排風扇"
+      },
+      {
+        "name": "t1",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "延遲計時器"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "現在是通電延遲：開了 3 秒才轉、一關就停，剛好相反",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "sw"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "TON",
+            "instance": "t1",
+            "params": {
+              "PT": "T#3s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "fan"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_08\nVAR_INPUT\n  sw : BOOL;  (* 浴室電燈開關 *)\nEND_VAR\nVAR_OUTPUT\n  fan : BOOL;  (* 排風扇 *)\nEND_VAR\nVAR\n  t1 : TOF;  (* 延遲計時器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

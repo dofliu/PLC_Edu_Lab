@@ -1,0 +1,183 @@
+{
+  "exercise_id": "E-03",
+  "tier": "element",
+  "tier_label": "元件練習",
+  "difficulty": 1,
+  "title": "串聯（AND）：兩個條件都成立才動",
+  "tags": [
+    "串聯",
+    "AND",
+    "安全條件"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "機器有一片安全護罩。運轉開關 `run_sw` 打開，而且護罩關好（`guard_ok` 是 TRUE），馬達 `motor` 才能轉；少一個就停。\n\n兩個接點串在同一條線上，就是「而且」（AND）：兩個都通，電才過得去。",
+  "variables": [
+    {
+      "name": "run_sw",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "運轉開關"
+    },
+    {
+      "name": "guard_ok",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "護罩關好感應開關"
+    },
+    {
+      "name": "motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "馬達"
+    }
+  ],
+  "reference_st": "PROGRAM SeriesAnd\nVAR_INPUT\n  run_sw : BOOL;\n  guard_ok : BOOL;\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;\nEND_VAR\n\nmotor := run_sw AND guard_ok;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：串上第二個接點",
+      "concept": "串聯的接點一個接一個排在同一條線上，其中一個斷開，後面就沒有電。",
+      "instruction_ld": "按工具列的「＋串聯 NO」，把新接點選成 `guard_ok`。",
+      "instruction_st": "寫成 `motor := run_sw AND guard_ok;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "只打開運轉開關，不轉",
+            "set": {
+              "run_sw": true,
+              "guard_ok": false
+            },
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "只關好護罩，不轉",
+            "set": {
+              "run_sw": false,
+              "guard_ok": true
+            },
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "兩個都成立，馬達轉",
+            "set": {
+              "run_sw": true,
+              "guard_ok": true
+            },
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "護罩打開，馬上停",
+            "set": {
+              "guard_ok": false
+            },
+            "expect": {
+              "motor": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "只打開運轉開關，不轉",
+        "set": {
+          "run_sw": true,
+          "guard_ok": false
+        },
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "只關好護罩，不轉",
+        "set": {
+          "run_sw": false,
+          "guard_ok": true
+        },
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "兩個都成立，馬達轉",
+        "set": {
+          "run_sw": true,
+          "guard_ok": true
+        },
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "護罩打開，馬上停",
+        "set": {
+          "guard_ok": false
+        },
+        "expect": {
+          "motor": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_03",
+    "variables": [
+      {
+        "name": "run_sw",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "運轉開關"
+      },
+      {
+        "name": "guard_ok",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "護罩關好感應開關"
+      },
+      {
+        "name": "motor",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "馬達"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "只看運轉開關：護罩沒關也會轉",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "run_sw"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "motor"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_03\nVAR_INPUT\n  run_sw : BOOL;  (* 運轉開關 *)\n  guard_ok : BOOL;  (* 護罩關好感應開關 *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;  (* 馬達 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

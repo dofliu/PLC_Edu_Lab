@@ -1,0 +1,191 @@
+{
+  "exercise_id": "E-06",
+  "tier": "element",
+  "tier_label": "元件練習",
+  "difficulty": 1,
+  "title": "正緣接點（P）：按一下只算一次",
+  "tags": [
+    "正緣",
+    "R_TRIG",
+    "掃描"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "每按一次 `pb`，`count` 加 1。按著不放不能一直加。\n\nPLC 每秒掃描很多次。用常開接點，按住的每一次掃描都會加 1；正緣接點（P）只在訊號從 FALSE 變 TRUE 的那一次掃描導通。",
+  "variables": [
+    {
+      "name": "pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "計數按鈕"
+    },
+    {
+      "name": "count",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "按了幾次"
+    }
+  ],
+  "reference_st": "PROGRAM EdgeCount\nVAR_INPUT\n  pb : BOOL;\nEND_VAR\nVAR_OUTPUT\n  count : INT;\nEND_VAR\nVAR\n  edge : R_TRIG;\nEND_VAR\n\nedge(CLK := pb);\nIF edge.Q THEN\n  count := count + 1;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：把常開接點換成正緣接點",
+      "concept": "正緣是「剛按下去的那一瞬間」。接點中間有 P 的，只在訊號由斷變通的那一次掃描讓電通過。",
+      "instruction_ld": "先執行，按住 `pb`，看 `count` 一直往上衝。接著點選 `pb` 接點再多點幾下，切換到正緣（中間出現 P）。",
+      "instruction_st": "宣告一個 `R_TRIG`，例如 `edge`。先呼叫 `edge(CLK := pb);`，再用 `edge.Q` 當作加 1 的條件。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "按住不放（5 次掃描），只加 1",
+            "set": {
+              "pb": true
+            },
+            "cycles": 5,
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "再按一次，變成 2",
+            "set": {
+              "pb": true
+            },
+            "cycles": 3,
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "第三次",
+            "set": {
+              "pb": true
+            },
+            "expect": {
+              "count": 3
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "按住不放（5 次掃描），只加 1",
+        "set": {
+          "pb": true
+        },
+        "cycles": 5,
+        "expect": {
+          "count": 1
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "count": 1
+        }
+      },
+      {
+        "name": "再按一次，變成 2",
+        "set": {
+          "pb": true
+        },
+        "cycles": 3,
+        "expect": {
+          "count": 2
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "count": 2
+        }
+      },
+      {
+        "name": "第三次",
+        "set": {
+          "pb": true
+        },
+        "expect": {
+          "count": 3
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_06",
+    "variables": [
+      {
+        "name": "pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "計數按鈕"
+      },
+      {
+        "name": "count",
+        "type": "INT",
+        "dir": "VAR_OUTPUT",
+        "comment": "按了幾次"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "常開接點：按住的每一次掃描都會加 1",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "pb"
+        },
+        "outputs": [
+          {
+            "kind": "box",
+            "id": "b1",
+            "op": "ADD",
+            "inputs": {
+              "IN1": "count",
+              "IN2": "1"
+            },
+            "output": "count"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_06\nVAR_INPUT\n  pb : BOOL;  (* 計數按鈕 *)\nEND_VAR\nVAR_OUTPUT\n  count : INT;  (* 按了幾次 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

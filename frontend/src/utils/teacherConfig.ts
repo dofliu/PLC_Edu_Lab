@@ -1,6 +1,7 @@
-import type { TeacherConfig } from '../types/plc';
+import type { TeacherConfig, Tier } from '../types/plc';
 
-const TIER_KEYS: ('warmup' | 'basic' | 'intermediate' | 'advanced')[] = [
+const TIER_KEYS: Tier[] = [
+  'element',
   'warmup',
   'basic',
   'intermediate',
@@ -8,7 +9,7 @@ const TIER_KEYS: ('warmup' | 'basic' | 'intermediate' | 'advanced')[] = [
 ];
 
 export const DEFAULT_TEACHER_CONFIG: TeacherConfig = {
-  enabledTiers: { warmup: true, basic: true, intermediate: true, advanced: true },
+  enabledTiers: { element: true, warmup: true, basic: true, intermediate: true, advanced: true },
   disabledIds: [],
   allowRefPreview: true,
   hideReferenceBtn: false,
@@ -32,6 +33,7 @@ export function describeRules(cfg: Pick<TeacherConfig, 'lockedMode' | 'hideRefer
 
 export function encodeTeacherConfig(cfg: TeacherConfig): string {
   const safe: Record<string, unknown> = {
+    v: 2,
     t: TIER_KEYS.filter((k) => cfg.enabledTiers[k]),
     d: cfg.disabledIds,
     rp: cfg.allowRefPreview ? 1 : 0,
@@ -54,6 +56,8 @@ export function decodeTeacherConfig(raw: string): TeacherConfig | null {
     const enabled = new Set<string>(Array.isArray(obj.t) ? obj.t : TIER_KEYS);
     return {
       enabledTiers: {
+        // 舊連結還沒有「元件練習」這一組，跟著入門暖身一起開或關
+        element: enabled.has(obj.v >= 2 ? 'element' : 'warmup'),
         warmup: enabled.has('warmup'),
         basic: enabled.has('basic'),
         intermediate: enabled.has('intermediate'),

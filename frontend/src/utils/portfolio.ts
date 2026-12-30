@@ -9,6 +9,7 @@ import type {
   RosterStudent,
   StudentPortfolioExport,
   StudentProfile,
+  Tier,
 } from '../types/plc';
 
 /**
@@ -16,7 +17,8 @@ import type {
  */
 export const UTF8_BOM = '\uFEFF';
 
-const TIER_LABELS: Record<'warmup' | 'basic' | 'intermediate' | 'advanced', string> = {
+const TIER_LABELS: Record<Tier, string> = {
+  element: '元件練習',
   warmup: '入門暖身',
   basic: '基礎核心',
   intermediate: '進階控制',

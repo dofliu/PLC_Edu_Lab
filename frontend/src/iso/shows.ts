@@ -5,6 +5,85 @@
 import type { ShowStep } from './show';
 
 export const SHOWS: Record<string, ShowStep[]> = {
+  /* ---------- 元件練習 ---------- */
+  'E-01': [
+    { say: '按住 `pb`，常開接點接通，`lamp` 亮', set: { pb: true }, until: '接點接通，燈亮' },
+    { say: '放開 `pb`，接點斷開，燈就熄', set: { pb: false }, until: '接點斷開，燈熄' },
+    { say: '再按一次：常開接點要看到 TRUE 才讓電通過', set: { pb: true }, until: '接點接通，燈亮', hold: 1 },
+    { say: '放開，回到原來的樣子', set: { pb: false }, until: '沒有按 pb', hold: 1 },
+  ],
+  'E-02': [
+    { say: '門關著，`door_closed` 是 TRUE，常閉接點斷開，燈不亮', until: '門關著', hold: 1 },
+    { say: '把門打開，`door_closed` 變成 FALSE，常閉接點導通，`lamp` 亮', set: { door_closed: false }, until: '常閉接點導通，燈亮', hold: 1 },
+    { say: '關上門，燈熄：常閉接點在訊號是 FALSE 的時候才通', set: { door_closed: true }, until: '門關著', hold: 1 },
+  ],
+  'E-03': [
+    { say: '只打開 `run_sw`，護罩沒有關好，馬達不轉', set: { run_sw: true }, until: '只成立一個條件' },
+    { say: '`guard_ok` 也成立，串聯的兩個接點都通了，`motor` 運轉', set: { guard_ok: true }, until: '兩個條件都成立，馬達運轉', hold: 1 },
+    { say: '打開護罩，`guard_ok` 消失，馬達馬上停', set: { guard_ok: false }, until: '只成立一個條件' },
+    { say: '串聯就是「而且」：少一個條件都不行', set: { run_sw: false }, until: '兩個條件都不成立', hold: 1 },
+  ],
+  'E-04': [
+    { say: '按前門的 `pb_front`，`bell` 響', set: { pb_front: true }, until: '前門按著，門鈴響' },
+    { say: '放開，門鈴停', set: { pb_front: false }, until: '沒有人按' },
+    { say: '換後門的 `pb_back`，電流走並聯的另一條路，一樣會響', set: { pb_back: true }, until: '後門按著，門鈴響' },
+    { say: '兩顆一起按也響：並聯就是「或者」，有一條通就夠了', set: { pb_front: true }, until: '兩個按鈕都按著', hold: 1.5 },
+  ],
+  'E-05': [
+    { say: '`sensor` 只觸發一下，SET 線圈把 `alarm_lamp` 設成 TRUE', press: 'sensor', until: '警報燈亮' },
+    { say: '感測器已經恢復，警報燈還亮著：SET 會記住', until: '感測器恢復了，警報燈還記著', hold: 1.5 },
+    { say: '按 `ack`，RESET 線圈把它清掉，燈才熄', press: 'ack', until: '沒有警報', hold: 1 },
+    { say: '再觸發一次，一樣被記住', press: 'sensor', until: '警報燈還記著', hold: 1 },
+  ],
+  'E-06': [
+    { say: '按一下 `pb`，`count` 加 1', press: 'pb', until: '已經按了 1 次' },
+    { say: '這次按著不放：正緣接點只在按下去的那一次掃描導通，數字只加 1', set: { pb: true }, until: '第 2 次，按著不放也只算一次', hold: 2 },
+    { say: '放開再按，才會算下一次', set: { pb: false }, until: '已經按了 2 次' },
+    { say: '第三次', press: 'pb', until: '已經按了 3 次', hold: 1 },
+  ],
+  'E-07': [
+    { say: '按一下 `pb` 就放開：沒有按滿 3 秒，`lamp` 不會亮', press: 'pb', until: '等待按住 pb', hold: 1 },
+    { say: '這次按住不放，通電延遲計時器開始計時', set: { pb: true }, until: '計時中' },
+    { say: '按滿 3 秒，`lamp` 才亮', until: '按滿 3 秒，燈亮', hold: 1.5 },
+    { say: '一放開，燈立刻熄，計時也歸零', set: { pb: false }, until: '等待按住 pb', hold: 1 },
+  ],
+  'E-08': [
+    { say: '打開 `sw`，`fan` 馬上轉：斷電延遲計時器一通電就輸出', set: { sw: true }, until: '開關開著，風扇運轉', hold: 1 },
+    { say: '關掉 `sw`，風扇沒有馬上停，計時器開始數 3 秒', set: { sw: false }, until: '風扇多轉 3 秒' },
+    { say: '數滿 3 秒，`fan` 才停', until: '風扇停止', hold: 1 },
+    { say: '再開一下就關掉，一樣多轉 3 秒', press: 'sw', until: '風扇多轉 3 秒' },
+    { say: '時間到，停止', until: '風扇停止', hold: 1 },
+  ],
+  'E-09': [
+    { say: '按一下 `pb`，`valve` 打開', press: 'pb', until: '噴霧中' },
+    { say: '按鈕早就放開了，閥還開著：脈波計時器固定輸出 2 秒', until: '等待按下 pb', hold: 0.8 },
+    { say: '這次按住不放，還是只噴 2 秒就停', set: { pb: true }, until: '噴完了，放開再按才有下一次', hold: 1.5 },
+    { say: '放開，才能再按下一次', set: { pb: false }, until: '等待按下 pb', hold: 0.8 },
+  ],
+  'E-10': [
+    { say: '物件經過 `sensor` 一次，`count` 加 1', press: 'sensor', until: '計數中：1 / 5' },
+    { say: '第二個', press: 'sensor', until: '計數中：2 / 5' },
+    { say: '第三個', press: 'sensor', until: '計數中：3 / 5' },
+    { say: '第四個', press: 'sensor', until: '計數中：4 / 5' },
+    { say: '第五個：計數值到達設定值，`full_lamp` 亮', press: 'sensor', until: '滿 5 個，滿箱燈亮', hold: 1.5 },
+    { say: '按 `rst` 歸零，燈熄，重新數', press: 'rst', until: '等待物件經過', hold: 1 },
+  ],
+  'E-11': [
+    { say: '一開機計數值是 0，`empty_lamp` 亮著', until: '沒有料了，缺料燈亮', hold: 1 },
+    { say: '按 `refill` 補料：`remain` 載入設定值 5，燈熄', press: 'refill', until: '還剩 5 個' },
+    { say: '按一下 `take`，少一個', press: 'take', until: '還剩 4 個' },
+    { say: '再拿一個', press: 'take', until: '還剩 3 個' },
+    { say: '繼續拿', press: 'take', until: '還剩 2 個' },
+    { say: '只剩一個了', press: 'take', until: '還剩 1 個' },
+    { say: '拿走最後一個，數到 0，`empty_lamp` 亮', press: 'take', until: '沒有料了，缺料燈亮', hold: 1.5 },
+  ],
+  'E-12': [
+    { say: '現在 `temp` 是 25，沒有超過 30，`fan` 不轉', until: '25 度', hold: 1 },
+    { say: '調到 30：「大於」不包含等於，風扇還是不轉', set: { temp: 30 }, until: '30 度，沒有超過 30', hold: 1 },
+    { say: '調到 31，比較成立，`fan` 運轉', set: { temp: 31 }, until: '31 度，超過 30，風扇運轉', hold: 1.5 },
+    { say: '降回 28，風扇停', set: { temp: 28 }, until: '28 度，沒有超過 30', hold: 1 },
+  ],
+
   /* ---------- 入門暖身 ---------- */
   'G0-01': [
     { say: '只合上 `sw1`，電路走到一半就斷了，燈不亮', set: { sw1: true }, until: '只合上一個開關' },
@@ -41,6 +120,12 @@ export const SHOWS: Record<string, ShowStep[]> = {
     { say: '再按一下，只在訊號剛接通的瞬間加 1', press: 'pulse_in', until: '計數中' },
     { say: '第 3 下，達到設定值，完成燈亮', press: 'pulse_in', until: '滿 3 次', hold: 1.5 },
     { say: '按 `rst`，計數歸零，燈熄', press: 'rst', until: '等待計數脈波', hold: 1 },
+  ],
+
+  'G0-07': [
+    { say: '打開 `run`，`lamp` 先亮 1 秒', set: { run: true }, until: '閃爍中' },
+    { say: '兩個計時器輪流計時：亮 1 秒、熄 1 秒，一直重複', until: '閃爍中', hold: 5 },
+    { say: '關掉 `run`，燈熄，計時器也歸零', set: { run: false }, until: '閃爍開關關著', hold: 1 },
   ],
 
   /* ---------- 基礎核心 ---------- */
@@ -91,6 +176,12 @@ export const SHOWS: Record<string, ShowStep[]> = {
     { say: '回到樓下再按一次，燈又亮了', set: { sw_down: false }, until: '燈亮' },
     { say: '兩個開關只要切換任何一個，燈就會改變', set: { sw_up: false }, until: '燈熄', hold: 1 },
   ],
+  'B-07': [
+    { say: '按一下 `pb`，`lamp` 亮', press: 'pb', until: '燈亮著', hold: 1 },
+    { say: '再按一下同一顆，燈熄', press: 'pb', until: '燈熄著', hold: 1 },
+    { say: '按住不放也只切換一次：上升緣只在按下去的那一次掃描成立', set: { pb: true }, until: '燈亮著', hold: 2 },
+    { say: '放開，燈維持原狀', set: { pb: false }, until: '燈亮著', hold: 1 },
+  ],
   'L-01': [
     { say: '有人走進走廊，`pir` 感應到，燈亮', until: '有人經過，燈亮' },
     { say: '人離開了，燈不會馬上熄，再亮 3 秒', until: '人剛離開' },
@@ -133,6 +224,51 @@ export const SHOWS: Record<string, ShowStep[]> = {
     { say: '等下一個空箱到位', until: '等待下一個空箱' },
     { say: '空箱來了，輸送帶自動接著送', until: '裝箱中', hold: 1 },
     { say: '第二箱也裝滿推出', until: '推桿推出中', rate: 2, hold: 1 },
+  ],
+
+  'L-09': [
+    { say: '2 號最先按下 `p2`，`lamp2` 亮', press: 'p2', until: '2 號搶到了' },
+    { say: '1 號慢了一步才按 `p1`：已經有人亮燈，按了沒有用', press: 'p1', until: '2 號搶到了', hold: 1 },
+    { say: '主持人按 `host_reset`，燈熄，可以搶下一題', press: 'host_reset', until: '等待搶答' },
+    { say: '這一題 3 號最快，`lamp3` 亮', press: 'p3', until: '3 號搶到了', hold: 1 },
+    { say: '主持人復歸', press: 'host_reset', until: '等待搶答' },
+    { say: '`p1` 搶到，`lamp1` 亮', press: 'p1', until: '1 號搶到了', hold: 1.5 },
+  ],
+  'L-10': [
+    { say: '按一下 `up_pb`，`motor_up` 自保持，門往上捲', press: 'up_pb', until: '上升中', hold: 1 },
+    { say: '按 `stop_pb`，門停在半路', press: 'stop_pb', until: '門停在半路' },
+    { say: '再按 `up_pb`，碰到上限開關 `top_ls` 自己停', press: 'up_pb', until: '門全開，停在上限', hold: 1 },
+    { say: '按 `down_pb`，`motor_down` 吸合，門往下放', press: 'down_pb', until: '下降中' },
+    { say: '下降中按 `up_pb` 沒有反應：互鎖不讓馬達直接換向', press: 'up_pb', until: '下降中' },
+    { say: '碰到下限開關 `bottom_ls`，馬達停止', until: '門全關，停在下限', hold: 1 },
+  ],
+  'L-11': [
+    { say: '按 `start`：最下游的 `conv3` 先轉', press: 'start', until: '3 號先轉' },
+    { say: '2 秒後 `conv2` 啟動', until: '2 號也轉了' },
+    { say: '再 2 秒 `conv1` 才開始送料：下游先動，料不會堆在交接的地方', until: '三段都在運轉', hold: 3 },
+    { say: '按 `stop`：這次反過來，最上游的 `conv1` 先停', press: 'stop', until: '1 號先停' },
+    { say: '`conv2` 把線上的料送完才停', until: '2 號也停了' },
+    { say: '最後是 `conv3`，全線清空', until: '全線停止', hold: 1 },
+    { say: '重新啟動', press: 'start', until: '三段都在運轉', hold: 1, rate: 2 },
+    { say: '運轉中 `ol` 過載：不等延時，三段一起停', set: { ol: true }, until: '過載，全線停止', hold: 1.5 },
+  ],
+  'L-12': [
+    { say: '沒有人按按鈕，`car_green` 一直亮著，車子不必白等', until: '沒有人要過馬路', hold: 5 },
+    { say: '行人按下 `ped_btn`：`wait_lamp` 亮，車道換 `car_yellow`', press: 'ped_btn', until: '車道黃燈' },
+    { say: '`car_red` 亮，全紅 1 秒之後 `walk_green` 才亮', until: '行人綠燈，可以通行' },
+    { say: '通行 5 秒後開始閃爍，提醒行人快走', until: '行人綠燈閃爍', hold: 1.5 },
+    { say: '`walk_red` 亮，再全紅 1 秒，車道才回到綠燈', until: '車道綠燈', hold: 1.5 },
+    { say: '馬上又有人按：車道綠燈沒有滿 5 秒不會換，先亮 `wait_lamp`', press: 'ped_btn', until: '有人按了按鈕', hold: 1 },
+  ],
+  'L-13': [
+    { say: '按 `start`，`fill_valve` 打開進水', press: 'start', until: '進水中' },
+    { say: '水位到 `level_hi`，進水閥關，開始洗滌', until: '洗滌：正轉' },
+    { say: '`wash_cw` 正轉 3 秒、停 1 秒，再換 `wash_ccw` 逆轉 3 秒', until: '洗滌：逆轉', hold: 1 },
+    { say: '中途打開上蓋，`lid_closed` 消失：所有輸出馬上停', set: { lid_closed: false }, until: '上蓋打開，行程暫停', hold: 1 },
+    { say: '蓋回去繼續洗，洗滿三回合才排水', set: { lid_closed: true }, until: '排水中', rate: 3 },
+    { say: '`drain_pump` 把水排空，`level_empty` 成立才能脫水', until: '脫水中' },
+    { say: '`spin` 高速脫水 5 秒', until: '洗好了', rate: 2 },
+    { say: '`done_lamp` 亮；打開上蓋取衣，才回到待機', set: { lid_closed: false }, until: '待機', hold: 1 },
   ],
 
   /* ---------- 進階控制 ---------- */

@@ -45,6 +45,15 @@ const CMP_SYM: Record<string, string> = {
   LT: '<',
   LE: '≤',
 };
+type CmpOp = Extract<LogicNode, { kind: 'compare' }>['op'];
+const CMP_NAME: Record<CmpOp, string> = { GT: '大於', GE: '大於等於', LT: '小於', LE: '小於等於', EQ: '等於', NE: '不等於' };
+const NEXT_CMP_OP: Record<CmpOp, CmpOp> = { GT: 'GE', GE: 'LT', LT: 'LE', LE: 'EQ', EQ: 'NE', NE: 'GT' };
+
+type FbNode = Extract<OutputNode, { kind: 'fb' }>;
+/** 同一類的功能方塊可以直接換種類：計時器三種、計數器兩種 */
+const NEXT_FB_TYPE: Partial<Record<FbNode['fb_type'], FbNode['fb_type']>> = { TON: 'TOF', TOF: 'TP', TP: 'TON', CTU: 'CTD', CTD: 'CTU' };
+/** 上數的歸零腳和下數的載入腳位置相同，換種類時把填好的訊號帶過去 */
+const FB_PIN_RENAME: Partial<Record<FbNode['fb_type'], Record<string, string>>> = { CTU: { R: 'LD' }, CTD: { LD: 'R' } };
 
 function collectUsedVars(node: LogicNode, out = new Set<string>()): Set<string> {
   if (node.kind === 'contact') out.add(node.var);
@@ -229,6 +238,22 @@ export const LadderEditor: React.FC<Props> = ({
       ...ldIr,
       variables: nextVars,
       rungs: ldIr.rungs.map((r) => (r.id === rid ? { ...r, outputs: [...r.outputs, fbOut] } : r)),
+    });
+  };
+
+  /** 換功能方塊的種類，點位表裡的實例型別要跟著改，不然編譯會對不上 */
+  const switchFbType = (out: FbNode) => {
+    const next = NEXT_FB_TYPE[out.fb_type];
+    if (!onChange || readOnly || !next) return;
+    const rename = FB_PIN_RENAME[out.fb_type] ?? {};
+    const retype = (o: OutputNode): OutputNode =>
+      o.kind === 'fb' && o.instance === out.instance
+        ? { ...o, fb_type: next, params: Object.fromEntries(Object.entries(o.params).map(([k, v]) => [rename[k] ?? k, v])) }
+        : o;
+    onChange({
+      ...ldIr,
+      variables: ldIr.variables.map((v) => (v.name === out.instance ? { ...v, type: next } : v)),
+      rungs: ldIr.rungs.map((r) => ({ ...r, outputs: r.outputs.map(retype) })),
     });
   };
 
@@ -457,14 +482,40 @@ export const LadderEditor: React.FC<Props> = ({
     const out = live && closed;
 
     if (node.kind === 'compare') {
+      const change = (next: Partial<Extract<LogicNode, { kind: 'compare' }>>) =>
+        updateRung(rid, (r) => ({ ...r, logic: mapLogic(r.logic, (n) => (n.id === node.id && n.kind === 'compare' ? { ...n, ...next } : n)) }));
       return (
         <div className={`ld-cell ${isSel ? 'selected' : ''}`} onClick={select}>
           <i className={`ld-wire ${live ? 'on' : ''}`} />
           <div className={`ld-box ${closed ? 'on' : ''} ${isSel ? 'selected' : ''}`}>
             <b>比較</b>
-            <span>
-              {node.left} {CMP_SYM[node.op] || node.op} {node.right}
-            </span>
+            {readOnly ? (
+              <span>
+                {node.left} {CMP_SYM[node.op] || node.op} {node.right}
+              </span>
+            ) : (
+              <span className="ld-cmp">
+                {node.left}
+                <button
+                  type="button"
+                  aria-label={`比較方式：${CMP_NAME[node.op]}，點一下切換`}
+                  title={`${CMP_NAME[node.op]}，點一下切換`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    change({ op: NEXT_CMP_OP[node.op] });
+                  }}
+                >
+                  {CMP_SYM[node.op]}
+                </button>
+                <input
+                  value={node.right}
+                  size={Math.max(3, node.right.length)}
+                  aria-label={`和 ${node.left} 比較的數值`}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => change({ right: e.target.value })}
+                />
+              </span>
+            )}
           </div>
           <i className={`ld-wire ${out ? 'on' : ''}`} />
         </div>
@@ -619,7 +670,21 @@ export const LadderEditor: React.FC<Props> = ({
         <i className={`ld-wire ${live ? 'on' : ''}`} />
         <div className={`ld-box ${active ? 'on' : ''}`}>
           <b>
-            {out.kind === 'fb' ? out.fb_type : out.op}
+            {out.kind === 'fb' && editable && NEXT_FB_TYPE[out.fb_type] ? (
+              <button
+                type="button"
+                className="ld-fb-type"
+                aria-label={`${out.instance} 的種類：${out.fb_type}，點一下換成 ${NEXT_FB_TYPE[out.fb_type]}`}
+                title={`點一下換成 ${NEXT_FB_TYPE[out.fb_type]}`}
+                onClick={() => switchFbType(out)}
+              >
+                {out.fb_type}
+              </button>
+            ) : out.kind === 'fb' ? (
+              out.fb_type
+            ) : (
+              out.op
+            )}
             <em>{out.kind === 'fb' ? out.instance : `→ ${out.output}`}</em>
             {editable && (
               <button type="button" className="ld-box-del" aria-label={`刪除${out.kind === 'fb' ? out.instance : out.op}`} title="刪除此輸出" onClick={remove}>

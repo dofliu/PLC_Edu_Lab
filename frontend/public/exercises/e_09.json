@@ -1,0 +1,234 @@
+{
+  "exercise_id": "E-09",
+  "tier": "element",
+  "tier_label": "元件練習",
+  "difficulty": 1,
+  "title": "脈波計時器（TP）：按一下固定噴 2 秒",
+  "tags": [
+    "TP",
+    "計時器",
+    "單擊"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "按一下 `pb`，噴霧電磁閥 `valve` 固定打開 **2 秒**就關。按得再久也只噴 2 秒。\n\nTP 是脈波計時器：IN 一接通，Q 立刻變 TRUE 並且維持設定時間 PT，時間到就變 FALSE，和 IN 按多久沒有關係。",
+  "variables": [
+    {
+      "name": "pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "噴霧按鈕"
+    },
+    {
+      "name": "valve",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "噴霧電磁閥"
+    },
+    {
+      "name": "t1",
+      "type": "TP",
+      "dir": "VAR",
+      "comment": "脈波計時器"
+    }
+  ],
+  "reference_st": "PROGRAM TpDrill\nVAR_INPUT\n  pb : BOOL;\nEND_VAR\nVAR_OUTPUT\n  valve : BOOL;\nEND_VAR\nVAR\n  t1 : TP;\nEND_VAR\n\nt1(IN := pb, PT := T#2s);\nvalve := t1.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：把 TON 換成 TP",
+      "concept": "TP 輸出的是固定長度的一段時間。要等 IN 斷開、這一段也結束了，才能觸發下一次。",
+      "instruction_ld": "點方塊上的 `TON` 兩下，經過 `TOF` 換成 `TP`。",
+      "instruction_st": "把 `t1` 宣告成 `TP`，寫成 `t1(IN := pb, PT := T#2s);` 和 `valve := t1.Q;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "按一下，開始噴",
+            "set": {
+              "pb": true
+            },
+            "cycles": 2,
+            "expect": {
+              "valve": true
+            }
+          },
+          {
+            "name": "放開 1 秒，還在噴",
+            "set": {
+              "pb": false
+            },
+            "cycles": 10,
+            "expect": {
+              "valve": true
+            }
+          },
+          {
+            "name": "滿 2 秒，自己停",
+            "set": {
+              "pb": false
+            },
+            "cycles": 12,
+            "expect": {
+              "valve": false
+            }
+          },
+          {
+            "name": "按住不放 1 秒，噴霧中",
+            "set": {
+              "pb": true
+            },
+            "cycles": 10,
+            "expect": {
+              "valve": true
+            }
+          },
+          {
+            "name": "繼續按住 2 秒，早就停了",
+            "set": {
+              "pb": true
+            },
+            "cycles": 20,
+            "expect": {
+              "valve": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "valve": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "按一下，開始噴",
+        "set": {
+          "pb": true
+        },
+        "cycles": 2,
+        "expect": {
+          "valve": true
+        }
+      },
+      {
+        "name": "放開 1 秒，還在噴",
+        "set": {
+          "pb": false
+        },
+        "cycles": 10,
+        "expect": {
+          "valve": true
+        }
+      },
+      {
+        "name": "滿 2 秒，自己停",
+        "set": {
+          "pb": false
+        },
+        "cycles": 12,
+        "expect": {
+          "valve": false
+        }
+      },
+      {
+        "name": "按住不放 1 秒，噴霧中",
+        "set": {
+          "pb": true
+        },
+        "cycles": 10,
+        "expect": {
+          "valve": true
+        }
+      },
+      {
+        "name": "繼續按住 2 秒，早就停了",
+        "set": {
+          "pb": true
+        },
+        "cycles": 20,
+        "expect": {
+          "valve": false
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "valve": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_09",
+    "variables": [
+      {
+        "name": "pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "噴霧按鈕"
+      },
+      {
+        "name": "valve",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "噴霧電磁閥"
+      },
+      {
+        "name": "t1",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "脈波計時器"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "現在要按住 2 秒才噴，而且一放開就停",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "pb"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "TON",
+            "instance": "t1",
+            "params": {
+              "PT": "T#2s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "valve"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_09\nVAR_INPUT\n  pb : BOOL;  (* 噴霧按鈕 *)\nEND_VAR\nVAR_OUTPUT\n  valve : BOOL;  (* 噴霧電磁閥 *)\nEND_VAR\nVAR\n  t1 : TP;  (* 脈波計時器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

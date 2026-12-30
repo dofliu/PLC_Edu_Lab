@@ -12,6 +12,9 @@ import sys
 from typing import Any
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+from exercises_extra import build_extra  # noqa: E402
 
 
 def _parse_points_csv(csv_text: str) -> list[dict[str, Any]]:
@@ -1445,6 +1448,7 @@ def main() -> None:
 
     exercises: list[dict[str, Any]] = []
     exercises.extend(_build_g0_exercises())
+    exercises.extend(build_extra())
 
     overrides = _bm_overrides()
     tasks_dir = args.plc_st_root / "plc_st" / "benchmark_tasks"
@@ -1544,8 +1548,8 @@ def main() -> None:
             lines.append("END_PROGRAM\n")
             ex["starter_st"] = "\n".join(lines)
 
-    # Sort order: warmup -> basic -> intermediate -> advanced
-    order = {"warmup": 0, "basic": 1, "intermediate": 2, "advanced": 3}
+    # Sort order: element -> warmup -> basic -> intermediate -> advanced
+    order = {"element": -1, "warmup": 0, "basic": 1, "intermediate": 2, "advanced": 3}
     exercises.sort(key=lambda e: (order.get(e["tier"], 9), e["difficulty"], e["exercise_id"]))
 
     if args.verify:
