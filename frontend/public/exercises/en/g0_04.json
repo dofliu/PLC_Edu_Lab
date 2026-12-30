@@ -1,0 +1,249 @@
+{
+  "exercise_id": "G0-04",
+  "tier": "warmup",
+  "tier_label": "Warm-up",
+  "difficulty": 1,
+  "title": "Jog and seal-in compared (Jog vs Latch)",
+  "tags": [
+    "Jog",
+    "Seal-in",
+    "Compare"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "Compare the two most common operating modes in industrial control: `lamp_jog` is the jog lamp (on while `btn_jog` is held, off when released); `lamp_latch` is the seal-in lamp (press `btn_latch` once and it turns on and stays on; press `btn_off` to stop it).",
+  "variables": [
+    {
+      "name": "btn_jog",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Jog button (TRUE while held)"
+    },
+    {
+      "name": "btn_latch",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Seal-in start button"
+    },
+    {
+      "name": "btn_off",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Seal-in stop button"
+    },
+    {
+      "name": "lamp_jog",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Jog indicator lamp"
+    },
+    {
+      "name": "lamp_latch",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Seal-in indicator lamp"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "JogVsLatch",
+    "variables": [
+      {
+        "name": "btn_jog",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Jog button"
+      },
+      {
+        "name": "btn_latch",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Seal-in start"
+      },
+      {
+        "name": "btn_off",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Stop button"
+      },
+      {
+        "name": "lamp_jog",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Jog lamp"
+      },
+      {
+        "name": "lamp_latch",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Seal-in lamp"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Jog lamp: driven directly by the button",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "btn_jog"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "lamp_jog"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "Seal-in lamp: try adding a parallel seal-in and a stop NC",
+        "logic": {
+          "kind": "contact",
+          "id": "n2",
+          "op": "NO",
+          "var": "btn_latch"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c2",
+            "op": "NORMAL",
+            "var": "lamp_latch"
+          }
+        ]
+      }
+    ]
+  },
+  "reference_st": "PROGRAM JogVsLatch\nVAR_INPUT\n  btn_jog : BOOL;\n  btn_latch : BOOL;\n  btn_off : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp_jog : BOOL;\n  lamp_latch : BOOL;\nEND_VAR\n\nlamp_jog := btn_jog;\nlamp_latch := (btn_latch OR lamp_latch) AND NOT btn_off;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Complete the seal-in branch",
+      "concept": "Jog only needs a direct connection. Seal-in needs the output coil itself connected back in parallel with the start button.",
+      "instruction_ld": "Click `btn_latch` in Rung 2, then click \"+ Parallel with \"btn_latch\"\", and set the new contact to `lamp_latch` (NO).",
+      "instruction_st": "Write `lamp_latch := btn_latch OR lamp_latch;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Press seal-in start once",
+            "set": {
+              "btn_latch": true
+            },
+            "expect": {
+              "lamp_latch": true
+            }
+          },
+          {
+            "name": "Still on after release",
+            "set": {
+              "btn_latch": false
+            },
+            "cycles": 2,
+            "expect": {
+              "lamp_latch": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Add the stop button (stop has priority)",
+      "concept": "Put the stop button's NC contact outside the seal-in parallel group, so that pressing it is sure to cut the power.",
+      "instruction_ld": "Click an empty area of Rung 2 to make sure the target is \"whole rung\", then click \"+ Series NC\" and select `btn_off`.",
+      "instruction_st": "Add `AND NOT btn_off`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Start and seal in",
+            "set": {
+              "btn_latch": true,
+              "btn_off": false
+            },
+            "expect": {
+              "lamp_latch": true
+            }
+          },
+          {
+            "name": "Press stop, lamp off",
+            "set": {
+              "btn_latch": false,
+              "btn_off": true
+            },
+            "expect": {
+              "lamp_latch": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Jog pressed",
+        "set": {
+          "btn_jog": true,
+          "btn_latch": false,
+          "btn_off": false
+        },
+        "expect": {
+          "lamp_jog": true,
+          "lamp_latch": false
+        }
+      },
+      {
+        "name": "Jog released, lamp off",
+        "set": {
+          "btn_jog": false
+        },
+        "expect": {
+          "lamp_jog": false,
+          "lamp_latch": false
+        }
+      },
+      {
+        "name": "Seal-in start",
+        "set": {
+          "btn_latch": true
+        },
+        "expect": {
+          "lamp_latch": true
+        }
+      },
+      {
+        "name": "Seal-in released, stays on",
+        "set": {
+          "btn_latch": false
+        },
+        "cycles": 3,
+        "expect": {
+          "lamp_latch": true
+        }
+      },
+      {
+        "name": "Stop has priority, lamp off",
+        "set": {
+          "btn_latch": true,
+          "btn_off": true
+        },
+        "expect": {
+          "lamp_latch": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_G0_04\nVAR_INPUT\n  btn_jog : BOOL;  (* Jog button (TRUE while held) *)\n  btn_latch : BOOL;  (* Seal-in start button *)\n  btn_off : BOOL;  (* Seal-in stop button *)\nEND_VAR\nVAR_OUTPUT\n  lamp_jog : BOOL;  (* Jog indicator lamp *)\n  lamp_latch : BOOL;  (* Seal-in indicator lamp *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

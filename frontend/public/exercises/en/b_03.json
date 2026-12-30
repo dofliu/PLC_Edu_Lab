@@ -1,0 +1,365 @@
+{
+  "exercise_id": "B-03",
+  "source_task": "BM-10",
+  "tier": "basic",
+  "tier_label": "Core basics",
+  "difficulty": 2,
+  "title": "Emergency stop, safety door, and reset",
+  "tags": [
+    "Safety",
+    "Emergency stop",
+    "R_TRIG",
+    "Normally closed contact"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "motor_panel",
+  "description": "Emergency stop and safety reset for a machine tool (PROGRAM).\n\n- `estop_ok` is the **normally closed contact** of the emergency stop button (TRUE = OK, FALSE = emergency stop pressed or wire broken).\n- `door_closed` is the safety door switch (TRUE = door closed).\n- Safety state `safety_ok`: FALSE at power-up. When the emergency stop trips, it goes FALSE at once and latches.\n  It goes back to TRUE only when `reset` is pressed (**rising edge**) while `estop_ok` is TRUE.\n  If `reset` is held down during the emergency stop, it **must not** reset by itself after the E-stop is released (you must press again).\n- Motor `motor`: when `safety_ok` and `door_closed` are TRUE, press `start` to start and seal in, press `stop` to stop.\n  On an emergency stop or when the door opens, the motor stops at once. After the reset or after the door closes, it **must not restart by itself**. You must press `start` again.\n- Emergency stop indicator lamp `estop_lamp`: on when `safety_ok` is FALSE. It is steady on while `estop_ok` is still FALSE.\n  When `estop_ok` is back but the reset is not done yet, it flashes at 1 Hz (on 0.5 seconds, off 0.5 seconds) to tell the operator to press reset.",
+  "variables": [
+    {
+      "name": "estop_ok",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Emergency stop normally closed contact (TRUE = OK)"
+    },
+    {
+      "name": "door_closed",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Safety door closed"
+    },
+    {
+      "name": "reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Safety reset button"
+    },
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Start button"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Stop button"
+    },
+    {
+      "name": "safety_ok",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Safety circuit OK"
+    },
+    {
+      "name": "motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Spindle motor"
+    },
+    {
+      "name": "estop_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Emergency stop indicator lamp"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_B_03\nVAR_INPUT\n  estop_ok : BOOL;  (* Emergency stop normally closed contact (TRUE = OK) *)\n  door_closed : BOOL;  (* Safety door closed *)\n  reset : BOOL;  (* Safety reset button *)\n  start : BOOL;  (* Start button *)\n  stop : BOOL;  (* Stop button *)\nEND_VAR\nVAR_OUTPUT\n  safety_ok : BOOL;  (* Safety circuit OK *)\n  motor : BOOL;  (* Spindle motor *)\n  estop_lamp : BOOL;  (* Emergency stop indicator lamp *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM EstopReset\nVAR_INPUT\n  estop_ok : BOOL;     (* Normally closed: TRUE = OK *)\n  door_closed : BOOL;\n  reset : BOOL;\n  start : BOOL;\n  stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  safety_ok : BOOL;\n  motor : BOOL;\n  estop_lamp : BOOL;\nEND_VAR\nVAR\n  reset_edge : R_TRIG;\n  half : TON;\n  flash : BOOL;\nEND_VAR\n\nreset_edge(CLK := reset);\nIF NOT estop_ok THEN\n  safety_ok := FALSE;\nELSIF reset_edge.Q THEN\n  safety_ok := TRUE;\nEND_IF;\n\nIF NOT safety_ok OR NOT door_closed OR stop THEN\n  motor := FALSE;\nELSIF start THEN\n  motor := TRUE;\nEND_IF;\n\nhalf(IN := NOT half.Q, PT := T#500ms);\nIF half.Q THEN\n  flash := NOT flash;\n  half(IN := FALSE);\nEND_IF;\n\nIF safety_ok THEN\n  estop_lamp := FALSE;\nELSIF NOT estop_ok THEN\n  estop_lamp := TRUE;\nELSE\n  estop_lamp := flash;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Motor must not run during E-stop",
+        "expr": "NOT (motor AND NOT estop_ok)"
+      },
+      {
+        "name": "Motor must not run with the door open",
+        "expr": "NOT (motor AND NOT door_closed)"
+      },
+      {
+        "name": "Motor must not run before the safety reset",
+        "expr": "NOT (motor AND NOT safety_ok)"
+      },
+      {
+        "name": "Safety state is FALSE during E-stop",
+        "expr": "estop_ok OR NOT safety_ok"
+      },
+      {
+        "name": "Indicator lamp is steady on during E-stop",
+        "expr": "estop_ok OR estop_lamp"
+      },
+      {
+        "name": "Indicator lamp is off when safety is OK",
+        "expr": "NOT (safety_ok AND estop_lamp)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Power-up (safety not reset)",
+        "set": {
+          "estop_ok": true,
+          "door_closed": true
+        },
+        "cycles": 2,
+        "expect": {
+          "safety_ok": false,
+          "motor": false
+        }
+      },
+      {
+        "name": "Start has no effect before reset",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Release; indicator lamp flashes before reset",
+        "set": {
+          "start": false
+        },
+        "ms": 2000,
+        "expect": {
+          "safety_ok": false
+        },
+        "observe": {
+          "estop_lamp": [
+            true,
+            false
+          ]
+        }
+      },
+      {
+        "name": "Reset",
+        "set": {
+          "reset": true
+        },
+        "expect": {
+          "safety_ok": true,
+          "motor": false,
+          "estop_lamp": false
+        }
+      },
+      {
+        "name": "Releasing reset does not start the motor",
+        "set": {
+          "reset": false
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Start",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "Release, seal-in holds",
+        "set": {
+          "start": false
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "Emergency stop",
+        "set": {
+          "estop_ok": false
+        },
+        "expect": {
+          "motor": false,
+          "safety_ok": false,
+          "estop_lamp": true
+        }
+      },
+      {
+        "name": "Hold reset during E-stop",
+        "set": {
+          "reset": true
+        },
+        "cycles": 3,
+        "expect": {
+          "safety_ok": false
+        }
+      },
+      {
+        "name": "E-stop released but reset still held: must not reset by itself",
+        "set": {
+          "estop_ok": true
+        },
+        "ms": 1500,
+        "expect": {
+          "safety_ok": false,
+          "motor": false
+        },
+        "observe": {
+          "estop_lamp": [
+            true,
+            false
+          ]
+        }
+      },
+      {
+        "name": "Release reset",
+        "set": {
+          "reset": false
+        },
+        "cycles": 1,
+        "expect": {
+          "safety_ok": false
+        }
+      },
+      {
+        "name": "Press reset again",
+        "set": {
+          "reset": true
+        },
+        "expect": {
+          "safety_ok": true,
+          "motor": false
+        }
+      },
+      {
+        "name": "Release; no automatic start",
+        "set": {
+          "reset": false
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Start has no effect during E-stop either (E-stop first)",
+        "set": {
+          "estop_ok": false,
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Restore and reset",
+        "set": {
+          "estop_ok": true,
+          "start": false,
+          "reset": true
+        },
+        "cycles": 1,
+        "expect": {
+          "safety_ok": true
+        }
+      },
+      {
+        "name": "Release reset, start",
+        "set": {
+          "reset": false,
+          "start": true
+        },
+        "cycles": 1,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "Release start",
+        "set": {
+          "start": false
+        },
+        "cycles": 1,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "Open the safety door",
+        "set": {
+          "door_closed": false
+        },
+        "expect": {
+          "motor": false,
+          "safety_ok": true
+        }
+      },
+      {
+        "name": "Start has no effect with the door open",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Close the door (start released), no automatic start",
+        "set": {
+          "start": false,
+          "door_closed": true
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Start again",
+        "set": {
+          "start": true
+        },
+        "cycles": 1,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "Stop",
+        "set": {
+          "start": false,
+          "stop": true
+        },
+        "cycles": 1,
+        "expect": {
+          "motor": false
+        }
+      }
+    ]
+  }
+}

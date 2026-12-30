@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from './Icons';
+import { tr } from '../i18n';
 
 interface Props {
   title: React.ReactNode;
@@ -45,7 +46,7 @@ export const Dialog: React.FC<Props> = ({ title, label, className = '', onClose,
       <div ref={ref} tabIndex={-1} className={`dlg ${className}`} role="dialog" aria-modal="true" aria-label={label ?? String(title)}>
         <header className="dlg-head">
           <h2>{title}</h2>
-          <button type="button" className="dlg-close" aria-label="關閉" onClick={onClose}>
+          <button type="button" className="dlg-close" aria-label={tr('關閉')} onClick={onClose}>
             <CloseIcon size={20} />
           </button>
         </header>

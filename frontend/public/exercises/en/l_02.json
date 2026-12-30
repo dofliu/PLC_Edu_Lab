@@ -1,0 +1,289 @@
+{
+  "exercise_id": "L-02",
+  "tier": "basic",
+  "tier_label": "Core basics",
+  "difficulty": 2,
+  "title": "Drink vending machine (dispense when enough is paid + refund)",
+  "tags": [
+    "Everyday application",
+    "Adding up money",
+    "Rising edge"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "vending",
+  "description": "Each drink costs **NT$30**:\n- Inserting NT$10 (rising edge of `coin_10`) adds 10 to the balance `balance`. Inserting NT$50 (rising edge of `coin_50`) adds 50.\n- When `balance >= 30`, turn on the ready-to-buy lamp `ready_lamp`.\n- When the buy button `buy_btn` is pressed (rising edge) while `ready_lamp` is on, the dispense signal `dispense` turns on for one scan and NT$30 is deducted (the change stays in `balance`).\n- When the refund button `refund` is pressed, the balance `balance` resets to zero and `dispense` stays FALSE.",
+  "variables": [
+    {
+      "name": "coin_10",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "NT$10 coin inserted"
+    },
+    {
+      "name": "coin_50",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "NT$50 coin inserted"
+    },
+    {
+      "name": "buy_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Drink select and buy button"
+    },
+    {
+      "name": "refund",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Refund button"
+    },
+    {
+      "name": "balance",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "Current balance (NT$)"
+    },
+    {
+      "name": "ready_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Ready-to-buy lamp, balance is enough"
+    },
+    {
+      "name": "dispense",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Drink dispense action"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM VendingMachine\nVAR_INPUT\n  coin_10 : BOOL;\n  coin_50 : BOOL;\n  buy_btn : BOOL;\n  refund : BOOL;\nEND_VAR\nVAR_OUTPUT\n  balance : INT;\n  ready_lamp : BOOL;\n  dispense : BOOL;\nEND_VAR\nVAR\n  e10 : R_TRIG;\n  e50 : R_TRIG;\n  ebuy : R_TRIG;\nEND_VAR\n\ne10(CLK := coin_10);\ne50(CLK := coin_50);\nebuy(CLK := buy_btn);\ndispense := FALSE;\n\nIF refund THEN\n  balance := 0;\nELSE\n  IF e10.Q THEN balance := balance + 10; END_IF;\n  IF e50.Q THEN balance := balance + 50; END_IF;\n  IF ebuy.Q AND balance >= 30 THEN\n    balance := balance - 30;\n    dispense := TRUE;\n  END_IF;\nEND_IF;\n\nready_lamp := balance >= 30;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Detect coins with R_TRIG, add them up, and light the ready-to-buy lamp",
+      "concept": "Coin sensing must use the rising edge R_TRIG. Otherwise, if the sensor stays TRUE for two scan cycles, the money is added twice.",
+      "instruction_ld": "Switch to the ST code tab and declare `e10`, `e50 : R_TRIG;` to add up the coins.",
+      "instruction_st": "Use `e10.Q` to add 10 and `e50.Q` to add 50, and write `ready_lamp := balance >= 30;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Starting amount 0",
+            "set": {
+              "coin_10": false,
+              "coin_50": false,
+              "buy_btn": false,
+              "refund": false
+            },
+            "expect": {
+              "balance": 0,
+              "ready_lamp": false
+            }
+          },
+          {
+            "name": "Insert NT$10 (held for two scan cycles, added only once)",
+            "set": {
+              "coin_10": true
+            },
+            "cycles": 2,
+            "expect": {
+              "balance": 10,
+              "ready_lamp": false
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "coin_10": false
+            },
+            "expect": {
+              "balance": 10
+            }
+          },
+          {
+            "name": "Insert NT$50, total NT$60, ready to buy",
+            "set": {
+              "coin_50": true
+            },
+            "expect": {
+              "balance": 60,
+              "ready_lamp": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Add the dispense pulse with deduction on a buy, and reset to zero on refund",
+      "concept": "In every scan cycle, first reset it with `dispense := FALSE`. Output TRUE and deduct NT$30 only in the scan where `ebuy.Q AND balance >= 30` is true. `refund` has priority and resets the balance to zero.",
+      "instruction_ld": "In the ST code tab, add `ebuy : R_TRIG;` to handle the buy and the deduction, and `IF refund THEN balance := 0;`.",
+      "instruction_st": "Complete `IF refund THEN balance := 0; ELSE ... END_IF;` and the one-scan trigger of `dispense`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Starting amount 0",
+            "set": {
+              "coin_10": false,
+              "coin_50": false,
+              "buy_btn": false,
+              "refund": false
+            },
+            "expect": {
+              "balance": 0,
+              "ready_lamp": false
+            }
+          },
+          {
+            "name": "Insert NT$10 (held for two scan cycles, added only once)",
+            "set": {
+              "coin_10": true
+            },
+            "cycles": 2,
+            "expect": {
+              "balance": 10,
+              "ready_lamp": false
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "coin_10": false
+            },
+            "expect": {
+              "balance": 10
+            }
+          },
+          {
+            "name": "Insert NT$50, total NT$60, ready to buy",
+            "set": {
+              "coin_50": true
+            },
+            "expect": {
+              "balance": 60,
+              "ready_lamp": true
+            }
+          },
+          {
+            "name": "Buy, deduct NT$30, dispense",
+            "set": {
+              "coin_50": false,
+              "buy_btn": true
+            },
+            "expect": {
+              "balance": 30,
+              "dispense": true,
+              "ready_lamp": true
+            }
+          },
+          {
+            "name": "Buy again, balance goes to zero",
+            "set": {
+              "buy_btn": false
+            },
+            "expect": {
+              "dispense": false
+            }
+          },
+          {
+            "name": "Refund, reset to zero",
+            "set": {
+              "refund": true
+            },
+            "expect": {
+              "balance": 0,
+              "ready_lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Starting amount 0",
+        "set": {
+          "coin_10": false,
+          "coin_50": false,
+          "buy_btn": false,
+          "refund": false
+        },
+        "expect": {
+          "balance": 0,
+          "ready_lamp": false
+        }
+      },
+      {
+        "name": "Insert NT$10 (held for two scan cycles, added only once)",
+        "set": {
+          "coin_10": true
+        },
+        "cycles": 2,
+        "expect": {
+          "balance": 10,
+          "ready_lamp": false
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "coin_10": false
+        },
+        "expect": {
+          "balance": 10
+        }
+      },
+      {
+        "name": "Insert NT$50, total NT$60, ready to buy",
+        "set": {
+          "coin_50": true
+        },
+        "expect": {
+          "balance": 60,
+          "ready_lamp": true
+        }
+      },
+      {
+        "name": "Buy, deduct NT$30, dispense",
+        "set": {
+          "coin_50": false,
+          "buy_btn": true
+        },
+        "expect": {
+          "balance": 30,
+          "dispense": true,
+          "ready_lamp": true
+        }
+      },
+      {
+        "name": "Buy again, balance goes to zero",
+        "set": {
+          "buy_btn": false
+        },
+        "expect": {
+          "dispense": false
+        }
+      },
+      {
+        "name": "Refund, reset to zero",
+        "set": {
+          "refund": true
+        },
+        "expect": {
+          "balance": 0,
+          "ready_lamp": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_02\nVAR_INPUT\n  coin_10 : BOOL;  (* NT$10 coin inserted *)\n  coin_50 : BOOL;  (* NT$50 coin inserted *)\n  buy_btn : BOOL;  (* Drink select and buy button *)\n  refund : BOOL;  (* Refund button *)\nEND_VAR\nVAR_OUTPUT\n  balance : INT;  (* Current balance (NT$) *)\n  ready_lamp : BOOL;  (* Ready-to-buy lamp, balance is enough *)\n  dispense : BOOL;  (* Drink dispense action *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

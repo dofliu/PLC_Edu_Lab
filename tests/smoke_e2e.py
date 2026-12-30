@@ -1,6 +1,6 @@
 """Playwright E2E smoke test for built static PLC_Edu_Lab frontend with REAL Pyodide.
 
-不帶參數會全部跑；也可以分成 workspace、machines、sandbox、drills、teacher 五段，同時在不同終端機執行。
+不帶參數會全部跑；也可以分成 workspace、machines、sandbox、drills、teacher、english 六段，同時在不同終端機執行。
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ def press_start(page) -> None:
     page.click(".cs-btn:has-text('start')", delay=250)
 
 
-def assert_layout(page, label: str) -> None:
+def assert_layout(page, label: str, safety: str = "非安全等級") -> None:
     """頂列、機台、分頁列與操作盒都要完整落在畫面內，而且不能左右捲動。"""
     m = page.evaluate("""() => {
       const box = (s) => {
@@ -83,7 +83,7 @@ def assert_layout(page, label: str) -> None:
         assert b[0] >= 0 and b[1] >= 0 and b[2] <= m["w"] and b[3] <= m["h"], f"{label}: {name} clipped {m}"
         assert b[3] > b[1], f"{label}: {name} has no height {m}"
     dock = m["boxes"]["dock"]
-    assert "非安全等級" in page.inner_text(".ws-safety"), f"{label}: safety notice missing"
+    assert safety in page.inner_text(".ws-safety"), f"{label}: safety notice missing"
     assert dock[3] - dock[1] > 90, f"{label}: control station lost its buttons {m}"
     assert not m["small"], f"{label}: touch targets under 44px {m['small']}"
     print(f"[{label}] {m['w']}x{m['h']} OK: {m['boxes']}")
@@ -779,7 +779,7 @@ def run_teacher(page, url: str) -> None:
     print(f"Teacher opens {kept} exercises, reuses a preset and copies the class link!")
 
     # 學生：另一個乾淨的瀏覽器
-    student = page.context.browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
+    student = page.context.browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True, locale=ZH)
     sp = student.new_page()
     sp.goto(link, wait_until="domcontentloaded")
     sp.wait_for_selector(".hm-class:has-text('機電實習 A 班')", timeout=15000)
@@ -877,13 +877,191 @@ def run_teacher(page, url: str) -> None:
     print("Two-step delete, Back and the PIN lock work!")
 
 
+CJK_LEFT = """() => {
+  const re = /[\\u3000-\\u303f\\u3400-\\u9fff\\uff00-\\uffef]/;
+  const out = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode())
+    if (re.test(n.nodeValue) && !n.parentElement.closest('[lang^="zh"], script, style, .cm-editor, code')) out.push(n.nodeValue.trim().slice(0, 40));
+  for (const el of document.querySelectorAll('[aria-label], [title], [placeholder]'))
+    for (const a of ['aria-label', 'title', 'placeholder'])
+      if (re.test(el.getAttribute(a) || '') && !el.closest('[lang^="zh"]')) out.push(a + '=' + el.getAttribute(a).slice(0, 40));
+  return out;
+}"""
+
+
+def assert_english(page, label: str) -> None:
+    """畫面上不能留下中文字或全形標點。切換語言的按鈕（標了 lang）、學生自己打的程式與被引用的程式片段不算。"""
+    left = page.evaluate(CJK_LEFT)
+    assert not left, f"{label}: Chinese left on an English screen: {left[:10]}"
+    assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, f"{label}: page scrolls sideways"
+
+
+def run_english(page, url: str) -> None:
+    """英文版：瀏覽器是英文就給英文；題目、機台、助教、錯誤說明都不能留下中文，手機寬度不能撐破。"""
+    total, _ = counts()
+    safety = "not safety-rated"
+    go(page, url, "")
+    page.wait_for_selector(".hm-cell", timeout=15000)
+    assert page.evaluate("document.documentElement.lang") == "en", "an English browser must get the English app"
+    assert page.locator(".hm-cell").count() == total
+    assert page.inner_text(".hm-top nav a[aria-current]").strip() == "Exercises"
+    assert "Element drills" in page.inner_text("main")
+    assert "PLC Edu Lab" in page.title() and not page.evaluate("/[\\u3400-\\u9fff]/.test(document.title + document.querySelector('meta[name=description]').content)")
+    assert_english(page, "en-home")
+    shot(page, "en_home")
+    page.click(".hm-cell:has-text('E-07')")
+    page.wait_for_selector(".hm-detail button", timeout=5000)
+    assert "TON" in page.inner_text(".hm-detail")
+    assert_english(page, "en-home-detail")
+
+    # 元件練習：照英文的步驟說明做，一樣過關；機台用英文說現在的狀況
+    open_exercise(page, url, "E-02")
+    assert_layout(page, "en-1440-E-02", safety=safety)
+    assert_english(page, "en-E-02")
+    assert not page.inner_text(".st-step.now .st-title").startswith("Step"), "the rail already shows the number; the title must not repeat it"
+    wait_status(page, "Door is closed, but the lamp is on")
+    page.click(CONTACT)
+    ladder_tool(page, "Change to NC")
+    wait_st(page, "NOT door_closed")
+    wait_status(page, "normally closed contact open, lamp off")
+    page.click(".ws-steps button:has-text('Check this step')")
+    page.wait_for_selector(".st-step.done:nth-of-type(1)", timeout=10000)
+    open_exercise(page, url, "E-07")
+    page.fill("input[aria-label='PT of t1']", "T#3s")
+    page.keyboard.press("Tab")
+    wait_st(page, "T#3s")
+    page.click(".ws-steps button:has-text('Check this step')")
+    page.wait_for_selector(".st-step.done:nth-of-type(1)", timeout=10000)
+    page.click(".ws-test")
+    page.wait_for_selector(".sh-head:has-text('passed')", timeout=15000)
+    assert_english(page, "en-E-07-passed")
+    shot(page, "en_e07")
+    print("E-02 and E-07 can be solved from their English instructions!")
+
+    # 過關動畫：旁白是英文，劇本照樣演完
+    page.click(".sh-actions button:has-text('Watch pass animation')")
+    page.wait_for_selector(".show .show-title", timeout=10000)
+    assert_english(page, "en-show-playing")
+    page.wait_for_selector(".show-plate", timeout=60000)
+    assert_english(page, "en-show-end")
+    shot(page, "en_show")
+    page.keyboard.press("Escape")
+
+    # 寫錯的時候：測試結果、助教、編譯錯誤都用英文說
+    open_exercise(page, url, "B-01")
+    page.click(".ws-test")
+    page.wait_for_selector(".sh-head:has-text('Not passed yet')", timeout=15000)
+    assert_english(page, "en-B-01-failed")
+    page.click(".sh-actions button:has-text('Give me a hint')")
+    page.wait_for_selector(".tu-hints li.on", timeout=15000)
+    assert page.locator(".tu-hints li.on").count() == 1
+    assert_english(page, "en-coach")
+    assert_window(page, "en-1440-coach", ".tu")
+    shot(page, "en_coach")
+    page.click(".tu .sh-close")
+    page.click(".ws-bar button:has-text('ST code')")
+    page.click("button:has-text('Edit in ST')")
+    page.click(".ws-pane.st .cm-content")
+    page.keyboard.press("Control+a")
+    page.keyboard.insert_text("PROGRAM P\nVAR_INPUT\n  start : BOOL;\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;\nEND_VAR\nmotor := start；\nEND_PROGRAM\n")
+    page.wait_for_selector(".ws-diag:has-text('full-width')", timeout=10000)
+    assert_english(page, "en-compile-error")
+    shot(page, "en_error")
+    print("Test results, the coach and compiler errors speak English!")
+
+    # 有專屬機台的題目、沙盒與選單
+    for eid in ("L-13", "BM-13", "BM-08"):
+        open_exercise(page, url, eid)
+        page.click("button:has-text('Load reference solution')")
+        page.wait_for_timeout(1500)
+        assert_english(page, f"en-{eid}")
+        assert_layout(page, f"en-1440-{eid}", safety=safety)
+        page.locator(".ws-stage").screenshot(path=str(SHOTS / f"_smoke_en_{eid.lower().replace('-', '')}.png"))
+    go(page, url, "sandbox")
+    page.wait_for_selector(DOCK_READY, timeout=60000)
+    assert_english(page, "en-sandbox")
+    page.click(".more-trigger")
+    assert page.locator(".more-panel button[lang='zh-Hant']").count() == 1, "the menu must offer Chinese, written in Chinese"
+    assert_english(page, "en-menu")
+    page.click(".more-panel button:has-text('Help')")
+    page.wait_for_selector(".dlg", timeout=5000)
+    assert_english(page, "en-help")
+    shot(page, "en_help")
+    page.keyboard.press("Escape")
+
+    # 手機：英文比較長，一樣不能左右捲、按鈕不能被切掉
+    page.set_viewport_size({"width": 360, "height": 640})
+    for eid in ("E-07", "G0-05", "L-13", "BM-29"):  # B-01 留著剛才故意打錯的草稿，不拿來量版面
+        open_exercise(page, url, eid)
+        assert_layout(page, f"en-360x640-{eid}", safety=safety)
+        assert_english(page, f"en-360-{eid}")
+    shot(page, "en_360_bm29")
+    for i in range(page.locator(".ws-tabs button").count()):
+        page.locator(".ws-tabs button").nth(i).click()
+        page.wait_for_timeout(200)
+        assert_english(page, f"en-360-tab-{i}")
+        assert_layout(page, f"en-360x640-tab-{i}", safety=safety)
+    go(page, url, "")
+    page.wait_for_selector(".hm-cell", timeout=10000)
+    assert_english(page, "en-360-home")
+    shot(page, "en_home_360")
+    page.set_viewport_size({"width": 390, "height": 844})
+    open_exercise(page, url, "L-12")
+    assert_layout(page, "en-390x844-L-12", safety=safety)
+
+    # 教師管理：四個分頁、課堂連結帶著語言
+    page.set_viewport_size({"width": 360, "height": 640})
+    go(page, url, "teacher")
+    page.wait_for_selector(".tc-tabs", timeout=10000)
+    for i in range(page.locator(".tc-tabs button").count()):
+        page.locator(".tc-tabs button").nth(i).click()
+        page.wait_for_timeout(200)
+        assert_english(page, f"en-360-teacher-{i}")
+    shot(page, "en_teacher_360")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.locator(".tc-tabs button").nth(0).click()
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.click(".tc-link button:has-text('Copy class link')")
+    page.wait_for_selector(".toast-float:has-text('Class link copied')", timeout=5000)
+    assert "lang=en" in page.evaluate("navigator.clipboard.readText()"), "the class link must carry the teacher's language"
+    shot(page, "en_teacher")
+
+    # 切換語言：按一下變中文，重新整理也記得；再按一下變回英文
+    go(page, url, "")
+    page.wait_for_selector(".hm-lang", timeout=10000)
+    assert page.inner_text(".hm-lang").strip() == "中文"
+    page.click(".hm-lang")
+    page.wait_for_function("document.documentElement.lang === 'zh-Hant' && !!document.querySelector('.hm-cell')", timeout=15000)
+    assert page.inner_text(".hm-top nav a[aria-current]").strip() == "題庫"
+    page.reload()
+    page.wait_for_selector(".hm-cell", timeout=10000)
+    assert page.evaluate("document.documentElement.lang") == "zh-Hant", "the chosen language must survive a reload"
+    assert page.inner_text(".hm-lang").strip() == "English"
+    page.click(".hm-lang")
+    page.wait_for_function("document.documentElement.lang === 'en' && !!document.querySelector('.hm-cell')", timeout=15000)
+
+    # 課堂連結帶 lang=en：中文瀏覽器的學生打開也是英文
+    student = page.context.browser.new_context(viewport={"width": 1280, "height": 800}, locale=ZH)
+    sp = student.new_page()
+    sp.goto(f"{url}?lang=en#/")
+    sp.wait_for_selector(".hm-cell", timeout=15000)
+    assert sp.evaluate("document.documentElement.lang") == "en", "a link with lang=en must open in English"
+    student.close()
+    print("English screens hold no Chinese, fit 360x640, and the language switch sticks!")
+
+
 PARTS = {
     "workspace": (run_desktop, run_rigs, run_phone),
     "machines": (run_machines,),
     "sandbox": (run_sandbox,),
     "drills": (run_drills,),
     "teacher": (run_teacher,),
+    "english": (run_english,),
 }
+# 沒選過語言的人看瀏覽器的語言：中文的段落用中文瀏覽器跑，english 段用英文瀏覽器
+LOCALE = {"english": "en-US"}
+ZH = "zh-TW"
 
 
 def main() -> None:
@@ -899,7 +1077,7 @@ def main() -> None:
         with sync_playwright() as p:
             browser = p.chromium.launch()
             for part in parts:
-                page = browser.new_page(viewport={"width": 1440, "height": 900})
+                page = browser.new_page(viewport={"width": 1440, "height": 900}, locale=LOCALE.get(part, ZH))
                 page.on("pageerror", lambda e: errors.append(f"PAGEERROR: {e}"))
                 page.on("console", lambda m: errors.append(f"CONSOLE_ERR: {m.text}") if m.type == "error" else None)
                 for check in PARTS[part]:

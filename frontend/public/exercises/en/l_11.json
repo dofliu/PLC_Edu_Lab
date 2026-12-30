@@ -1,0 +1,472 @@
+{
+  "exercise_id": "L-11",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Three-section conveyor (start in sequence, stop in reverse order)",
+  "tags": [
+    "Everyday application",
+    "Sequence control",
+    "TON",
+    "TOF",
+    "Overload protection"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "Three conveyor sections are joined into one line. Material enters at conveyor 1 and leaves at conveyor 3. To keep material from piling up on a section that is not running yet:\n\n- **Starting begins at the discharge end**: press `start` and `conv3` runs first; `conv2` follows 2 seconds later; `conv1` 2 seconds after that.\n- **Stopping begins at the infeed end**: press `stop` and `conv1` stops first; `conv2` follows 2 seconds later; `conv3` 2 seconds after that, so the material on the line can run out.\n- If `stop` is pressed before all sections have started: the sections that are not running yet must not start anymore.\n- `ol` overload: all three sections stop at once. After the overload is cleared, `start` must be pressed again.",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Start button"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Stop button"
+    },
+    {
+      "name": "ol",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Overload trip (any one unit overloaded)"
+    },
+    {
+      "name": "conv1",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Conveyor 1 (infeed end)"
+    },
+    {
+      "name": "conv2",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Conveyor 2"
+    },
+    {
+      "name": "conv3",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Conveyor 3 (discharge end)"
+    }
+  ],
+  "reference_st": "PROGRAM ConveyorChain\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\n  ol : BOOL;\nEND_VAR\nVAR_OUTPUT\n  conv1 : BOOL;\n  conv2 : BOOL;\n  conv3 : BOOL;\nEND_VAR\nVAR\n  run : BOOL;\n  t_on2 : TON;\n  t_on1 : TON;\n  t_off2 : TOF;\n  t_off3 : TOF;\nEND_VAR\n\nrun := (start OR run) AND NOT stop AND NOT ol;\n\nt_on2(IN := run, PT := T#2s);\nt_on1(IN := run, PT := T#4s);\nt_off2(IN := run, PT := T#2s);\nt_off3(IN := run, PT := T#4s);\n\nconv3 := (run OR (conv3 AND t_off3.Q)) AND NOT ol;\nconv2 := (t_on2.Q OR (conv2 AND t_off2.Q)) AND NOT ol;\nconv1 := t_on1.Q AND NOT ol;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Remember the run command, then start in sequence",
+      "concept": "First use a seal-in to remember \"running\". The same run command drives two TON timers: the 2-second one is for conveyor 2 and the 4-second one is for conveyor 1. Conveyor 3 does not have to wait.",
+      "instruction_ld": "First build a seal-in rung that remembers the run command. Then let it drive one TON each to start conveyor 2 and conveyor 1.",
+      "instruction_st": "Declare a `run` variable to remember the run command, then declare two TON timers. `conv3` follows `run`. `conv2` and `conv1` each follow the `Q` of their own timer.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Press start, conveyor 3 runs first",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "After 1 second, still only conveyor 3",
+            "set": {
+              "start": false
+            },
+            "cycles": 10,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "After 2 seconds, conveyor 2 joins",
+            "set": {},
+            "cycles": 15,
+            "expect": {
+              "conv1": false,
+              "conv2": true,
+              "conv3": true
+            }
+          },
+          {
+            "name": "After 4 seconds, all three sections are running",
+            "set": {},
+            "cycles": 20,
+            "expect": {
+              "conv1": true,
+              "conv2": true,
+              "conv3": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Stop in reverse order, and overload",
+      "concept": "When stopping, the `Q` of a TON becomes FALSE as soon as `run` goes away. So use TOF timers as well, to keep conveyors 2 and 3 on for a few more seconds. The `Q` of a TOF is also TRUE while `run` is on, so add the condition \"this conveyor was already running\". Otherwise the TOF would also start a section that has not started yet.",
+      "instruction_ld": "Use TOF for the stop delay. Put the output's own contact in series with the Q of the TOF, so that the output \"keeps running only if it was already running\".",
+      "instruction_st": "Declare two more TOF timers (2 seconds and 4 seconds). `conv2` gets one more path: \"it is running itself, and the 2-second TOF has not finished\". `conv3` does the same with the 4-second one. On an overload, all three outputs must be blocked.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Press start, conveyor 3 runs first",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "After 1 second, still only conveyor 3",
+            "set": {
+              "start": false
+            },
+            "cycles": 10,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "After 2 seconds, conveyor 2 joins",
+            "set": {},
+            "cycles": 15,
+            "expect": {
+              "conv1": false,
+              "conv2": true,
+              "conv3": true
+            }
+          },
+          {
+            "name": "After 4 seconds, all three sections are running",
+            "set": {},
+            "cycles": 20,
+            "expect": {
+              "conv1": true,
+              "conv2": true,
+              "conv3": true
+            }
+          },
+          {
+            "name": "Press stop, conveyor 1 stops first",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "conv1": false,
+              "conv2": true,
+              "conv3": true
+            }
+          },
+          {
+            "name": "After 1 second, conveyors 2 and 3 are still moving material",
+            "set": {
+              "stop": false
+            },
+            "cycles": 10,
+            "expect": {
+              "conv1": false,
+              "conv2": true,
+              "conv3": true
+            }
+          },
+          {
+            "name": "After 2 seconds, conveyor 2 stops",
+            "set": {},
+            "cycles": 15,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "After 4 seconds, everything has stopped",
+            "set": {},
+            "cycles": 20,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": false
+            }
+          },
+          {
+            "name": "Start again for 1 second",
+            "set": {
+              "start": true
+            },
+            "cycles": 10,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "Press stop at this moment",
+            "set": {
+              "start": false,
+              "stop": true
+            },
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "Conveyor 2 must not start anymore",
+            "set": {
+              "stop": false
+            },
+            "cycles": 20,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": true
+            }
+          },
+          {
+            "name": "Conveyor 3 runs its full 4 seconds, then stops",
+            "set": {},
+            "cycles": 25,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": false
+            }
+          },
+          {
+            "name": "Start again until all three sections are running",
+            "set": {
+              "start": true
+            },
+            "cycles": 50,
+            "expect": {
+              "conv1": true,
+              "conv2": true,
+              "conv3": true
+            }
+          },
+          {
+            "name": "Overload, all three sections stop together",
+            "set": {
+              "start": false,
+              "ol": true
+            },
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": false
+            }
+          },
+          {
+            "name": "Overload cleared, it does not start by itself",
+            "set": {
+              "ol": false
+            },
+            "cycles": 50,
+            "expect": {
+              "conv1": false,
+              "conv2": false,
+              "conv3": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Press start, conveyor 3 runs first",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": true
+        }
+      },
+      {
+        "name": "After 1 second, still only conveyor 3",
+        "set": {
+          "start": false
+        },
+        "cycles": 10,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": true
+        }
+      },
+      {
+        "name": "After 2 seconds, conveyor 2 joins",
+        "set": {},
+        "cycles": 15,
+        "expect": {
+          "conv1": false,
+          "conv2": true,
+          "conv3": true
+        }
+      },
+      {
+        "name": "After 4 seconds, all three sections are running",
+        "set": {},
+        "cycles": 20,
+        "expect": {
+          "conv1": true,
+          "conv2": true,
+          "conv3": true
+        }
+      },
+      {
+        "name": "Press stop, conveyor 1 stops first",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "conv1": false,
+          "conv2": true,
+          "conv3": true
+        }
+      },
+      {
+        "name": "After 1 second, conveyors 2 and 3 are still moving material",
+        "set": {
+          "stop": false
+        },
+        "cycles": 10,
+        "expect": {
+          "conv1": false,
+          "conv2": true,
+          "conv3": true
+        }
+      },
+      {
+        "name": "After 2 seconds, conveyor 2 stops",
+        "set": {},
+        "cycles": 15,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": true
+        }
+      },
+      {
+        "name": "After 4 seconds, everything has stopped",
+        "set": {},
+        "cycles": 20,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": false
+        }
+      },
+      {
+        "name": "Start again for 1 second",
+        "set": {
+          "start": true
+        },
+        "cycles": 10,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": true
+        }
+      },
+      {
+        "name": "Press stop at this moment",
+        "set": {
+          "start": false,
+          "stop": true
+        },
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": true
+        }
+      },
+      {
+        "name": "Conveyor 2 must not start anymore",
+        "set": {
+          "stop": false
+        },
+        "cycles": 20,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": true
+        }
+      },
+      {
+        "name": "Conveyor 3 runs its full 4 seconds, then stops",
+        "set": {},
+        "cycles": 25,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": false
+        }
+      },
+      {
+        "name": "Start again until all three sections are running",
+        "set": {
+          "start": true
+        },
+        "cycles": 50,
+        "expect": {
+          "conv1": true,
+          "conv2": true,
+          "conv3": true
+        }
+      },
+      {
+        "name": "Overload, all three sections stop together",
+        "set": {
+          "start": false,
+          "ol": true
+        },
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": false
+        }
+      },
+      {
+        "name": "Overload cleared, it does not start by itself",
+        "set": {
+          "ol": false
+        },
+        "cycles": 50,
+        "expect": {
+          "conv1": false,
+          "conv2": false,
+          "conv3": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_11\nVAR_INPUT\n  start : BOOL;  (* Start button *)\n  stop : BOOL;  (* Stop button *)\n  ol : BOOL;  (* Overload trip (any one unit overloaded) *)\nEND_VAR\nVAR_OUTPUT\n  conv1 : BOOL;  (* Conveyor 1 (infeed end) *)\n  conv2 : BOOL;  (* Conveyor 2 *)\n  conv3 : BOOL;  (* Conveyor 3 (discharge end) *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

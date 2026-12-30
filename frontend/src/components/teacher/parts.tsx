@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { tr } from '../../i18n';
 
 /** 斷路器的撥桿：往上是開，往下是關；live 表示真的有電（主開關也開著） */
 export const Lever: React.FC<{ on: boolean; live?: boolean }> = ({ on, live = on }) => (
@@ -44,7 +45,7 @@ export const ConfirmButton: React.FC<ConfirmProps> = ({ children, confirm, onCon
     <button
       type="button"
       className={`${className} tc-danger ${armed ? 'armed' : ''}`}
-      aria-label={label && (armed ? `${confirm}（${label}）` : label)}
+      aria-label={label && (armed ? tr('{0}（{1}）', confirm, label) : label)}
       onBlur={() => setArmed(false)}
       onClick={() => {
         setArmed(!armed);

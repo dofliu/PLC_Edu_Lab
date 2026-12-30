@@ -1,6 +1,7 @@
 /** L-04 鐵路平交道：列車接近時閃燈、2 秒後放下柵欄，車輛自動停讓。 */
 import { Iso, clamp, lighten, type IsoScene } from '../engine';
 import { isOn, substeps, type Machine, type Vars } from '../machine';
+import { tr } from '../../i18n';
 
 interface Car {
   /** 繞回起點時會換新編號，畫面才不會從頭滑到尾 */
@@ -129,18 +130,18 @@ export const crossingMachine: Machine<CrossingState> = {
   status(s) {
     const flash = s.fa || s.fb;
     if (!s.near) {
-      if (s.down) return { text: '列車走了，柵欄卻沒有升起', tone: 'warn' };
-      if (s.bell || flash) return { text: '列車走了，警示還沒停', tone: 'warn' };
-      return s.gate > 0.05 ? { text: '柵欄升起中', tone: 'off' } : { text: '沒有列車，車輛通行', tone: 'off' };
+      if (s.down) return { text: tr('列車走了，柵欄卻沒有升起'), tone: 'warn' };
+      if (s.bell || flash) return { text: tr('列車走了，警示還沒停'), tone: 'warn' };
+      return s.gate > 0.05 ? { text: tr('柵欄升起中'), tone: 'off' } : { text: tr('沒有列車，車輛通行'), tone: 'off' };
     }
-    if (s.excused && !s.down) return { text: '程式剛重新載入，這班列車先不計', tone: 'off' };
-    if (onRoad(s) && !s.down) return { text: '列車到了，柵欄還沒放下', tone: 'warn' };
-    if (s.early && s.down) return { text: '柵欄放得太快，行人來不及離開', tone: 'warn' };
-    if (s.fa && s.fb) return { text: '兩盞紅燈同時亮，沒有交替', tone: 'warn' };
-    if (!s.bell && !flash) return { text: '列車接近，警示還沒響', tone: 'warn' };
-    if (!s.bell) return { text: '紅燈在閃，警鈴還沒響', tone: 'off' };
-    if (!flash) return { text: '警鈴響了，紅燈還沒閃', tone: 'off' };
-    return s.down ? { text: '柵欄放下，等列車通過', tone: 'on' } : { text: '警示中，準備放柵欄', tone: 'on' };
+    if (s.excused && !s.down) return { text: tr('程式剛重新載入，這班列車先不計'), tone: 'off' };
+    if (onRoad(s) && !s.down) return { text: tr('列車到了，柵欄還沒放下'), tone: 'warn' };
+    if (s.early && s.down) return { text: tr('柵欄放得太快，行人來不及離開'), tone: 'warn' };
+    if (s.fa && s.fb) return { text: tr('兩盞紅燈同時亮，沒有交替'), tone: 'warn' };
+    if (!s.bell && !flash) return { text: tr('列車接近，警示還沒響'), tone: 'warn' };
+    if (!s.bell) return { text: tr('紅燈在閃，警鈴還沒響'), tone: 'off' };
+    if (!flash) return { text: tr('警鈴響了，紅燈還沒閃'), tone: 'off' };
+    return s.down ? { text: tr('柵欄放下，等列車通過'), tone: 'on' } : { text: tr('警示中，準備放柵欄'), tone: 'on' };
   },
 };
 
@@ -212,7 +213,7 @@ export const crossing: IsoScene<CrossingState> = {
   bg: '#3A3663',
   leader: '#FFFFFF',
   warm: 6.1,
-  aria: '鐵路平交道警示與柵欄的 2.5D 動畫',
+  aria: tr('鐵路平交道警示與柵欄的 2.5D 動畫'),
   init: () => ({ ...crossingMachine.init(), next: 1.2 }),
   step(s, dt) {
     crossingMachine.advance(s, dt, demoControl(s, dt), true);

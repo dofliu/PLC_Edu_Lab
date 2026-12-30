@@ -2,12 +2,13 @@
 import { clamp, darken, lighten, mix, type Iso } from '../engine';
 import { C, T, beacon, beltX, bin, bulb, button, cabinet, crate, eye, gauge, motorX, panel, pusherX, pusherY, spark, stage, station } from '../parts';
 import { blame, defineRig, rising, toward, wrap } from '../rig';
+import { tr } from '../../i18n';
 
 /* ---------- G0-06 脈波計數 ---------- */
 
 export const pulseCounter = defineRig({
   ...T.coral,
-  aria: '按一下掉一顆球的計數台 2.5D 動畫',
+  aria: tr('按一下掉一顆球的計數台 2.5D 動畫'),
   smooth: ['z', 'x'],
   init: () => ({ n: 0, id: 0, balls: [] as { id: number; x: number; z: number; to: number }[], e: {} as Record<string, boolean> }),
   scan(s, io) {
@@ -36,11 +37,11 @@ export const pulseCounter = defineRig({
   },
   status(s, io) {
     const cnt = io.num('cnt');
-    if (cnt > s.n) return ['warn', '按一次卻加了不只 1，沒有用上升緣'];
-    if (io.on('done_lamp') && s.n < 3) return ['warn', '還沒滿 3 次，完成燈卻亮了'];
-    if (cnt < s.n) return ['off', '按過 pulse_in 了，計數沒有跟上'];
-    if (s.n >= 3) return io.on('done_lamp') ? ['on', '滿 3 次，完成燈亮'] : ['off', '已滿 3 次，完成燈還沒亮'];
-    return s.n > 0 ? ['on', '計數中，滿 3 次亮燈'] : ['off', '等待計數脈波'];
+    if (cnt > s.n) return ['warn', tr('按一次卻加了不只 1，沒有用上升緣')];
+    if (io.on('done_lamp') && s.n < 3) return ['warn', tr('還沒滿 3 次，完成燈卻亮了')];
+    if (cnt < s.n) return ['off', tr('按過 pulse_in 了，計數沒有跟上')];
+    if (s.n >= 3) return io.on('done_lamp') ? ['on', tr('滿 3 次，完成燈亮')] : ['off', tr('已滿 3 次，完成燈還沒亮')];
+    return s.n > 0 ? ['on', tr('計數中，滿 3 次亮燈')] : ['off', tr('等待計數脈波')];
   },
   draw(s, io) {
     const g = stage(T.coral, 11, 6.4, 4.8);
@@ -91,7 +92,7 @@ const DROP_X = 8.1;
 
 export const packing = defineRig({
   ...T.sky,
-  aria: '產品裝箱與推箱的 2.5D 動畫',
+  aria: tr('產品裝箱與推箱的 2.5D 動畫'),
   sensors: ['product', 'box_ready'],
   smooth: ['belt', 'x', 'z', 'bx', 'by', 'ext'],
   init: () => ({
@@ -116,7 +117,7 @@ export const packing = defineRig({
     // 推出的那一刻就判定，還在半空中的也算；推到一半才歸零不影響
     if (rising(s.e, 'push', io.on('pusher'))) {
       const b = s.boxes.find((v) => v.by < HOME[1] + 0.05 && v.bx < HOME[0] + 0.05);
-      if (b && b.n + s.items.filter((i) => i.x >= DROP_X).length < 6) blame(s, '箱子還沒裝滿就被推走了');
+      if (b && b.n + s.items.filter((i) => i.x >= DROP_X).length < 6) blame(s, tr('箱子還沒裝滿就被推走了'));
     }
     if (!io.auto) {
       // 手動：送一次產品訊號，就有一件掉進箱子
@@ -158,8 +159,8 @@ export const packing = defineRig({
     s.items = s.items.filter((i) => {
       if (i.z > 0.6) return true;
       const b = boxAt();
-      if (!b) blame(s, '沒有空箱，產品掉到地上了');
-      else if (++b.n > 6) blame(s, '箱子裝超過 6 件了');
+      if (!b) blame(s, tr('沒有空箱，產品掉到地上了'));
+      else if (++b.n > 6) blame(s, tr('箱子裝超過 6 件了'));
       return false;
     });
     s.boxes.forEach((b) => {
@@ -173,11 +174,11 @@ export const packing = defineRig({
   },
   status(_, io) {
     const [run, push, ready] = [io.on('conveyor'), io.on('pusher'), io.on('box_ready')];
-    if (run && push) return ['warn', '推桿動作中，輸送帶卻還在送'];
-    if (run && !ready) return ['warn', '空箱還沒到位，輸送帶卻在送'];
-    if (push) return ['on', '滿箱，推桿推出中'];
-    if (run) return ['on', '輸送帶送料，裝箱中'];
-    return ready ? ['off', '空箱已到位，輸送帶還沒動'] : ['on', '等待下一個空箱到位'];
+    if (run && push) return ['warn', tr('推桿動作中，輸送帶卻還在送')];
+    if (run && !ready) return ['warn', tr('空箱還沒到位，輸送帶卻在送')];
+    if (push) return ['on', tr('滿箱，推桿推出中')];
+    if (run) return ['on', tr('輸送帶送料，裝箱中')];
+    return ready ? ['off', tr('空箱已到位，輸送帶還沒動')] : ['on', tr('等待下一個空箱到位')];
   },
   draw(s, io) {
     const g = stage(T.sky, 13.2, 8.4, 2.6);
@@ -209,7 +210,7 @@ export const packing = defineRig({
       });
     if (!s.boxes.some((b) => b.bx === HOME[0] && b.by < 3.4)) items.filter((i) => i.x >= DROP_X).forEach((i) => goods(i.x, 3.3, i.z));
     eye(g, 8.35, 2.3, 4.35, 1.75, io.on('product'), 'front');
-    panel(g, 2.6, 5.9, 0.9, 3.2, 1.5, [[`${io.num('count')} / 6 件`, '#FFC94D'], [`共 ${io.num('boxes')} 箱`]], 0.56);
+    panel(g, 2.6, 5.9, 0.9, 3.2, 1.5, [[tr('{0} / 6 件', io.num('count')), '#FFC94D'], [tr('共 {0} 箱', io.num('boxes'))]], 0.56);
     g.box(4.1, 5.74, 0, 0.24, 0.16, 0.9, C.steel);
     g.lamp(10, 4.3, 0.5, 0.14, C.green, io.on('box_ready'));
     const [p] = station(g, 0.8, 5.8, [{ on: io.on('reset'), c: C.red }]);
@@ -230,7 +231,7 @@ const GATE = 6;
 
 export const inspection = defineRig({
   ...T.yellow,
-  aria: '檢料口剔除不良品的 2.5D 動畫',
+  aria: tr('檢料口剔除不良品的 2.5D 動畫'),
   sensors: ['part_present', 'ng_height', 'ng_weight'],
   smooth: ['belt', 'x', 'y', 'z', 'ext'],
   init: () => ({
@@ -285,23 +286,23 @@ export const inspection = defineRig({
       if (i.id !== s.hand || io.auto) i.x += v;
       if (s.ext > 0.05 && Math.abs(i.x - GATE) < 0.8 && front + 0.42 > i.y) {
         i.y = front + 0.42;
-        if (i.kind === 'ok') blame(s, '良品被推掉了');
+        if (i.kind === 'ok') blame(s, tr('良品被推掉了'));
         if (i.y > 4) i.y = 4.2;
       } else if (i.y > 3.35 && i.y < 4.15) i.y += h * 3;
       if (!i.seen) return;
       if (i.x > GATE + 0.9 && i.y < 3.6 && i.kind !== 'ok') {
         i.seen = false;
-        if (!i.skip) blame(s, '不良品沒有被剔除');
+        if (!i.skip) blame(s, tr('不良品沒有被剔除'));
       }
     });
     s.items = s.items.filter((i) => i.y < 6.4 && i.z > -0.2 && i.x < 13);
   },
   status(_, io) {
     const bad = io.on('ng_height') || io.on('ng_weight');
-    if (io.on('pusher') && !io.on('part_present')) return ['warn', '檢料口沒有工件，推桿卻動作了'];
-    if (io.on('pusher')) return ['on', io.on('ng_height') ? '高度超標，剔除中' : '重量異常，剔除中'];
-    if (io.on('part_present')) return bad ? ['off', '不良品到了，推桿還沒動作'] : ['on', '良品，放行'];
-    return ['on', '等待下一個工件'];
+    if (io.on('pusher') && !io.on('part_present')) return ['warn', tr('檢料口沒有工件，推桿卻動作了')];
+    if (io.on('pusher')) return ['on', io.on('ng_height') ? tr('高度超標，剔除中') : tr('重量異常，剔除中')];
+    if (io.on('part_present')) return bad ? ['off', tr('不良品到了，推桿還沒動作')] : ['on', tr('良品，放行')];
+    return ['on', tr('等待下一個工件')];
   },
   draw(s, io) {
     const g = stage(T.yellow, 13.2, 7.8, 2.6);
@@ -314,7 +315,7 @@ export const inspection = defineRig({
     const part = (i: { x: number; y: number; z: number; kind: Defect }) => {
       const tall = i.kind === 'tall';
       crate(g, i.x, i.y, i.z, 0.84, i.kind === 'light' ? '#D9B4A0' : C.wood, tall ? 1.45 : 0.8);
-      if (i.kind === 'light') g.text('y', i.x, i.y + 0.43, i.z + 0.22, '輕', 0.42, '#9B2C1D');
+      if (i.kind === 'light') g.text('y', i.x, i.y + 0.43, i.z + 0.22, tr('輕'), 0.42, '#9B2C1D');
     };
     const onBelt = s.items.filter((i) => i.y < 4.15).sort((p, q) => p.x - q.x);
     onBelt.filter((i) => i.x <= GATE + 0.2).forEach(part);
@@ -349,17 +350,17 @@ export const inspection = defineRig({
 
 export const twoSpeed = defineRig({
   ...T.sage,
-  aria: '二段速輸送帶的 2.5D 動畫',
+  aria: tr('二段速輸送帶的 2.5D 動畫'),
   smooth: ['pos', 'w', 'a'],
   init: () => ({ pos: 0, w: 0, a: 0, offL: 9, offH: 9, e: {} as Record<string, boolean> }),
   scan(s, io, dt) {
     const [l, k] = [io.on('k_low'), io.on('k_high')];
     const both = l && k;
     if (rising(s.e, 'h', k) && !both) {
-      if (s.offL > 60 || s.w < 0.2) blame(s, '沒有先用低速起動，直接切到高速了');
-      else if (s.offL < 0.24) blame(s, '低速剛斷開就接高速，沒有留換速空檔');
+      if (s.offL > 60 || s.w < 0.2) blame(s, tr('沒有先用低速起動，直接切到高速了'));
+      else if (s.offL < 0.24) blame(s, tr('低速剛斷開就接高速，沒有留換速空檔'));
     }
-    if (rising(s.e, 'l', l) && !both && s.offH < 0.24) blame(s, '高速剛斷開就接低速，沒有留換速空檔');
+    if (rising(s.e, 'l', l) && !both && s.offH < 0.24) blame(s, tr('高速剛斷開就接低速，沒有留換速空檔'));
     s.offL = l ? 0 : s.offL + dt;
     s.offH = k ? 0 : s.offH + dt;
   },
@@ -374,13 +375,13 @@ export const twoSpeed = defineRig({
   },
   status(_, io) {
     const [l, k] = [io.on('k_low'), io.on('k_high')];
-    if (l && k) return ['warn', '高速與低速同時接通，繞組短路'];
-    if ((l || k) && io.on('ol')) return ['warn', '過載了，接觸器卻還接通著'];
-    if ((l || k) && io.on('stop')) return ['warn', '按下 stop 了，接觸器卻還接通著'];
-    if (k) return ['on', io.on('high_sel') ? '高速運轉中' : '高速運轉，準備切回低速'];
-    if (l) return ['on', io.on('high_sel') ? '低速運轉，滿 2 秒切高速' : '低速運轉中'];
-    if (io.on('running')) return ['on', '換速空檔，兩個接觸器都斷開'];
-    return ['off', io.on('ol') ? '過載，輸送帶停止' : '輸送帶停止'];
+    if (l && k) return ['warn', tr('高速與低速同時接通，繞組短路')];
+    if ((l || k) && io.on('ol')) return ['warn', tr('過載了，接觸器卻還接通著')];
+    if ((l || k) && io.on('stop')) return ['warn', tr('按下 stop 了，接觸器卻還接通著')];
+    if (k) return ['on', io.on('high_sel') ? tr('高速運轉中') : tr('高速運轉，準備切回低速')];
+    if (l) return ['on', io.on('high_sel') ? tr('低速運轉，滿 2 秒切高速') : tr('低速運轉中')];
+    if (io.on('running')) return ['on', tr('換速空檔，兩個接觸器都斷開')];
+    return ['off', io.on('ol') ? tr('過載，輸送帶停止') : tr('輸送帶停止')];
   },
   draw(s, io) {
     const g = stage(T.sage, 13, 7.6, 4.2);
@@ -390,7 +391,7 @@ export const twoSpeed = defineRig({
     if (l && k) spark(g, 1.7, 1.9, 2.2, s.t);
     g.box(4.6, 0.7, 0, 0.7, 0.5, 1.9, C.steel);
     gauge(g, 4.95, 1.2, 2.7, 0.9, s.w, C.orange);
-    g.text('y', 4.95, 1.22, 1.2, '轉速', 0.42, C.white);
+    g.text('y', 4.95, 1.22, 1.2, tr('轉速'), 0.42, C.white);
     g.shade(3.2, 2.8, 9.4, 2, 1.6, 0.13);
     g.shade(9.2, 0.8, 3, 1.8, 1.8, 0.13);
     motorX(g, 8.6, 0.7, 0.78, '#386F9E');
@@ -423,7 +424,7 @@ const EXIT = 7.7;
 
 export const grading = defineRig({
   ...T.dusk,
-  aria: '秤重分級輸送線的 2.5D 動畫',
+  aria: tr('秤重分級輸送線的 2.5D 動畫'),
   sensors: ['at_scale', 'weight'],
   smooth: ['belt', 'x', 'y', 'z', 'go', 'gr'],
   init: () => ({
@@ -453,8 +454,8 @@ export const grading = defineRig({
       if (io.on('gate_ok')) at.cls = 1;
       if (io.on('gate_reject')) at.cls = 2;
       const good = at.g >= 480 && at.g <= 520;
-      if (at.cls === 1 && !good) blame(s, '重量不合格，卻放行到合格區');
-      if (at.cls === 2 && good) blame(s, '重量合格，卻被剔除了');
+      if (at.cls === 1 && !good) blame(s, tr('重量不合格，卻放行到合格區'));
+      if (at.cls === 2 && good) blame(s, tr('重量合格，卻被剔除了'));
     }
   },
   move(s, h, io) {
@@ -490,12 +491,12 @@ export const grading = defineRig({
     s.read = w ? Math.round(w.g + 90 * Math.exp(-s.on / 0.08) * Math.cos(s.on * 40)) : 0;
   },
   status(s, io) {
-    if (io.on('gate_ok') && io.on('gate_reject')) return ['warn', '合格閘和剔除閘同時動作'];
-    if (s.items.some((i) => i.cls === -1)) return ['off', '有產品沒有判定就流走了'];
-    if (io.on('gate_ok')) return ['on', '重量合格，放行'];
-    if (io.on('gate_reject')) return ['on', io.num('last_class') === 2 ? '重量過輕，剔除' : '重量過重，剔除'];
-    if (!io.on('run')) return ['off', '線路停止'];
-    return ['on', io.on('at_scale') ? '秤重中' : '等待下一件產品'];
+    if (io.on('gate_ok') && io.on('gate_reject')) return ['warn', tr('合格閘和剔除閘同時動作')];
+    if (s.items.some((i) => i.cls === -1)) return ['off', tr('有產品沒有判定就流走了')];
+    if (io.on('gate_ok')) return ['on', tr('重量合格，放行')];
+    if (io.on('gate_reject')) return ['on', io.num('last_class') === 2 ? tr('重量過輕，剔除') : tr('重量過重，剔除')];
+    if (!io.on('run')) return ['off', tr('線路停止')];
+    return ['on', io.on('at_scale') ? tr('秤重中') : tr('等待下一件產品')];
   },
   draw(s, io) {
     const g = stage(T.dusk, 13.4, 7.8, 2.6);
@@ -520,9 +521,9 @@ export const grading = defineRig({
     flat.filter((i) => i.x >= 8.6).forEach(jar);
     g.poly([[7, 4.3, 1.45], [8.6, 4.3, 1.45], [8.6, 5.3, 0.9], [7, 5.3, 0.9]], C.silver);
     bin(g, 6.7, 5.3, 2.2, 1.9, 1, C.orange, () => s.items.filter((i) => i.y >= 4.2).forEach(jar));
-    g.text('y', 7.8, 7.22, 0.35, `剔除 ${io.num('n_under') + io.num('n_over')}`, 0.5, C.white);
+    g.text('y', 7.8, 7.22, 0.35, tr('剔除 {0}', io.num('n_under') + io.num('n_over')), 0.5, C.white);
     g.box(11.6, 2.2, 0, 1.6, 2.2, 0.9, '#5E9C7E');
-    g.text('y', 12.4, 4.42, 0.28, `合格 ${io.num('n_ok')}`, 0.44, C.white);
+    g.text('y', 12.4, 4.42, 0.28, tr('合格 {0}', io.num('n_ok')), 0.44, C.white);
     const good = s.read >= 480 && s.read <= 520;
     panel(g, 3.4, 5.6, 0.9, 2.8, 1.1, [[`${s.read} g`, !s.read ? '#8A979E' : good ? '#2BD98F' : '#FFC94D']], 0.72);
     g.box(4.7, 5.44, 0, 0.24, 0.16, 0.9, C.steel);
@@ -541,7 +542,7 @@ export const grading = defineRig({
 
 export const pressStation = defineRig({
   ...T.teal,
-  aria: '兩支氣壓缸送料沖壓的 2.5D 動畫',
+  aria: tr('兩支氣壓缸送料沖壓的 2.5D 動畫'),
   sensors: ['a0', 'a1', 'b0', 'b1'],
   smooth: ['a', 'b', 'x', 'z'],
   init: () => ({ a: 0, b: 0, id: 1, parts: [{ id: 0, x: 4.15, z: 1.2, hit: false }] }),
@@ -575,13 +576,13 @@ export const pressStation = defineRig({
   },
   status(_, io) {
     const [ya, yb] = [io.on('ya'), io.on('yb')];
-    if (yb && !ya) return ['warn', 'A 缸沒有伸出，B 缸卻動作了'];
-    if (io.on('fault')) return ['warn', '步驟逾時：到位開關沒有動作'];
+    if (yb && !ya) return ['warn', tr('A 缸沒有伸出，B 缸卻動作了')];
+    if (io.on('fault')) return ['warn', tr('步驟逾時：到位開關沒有動作')];
     const step = io.num('seq_step');
-    if (ya && yb) return ['on', 'B 缸下壓'];
-    if (ya) return ['on', step === 3 ? 'B 缸縮回' : 'A 缸伸出送料'];
-    if (step === 4) return ['on', 'A 缸縮回'];
-    return ['off', io.on('a0') && io.on('b0') ? '兩缸在原點，按 start 開始' : '兩缸縮回中'];
+    if (ya && yb) return ['on', tr('B 缸下壓')];
+    if (ya) return ['on', step === 3 ? tr('B 缸縮回') : tr('A 缸伸出送料')];
+    if (step === 4) return ['on', tr('A 缸縮回')];
+    return ['off', io.on('a0') && io.on('b0') ? tr('兩缸在原點，按 start 開始') : tr('兩缸縮回中')];
   },
   draw(s, io) {
     const g = stage(T.teal, 11.4, 6.6, 4.2);
@@ -618,7 +619,7 @@ export const pressStation = defineRig({
     lim(7.4, 2.8, 5, 'b0', 62, -22);
     lim(7.4, 2.8, 4.1, 'b1', 82, 6);
     beacon(g, 9.8, 0.7, 0, C.red, fault, 0.34);
-    panel(g, 2.6, 5.6, 0.7, 2.6, 1, [[`步驟 ${io.num('seq_step')}`, '#FFC94D']], 0.6);
+    panel(g, 2.6, 5.6, 0.7, 2.6, 1, [[tr('步驟 {0}', io.num('seq_step')), '#FFC94D']], 0.6);
     g.box(3.8, 5.44, 0, 0.24, 0.16, 0.7, C.steel);
     const [p1, p2, p3] = station(g, 7.4, 4.7, [{ on: io.on('start') }, { on: io.on('reset'), c: '#2E9BE6' }, { on: io.on('cont'), knob: true }]);
     g.tag(...p1, -74, 12, 'start', io.on('start'));

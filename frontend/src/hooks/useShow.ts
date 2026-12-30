@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BUILD_MS } from '../components/IsoStage';
 import { Trace, direct, type Director, type ShowStep } from '../iso/show';
 import type { PlcSim } from './usePlcSim';
+import { inSource } from '../i18n';
 
 /** 組裝完成後停一下，讓人看清楚題名再開演 */
 const TITLE_MS = 700;
@@ -61,7 +62,7 @@ export function useShow(sim: PlcSim, steps: readonly ShowStep[]) {
       const director = directorRef.current;
       const trace = traceRef.current;
       const player = simRef.current;
-      const pace = director.rate * speed;
+      const pace = director.speed * speed;
       const scans = Math.max(1, Math.round(pace));
       for (const [name, value] of Object.entries(director.cue() ?? {})) player.setInput(name, value);
       const burst = player.paceNow();
@@ -70,7 +71,7 @@ export function useShow(sim: PlcSim, steps: readonly ShowStep[]) {
         const tick = tickMs / 1000;
         states.forEach((s) => trace.record(s, tick, burst));
         const now = director.index;
-        const status = player.readStatus();
+        const status = inSource(() => player.readStatus()); // 劇本的 until 用中文原文比對，兩種語言走同一條路
         director.advance(tick * states.length, status ? [status.text] : []);
         if (director.done || director.index !== now) trace.cut();
         setIndex(director.index);

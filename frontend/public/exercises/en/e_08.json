@@ -1,0 +1,232 @@
+{
+  "exercise_id": "E-08",
+  "tier": "element",
+  "tier_label": "Element drills",
+  "difficulty": 1,
+  "title": "Off-delay (TOF): runs 3 more seconds after switch-off",
+  "tags": [
+    "TOF",
+    "Timer",
+    "Off-delay"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "As soon as the bathroom light switch `sw` is turned on, the exhaust fan `fan` runs. After the switch is turned off, the fan must run **3 seconds** longer before it stops, to draw out the damp air.\n\nTOF is an off-delay timer: when IN turns on, Q is TRUE at once. Timing starts after IN turns off, and Q becomes FALSE only when the preset time has passed.",
+  "variables": [
+    {
+      "name": "sw",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Bathroom light switch"
+    },
+    {
+      "name": "fan",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Exhaust fan"
+    },
+    {
+      "name": "t1",
+      "type": "TOF",
+      "dir": "VAR",
+      "comment": "Delay timer"
+    }
+  ],
+  "reference_st": "PROGRAM TofDrill\nVAR_INPUT\n  sw : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fan : BOOL;\nEND_VAR\nVAR\n  t1 : TOF;\nEND_VAR\n\nt1(IN := sw, PT := T#3s);\nfan := t1.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Replace TON with TOF",
+      "concept": "TON delays the \"start\". TOF delays the \"end\". The two blocks have the same pins. They differ only in when they do the timing.",
+      "instruction_ld": "Click `TON` on the block to change it to `TOF`. Run the program, turn `sw` on and then off, and watch ET start counting only after the switch is turned off.",
+      "instruction_st": "Declare `t1` as `TOF`, then write `t1(IN := sw, PT := T#3s);` and `fan := t1.Q;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Switch on, fan runs at once",
+            "set": {
+              "sw": true
+            },
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "Off for 2 seconds, fan still running",
+            "set": {
+              "sw": false
+            },
+            "cycles": 20,
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "1.5 seconds later, fan stops",
+            "set": {
+              "sw": false
+            },
+            "cycles": 15,
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "Switch on again, runs at once",
+            "set": {
+              "sw": true
+            },
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "Off for 1 second, still running",
+            "set": {
+              "sw": false
+            },
+            "cycles": 10,
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "Switched on again now, fan never stopped",
+            "set": {
+              "sw": true
+            },
+            "cycles": 30,
+            "expect": {
+              "fan": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Switch on, fan runs at once",
+        "set": {
+          "sw": true
+        },
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "Off for 2 seconds, fan still running",
+        "set": {
+          "sw": false
+        },
+        "cycles": 20,
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "1.5 seconds later, fan stops",
+        "set": {
+          "sw": false
+        },
+        "cycles": 15,
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "Switch on again, runs at once",
+        "set": {
+          "sw": true
+        },
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "Off for 1 second, still running",
+        "set": {
+          "sw": false
+        },
+        "cycles": 10,
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "Switched on again now, fan never stopped",
+        "set": {
+          "sw": true
+        },
+        "cycles": 30,
+        "expect": {
+          "fan": true
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_08",
+    "variables": [
+      {
+        "name": "sw",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Bathroom light switch"
+      },
+      {
+        "name": "fan",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Exhaust fan"
+      },
+      {
+        "name": "t1",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "Delay timer"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "This is an on-delay now: the fan starts only 3 seconds after switch-on and stops right at switch-off, the exact opposite",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "sw"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "TON",
+            "instance": "t1",
+            "params": {
+              "PT": "T#3s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "fan"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_08\nVAR_INPUT\n  sw : BOOL;  (* Bathroom light switch *)\nEND_VAR\nVAR_OUTPUT\n  fan : BOOL;  (* Exhaust fan *)\nEND_VAR\nVAR\n  t1 : TOF;  (* Delay timer *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

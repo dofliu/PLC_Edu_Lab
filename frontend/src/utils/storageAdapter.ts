@@ -8,6 +8,7 @@ import type {
   TeacherConfig,
   TeacherPreset,
 } from '../types/plc';
+import { tr } from '../i18n';
 
 /**
  * Unified storage keys for Local-First persistence.
@@ -584,11 +585,11 @@ export class RemoteApiAdapter implements RemoteStorageSyncAdapter {
   }
 
   async pullSnapshot(_token?: string): Promise<Partial<LocalDataSnapshot>> {
-    throw new Error('尚未接入雲端後端：目前為 GitHub Pages 純靜態 Local-First 模式。');
+    throw new Error(tr('尚未接入雲端後端：目前為 GitHub Pages 純靜態 Local-First 模式。'));
   }
 
   async pushSnapshot(_snapshot: LocalDataSnapshot, _token?: string): Promise<{ ok: boolean; syncedAt: string }> {
-    throw new Error('尚未接入雲端後端：目前為 GitHub Pages 純靜態 Local-First 模式。');
+    throw new Error(tr('尚未接入雲端後端：目前為 GitHub Pages 純靜態 Local-First 模式。'));
   }
 }
 

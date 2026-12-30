@@ -1,4 +1,5 @@
 import React from 'react';
+import { tr } from '../i18n';
 
 interface State {
   hasError: boolean;
@@ -11,7 +12,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   static getDerivedStateFromError(error: unknown): State {
     return {
       hasError: true,
-      message: error instanceof Error ? error.message : String(error || '未知介面異常'),
+      message: error instanceof Error ? error.message : String(error || tr('未知介面異常')),
     };
   }
 
@@ -41,10 +42,10 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
           }}
         >
           <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 8 }}>
-            ⚠ 介面發生非預期錯誤
+            {tr('⚠ 介面發生非預期錯誤')}
           </div>
           <div style={{ fontSize: 13, color: 'var(--fg-muted, #98a6ba)', marginBottom: 12, lineHeight: 1.55 }}>
-            別擔心！你的練習草稿、學生身分與過關紀錄皆已自動保存在本機瀏覽器，重新載入即可繼續作答。
+            {tr('別擔心！你的練習草稿、學生身分與過關紀錄皆已自動保存在本機瀏覽器，重新載入即可繼續作答。')}
           </div>
           <pre
             style={{
@@ -65,14 +66,14 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
               className="btn-ink"
               onClick={() => window.location.reload()}
             >
-              重新載入頁面
+              {tr('重新載入頁面')}
             </button>
             <button
               type="button"
               className="btn-plain"
               onClick={() => this.setState({ hasError: false, message: '' })}
             >
-              嘗試繼續
+              {tr('嘗試繼續')}
             </button>
           </div>
         </div>

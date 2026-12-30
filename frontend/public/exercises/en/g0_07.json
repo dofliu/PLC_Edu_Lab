@@ -1,0 +1,355 @@
+{
+  "exercise_id": "G0-07",
+  "tier": "warmup",
+  "tier_label": "Warm-up",
+  "difficulty": 1,
+  "title": "Flashing warning lamp (two timers take turns timing)",
+  "tags": [
+    "Flashing",
+    "TON",
+    "Oscillator circuit"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "Turn on `run`, and the warning lamp `lamp` keeps flashing in a rhythm of **1 second on, 1 second off**. Turn off `run`, and it goes off.\n\nFlashing is two timers working in relay: the first one times \"how long it is on\". When its time is up, the second one times \"how long it is off\". When the second one is also done, it resets the first one to zero, and everything starts over. Alarm lamps and turn signals are both made this way.",
+  "variables": [
+    {
+      "name": "run",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Flash switch"
+    },
+    {
+      "name": "lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Warning lamp"
+    },
+    {
+      "name": "t_on",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "On time"
+    },
+    {
+      "name": "t_off",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "Off time"
+    },
+    {
+      "name": "m_on",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "On for the full 1 second"
+    },
+    {
+      "name": "m_off",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "Off for the full 1 second"
+    }
+  ],
+  "reference_st": "PROGRAM BlinkLamp\nVAR_INPUT\n  run : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;\nEND_VAR\nVAR\n  t_on : TON;\n  t_off : TON;\n  m_on : BOOL;\n  m_off : BOOL;\nEND_VAR\n\nt_on(IN := run AND NOT m_off, PT := T#1s);\nm_on := t_on.Q;\nt_off(IN := m_on, PT := T#1s);\nm_off := t_off.Q;\nlamp := run AND NOT m_on;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Make the lamp go off in the second half",
+      "concept": "`m_on` becomes TRUE after the lamp has been on for a full 1 second, and it stays TRUE until the whole cycle ends. The lamp only needs to be on during the half where that signal is still FALSE.",
+      "instruction_ld": "First run the program and watch how the two timers hand over to each other. Then select rung 3, click \"+ Series NC\", and set the new contact to `m_on`.",
+      "instruction_st": "The first timer runs while `run` is true and `m_off` is not yet true. The second timer runs while `m_on` is true. `lamp` is on while `run` is true and `m_on` is not yet true.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Not turned on yet, lamp off",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "On for 0.5 seconds, lamp is on",
+            "set": {
+              "run": true
+            },
+            "cycles": 5,
+            "expect": {
+              "lamp": true
+            }
+          },
+          {
+            "name": "At 1.5 seconds, lamp is off",
+            "set": {
+              "run": true
+            },
+            "cycles": 10,
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "At 2.6 seconds, on again",
+            "set": {
+              "run": true
+            },
+            "cycles": 11,
+            "expect": {
+              "lamp": true
+            }
+          },
+          {
+            "name": "At 3.6 seconds, off again",
+            "set": {
+              "run": true
+            },
+            "cycles": 10,
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "Watch 3 more seconds, still flashing",
+            "set": {
+              "run": true
+            },
+            "ms": 3000,
+            "observe": {
+              "lamp": [
+                true,
+                false
+              ]
+            },
+            "expect": {}
+          },
+          {
+            "name": "Switch off, lamp off",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Not turned on yet, lamp off",
+        "set": {
+          "run": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "On for 0.5 seconds, lamp is on",
+        "set": {
+          "run": true
+        },
+        "cycles": 5,
+        "expect": {
+          "lamp": true
+        }
+      },
+      {
+        "name": "At 1.5 seconds, lamp is off",
+        "set": {
+          "run": true
+        },
+        "cycles": 10,
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "At 2.6 seconds, on again",
+        "set": {
+          "run": true
+        },
+        "cycles": 11,
+        "expect": {
+          "lamp": true
+        }
+      },
+      {
+        "name": "At 3.6 seconds, off again",
+        "set": {
+          "run": true
+        },
+        "cycles": 10,
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "Watch 3 more seconds, still flashing",
+        "set": {
+          "run": true
+        },
+        "ms": 3000,
+        "observe": {
+          "lamp": [
+            true,
+            false
+          ]
+        },
+        "expect": {}
+      },
+      {
+        "name": "Switch off, lamp off",
+        "set": {
+          "run": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_G0_07",
+    "variables": [
+      {
+        "name": "run",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Flash switch"
+      },
+      {
+        "name": "lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Warning lamp"
+      },
+      {
+        "name": "t_on",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "On time"
+      },
+      {
+        "name": "t_off",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "Off time"
+      },
+      {
+        "name": "m_on",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "On for the full 1 second"
+      },
+      {
+        "name": "m_off",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "Off for the full 1 second"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "On time: starts over when the off time is up",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "contact",
+              "id": "n1",
+              "op": "NO",
+              "var": "run"
+            },
+            {
+              "kind": "contact",
+              "id": "n2",
+              "op": "NC",
+              "var": "m_off"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "TON",
+            "instance": "t_on",
+            "params": {
+              "PT": "T#1s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "m_on"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "Off time: starts timing only after the full on time",
+        "logic": {
+          "kind": "contact",
+          "id": "n3",
+          "op": "NO",
+          "var": "m_on"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb2",
+            "fb_type": "TON",
+            "instance": "t_off",
+            "params": {
+              "PT": "T#1s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c2",
+                "op": "NORMAL",
+                "var": "m_off"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "comment": "Right now the lamp only stays on; it does not flash yet",
+        "logic": {
+          "kind": "contact",
+          "id": "n4",
+          "op": "NO",
+          "var": "run"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c3",
+            "op": "NORMAL",
+            "var": "lamp"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_G0_07\nVAR_INPUT\n  run : BOOL;  (* Flash switch *)\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;  (* Warning lamp *)\nEND_VAR\nVAR\n  t_on : TON;  (* On time *)\n  t_off : TON;  (* Off time *)\n  m_on : BOOL;  (* On for the full 1 second *)\n  m_off : BOOL;  (* Off for the full 1 second *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

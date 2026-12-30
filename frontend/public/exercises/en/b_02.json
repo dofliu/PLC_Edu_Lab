@@ -1,0 +1,236 @@
+{
+  "exercise_id": "B-02",
+  "source_task": "BM-02",
+  "tier": "basic",
+  "tier_label": "Core basics",
+  "difficulty": 2,
+  "title": "Motor forward/reverse interlock + direction-change pause",
+  "tags": [
+    "Interlock",
+    "TOF",
+    "Stop has priority"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "motor_panel",
+  "description": "Forward and reverse control of a conveyor hoist motor (PROGRAM).\n\n- Press `fwd_btn` to run forward (output `fwd`). Press `rev_btn` to run in reverse (output `rev`). The motor seals in after you release the button.\n- The forward and reverse contactors **must never be closed at the same time** (electrical interlock).\n- While the motor runs, the button for the other direction has no effect. You must press `stop` first.\n- After the motor stops, it must wait 2 seconds (coasting down) before either direction may start again. During the wait, output `wait_lamp` is TRUE. No wait is needed at power-up.\n- If both direction buttons are pressed at the same time, neither direction starts.\n- `stop` has priority over any start command.",
+  "variables": [
+    {
+      "name": "fwd_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Forward button"
+    },
+    {
+      "name": "rev_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Reverse button"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Stop button"
+    },
+    {
+      "name": "fwd",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Forward contactor"
+    },
+    {
+      "name": "rev",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Reverse contactor"
+    },
+    {
+      "name": "wait_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Direction-change wait indicator"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_B_02\nVAR_INPUT\n  fwd_btn : BOOL;  (* Forward button *)\n  rev_btn : BOOL;  (* Reverse button *)\n  stop : BOOL;  (* Stop button *)\nEND_VAR\nVAR_OUTPUT\n  fwd : BOOL;  (* Forward contactor *)\n  rev : BOOL;  (* Reverse contactor *)\n  wait_lamp : BOOL;  (* Direction-change wait indicator *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM FwdRevInterlock\nVAR_INPUT\n  fwd_btn : BOOL;\n  rev_btn : BOOL;\n  stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fwd : BOOL;\n  rev : BOOL;\n  wait_lamp : BOOL;\nEND_VAR\nVAR\n  coast : TOF;   (* 2 s coast-down wait after stop *)\nEND_VAR\n\ncoast(IN := fwd OR rev, PT := T#2s);\nwait_lamp := coast.Q AND NOT fwd AND NOT rev;\n\nIF stop THEN\n  fwd := FALSE;\n  rev := FALSE;\nELSIF NOT fwd AND NOT rev AND NOT wait_lamp THEN\n  (* Stopped and wait time is over: accept a command for one direction only *)\n  IF fwd_btn AND NOT rev_btn THEN\n    fwd := TRUE;\n  ELSIF rev_btn AND NOT fwd_btn THEN\n    rev := TRUE;\n  END_IF;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Forward/reverse interlock",
+        "expr": "NOT (fwd AND rev)"
+      },
+      {
+        "name": "Stop has priority",
+        "expr": "NOT (stop AND (fwd OR rev))"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Power-on standby",
+        "cycles": 2,
+        "expect": {
+          "fwd": false,
+          "rev": false,
+          "wait_lamp": false
+        }
+      },
+      {
+        "name": "Forward can start right at power-up",
+        "set": {
+          "fwd_btn": true
+        },
+        "expect": {
+          "fwd": true,
+          "rev": false
+        }
+      },
+      {
+        "name": "Release, seal-in holds",
+        "set": {
+          "fwd_btn": false
+        },
+        "cycles": 5,
+        "expect": {
+          "fwd": true
+        }
+      },
+      {
+        "name": "Reverse has no effect while running forward",
+        "set": {
+          "rev_btn": true
+        },
+        "cycles": 3,
+        "expect": {
+          "fwd": true,
+          "rev": false
+        }
+      },
+      {
+        "name": "Release reverse",
+        "set": {
+          "rev_btn": false
+        },
+        "cycles": 1,
+        "expect": {
+          "fwd": true
+        }
+      },
+      {
+        "name": "Stop",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "fwd": false,
+          "rev": false
+        }
+      },
+      {
+        "name": "Release stop, waiting",
+        "set": {
+          "stop": false
+        },
+        "cycles": 2,
+        "expect": {
+          "wait_lamp": true
+        }
+      },
+      {
+        "name": "Reverse has no effect during the wait",
+        "set": {
+          "rev_btn": true
+        },
+        "ms": 1000,
+        "expect": {
+          "rev": false,
+          "fwd": false,
+          "wait_lamp": true
+        }
+      },
+      {
+        "name": "Keep holding, reverse starts only after 2 seconds",
+        "ms": 1500,
+        "expect": {
+          "rev": true,
+          "fwd": false,
+          "wait_lamp": false
+        }
+      },
+      {
+        "name": "Release reverse, seal-in holds",
+        "set": {
+          "rev_btn": false
+        },
+        "cycles": 3,
+        "expect": {
+          "rev": true
+        }
+      },
+      {
+        "name": "Stop and forward pressed together",
+        "set": {
+          "stop": true,
+          "fwd_btn": true
+        },
+        "cycles": 3,
+        "expect": {
+          "fwd": false,
+          "rev": false
+        }
+      },
+      {
+        "name": "Release all, wait 2.5 seconds",
+        "set": {
+          "stop": false,
+          "fwd_btn": false
+        },
+        "ms": 2500,
+        "expect": {
+          "wait_lamp": false
+        }
+      },
+      {
+        "name": "Both directions pressed together, neither starts",
+        "set": {
+          "fwd_btn": true,
+          "rev_btn": true
+        },
+        "cycles": 3,
+        "expect": {
+          "fwd": false,
+          "rev": false
+        }
+      },
+      {
+        "name": "Only the forward button is still pressed",
+        "set": {
+          "rev_btn": false
+        },
+        "expect": {
+          "fwd": true,
+          "rev": false
+        }
+      }
+    ]
+  }
+}

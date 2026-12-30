@@ -1,0 +1,275 @@
+{
+  "exercise_id": "L-06",
+  "tier": "basic",
+  "tier_label": "Core basics",
+  "difficulty": 2,
+  "title": "Sensor-operated hand wash and hand dryer (debounce delay + cleaning lockout)",
+  "tags": [
+    "Everyday application",
+    "TOF",
+    "Mall restroom"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "auto_door",
+  "description": "A touchless sensor sink, common in malls and hospitals:\n- When a hand is under the faucet (`hand_wash = TRUE`), water flows at once (`water_valve = TRUE`). After the hand moves away, the water turns off only after a **1 second** delay (`TOF`), to prevent chatter.\n- When a hand is in the hand dryer (`hand_dry = TRUE`), hot air blows at once (`dryer_fan = TRUE`). After the hand moves away, the dryer stops only after a **2 second** delay.\n- When cleaning staff turn on the maintenance lockout (`maint_stop = TRUE`), the water valve and the hand dryer **must be forced off at once**.",
+  "variables": [
+    {
+      "name": "hand_wash",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Faucet infrared sensor"
+    },
+    {
+      "name": "hand_dry",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Hand dryer infrared sensor"
+    },
+    {
+      "name": "maint_stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Cleaning and maintenance lockout switch"
+    },
+    {
+      "name": "water_valve",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Solenoid water supply valve"
+    },
+    {
+      "name": "dryer_fan",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Hot-air dryer motor"
+    },
+    {
+      "name": "t_water",
+      "type": "TOF",
+      "dir": "VAR",
+      "comment": "Water supply 1-second debounce timing"
+    },
+    {
+      "name": "t_dry",
+      "type": "TOF",
+      "dir": "VAR",
+      "comment": "Dryer 2-second off delay"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM SmartWashDryer\nVAR_INPUT\n  hand_wash : BOOL;\n  hand_dry : BOOL;\n  maint_stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  water_valve : BOOL;\n  dryer_fan : BOOL;\nEND_VAR\nVAR\n  t_water : TOF;\n  t_dry : TOF;\nEND_VAR\n\nt_water(IN := hand_wash AND NOT maint_stop, PT := T#1s);\nt_dry(IN := hand_dry AND NOT maint_stop, PT := T#2s);\nwater_valve := t_water.Q AND NOT maint_stop;\ndryer_fan := t_dry.Q AND NOT maint_stop;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Build the 1-second debounce delay for the faucet (TOF)",
+      "concept": "Use the off-delay `TOF(T#1s)`, so the water does not cut off at once when a small hand movement leaves the sensor zone for a moment.",
+      "instruction_ld": "First write `t_water(IN := hand_wash, PT := T#1s);` in the ST code tab to drive `water_valve`.",
+      "instruction_st": "Write `t_water` (with PT set to `T#1s`) and send its output to `water_valve`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Hand sensed, water on",
+            "set": {
+              "hand_wash": true,
+              "hand_dry": false,
+              "maint_stop": false
+            },
+            "expect": {
+              "water_valve": true
+            }
+          },
+          {
+            "name": "Water still on 0.5 s after leaving",
+            "set": {
+              "hand_wash": false
+            },
+            "cycles": 5,
+            "expect": {
+              "water_valve": true
+            }
+          },
+          {
+            "name": "Water off more than 1 s after leaving",
+            "set": {
+              "hand_wash": false
+            },
+            "cycles": 8,
+            "expect": {
+              "water_valve": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Add the 2-second delay for the hand dryer and the cleaning lockout (maint_stop)",
+      "concept": "The safety lockout condition must also be put in series at the output, as `AND NOT maint_stop`. Otherwise an immediate E-stop is not possible while the TOF is counting down.",
+      "instruction_ld": "Add `t_dry(T#2s)` and put a normally closed `maint_stop` condition in series with both outputs.",
+      "instruction_st": "Complete `t_dry` and add the `AND NOT maint_stop` forced cut-off protection.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Water must not flow during cleaning lockout",
+            "expr": "NOT (water_valve AND maint_stop)"
+          },
+          {
+            "name": "Dryer must not blow during cleaning lockout",
+            "expr": "NOT (dryer_fan AND maint_stop)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Standby, all off",
+            "set": {
+              "hand_wash": false,
+              "hand_dry": false,
+              "maint_stop": false
+            },
+            "expect": {
+              "water_valve": false,
+              "dryer_fan": false
+            }
+          },
+          {
+            "name": "Put a hand in to wash",
+            "set": {
+              "hand_wash": true
+            },
+            "expect": {
+              "water_valve": true
+            }
+          },
+          {
+            "name": "Hand away from faucet 0.5 s, delay running",
+            "set": {
+              "hand_wash": false
+            },
+            "cycles": 5,
+            "expect": {
+              "water_valve": true
+            }
+          },
+          {
+            "name": "Water stops after 1 s, put a hand in to dry",
+            "set": {
+              "hand_dry": true
+            },
+            "cycles": 8,
+            "expect": {
+              "water_valve": false,
+              "dryer_fan": true
+            }
+          },
+          {
+            "name": "Still blowing 1 s after leaving the dryer",
+            "set": {
+              "hand_dry": false
+            },
+            "cycles": 10,
+            "expect": {
+              "dryer_fan": true
+            }
+          },
+          {
+            "name": "Cleaning and maintenance lockout forces all off at once",
+            "set": {
+              "maint_stop": true
+            },
+            "cycles": 1,
+            "expect": {
+              "water_valve": false,
+              "dryer_fan": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Water must not flow during cleaning lockout",
+        "expr": "NOT (water_valve AND maint_stop)"
+      },
+      {
+        "name": "Dryer must not blow during cleaning lockout",
+        "expr": "NOT (dryer_fan AND maint_stop)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Standby, all off",
+        "set": {
+          "hand_wash": false,
+          "hand_dry": false,
+          "maint_stop": false
+        },
+        "expect": {
+          "water_valve": false,
+          "dryer_fan": false
+        }
+      },
+      {
+        "name": "Put a hand in to wash",
+        "set": {
+          "hand_wash": true
+        },
+        "expect": {
+          "water_valve": true
+        }
+      },
+      {
+        "name": "Hand away from faucet 0.5 s, delay running",
+        "set": {
+          "hand_wash": false
+        },
+        "cycles": 5,
+        "expect": {
+          "water_valve": true
+        }
+      },
+      {
+        "name": "Water stops after 1 s, put a hand in to dry",
+        "set": {
+          "hand_dry": true
+        },
+        "cycles": 8,
+        "expect": {
+          "water_valve": false,
+          "dryer_fan": true
+        }
+      },
+      {
+        "name": "Still blowing 1 s after leaving the dryer",
+        "set": {
+          "hand_dry": false
+        },
+        "cycles": 10,
+        "expect": {
+          "dryer_fan": true
+        }
+      },
+      {
+        "name": "Cleaning and maintenance lockout forces all off at once",
+        "set": {
+          "maint_stop": true
+        },
+        "cycles": 1,
+        "expect": {
+          "water_valve": false,
+          "dryer_fan": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_06\nVAR_INPUT\n  hand_wash : BOOL;  (* Faucet infrared sensor *)\n  hand_dry : BOOL;  (* Hand dryer infrared sensor *)\n  maint_stop : BOOL;  (* Cleaning and maintenance lockout switch *)\nEND_VAR\nVAR_OUTPUT\n  water_valve : BOOL;  (* Solenoid water supply valve *)\n  dryer_fan : BOOL;  (* Hot-air dryer motor *)\nEND_VAR\nVAR\n  t_water : TOF;  (* Water supply 1-second debounce timing *)\n  t_dry : TOF;  (* Dryer 2-second off delay *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

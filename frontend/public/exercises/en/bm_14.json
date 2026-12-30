@@ -1,0 +1,277 @@
+{
+  "exercise_id": "BM-14",
+  "source_task": "BM-14",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Furnace temperature control (hysteresis + over-temperature latch protection)",
+  "tags": [
+    "Hysteresis",
+    "Analog compare",
+    "Latch",
+    "ABS",
+    "Safety"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "furnace",
+  "description": "ON/OFF temperature control of an electric furnace (PROGRAM).\n\n- `temp` is the actual temperature and `sp` is the setpoint temperature, both in units of 0.1 °C.\n- Control while `enable` is TRUE: `heater` turns on when `temp` ≤ `sp` − 10 and off when `temp` ≥ `sp` + 10; in between it keeps the previous state (hysteresis ±1.0 °C).\n- Over-temperature protection: when `temp` ≥ `sp` + 50 or `temp` ≥ `max_temp`, `over_temp` becomes TRUE immediately and **latches**, and the heater turns off immediately;\n  it stays latched after the temperature drops, and can be cleared only by pressing `reset` while `temp` < `sp`.\n- When `enable` is FALSE or `over_temp` is TRUE, the heater is always off.\n- `ready`: TRUE when `enable` is TRUE, there is no over-temperature and |`temp` − `sp`| ≤ 10.",
+  "variables": [
+    {
+      "name": "enable",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Control enable"
+    },
+    {
+      "name": "temp",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Actual temperature, 0.1 °C"
+    },
+    {
+      "name": "sp",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Setpoint temperature, 0.1 °C"
+    },
+    {
+      "name": "reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Over-temperature reset"
+    },
+    {
+      "name": "heater",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Heater"
+    },
+    {
+      "name": "over_temp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Over-temperature alarm (latched)"
+    },
+    {
+      "name": "ready",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Temperature reached"
+    },
+    {
+      "name": "max_temp",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "2000",
+      "comment": "Absolute maximum 200.0 °C"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_14\nVAR_INPUT\n  enable : BOOL;  (* Control enable *)\n  temp : INT;  (* Actual temperature, 0.1 °C *)\n  sp : INT;  (* Setpoint temperature, 0.1 °C *)\n  reset : BOOL;  (* Over-temperature reset *)\nEND_VAR\nVAR_OUTPUT\n  heater : BOOL;  (* Heater *)\n  over_temp : BOOL;  (* Over-temperature alarm (latched) *)\n  ready : BOOL;  (* Temperature reached *)\nEND_VAR\nVAR CONSTANT\n  max_temp : INT := 2000;  (* Absolute maximum 200.0 °C *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM FurnaceTemp\nVAR_INPUT\n  enable : BOOL;\n  temp : INT;\n  sp : INT;\n  reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  heater : BOOL;\n  over_temp : BOOL;\n  ready : BOOL;\nEND_VAR\nVAR CONSTANT\n  max_temp : INT := 2000;\nEND_VAR\n\nIF temp >= sp + 50 OR temp >= max_temp THEN\n  over_temp := TRUE;\nELSIF reset AND temp < sp THEN\n  over_temp := FALSE;\nEND_IF;\n\nIF NOT enable OR over_temp THEN\n  heater := FALSE;\nELSIF temp <= sp - 10 THEN\n  heater := TRUE;\nELSIF temp >= sp + 10 THEN\n  heater := FALSE;\nEND_IF;\n\nready := enable AND NOT over_temp AND ABS(temp - sp) <= 10;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "No heating when not enabled",
+        "expr": "NOT (heater AND NOT enable)"
+      },
+      {
+        "name": "No heating on over-temperature",
+        "expr": "NOT (heater AND over_temp)"
+      },
+      {
+        "name": "Upper hysteresis limit",
+        "expr": "NOT (heater AND temp >= sp + 10)"
+      },
+      {
+        "name": "Absolute maximum",
+        "expr": "NOT (heater AND temp >= 2000)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Power-up, not enabled",
+        "set": {
+          "sp": 800,
+          "temp": 200
+        },
+        "cycles": 2,
+        "expect": {
+          "heater": false,
+          "ready": false,
+          "over_temp": false
+        }
+      },
+      {
+        "name": "Enable → heating",
+        "set": {
+          "enable": true
+        },
+        "expect": {
+          "heater": true
+        }
+      },
+      {
+        "name": "Temperature rises into the hysteresis band, still heating",
+        "set": {
+          "temp": 795
+        },
+        "cycles": 2,
+        "expect": {
+          "heater": true,
+          "ready": true
+        }
+      },
+      {
+        "name": "Just below the upper limit",
+        "set": {
+          "temp": 809
+        },
+        "expect": {
+          "heater": true
+        }
+      },
+      {
+        "name": "Upper limit reached → off",
+        "set": {
+          "temp": 810
+        },
+        "expect": {
+          "heater": false
+        }
+      },
+      {
+        "name": "Cooling inside the band, no start",
+        "set": {
+          "temp": 791
+        },
+        "cycles": 3,
+        "expect": {
+          "heater": false,
+          "ready": true
+        }
+      },
+      {
+        "name": "Lower limit reached → on",
+        "set": {
+          "temp": 790
+        },
+        "expect": {
+          "heater": true
+        }
+      },
+      {
+        "name": "Lower the setpoint",
+        "set": {
+          "sp": 700,
+          "temp": 715
+        },
+        "expect": {
+          "heater": false,
+          "ready": false
+        }
+      },
+      {
+        "name": "Over-temperature",
+        "set": {
+          "temp": 750
+        },
+        "expect": {
+          "over_temp": true,
+          "heater": false
+        }
+      },
+      {
+        "name": "Still latched after cooling",
+        "set": {
+          "temp": 600
+        },
+        "cycles": 3,
+        "expect": {
+          "over_temp": true,
+          "heater": false
+        }
+      },
+      {
+        "name": "Reset has no effect while temperature is not below setpoint",
+        "set": {
+          "temp": 720,
+          "reset": true
+        },
+        "cycles": 2,
+        "expect": {
+          "over_temp": true,
+          "heater": false
+        }
+      },
+      {
+        "name": "Reset while temperature is below setpoint",
+        "set": {
+          "temp": 650
+        },
+        "expect": {
+          "over_temp": false,
+          "heater": true
+        }
+      },
+      {
+        "name": "Heating with a high setpoint",
+        "set": {
+          "reset": false,
+          "sp": 1980,
+          "temp": 1900
+        },
+        "expect": {
+          "heater": true
+        }
+      },
+      {
+        "name": "Absolute maximum reached",
+        "set": {
+          "temp": 2000
+        },
+        "expect": {
+          "over_temp": true,
+          "heater": false
+        }
+      },
+      {
+        "name": "Disable and reset",
+        "set": {
+          "enable": false,
+          "sp": 800,
+          "temp": 300,
+          "reset": true
+        },
+        "cycles": 2,
+        "expect": {
+          "over_temp": false,
+          "heater": false,
+          "ready": false
+        }
+      }
+    ]
+  }
+}

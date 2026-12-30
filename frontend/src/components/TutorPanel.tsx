@@ -4,6 +4,7 @@ import { PROVIDERS, askOwnKey, leaksAnswer, loadOwnKey, saveOwnKey, type OwnKeyS
 import type { Diagnostic, ExercisePack } from '../types/plc';
 import { renderInline } from '../utils/richText';
 import { CheckIcon, CloseIcon } from './Icons';
+import { tr } from '../i18n';
 
 export interface TutorAsk {
   /** true：直接看完整測試；false：先看還沒通過的步驟 */
@@ -27,7 +28,7 @@ interface Props {
   onClose: () => void;
 }
 
-const HINTS = ['看哪裡', '想觀念', '怎麼改'] as const;
+const HINTS = [tr('看哪裡'), tr('想觀念'), tr('怎麼改')] as const;
 
 /** 一個常開接點：提示打開後就接通 */
 const Contact: React.FC<{ on: boolean }> = ({ on }) => (
@@ -47,26 +48,26 @@ const Situation: React.FC<{ report: Extract<CoachReport, { state: 'stuck' }> }> 
     <dl className="tu-facts">
       {report.scene && (
         <div>
-          <dt>情境</dt>
+          <dt>{tr('情境')}</dt>
           <dd>{report.scene}</dd>
         </div>
       )}
       {(report.changed.length > 0 || report.waited) && (
         <div>
-          <dt>動作</dt>
+          <dt>{tr('動作')}</dt>
           <dd className="tu-changed">
             {report.changed.map(([k, v]) => (
               <span key={k}>
-                <code>{k}</code> 變成 {v}
+                <code>{k}</code> {tr('變成')} {v}
               </span>
             ))}
-            {report.waited && <span>經過 {report.waited}</span>}
+            {report.waited && <span>{tr('經過')} {report.waited}</span>}
           </dd>
         </div>
       )}
       {report.rule && (
         <div>
-          <dt>違反規則</dt>
+          <dt>{tr('違反規則')}</dt>
           <dd>{report.rule}</dd>
         </div>
       )}
@@ -75,9 +76,9 @@ const Situation: React.FC<{ report: Extract<CoachReport, { state: 'stuck' }> }> 
       <table className="tu-table">
         <thead>
           <tr>
-            <th>輸出</th>
-            <th>應該是</th>
-            <th>現在是</th>
+            <th>{tr('輸出')}</th>
+            <th>{tr('應該是')}</th>
+            <th>{tr('現在是')}</th>
           </tr>
         </thead>
         <tbody>
@@ -86,11 +87,11 @@ const Situation: React.FC<{ report: Extract<CoachReport, { state: 'stuck' }> }> 
               <th scope="row">{f.name}</th>
               <td>
                 <Lamp value={f.expected} />
-                {f.once && <small>至少一次</small>}
+                {f.once && <small>{tr('至少一次')}</small>}
               </td>
               <td>
                 <Lamp value={f.actual} />
-                {f.once && <small>一直沒變</small>}
+                {f.once && <small>{tr('一直沒變')}</small>}
               </td>
             </tr>
           ))}
@@ -100,7 +101,7 @@ const Situation: React.FC<{ report: Extract<CoachReport, { state: 'stuck' }> }> 
   </>
 );
 
-const aheadText = (steps: number[]) => (steps.length ? `第 ${steps.join('、')} 步已經做對了，記得按「驗證此步驟」打勾。` : '');
+const aheadText = (steps: number[]) => (steps.length ? tr('第 {0} 步已經做對了，記得按「驗證此步驟」打勾。', steps.join(tr('、'))) : '');
 
 export const TutorPanel: React.FC<Props> = (p) => {
   const { open, ask, exercise, st, engineReady } = p;
@@ -130,7 +131,7 @@ export const TutorPanel: React.FC<Props> = (p) => {
       setReport(next);
       bodyRef.current?.scrollTo({ top: 0 });
     } catch (err) {
-      if (seen.current.run === id) setError(err instanceof Error ? err.message : '檢查沒有完成，請再試一次。');
+      if (seen.current.run === id) setError(err instanceof Error ? err.message : tr('檢查沒有完成，請再試一次。'));
     } finally {
       if (seen.current.run === id) setChecking(false);
     }
@@ -154,17 +155,17 @@ export const TutorPanel: React.FC<Props> = (p) => {
   const target = report && report.state !== 'passed' ? report.target : null;
   const jump = target && (
     <button type="button" className="btn-plain" onClick={() => p.onJump(target)}>
-      帶我去看{target.label}
+      {tr('帶我去看{0}', target.label)}
     </button>
   );
 
   return (
-    <aside className="tu" aria-label="引導助教" hidden={!open}>
+    <aside className="tu" aria-label={tr('引導助教')} hidden={!open}>
       <header className="tu-head">
         <h2 ref={headRef} tabIndex={-1}>
-          引導助教
+          {tr('引導助教')}
         </h2>
-        <button type="button" className="sh-close" aria-label="關閉引導助教" onClick={p.onClose}>
+        <button type="button" className="sh-close" aria-label={tr('關閉引導助教')} onClick={p.onClose}>
           <CloseIcon size={18} />
         </button>
       </header>
@@ -178,13 +179,13 @@ export const TutorPanel: React.FC<Props> = (p) => {
           </p>
         ) : !report ? (
           <p className="tu-wait" role="status">
-            {engineReady ? '正在把你的程式跑一遍…' : '模擬引擎還在載入，好了就開始檢查。'}
+            {engineReady ? tr('正在把你的程式跑一遍…') : tr('模擬引擎還在載入，好了就開始檢查。')}
           </p>
         ) : (
           <div className={`tu-report ${stale || checking ? 'old' : ''}`}>
             {report.state === 'broken' && (
               <>
-                <h3>程式還不能執行</h3>
+                <h3>{tr('程式還不能執行')}</h3>
                 <p>{renderInline(report.text)}</p>
                 {report.tip && <p>{renderInline(report.tip)}</p>}
                 {jump}
@@ -195,9 +196,9 @@ export const TutorPanel: React.FC<Props> = (p) => {
               <div className="tu-passed">
                 <h3>
                   <CheckIcon size={20} />
-                  {report.scenes} 個情境都正確
+                  {report.scenes} {tr('個情境都正確')}
                 </h3>
-                <p>這是助教自己試跑的，不算成績。按「執行測試」留下過關紀錄。</p>
+                <p>{tr('這是助教自己試跑的，不算成績。按「執行測試」留下過關紀錄。')}</p>
                 {report.ahead.length > 0 && <p>{aheadText(report.ahead)}</p>}
               </div>
             )}
@@ -233,25 +234,25 @@ export const TutorPanel: React.FC<Props> = (p) => {
         <footer className="tu-foot">
           {checking ? (
             <button type="button" className="btn-ink" disabled>
-              檢查中…
+              {tr('檢查中…')}
             </button>
           ) : stale || error || report?.state === 'broken' ? (
             <>
-              {stale && <p role="status">程式改過了，上面是修改前的結果。</p>}
+              {stale && <p role="status">{tr('程式改過了，上面是修改前的結果。')}</p>}
               <button type="button" className="btn-ink" disabled={!engineReady} onClick={() => void check(seen.current.full)}>
-                重新檢查
+                {tr('重新檢查')}
               </button>
             </>
           ) : report?.state === 'passed' ? (
             <button type="button" className="btn-ink" disabled={p.testing} onClick={p.onRunTest}>
-              執行測試
+              {tr('執行測試')}
             </button>
           ) : report?.state === 'stuck' && level < 3 ? (
             <button type="button" className="btn-ink" onClick={reveal}>
-              下一個提示：{HINTS[level]}
+              {tr('下一個提示：{0}', HINTS[level])}
             </button>
           ) : report ? (
-            <p>三個提示都給了。改完程式，再回來檢查。</p>
+            <p>{tr('三個提示都給了。改完程式，再回來檢查。')}</p>
           ) : null}
         </footer>
       )}
@@ -261,8 +262,8 @@ export const TutorPanel: React.FC<Props> = (p) => {
 
 const Sandbox: React.FC<{ diagnostics: Diagnostic[] }> = ({ diagnostics }) => (
   <div className="tu-report">
-    <h3>{diagnostics.length ? `有 ${diagnostics.length} 個地方要注意` : '寫法上沒有發現問題'}</h3>
-    <p>沙盒沒有題目可以對照，助教只能檢查寫法，不知道你想要什麼結果。</p>
+    <h3>{diagnostics.length ? tr('有 {0} 個地方要注意', diagnostics.length) : tr('寫法上沒有發現問題')}</h3>
+    <p>{tr('沙盒沒有題目可以對照，助教只能檢查寫法，不知道你想要什麼結果。')}</p>
     {diagnostics.length > 0 && (
       <ul className="tu-notes">
         {diagnostics.map((d, i) => (
@@ -296,9 +297,9 @@ const Settings: React.FC<{ value: OwnKeySettings; onSave: (v: OwnKeySettings) =>
       }}
     >
       <p>
-        問題、題目、你的程式和卡住的情境，會從這個瀏覽器直接送到 {info.company}，費用算在你的金鑰上。金鑰只存在這個瀏覽器，用共用電腦時記得移除。
+        {tr('問題、題目、你的程式和卡住的情境，會從這個瀏覽器直接送到')} {info.company}{tr('，費用算在你的金鑰上。金鑰只存在這個瀏覽器，用共用電腦時記得移除。')}
       </p>
-      <div className="tu-pick" role="group" aria-label="AI 服務">
+      <div className="tu-pick" role="group" aria-label={tr('AI 服務')}>
         {KEYS.map((k) => (
           <button key={k} type="button" aria-pressed={k === provider} onClick={() => setDraft({ ...draft, provider: k })}>
             {PROVIDERS[k].name}
@@ -306,20 +307,20 @@ const Settings: React.FC<{ value: OwnKeySettings; onSave: (v: OwnKeySettings) =>
         ))}
       </div>
       <label>
-        {info.name} 金鑰
+        {info.name} {tr('金鑰')}
         <input type="password" autoComplete="off" spellCheck={false} placeholder={info.keyHint} value={draft.keys[provider]} onChange={(e) => set('keys', e.target.value)} />
       </label>
       <label>
-        模型名稱
+        {tr('模型名稱')}
         <input type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={info.model} value={draft.models[provider]} onChange={(e) => set('models', e.target.value)} />
       </label>
       <div className="tu-row">
         <button type="submit" className="btn-ink" disabled={!draft.keys[provider].trim()}>
-          儲存
+          {tr('儲存')}
         </button>
         {(value.keys.gemini || value.keys.openai) && (
           <button type="button" className="btn-plain danger" onClick={() => onSave({ ...value, keys: { gemini: '', openai: '' } })}>
-            移除金鑰
+            {tr('移除金鑰')}
           </button>
         )}
       </div>
@@ -343,17 +344,25 @@ const Reply: React.FC<{ text: string }> = ({ text }) => (
 );
 
 function describeSituation(exercise: ExercisePack | null, mode: string, st: string, report: CoachReport | null, level: number): string {
+  // 這份資料會交給學生自己填金鑰的 AI，欄位名稱跟著介面語言
   const out: Record<string, unknown> = {
-    題目: exercise ? `${exercise.exercise_id} ${exercise.title}` : '自由沙盒，沒有題目',
-    題目要求: exercise?.description.slice(0, 1500),
-    作答方式: mode === 'LD' ? '階梯圖（下面是轉換出來的 ST）' : 'ST',
-    學生的程式: st.slice(0, 6000),
+    [tr('題目')]: exercise ? `${exercise.exercise_id} ${exercise.title}` : tr('自由沙盒，沒有題目'),
+    [tr('題目要求')]: exercise?.description.slice(0, 1500),
+    [tr('作答方式')]: mode === 'LD' ? tr('階梯圖（下面是轉換出來的 ST）') : 'ST',
+    [tr('學生的程式')]: st.slice(0, 6000),
   };
   if (report?.state === 'stuck') {
-    out['卡住的地方'] = { 位置: report.where, 情境: report.scene, 輸入改變: report.changed, 經過: report.waited, 輸出: report.facts, 違反規則: report.rule };
-    out['已經給過的提示'] = report.hints.slice(0, level);
-  } else if (report?.state === 'broken') out['語法錯誤'] = report.text;
-  else if (report) out['測試結果'] = '全部通過';
+    out[tr('卡住的地方')] = {
+      [tr('位置')]: report.where,
+      [tr('情境')]: report.scene,
+      [tr('輸入改變')]: report.changed,
+      [tr('經過')]: report.waited,
+      [tr('輸出')]: report.facts,
+      [tr('違反規則')]: report.rule,
+    };
+    out[tr('已經給過的提示')] = report.hints.slice(0, level);
+  } else if (report?.state === 'broken') out[tr('語法錯誤')] = report.text;
+  else if (report) out[tr('測試結果')] = tr('全部通過');
   return JSON.stringify(out, null, 1);
 }
 
@@ -372,7 +381,7 @@ const OwnKey: React.FC<{ exercise: ExercisePack | null; mode: string; st: string
   const save = (v: OwnKeySettings) => {
     setSettings(v);
     setSetup(false);
-    setError(saveOwnKey(v) ? '' : '瀏覽器不允許儲存，關掉這一頁之後金鑰就不會留著。');
+    setError(saveOwnKey(v) ? '' : tr('瀏覽器不允許儲存，關掉這一頁之後金鑰就不會留著。'));
   };
 
   const send = async (e: React.FormEvent) => {
@@ -391,13 +400,13 @@ const OwnKey: React.FC<{ exercise: ExercisePack | null; mode: string; st: string
       if (leaksAnswer(text)) {
         setTurns(turns);
         setDraft(q);
-        setError('這次的回答幾乎就是完整解答，已經擋下來。換個問法，例如問某一行為什麼沒有成立。');
+        setError(tr('這次的回答幾乎就是完整解答，已經擋下來。換個問法，例如問某一行為什麼沒有成立。'));
       } else setTurns([...next, { role: 'assistant', text }]);
     } catch (err) {
       if (ctl.signal.aborted) return;
       setTurns(turns);
       setDraft(q);
-      setError(err instanceof Error ? err.message : '沒有收到回答，請再試一次。');
+      setError(err instanceof Error ? err.message : tr('沒有收到回答，請再試一次。'));
     } finally {
       if (!ctl.signal.aborted) {
         setBusy(false);
@@ -408,17 +417,17 @@ const OwnKey: React.FC<{ exercise: ExercisePack | null; mode: string; st: string
 
   return (
     <details className="tu-own">
-      <summary>{ready ? `問 ${PROVIDERS[settings.provider].name}` : '用自己的 AI 金鑰提問'}</summary>
+      <summary>{ready ? tr('問 {0}', PROVIDERS[settings.provider].name) : tr('用自己的 AI 金鑰提問')}</summary>
       {ready && !setup ? (
         <div className="tu-chat">
-          {turns.length === 0 && <p>可以問觀念，或問某一行為什麼沒有成立。不會給完整解答。AI 可能會說錯，以測試結果為準。</p>}
+          {turns.length === 0 && <p>{tr('可以問觀念，或問某一行為什麼沒有成立。不會給完整解答。AI 可能會說錯，以測試結果為準。')}</p>}
           <div className="tu-talk" aria-live="polite">
             {turns.map((t, i) => (
               <div key={i} className={t.role}>
                 <Reply text={t.text} />
               </div>
             ))}
-            {busy && <p className="tu-wait">等待回答…</p>}
+            {busy && <p className="tu-wait">{tr('等待回答…')}</p>}
           </div>
           {error && (
             <p className="tu-error" role="alert">
@@ -426,13 +435,13 @@ const OwnKey: React.FC<{ exercise: ExercisePack | null; mode: string; st: string
             </p>
           )}
           <form onSubmit={send} className="tu-ask">
-            <input aria-label="你的問題" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="輸入問題" maxLength={600} />
+            <input aria-label={tr('你的問題')} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={tr('輸入問題')} maxLength={600} />
             <button type="submit" className="btn-ink" disabled={busy || !draft.trim()}>
-              送出
+              {tr('送出')}
             </button>
           </form>
           <button type="button" className="tu-link" onClick={() => setSetup(true)}>
-            更換或移除金鑰
+            {tr('更換或移除金鑰')}
           </button>
           <div ref={endRef} />
         </div>

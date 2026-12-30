@@ -1,0 +1,176 @@
+{
+  "exercise_id": "G0-05",
+  "tier": "warmup",
+  "tier_label": "Warm-up",
+  "difficulty": 1,
+  "title": "Delayed-start timer (intro to TON)",
+  "tags": [
+    "TON",
+    "Timer",
+    "Delayed start"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "motor_panel",
+  "description": "Learn `TON`, the most commonly used on-delay timer in IEC 61131-3: the fan motor `motor` starts only after the switch `sw_start` has stayed ON for a full **2 seconds (T#2s)**. As soon as `sw_start` is released, `motor` stops at once and the timer resets to zero.",
+  "variables": [
+    {
+      "name": "sw_start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Start switch (must be maintained ON)"
+    },
+    {
+      "name": "motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Fan motor output"
+    },
+    {
+      "name": "t_delay",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "2-second delay timer"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "TonIntro",
+    "variables": [
+      {
+        "name": "sw_start",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Start switch"
+      },
+      {
+        "name": "motor",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Fan motor"
+      },
+      {
+        "name": "t_delay",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "Delay timer"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Connect sw_start to the TON timer; after a full 2 seconds it drives motor",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "sw_start"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "TON",
+            "instance": "t_delay",
+            "params": {
+              "PT": "T#2s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "motor"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "reference_st": "PROGRAM TonIntro\nVAR_INPUT\n  sw_start : BOOL;\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;\nEND_VAR\nVAR\n  t_delay : TON;\nEND_VAR\n\nt_delay(IN := sw_start, PT := T#2s);\nmotor := t_delay.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Observe the TON timing behavior and the PT setting",
+      "concept": "When IN=TRUE, TON starts adding up ET. The output Q becomes TRUE only after ET reaches PT (T#2s = 2000ms). When IN=FALSE, it resets to zero at once.",
+      "instruction_ld": "Make sure the `PT` of `t_delay` is set to `T#2s` and the coil `motor` is connected after it.",
+      "instruction_st": "Write `t_delay(IN := sw_start, PT := T#2s); motor := t_delay.Q;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Just pressed, not yet 2 seconds",
+            "set": {
+              "sw_start": true
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "Starts after staying on for a full 2 seconds",
+            "set": {
+              "sw_start": true
+            },
+            "cycles": 20,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Release the switch, stops at once",
+            "set": {
+              "sw_start": false
+            },
+            "cycles": 1,
+            "expect": {
+              "motor": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Just pressed, not yet 2 seconds",
+        "set": {
+          "sw_start": true
+        },
+        "cycles": 5,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Starts after staying on for a full 2 seconds",
+        "set": {
+          "sw_start": true
+        },
+        "cycles": 20,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "Release the switch, stops at once",
+        "set": {
+          "sw_start": false
+        },
+        "cycles": 1,
+        "expect": {
+          "motor": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_G0_05\nVAR_INPUT\n  sw_start : BOOL;  (* Start switch (must be maintained ON) *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;  (* Fan motor output *)\nEND_VAR\nVAR\n  t_delay : TON;  (* 2-second delay timer *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

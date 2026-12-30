@@ -1,0 +1,239 @@
+{
+  "exercise_id": "B-06",
+  "tier": "basic",
+  "tier_label": "Core basics",
+  "difficulty": 1,
+  "title": "Two-way stair switches (XOR hall lamp)",
+  "tags": [
+    "Everyday application",
+    "XOR",
+    "Two-way switch"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "stairs_light",
+  "description": "The two-way stair lamp common in homes and buildings: when the downstairs switch `sw_down` and the upstairs switch `sw_up` are in **different** states, the lamp is on (`hall_lamp = TRUE`); when they are in the **same** state, the lamp is off. Whether you are upstairs or downstairs, flipping either switch toggles the lamp.",
+  "variables": [
+    {
+      "name": "sw_down",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "1F downstairs switch"
+    },
+    {
+      "name": "sw_up",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "2F upstairs switch"
+    },
+    {
+      "name": "hall_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Stairway hall lamp"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "StairsTwoWay",
+    "variables": [
+      {
+        "name": "sw_down",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "1F downstairs switch"
+      },
+      {
+        "name": "sw_up",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "2F upstairs switch"
+      },
+      {
+        "name": "hall_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Stairway lamp"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Hint: (sw_down AND NOT sw_up) OR (NOT sw_down AND sw_up)",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "contact",
+              "id": "n1",
+              "op": "NO",
+              "var": "sw_down"
+            },
+            {
+              "kind": "contact",
+              "id": "n2",
+              "op": "NC",
+              "var": "sw_up"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "hall_lamp"
+          }
+        ]
+      }
+    ]
+  },
+  "reference_st": "PROGRAM StairsTwoWay\nVAR_INPUT\n  sw_down : BOOL;\n  sw_up : BOOL;\nEND_VAR\nVAR_OUTPUT\n  hall_lamp : BOOL;\nEND_VAR\n\nhall_lamp := sw_down XOR sw_up;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Downstairs switch alone turns the lamp on (sw_down = TRUE)",
+      "concept": "When one switch is on and the other is off, the hall lamp must be on. First check that turning on the downstairs switch alone lights the lamp.",
+      "instruction_ld": "Look at the existing `sw_down(NO)` in series with `sw_up(NC)` in Rung 1, and check that power flows straight to `hall_lamp` when the downstairs switch is turned on.",
+      "instruction_st": "First write `hall_lamp := sw_down AND NOT sw_up;` and test the downstairs switch.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Both off",
+            "set": {
+              "sw_down": false,
+              "sw_up": false
+            },
+            "expect": {
+              "hall_lamp": false
+            }
+          },
+          {
+            "name": "Downstairs switched on",
+            "set": {
+              "sw_down": true,
+              "sw_up": false
+            },
+            "expect": {
+              "hall_lamp": true
+            }
+          },
+          {
+            "name": "Go upstairs, flip the upstairs switch, lamp off",
+            "set": {
+              "sw_down": true,
+              "sw_up": true
+            },
+            "expect": {
+              "hall_lamp": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Add the complementary parallel branch to complete the XOR two-way control",
+      "concept": "In a ladder diagram, two-way control (XOR) has two parallel paths: \"downstairs ON + upstairs OFF\" or \"downstairs OFF + upstairs ON\".",
+      "instruction_ld": "Click an empty area of Rung 1 to make sure the target is \"whole rung\", click \"+ Parallel branch (OR)\", and build `sw_down(NC)` in series with `sw_up(NO)`.",
+      "instruction_st": "Complete it as `hall_lamp := sw_down XOR sw_up;` (or `(sw_down AND NOT sw_up) OR (NOT sw_down AND sw_up)`).",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Both off",
+            "set": {
+              "sw_down": false,
+              "sw_up": false
+            },
+            "expect": {
+              "hall_lamp": false
+            }
+          },
+          {
+            "name": "Downstairs switched on",
+            "set": {
+              "sw_down": true,
+              "sw_up": false
+            },
+            "expect": {
+              "hall_lamp": true
+            }
+          },
+          {
+            "name": "Go upstairs, flip the upstairs switch, lamp off",
+            "set": {
+              "sw_down": true,
+              "sw_up": true
+            },
+            "expect": {
+              "hall_lamp": false
+            }
+          },
+          {
+            "name": "Downstairs flipped back, lamp on",
+            "set": {
+              "sw_down": false,
+              "sw_up": true
+            },
+            "expect": {
+              "hall_lamp": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Both off",
+        "set": {
+          "sw_down": false,
+          "sw_up": false
+        },
+        "expect": {
+          "hall_lamp": false
+        }
+      },
+      {
+        "name": "Downstairs switched on",
+        "set": {
+          "sw_down": true,
+          "sw_up": false
+        },
+        "expect": {
+          "hall_lamp": true
+        }
+      },
+      {
+        "name": "Go upstairs, flip the upstairs switch, lamp off",
+        "set": {
+          "sw_down": true,
+          "sw_up": true
+        },
+        "expect": {
+          "hall_lamp": false
+        }
+      },
+      {
+        "name": "Downstairs flipped back, lamp on",
+        "set": {
+          "sw_down": false,
+          "sw_up": true
+        },
+        "expect": {
+          "hall_lamp": true
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_B_06\nVAR_INPUT\n  sw_down : BOOL;  (* 1F downstairs switch *)\n  sw_up : BOOL;  (* 2F upstairs switch *)\nEND_VAR\nVAR_OUTPUT\n  hall_lamp : BOOL;  (* Stairway hall lamp *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

@@ -1,0 +1,307 @@
+{
+  "exercise_id": "BM-24",
+  "source_task": "BM-24",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Two-speed conveyor (low-speed start, speed-change gap time, contactor interlock)",
+  "tags": [
+    "State machine",
+    "CASE",
+    "TON",
+    "Interlock",
+    "Stop has priority"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "conveyor",
+  "description": "A conveyor driven by a two-speed motor (two windings) (PROGRAM), scanned every 100 ms.\n\n- `k_low` is the low-speed contactor and `k_high` is the high-speed contactor. `running` shows that the conveyor is in its run sequence (including the speed-change gap).\n- Press `start` to start: **always start at low speed first**.\n- When low speed has run continuously for 2 seconds and the selector switch `high_sel` is TRUE, change to high speed. When `high_sel` becomes FALSE while running, change back to low speed.\n- **Speed-change gap**: every speed change (low→high, high→low) must first open the current contactor, and the other contactor closes only after both contactors have been open for 300 ms.\n  If `high_sel` is no longer TRUE when the gap ends (released during low→high), go back to low speed.\n- After changing from high speed back to low speed, low speed must again run continuously for 2 seconds before changing to high speed.\n- When `stop` or the overload `ol` is TRUE, everything stops immediately (stop has priority). After a full stop, `start` must be pressed again to restart (again from low speed).\n- Safety: `k_low` and `k_high` must not be closed together; neither contactor may be closed while `stop` or `ol` is TRUE.",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Start button"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Stop button"
+    },
+    {
+      "name": "high_sel",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "High-speed selector switch"
+    },
+    {
+      "name": "ol",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Overload"
+    },
+    {
+      "name": "k_low",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Low-speed contactor"
+    },
+    {
+      "name": "k_high",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "High-speed contactor"
+    },
+    {
+      "name": "running",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Running (including the speed-change gap)"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_24\nVAR_INPUT\n  start : BOOL;  (* Start button *)\n  stop : BOOL;  (* Stop button *)\n  high_sel : BOOL;  (* High-speed selector switch *)\n  ol : BOOL;  (* Overload *)\nEND_VAR\nVAR_OUTPUT\n  k_low : BOOL;  (* Low-speed contactor *)\n  k_high : BOOL;  (* High-speed contactor *)\n  running : BOOL;  (* Running (including the speed-change gap) *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM TwoSpeedConveyor\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\n  high_sel : BOOL;\n  ol : BOOL;\nEND_VAR\nVAR_OUTPUT\n  k_low : BOOL;\n  k_high : BOOL;\n  running : BOOL;\nEND_VAR\nVAR\n  state : INT;      (* 0 stopped, 1 low speed, 2 gap to high, 3 high speed, 4 gap to low *)\n  low_t : TON;      (* Low speed running continuously for 2 s *)\n  gap_t : TON;      (* Speed-change gap 300 ms *)\n  start_e : R_TRIG; (* After a full stop, start must be pressed again: if start is still held when stop is released, it does not start by itself *)\nEND_VAR\n\nlow_t(IN := state = 1, PT := T#2s);\ngap_t(IN := state = 2 OR state = 4, PT := T#300ms);\nstart_e(CLK := start);\n\nIF stop OR ol THEN\n  state := 0;\nELSE\n  CASE state OF\n    0:\n      IF start_e.Q THEN\n        state := 1;\n      END_IF;\n    1:\n      IF high_sel AND low_t.Q THEN\n        state := 2;\n      END_IF;\n    2:\n      IF gap_t.Q THEN\n        IF high_sel THEN\n          state := 3;\n        ELSE\n          state := 1;\n        END_IF;\n      END_IF;\n    3:\n      IF NOT high_sel THEN\n        state := 4;\n      END_IF;\n    4:\n      IF gap_t.Q THEN\n        state := 1;\n      END_IF;\n  END_CASE;\nEND_IF;\n\nk_low := state = 1;\nk_high := state = 3;\nrunning := state <> 0;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "High/low speed interlock",
+        "expr": "NOT (k_low AND k_high)"
+      },
+      {
+        "name": "Stop/overload: all open",
+        "expr": "NOT ((k_low OR k_high) AND (stop OR ol))"
+      },
+      {
+        "name": "A contactor is closed only in the run sequence",
+        "expr": "NOT (k_low OR k_high) OR running"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Power-up, stopped",
+        "cycles": 2,
+        "expect": {
+          "k_low": false,
+          "k_high": false,
+          "running": false
+        }
+      },
+      {
+        "name": "Start with high speed selected → still low speed first",
+        "set": {
+          "high_sel": true,
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "k_low": true,
+          "k_high": false,
+          "running": true
+        }
+      },
+      {
+        "name": "Release start, low speed for less than 2 seconds",
+        "set": {
+          "start": false
+        },
+        "ms": 1500,
+        "expect": {
+          "k_low": true,
+          "k_high": false
+        },
+        "invariants": [
+          {
+            "name": "No high speed before 2 seconds",
+            "expr": "NOT k_high"
+          }
+        ]
+      },
+      {
+        "name": "Low speed for 2 seconds → speed-change gap",
+        "ms": 600,
+        "expect": {
+          "k_low": false,
+          "k_high": false,
+          "running": true
+        }
+      },
+      {
+        "name": "High speed closes after the 300 ms gap",
+        "ms": 400,
+        "expect": {
+          "k_high": true,
+          "k_low": false
+        }
+      },
+      {
+        "name": "Running at high speed",
+        "ms": 2000,
+        "expect": {
+          "k_high": true
+        }
+      },
+      {
+        "name": "Release high-speed selector → gap (both open)",
+        "set": {
+          "high_sel": false
+        },
+        "cycles": 2,
+        "expect": {
+          "k_low": false,
+          "k_high": false,
+          "running": true
+        }
+      },
+      {
+        "name": "Back to low speed after the gap",
+        "ms": 400,
+        "expect": {
+          "k_low": true,
+          "k_high": false
+        }
+      },
+      {
+        "name": "Select high speed again: low speed must run 2 seconds again",
+        "set": {
+          "high_sel": true
+        },
+        "ms": 1500,
+        "expect": {
+          "k_low": true,
+          "k_high": false
+        }
+      },
+      {
+        "name": "Release high-speed selector during the low→high gap",
+        "set": {
+          "high_sel": true
+        },
+        "ms": 700,
+        "expect": {
+          "k_low": false,
+          "k_high": false
+        }
+      },
+      {
+        "name": "Released during the gap → back to low speed when the gap ends",
+        "set": {
+          "high_sel": false
+        },
+        "ms": 500,
+        "expect": {
+          "k_low": true,
+          "k_high": false
+        }
+      },
+      {
+        "name": "Overload → full stop immediately",
+        "set": {
+          "ol": true
+        },
+        "expect": {
+          "k_low": false,
+          "k_high": false,
+          "running": false
+        }
+      },
+      {
+        "name": "Overload cleared, no start by itself",
+        "set": {
+          "ol": false
+        },
+        "cycles": 3,
+        "expect": {
+          "running": false,
+          "k_low": false
+        }
+      },
+      {
+        "name": "Start again → low speed",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "k_low": true
+        }
+      },
+      {
+        "name": "Low speed → high speed",
+        "set": {
+          "start": false,
+          "high_sel": true
+        },
+        "ms": 3000,
+        "expect": {
+          "k_high": true
+        }
+      },
+      {
+        "name": "Press stop at high speed → full stop",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "k_high": false,
+          "k_low": false,
+          "running": false
+        }
+      },
+      {
+        "name": "Start has no effect while stop is held",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "running": false
+        }
+      },
+      {
+        "name": "Release stop and start → no start by itself",
+        "set": {
+          "stop": false,
+          "start": false
+        },
+        "cycles": 3,
+        "expect": {
+          "running": false,
+          "k_low": false,
+          "k_high": false
+        }
+      },
+      {
+        "name": "Press start again → starts at low speed",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "k_low": true,
+          "k_high": false
+        }
+      }
+    ]
+  }
+}

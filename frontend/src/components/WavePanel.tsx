@@ -3,6 +3,7 @@ import { WAVE_LENGTH, type PlcSim } from '../hooks/usePlcSim';
 import type { PlcVariable, WaveSample } from '../types/plc';
 import { clockText, describeControl, isClock } from '../utils/ioStation';
 import { commentsOf } from '../utils/points';
+import { tr } from '../i18n';
 
 interface Props {
   sim: PlcSim;
@@ -55,17 +56,17 @@ export const WavePanel: React.FC<Props> = ({ sim, variables, latch, onToggleLatc
   };
 
   return (
-    <section className="ws-wave" aria-label="訊號波形">
+    <section className="ws-wave" aria-label={tr('訊號波形')}>
       <div className="wv-head">
         <h2>
-          波形
+          {tr('波形')}
           <span>
-            掃描 {sim.state?.cycle ?? 0}，每次 {sim.state?.scanMs ?? 100} ms
+            {tr('掃描 {0}，每次 {1} ms', sim.state?.cycle ?? 0, sim.state?.scanMs ?? 100)}
           </span>
         </h2>
         <div className="wv-tools">
           <button type="button" onClick={() => sim.setRunning(!sim.running)} disabled={!sim.loaded}>
-            {sim.running ? '暫停' : '執行'}
+            {sim.running ? tr('暫停') : tr('執行')}
           </button>
           <button
             type="button"
@@ -75,7 +76,7 @@ export const WavePanel: React.FC<Props> = ({ sim, variables, latch, onToggleLatc
             }}
             disabled={!sim.loaded}
           >
-            單步
+            {tr('單步')}
           </button>
           <button
             type="button"
@@ -84,18 +85,18 @@ export const WavePanel: React.FC<Props> = ({ sim, variables, latch, onToggleLatc
               void sim.step(10);
             }}
             disabled={!sim.loaded}
-            aria-label="連續掃描 10 次"
+            aria-label={tr('連續掃描 10 次')}
           >
-            ＋10
+            {tr('＋10')}
           </button>
           <button type="button" onClick={() => void sim.reset()} disabled={!sim.loaded}>
-            重置
+            {tr('重置')}
           </button>
         </div>
       </div>
       <label className="wv-latch">
         <input type="checkbox" checked={latch} onChange={onToggleLatch} />
-        按鈕按下後不彈回（方便同時按兩顆）
+        {tr('按鈕按下後不彈回（方便同時按兩顆）')}
       </label>
 
       <div className="wv-rows">
@@ -107,7 +108,7 @@ export const WavePanel: React.FC<Props> = ({ sim, variables, latch, onToggleLatc
           return (
             <div key={v.name} className={`wv-row ${lit ? rowTone(v.name, v.section) : 'in'}`}>
               <span title={comments.get(v.name)}>{v.name}</span>
-              <svg viewBox={`0 0 ${WAVE_LENGTH} 20`} preserveAspectRatio="none" role="img" aria-label={`${v.name} 目前 ${on ? 'TRUE' : 'FALSE'}`}>
+              <svg viewBox={`0 0 ${WAVE_LENGTH} 20`} preserveAspectRatio="none" role="img" aria-label={tr('{0} 目前 {1}', v.name, on ? 'TRUE' : 'FALSE')}>
                 {d && <path className="fill" d={`${d}V20H0Z`} />}
                 {d && <path className="line" d={d} vectorEffect="non-scaling-stroke" />}
               </svg>
@@ -128,8 +129,8 @@ export const WavePanel: React.FC<Props> = ({ sim, variables, latch, onToggleLatc
             <span>{name}</span>
             <span>
               {fb.type}
-              {fb.ET !== undefined && `　已計時 ${fb.ET} ms`}
-              {fb.CV !== undefined && `　已計數 ${fb.CV}`}
+              {fb.ET !== undefined && tr('　已計時 {0} ms', fb.ET)}
+              {fb.CV !== undefined && tr('　已計數 {0}', fb.CV)}
             </span>
             <b>Q = {fb.Q || fb.Q1 ? 'TRUE' : 'FALSE'}</b>
           </div>

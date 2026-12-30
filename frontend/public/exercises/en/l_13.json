@@ -1,0 +1,699 @@
+{
+  "exercise_id": "L-13",
+  "tier": "advanced",
+  "tier_label": "Real-world challenges",
+  "difficulty": 4,
+  "title": "Washing machine cycle (fill, forward and reverse wash, drain, spin)",
+  "tags": [
+    "Everyday application",
+    "Sequence control",
+    "CASE",
+    "TON",
+    "Safety interlock",
+    "Loop counting"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "One full cycle of a single-tub washing machine. Close the lid and press `start` once to begin:\n\n1. **Fill**: open `fill_valve` and close it when the high water level `level_hi` is reached.\n2. **Wash**: forward 3 seconds → stop 1 second → reverse 3 seconds → stop 1 second, for **3 rounds** in total.\n3. **Drain**: turn on `drain_pump` until `level_empty`.\n4. **Spin**: `spin` and `drain_pump` are on together for **5 seconds**.\n5. **Done**: `done_lamp` turns on. It turns off after the lid is opened to take out the laundry, and the machine returns to standby.\n\nSafety and exceptions:\n- If the lid is not closed, pressing `start` does not begin the cycle.\n- If the lid is opened during the cycle: all outputs turn off at once; after the lid is closed again, the cycle continues from the same action, and the time of that action starts over.\n- `wash_cw` and `wash_ccw` must not act at the same time; `fill_valve` and `drain_pump` must not be on at the same time.\n- `step` outputs the current step: 0 standby, 1 fill, 2 wash, 3 drain, 4 spin, 5 done.",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Start button"
+    },
+    {
+      "name": "lid_closed",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Lid closed sensor switch"
+    },
+    {
+      "name": "level_hi",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "High water level sensor"
+    },
+    {
+      "name": "level_empty",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Empty sensor (TRUE when there is no water)"
+    },
+    {
+      "name": "fill_valve",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Fill valve"
+    },
+    {
+      "name": "wash_cw",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Wash forward"
+    },
+    {
+      "name": "wash_ccw",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Wash reverse"
+    },
+    {
+      "name": "drain_pump",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Drain pump"
+    },
+    {
+      "name": "spin",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "High-speed spin"
+    },
+    {
+      "name": "done_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Done indicator lamp"
+    },
+    {
+      "name": "step",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "Current step"
+    }
+  ],
+  "reference_st": "PROGRAM WashingMachine\nVAR_INPUT\n  start : BOOL;\n  lid_closed : BOOL;\n  level_hi : BOOL;\n  level_empty : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fill_valve : BOOL;\n  wash_cw : BOOL;\n  wash_ccw : BOOL;\n  drain_pump : BOOL;\n  spin : BOOL;\n  done_lamp : BOOL;\n  step : INT;\nEND_VAR\nVAR\n  start_edge : R_TRIG;\n  phase : INT;\n  rounds : INT;\n  t_phase : TON;\n  t_spin : TON;\n  phase_len : TIME;\nEND_VAR\n\nstart_edge(CLK := start);\n\nIF phase = 0 OR phase = 2 THEN\n  phase_len := T#3s;\nELSE\n  phase_len := T#1s;\nEND_IF;\nt_phase(IN := step = 2 AND lid_closed, PT := phase_len);\nt_spin(IN := step = 4 AND lid_closed, PT := T#5s);\n\nCASE step OF\n  0:\n    IF start_edge.Q AND lid_closed THEN\n      step := 1;\n    END_IF;\n  1:\n    IF lid_closed AND level_hi THEN\n      step := 2;\n      phase := 0;\n      rounds := 0;\n    END_IF;\n  2:\n    IF t_phase.Q THEN\n      t_phase(IN := FALSE);\n      phase := phase + 1;\n      IF phase > 3 THEN\n        phase := 0;\n        rounds := rounds + 1;\n      END_IF;\n      IF rounds >= 3 THEN\n        step := 3;\n      END_IF;\n    END_IF;\n  3:\n    IF lid_closed AND level_empty THEN\n      step := 4;\n    END_IF;\n  4:\n    IF t_spin.Q THEN\n      step := 5;\n    END_IF;\n  5:\n    IF NOT lid_closed THEN\n      step := 0;\n    END_IF;\nEND_CASE;\n\nfill_valve := step = 1 AND lid_closed AND NOT level_hi;\nwash_cw := step = 2 AND lid_closed AND phase = 0;\nwash_ccw := step = 2 AND lid_closed AND phase = 2;\ndrain_pump := (step = 3 OR step = 4) AND lid_closed;\nspin := step = 4 AND lid_closed;\ndone_lamp := step = 5;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: From standby to fill, then to the start of the wash",
+      "concept": "The whole cycle is one step after another, and each step has its own end condition: fill ends on the water level, wash ends on time. Use `step` to remember which step you are in, and decide the outputs from `step` alone.",
+      "instruction_ld": "This exercise has many steps, so it is better to switch to ST to write it.",
+      "instruction_st": "Use `CASE step OF` to write the end condition of each step. To start, catch the rising edge of `start`, and the lid must be closed. `fill_valve` is on only in step 1 and only while the high water level has not been reached.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Start pressed with the lid open, the cycle does not begin",
+            "set": {
+              "lid_closed": false,
+              "level_hi": false,
+              "level_empty": true,
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 0,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "Release the button, close the lid",
+            "set": {
+              "start": false,
+              "lid_closed": true
+            },
+            "expect": {
+              "step": 0,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "Press start, fill begins",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 1,
+              "fill_valve": true,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "Water level rises",
+            "set": {
+              "start": false,
+              "level_empty": false
+            },
+            "cycles": 5,
+            "expect": {
+              "step": 1,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "High water level reached, fill closes, forward begins",
+            "set": {
+              "level_hi": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 2,
+              "fill_valve": false,
+              "wash_cw": true,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Three rounds of the four small wash actions",
+      "concept": "There is one more level inside the wash: forward, stop, reverse, stop. Use one more integer to record the small action and one timer to count the time, and add 1 to the round count each time a round is done.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare `phase` to record the small action and `rounds` to record how many rounds are done. When the timer is done, change to the next small action and start timing again; after 3 full rounds, go on to drain.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Start pressed with the lid open, the cycle does not begin",
+            "set": {
+              "lid_closed": false,
+              "level_hi": false,
+              "level_empty": true,
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 0,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "Release the button, close the lid",
+            "set": {
+              "start": false,
+              "lid_closed": true
+            },
+            "expect": {
+              "step": 0,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "Press start, fill begins",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 1,
+              "fill_valve": true,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "Water level rises",
+            "set": {
+              "start": false,
+              "level_empty": false
+            },
+            "cycles": 5,
+            "expect": {
+              "step": 1,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "High water level reached, fill closes, forward begins",
+            "set": {
+              "level_hi": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 2,
+              "fill_valve": false,
+              "wash_cw": true,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "Forward 3 seconds, then stop 1 second",
+            "set": {},
+            "cycles": 35,
+            "expect": {
+              "step": 2,
+              "wash_cw": false,
+              "wash_ccw": false
+            }
+          },
+          {
+            "name": "Then reverse",
+            "set": {},
+            "cycles": 9,
+            "expect": {
+              "step": 2,
+              "wash_cw": false,
+              "wash_ccw": true
+            }
+          },
+          {
+            "name": "3 rounds done, drain begins",
+            "set": {},
+            "cycles": 240,
+            "expect": {
+              "step": 3,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": true,
+              "spin": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Pause on lid open, drain, spin and done",
+      "concept": "Write the safety condition at the output level: in any step, as soon as the lid opens, all outputs are FALSE. Also add \"lid closed\" to the timer input, so that the time resets to zero and starts over when the lid opens.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Add `lid_closed` to the condition of every output. Drain until `level_empty`, then go to spin; the cycle is done after 5 seconds of spin. After it is done, it returns to standby only when the lid is opened.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Start pressed with the lid open, the cycle does not begin",
+            "set": {
+              "lid_closed": false,
+              "level_hi": false,
+              "level_empty": true,
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 0,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "Release the button, close the lid",
+            "set": {
+              "start": false,
+              "lid_closed": true
+            },
+            "expect": {
+              "step": 0,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "Press start, fill begins",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 1,
+              "fill_valve": true,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "Water level rises",
+            "set": {
+              "start": false,
+              "level_empty": false
+            },
+            "cycles": 5,
+            "expect": {
+              "step": 1,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "High water level reached, fill closes, forward begins",
+            "set": {
+              "level_hi": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 2,
+              "fill_valve": false,
+              "wash_cw": true,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "Forward 3 seconds, then stop 1 second",
+            "set": {},
+            "cycles": 35,
+            "expect": {
+              "step": 2,
+              "wash_cw": false,
+              "wash_ccw": false
+            }
+          },
+          {
+            "name": "Then reverse",
+            "set": {},
+            "cycles": 9,
+            "expect": {
+              "step": 2,
+              "wash_cw": false,
+              "wash_ccw": true
+            }
+          },
+          {
+            "name": "Lid opened during wash, everything stops",
+            "set": {
+              "lid_closed": false
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 2,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          },
+          {
+            "name": "Lid closed again, reverse timing starts over",
+            "set": {
+              "lid_closed": true
+            },
+            "cycles": 25,
+            "expect": {
+              "step": 2,
+              "wash_ccw": true,
+              "wash_cw": false
+            }
+          },
+          {
+            "name": "3 rounds done, drain begins",
+            "set": {},
+            "cycles": 240,
+            "expect": {
+              "step": 3,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": true,
+              "spin": false
+            }
+          },
+          {
+            "name": "Water level falls",
+            "set": {
+              "level_hi": false
+            },
+            "cycles": 5,
+            "expect": {
+              "step": 3,
+              "drain_pump": true,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "Empty, spin begins",
+            "set": {
+              "level_empty": true
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 4,
+              "spin": true,
+              "drain_pump": true,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "Done after 5 seconds of spin, done lamp on",
+            "set": {},
+            "cycles": 55,
+            "expect": {
+              "step": 5,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false,
+              "done_lamp": true
+            }
+          },
+          {
+            "name": "Lid opened to take out the laundry, back to standby",
+            "set": {
+              "lid_closed": false
+            },
+            "cycles": 2,
+            "expect": {
+              "step": 0,
+              "done_lamp": false,
+              "fill_valve": false,
+              "wash_cw": false,
+              "wash_ccw": false,
+              "drain_pump": false,
+              "spin": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Start pressed with the lid open, the cycle does not begin",
+        "set": {
+          "lid_closed": false,
+          "level_hi": false,
+          "level_empty": true,
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "step": 0,
+          "fill_valve": false,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false
+        }
+      },
+      {
+        "name": "Release the button, close the lid",
+        "set": {
+          "start": false,
+          "lid_closed": true
+        },
+        "expect": {
+          "step": 0,
+          "fill_valve": false,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false
+        }
+      },
+      {
+        "name": "Press start, fill begins",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "step": 1,
+          "fill_valve": true,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false
+        }
+      },
+      {
+        "name": "Water level rises",
+        "set": {
+          "start": false,
+          "level_empty": false
+        },
+        "cycles": 5,
+        "expect": {
+          "step": 1,
+          "fill_valve": true
+        }
+      },
+      {
+        "name": "High water level reached, fill closes, forward begins",
+        "set": {
+          "level_hi": true
+        },
+        "cycles": 2,
+        "expect": {
+          "step": 2,
+          "fill_valve": false,
+          "wash_cw": true,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false
+        }
+      },
+      {
+        "name": "Forward 3 seconds, then stop 1 second",
+        "set": {},
+        "cycles": 35,
+        "expect": {
+          "step": 2,
+          "wash_cw": false,
+          "wash_ccw": false
+        }
+      },
+      {
+        "name": "Then reverse",
+        "set": {},
+        "cycles": 9,
+        "expect": {
+          "step": 2,
+          "wash_cw": false,
+          "wash_ccw": true
+        }
+      },
+      {
+        "name": "Lid opened during wash, everything stops",
+        "set": {
+          "lid_closed": false
+        },
+        "cycles": 2,
+        "expect": {
+          "step": 2,
+          "fill_valve": false,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false
+        }
+      },
+      {
+        "name": "Lid closed again, reverse timing starts over",
+        "set": {
+          "lid_closed": true
+        },
+        "cycles": 25,
+        "expect": {
+          "step": 2,
+          "wash_ccw": true,
+          "wash_cw": false
+        }
+      },
+      {
+        "name": "3 rounds done, drain begins",
+        "set": {},
+        "cycles": 240,
+        "expect": {
+          "step": 3,
+          "fill_valve": false,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": true,
+          "spin": false
+        }
+      },
+      {
+        "name": "Water level falls",
+        "set": {
+          "level_hi": false
+        },
+        "cycles": 5,
+        "expect": {
+          "step": 3,
+          "drain_pump": true,
+          "fill_valve": false
+        }
+      },
+      {
+        "name": "Empty, spin begins",
+        "set": {
+          "level_empty": true
+        },
+        "cycles": 2,
+        "expect": {
+          "step": 4,
+          "spin": true,
+          "drain_pump": true,
+          "fill_valve": false
+        }
+      },
+      {
+        "name": "Done after 5 seconds of spin, done lamp on",
+        "set": {},
+        "cycles": 55,
+        "expect": {
+          "step": 5,
+          "fill_valve": false,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false,
+          "done_lamp": true
+        }
+      },
+      {
+        "name": "Lid opened to take out the laundry, back to standby",
+        "set": {
+          "lid_closed": false
+        },
+        "cycles": 2,
+        "expect": {
+          "step": 0,
+          "done_lamp": false,
+          "fill_valve": false,
+          "wash_cw": false,
+          "wash_ccw": false,
+          "drain_pump": false,
+          "spin": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_13\nVAR_INPUT\n  start : BOOL;  (* Start button *)\n  lid_closed : BOOL;  (* Lid closed sensor switch *)\n  level_hi : BOOL;  (* High water level sensor *)\n  level_empty : BOOL;  (* Empty sensor (TRUE when there is no water) *)\nEND_VAR\nVAR_OUTPUT\n  fill_valve : BOOL;  (* Fill valve *)\n  wash_cw : BOOL;  (* Wash forward *)\n  wash_ccw : BOOL;  (* Wash reverse *)\n  drain_pump : BOOL;  (* Drain pump *)\n  spin : BOOL;  (* High-speed spin *)\n  done_lamp : BOOL;  (* Done indicator lamp *)\n  step : INT;  (* Current step *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

@@ -1,0 +1,217 @@
+{
+  "exercise_id": "L-01",
+  "tier": "basic",
+  "tier_label": "Core basics",
+  "difficulty": 2,
+  "title": "Sensor hallway light (motion sensing + delayed auto-off)",
+  "tags": [
+    "Everyday application",
+    "TOF",
+    "Energy-saving lighting"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "stairs_light",
+  "description": "An energy-saving sensor light, common in building lobbies and stairwells:\n- When someone passes (`pir = TRUE`), the hallway lamp `hall_lamp` turns on at once.\n- After the person leaves (`pir = FALSE`), the lamp must **stay on for 3 more seconds** and then turn off by itself (off-delay `TOF`).\n- Whenever the manual always-on switch `manual_on` is on, the lamp stays on.",
+  "variables": [
+    {
+      "name": "pir",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Infrared motion sensor"
+    },
+    {
+      "name": "manual_on",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Manual always-on switch"
+    },
+    {
+      "name": "hall_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Hallway lighting lamp"
+    },
+    {
+      "name": "off_timer",
+      "type": "TOF",
+      "dir": "VAR",
+      "comment": "3-second lamp-off delay timer"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM SensorCorridorLight\nVAR_INPUT\n  pir : BOOL;\n  manual_on : BOOL;\nEND_VAR\nVAR_OUTPUT\n  hall_lamp : BOOL;\nEND_VAR\nVAR\n  off_timer : TOF;\nEND_VAR\n\noff_timer(IN := pir, PT := T#3s);\nhall_lamp := off_timer.Q OR manual_on;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Use TOF to turn the lamp off 3 seconds after the person leaves",
+      "concept": "With TOF (off-delay), Q is TRUE at once when IN=TRUE. Timing of PT starts only when IN goes FALSE, and Q goes FALSE only when the time is up.",
+      "instruction_ld": "It is best to first write `off_timer(IN := pir, PT := T#3s);` in the ST code tab, then look at the ladder diagram generated automatically on the right.",
+      "instruction_st": "Write `off_timer(IN := pir, PT := T#3s); hall_lamp := off_timer.Q;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Standby, nobody there",
+            "set": {
+              "pir": false,
+              "manual_on": false
+            },
+            "expect": {
+              "hall_lamp": false
+            }
+          },
+          {
+            "name": "Someone passes, lamp on at once",
+            "set": {
+              "pir": true
+            },
+            "expect": {
+              "hall_lamp": true
+            }
+          },
+          {
+            "name": "Still on 1 second after leaving",
+            "set": {
+              "pir": false
+            },
+            "cycles": 10,
+            "expect": {
+              "hall_lamp": true
+            }
+          },
+          {
+            "name": "Off by itself more than 3 seconds after leaving",
+            "set": {
+              "pir": false
+            },
+            "cycles": 25,
+            "expect": {
+              "hall_lamp": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Add the manual always-on switch in parallel (manual_on)",
+      "concept": "During cleaning or repair of the hallway, a manual always-on switch is needed to bypass the sensor timing.",
+      "instruction_ld": "In the `hall_lamp` rung, add a `manual_on(NO)` contact in parallel.",
+      "instruction_st": "Change the output to `hall_lamp := off_timer.Q OR manual_on;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Standby, nobody there",
+            "set": {
+              "pir": false,
+              "manual_on": false
+            },
+            "expect": {
+              "hall_lamp": false
+            }
+          },
+          {
+            "name": "Someone passes, lamp on at once",
+            "set": {
+              "pir": true
+            },
+            "expect": {
+              "hall_lamp": true
+            }
+          },
+          {
+            "name": "Still on 1 second after leaving",
+            "set": {
+              "pir": false
+            },
+            "cycles": 10,
+            "expect": {
+              "hall_lamp": true
+            }
+          },
+          {
+            "name": "Off by itself more than 3 seconds after leaving",
+            "set": {
+              "pir": false
+            },
+            "cycles": 25,
+            "expect": {
+              "hall_lamp": false
+            }
+          },
+          {
+            "name": "Manual always-on override",
+            "set": {
+              "manual_on": true
+            },
+            "cycles": 2,
+            "expect": {
+              "hall_lamp": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Standby, nobody there",
+        "set": {
+          "pir": false,
+          "manual_on": false
+        },
+        "expect": {
+          "hall_lamp": false
+        }
+      },
+      {
+        "name": "Someone passes, lamp on at once",
+        "set": {
+          "pir": true
+        },
+        "expect": {
+          "hall_lamp": true
+        }
+      },
+      {
+        "name": "Still on 1 second after leaving",
+        "set": {
+          "pir": false
+        },
+        "cycles": 10,
+        "expect": {
+          "hall_lamp": true
+        }
+      },
+      {
+        "name": "Off by itself more than 3 seconds after leaving",
+        "set": {
+          "pir": false
+        },
+        "cycles": 25,
+        "expect": {
+          "hall_lamp": false
+        }
+      },
+      {
+        "name": "Manual always-on override",
+        "set": {
+          "manual_on": true
+        },
+        "cycles": 2,
+        "expect": {
+          "hall_lamp": true
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_01\nVAR_INPUT\n  pir : BOOL;  (* Infrared motion sensor *)\n  manual_on : BOOL;  (* Manual always-on switch *)\nEND_VAR\nVAR_OUTPUT\n  hall_lamp : BOOL;  (* Hallway lighting lamp *)\nEND_VAR\nVAR\n  off_timer : TOF;  (* 3-second lamp-off delay timer *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

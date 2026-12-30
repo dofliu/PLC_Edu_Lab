@@ -2,6 +2,7 @@
 import { clamp, darken, lighten } from '../engine';
 import { C, T, basin, beltX, bin, bulb, button, car, crate, panel, person, pipe, pump, stage, station, stream, tree, valve } from '../parts';
 import { blame, defineRig, rising, toward } from '../rig';
+import { tr } from '../../i18n';
 
 /** 計時的判斷留兩次掃描的寬限 */
 const SLACK = 0.25;
@@ -13,7 +14,7 @@ const SEAT_C = ['#E2694A', '#2E9BE6', '#19C37D'];
 
 export const quizShow = defineRig({
   ...T.dusk,
-  aria: '三人搶答器的 2.5D 動畫',
+  aria: tr('三人搶答器的 2.5D 動畫'),
   init: () => ({ winner: 0 }),
   scan(s, io) {
     // 題目要的結果：復歸優先，沒有人亮燈時最先按的贏，同時按由號碼小的贏
@@ -25,18 +26,18 @@ export const quizShow = defineRig({
   },
   status(s, io) {
     const lit = SEATS.filter((n) => io.on(`lamp${n}`));
-    if (lit.length > 1) return ['warn', '兩盞燈同時亮了，分不出誰先按'];
-    if (lit.length && io.on('host_reset')) return ['warn', '按著 host_reset，燈卻沒有熄'];
-    if (lit.length && lit[0] !== s.winner) return ['warn', s.winner ? `${s.winner} 號先按的，${lit[0]} 號的燈卻亮了` : `沒有人搶答，${lit[0]} 號的燈卻亮了`];
-    if (s.winner && !lit.length) return ['off', io.on(`p${s.winner}`) ? `${s.winner} 號按下了，燈還沒亮` : `${s.winner} 號放開之後，燈沒有保持住`];
-    if (s.winner) return ['on', `${s.winner} 號搶到了，其他人再按也沒有用`];
-    return ['off', io.on('host_reset') ? '主持人復歸中，按了也不算' : '等待搶答'];
+    if (lit.length > 1) return ['warn', tr('兩盞燈同時亮了，分不出誰先按')];
+    if (lit.length && io.on('host_reset')) return ['warn', tr('按著 host_reset，燈卻沒有熄')];
+    if (lit.length && lit[0] !== s.winner) return ['warn', s.winner ? tr('{0} 號先按的，{1} 號的燈卻亮了', s.winner, lit[0]) : tr('沒有人搶答，{0} 號的燈卻亮了', lit[0])];
+    if (s.winner && !lit.length) return ['off', io.on(`p${s.winner}`) ? tr('{0} 號按下了，燈還沒亮', s.winner) : tr('{0} 號放開之後，燈沒有保持住', s.winner)];
+    if (s.winner) return ['on', tr('{0} 號搶到了，其他人再按也沒有用', s.winner)];
+    return ['off', io.on('host_reset') ? tr('主持人復歸中，按了也不算') : tr('等待搶答')];
   },
   draw(s, io) {
     const g = stage(T.dusk, 10.8, 7.6, 4.2);
     g.box(3, 0.5, 0, 0.26, 0.26, 2.4, C.ink);
     g.box(7.6, 0.5, 0, 0.26, 0.26, 2.4, C.ink);
-    panel(g, 2.6, 0.8, 2.3, 5.6, 1.25, [[s.winner ? `${s.winner} 號搶到` : '搶答開始', s.winner ? '#FFC94D' : '#FFFFFF']], 0.6);
+    panel(g, 2.6, 0.8, 2.3, 5.6, 1.25, [[s.winner ? tr('{0} 號搶到', s.winner) : tr('搶答開始'), s.winner ? '#FFC94D' : '#FFFFFF']], 0.6);
     SEATS.forEach((n, i) => {
       const x = 0.9 + i * 3.2;
       const on = io.on(`lamp${n}`);
@@ -67,7 +68,7 @@ const DOOR_H = 3;
 
 export const shutter = defineRig({
   ...T.sky,
-  aria: '電動鐵捲門的 2.5D 動畫',
+  aria: tr('電動鐵捲門的 2.5D 動畫'),
   sensors: ['top_ls', 'bottom_ls'],
   smooth: ['pos'],
   init: () => ({ pos: 0, want: '', lag: 0, over: 0, e: {} as Record<string, boolean> }),
@@ -79,8 +80,8 @@ export const shutter = defineRig({
     if (!s.want && !io.on('stop_pb')) s.want = io.on('up_pb') && !top ? 'up' : io.on('down_pb') && !bottom ? 'down' : '';
     // 碰到極限開關停下來之後馬上反向不算，那是到位了
     const [wasUp, wasDown] = [s.e.up, s.e.down];
-    if (rising(s.e, 'up', up) && wasDown && !bottom) blame(s, '下降中直接換成上升，要先按停止');
-    if (rising(s.e, 'down', down) && wasUp && !top) blame(s, '上升中直接換成下降，要先按停止');
+    if (rising(s.e, 'up', up) && wasDown && !bottom) blame(s, tr('下降中直接換成上升，要先按停止'));
+    if (rising(s.e, 'down', down) && wasUp && !top) blame(s, tr('上升中直接換成下降，要先按停止'));
     s.over = (up && top) || (down && bottom) ? s.over + dt : 0;
     // 到位後換方向會空一次掃描，超過才算沒有動作
     s.lag = s.want && !up && !down ? s.lag + dt : 0;
@@ -98,13 +99,13 @@ export const shutter = defineRig({
   },
   status(s, io) {
     const [up, down] = [io.on('motor_up'), io.on('motor_down')];
-    if (up && down) return ['warn', '上捲和下放同時吸合，馬達短路'];
-    if ((up || down) && io.on('stop_pb')) return ['warn', '按著 stop_pb，馬達卻還在轉'];
-    if (s.over > SLACK) return ['warn', up ? '已經到上限，馬達還在捲' : '已經到下限，馬達還在放'];
-    if (up || down) return ['on', up ? '上升中，碰到上限會自己停' : '下降中，碰到下限會自己停'];
-    if (s.want === 'up' && s.lag > SLACK) return ['off', io.on('up_pb') ? 'up_pb 按著，門還沒往上捲' : '放開 up_pb 後，上升沒有保持住'];
-    if (s.want === 'down' && s.lag > SLACK) return ['off', io.on('down_pb') ? 'down_pb 按著，門還沒往下放' : '放開 down_pb 後，下降沒有保持住'];
-    return ['off', io.on('top_ls') ? '門全開，停在上限' : io.on('bottom_ls') ? '門全關，停在下限' : '門停在半路'];
+    if (up && down) return ['warn', tr('上捲和下放同時吸合，馬達短路')];
+    if ((up || down) && io.on('stop_pb')) return ['warn', tr('按著 stop_pb，馬達卻還在轉')];
+    if (s.over > SLACK) return ['warn', up ? tr('已經到上限，馬達還在捲') : tr('已經到下限，馬達還在放')];
+    if (up || down) return ['on', up ? tr('上升中，碰到上限會自己停') : tr('下降中，碰到下限會自己停')];
+    if (s.want === 'up' && s.lag > SLACK) return ['off', io.on('up_pb') ? tr('up_pb 按著，門還沒往上捲') : tr('放開 up_pb 後，上升沒有保持住')];
+    if (s.want === 'down' && s.lag > SLACK) return ['off', io.on('down_pb') ? tr('down_pb 按著，門還沒往下放') : tr('放開 down_pb 後，下降沒有保持住')];
+    return ['off', io.on('top_ls') ? tr('門全開，停在上限') : io.on('bottom_ls') ? tr('門全關，停在下限') : tr('門停在半路')];
   },
   draw(s, io) {
     const g = stage(T.sky, 9.4, 6.8, 5);
@@ -128,7 +129,7 @@ export const shutter = defineRig({
     g.line([[x0, Y + 0.01, edge + 0.04], [x1, Y + 0.01, edge + 0.04]], C.ink, 0.16);
     // 捲箱與招牌
     g.box(0.4, Y - 0.7, DOOR_H, 7.2, 0.8, 1.25, C.orange);
-    g.text('y', (x0 + x1) / 2, Y + 0.11, DOOR_H + 0.38, '商店', 0.6, '#FFFFFF');
+    g.text('y', (x0 + x1) / 2, Y + 0.11, DOOR_H + 0.38, tr('商店'), 0.6, '#FFFFFF');
     g.cyl('x', 7.6, Y - 0.3, DOOR_H + 0.62, 0.42, 0.95, C.teal, { n: 10, fin: true });
     // 極限開關
     [[DOOR_H - 0.2, io.on('top_ls')], [0.2, io.on('bottom_ls')]].forEach(([z, on]) => {
@@ -163,7 +164,7 @@ const BELT_SPEED = 1.8;
 
 export const conveyorChain = defineRig({
   ...T.sage,
-  aria: '三段輸送帶的 2.5D 動畫',
+  aria: tr('三段輸送帶的 2.5D 動畫'),
   smooth: ['q', 'a1', 'a2', 'a3'],
   init: () => ({ id: 1, items: [] as { id: number; q: number }[], a1: 0, a2: 0, a3: 0, feed: 0, done: 0, run: false, since: 99, e: {} as Record<string, boolean> }),
   scan(s, io, dt) {
@@ -176,12 +177,12 @@ export const conveyorChain = defineRig({
     if (run !== s.run) [s.run, s.since] = [run, 0];
     else s.since += dt;
     if (run) {
-      if (up2 && s.since < 2 - SLACK) blame(s, '還沒滿 2 秒，2 號就啟動了');
-      if (up1 && s.since < 4 - SLACK) blame(s, '還沒滿 4 秒，1 號就啟動了');
+      if (up2 && s.since < 2 - SLACK) blame(s, tr('還沒滿 2 秒，2 號就啟動了'));
+      if (up1 && s.since < 4 - SLACK) blame(s, tr('還沒滿 4 秒，1 號就啟動了'));
     } else if (!io.on('ol')) {
-      if (up2 || (rising({ c3: Boolean(before.c3) }, 'c3', c3) && s.since > 0)) blame(s, '已經按了 stop，還沒啟動的那一段卻又轉了');
-      else if (before.c2 && !c2 && s.since < 2 - SLACK) blame(s, '2 號太早停，線上的料還沒送完');
-      else if (before.c3 && !c3 && s.since < 4 - SLACK) blame(s, '3 號太早停，線上的料還沒送完');
+      if (up2 || (rising({ c3: Boolean(before.c3) }, 'c3', c3) && s.since > 0)) blame(s, tr('已經按了 stop，還沒啟動的那一段卻又轉了'));
+      else if (before.c2 && !c2 && s.since < 2 - SLACK) blame(s, tr('2 號太早停，線上的料還沒送完'));
+      else if (before.c3 && !c3 && s.since < 4 - SLACK) blame(s, tr('3 號太早停，線上的料還沒送完'));
     }
   },
   reload(s) {
@@ -213,19 +214,19 @@ export const conveyorChain = defineRig({
   },
   status(s, io) {
     const [c1, c2, c3] = [1, 2, 3].map((n) => io.on(`conv${n}`));
-    if ((c1 || c2 || c3) && io.on('ol')) return ['warn', '過載了，輸送帶卻還在轉'];
-    if ((c1 && !c2) || (c2 && !c3)) return ['warn', '下游還沒轉，上游就送料，會堆料'];
+    if ((c1 || c2 || c3) && io.on('ol')) return ['warn', tr('過載了，輸送帶卻還在轉')];
+    if ((c1 && !c2) || (c2 && !c3)) return ['warn', tr('下游還沒轉，上游就送料，會堆料')];
     if (s.run) {
-      if (!c3) return ['off', '按了 start，3 號輸送帶還沒轉'];
-      if (!c2) return s.since > 2 + SLACK ? ['off', '過了 2 秒，2 號輸送帶還沒轉'] : ['on', '3 號先轉，2 秒後換 2 號'];
-      if (!c1) return s.since > 4 + SLACK ? ['off', '過了 4 秒，1 號輸送帶還沒轉'] : ['on', '2 號也轉了，再 2 秒換 1 號'];
-      return ['on', '三段都在運轉'];
+      if (!c3) return ['off', tr('按了 start，3 號輸送帶還沒轉')];
+      if (!c2) return s.since > 2 + SLACK ? ['off', tr('過了 2 秒，2 號輸送帶還沒轉')] : ['on', tr('3 號先轉，2 秒後換 2 號')];
+      if (!c1) return s.since > 4 + SLACK ? ['off', tr('過了 4 秒，1 號輸送帶還沒轉')] : ['on', tr('2 號也轉了，再 2 秒換 1 號')];
+      return ['on', tr('三段都在運轉')];
     }
-    if (io.on('ol')) return ['off', '過載，全線停止'];
-    if (c1) return ['warn', '按了 stop，1 號卻還在送料'];
-    if (c2) return s.since > 2 + SLACK ? ['warn', '停止超過 2 秒，2 號還在轉'] : ['on', '1 號先停，2、3 號把料送完'];
-    if (c3) return s.since > 4 + SLACK ? ['warn', '停止超過 4 秒，3 號還在轉'] : ['on', '2 號也停了，3 號把料送完'];
-    return ['off', '全線停止'];
+    if (io.on('ol')) return ['off', tr('過載，全線停止')];
+    if (c1) return ['warn', tr('按了 stop，1 號卻還在送料')];
+    if (c2) return s.since > 2 + SLACK ? ['warn', tr('停止超過 2 秒，2 號還在轉')] : ['on', tr('1 號先停，2、3 號把料送完')];
+    if (c3) return s.since > 4 + SLACK ? ['warn', tr('停止超過 4 秒，3 號還在轉')] : ['on', tr('2 號也停了，3 號把料送完')];
+    return ['off', tr('全線停止')];
   },
   draw(s, io) {
     const g = stage(T.sage, 14.6, 7.6, 3.2);
@@ -266,7 +267,7 @@ const CAR_PAINT = ['#E2694A', '#2E9BE6', '#F2B21B', '#7E6BC9'];
 
 export const pedCrossing = defineRig({
   ...T.sage,
-  aria: '行人穿越號誌的 2.5D 動畫',
+  aria: tr('行人穿越號誌的 2.5D 動畫'),
   smooth: ['q', 'py'],
   init: () => ({
     id: 3,
@@ -288,14 +289,14 @@ export const pedCrossing = defineRig({
     if (io.on('ped_btn') && !(wg && cr && !wr && !s.flash && s.walk < 5 - SLACK)) s.asked = true;
     if (rising(s.e, 'btn', io.on('ped_btn')) && !s.walking) s.waiting = true;
     if (s.e.cg && !cg) {
-      if (!s.asked) blame(s, '沒有人按按鈕，號誌自己換燈了');
-      else if (s.green < 5 - SLACK) blame(s, '車道綠燈還沒滿 5 秒就換燈了');
+      if (!s.asked) blame(s, tr('沒有人按按鈕，號誌自己換燈了'));
+      else if (s.green < 5 - SLACK) blame(s, tr('車道綠燈還沒滿 5 秒就換燈了'));
     }
-    if (s.e.cy && !cy && s.yellow < 2 - SLACK) blame(s, '黃燈不到 2 秒就變紅燈');
+    if (s.e.cy && !cy && s.yellow < 2 - SLACK) blame(s, tr('黃燈不到 2 秒就變紅燈'));
     s.green = cg ? s.green + dt : 0;
     s.yellow = cy ? s.yellow + dt : 0;
     if (wr || !cr) {
-      if (s.walk > 0 && s.walk < 8 - SLACK * 2) blame(s, '行人通行不到 8 秒就變紅燈');
+      if (s.walk > 0 && s.walk < 8 - SLACK * 2) blame(s, tr('行人通行不到 8 秒就變紅燈'));
       s.walk = 0;
       s.flash = false;
     } else {
@@ -329,16 +330,16 @@ export const pedCrossing = defineRig({
   status(s, io) {
     const car = (['green', 'yellow', 'red'] as const).filter((c) => io.on(`car_${c}`));
     const [wg, wr] = [io.on('walk_green'), io.on('walk_red')];
-    if (car.length > 1) return ['warn', '車道同時亮了兩盞燈'];
-    if (wg && wr) return ['warn', '行人的紅燈和綠燈同時亮'];
-    if (wg && car[0] !== 'red') return ['warn', '行人綠燈亮了，車道卻不是紅燈'];
-    if (!car.length) return ['off', '車道的燈沒有亮'];
-    if (io.on('ped_btn') && !io.on('wait_lamp') && (!wg || s.flash)) return ['off', 'ped_btn 按著，請稍候燈還沒亮'];
-    if (car[0] === 'green') return ['on', io.on('wait_lamp') ? '有人按了按鈕，等車道綠燈滿 5 秒' : '車道綠燈，沒有人要過馬路'];
-    if (car[0] === 'yellow') return ['on', '車道黃燈，準備停車'];
-    if (wr) return ['on', '全紅，清空穿越道'];
-    if (s.flash) return ['on', '行人綠燈閃爍，快走'];
-    return wg ? ['on', '行人綠燈，可以通行'] : ['off', '行人的燈沒有亮'];
+    if (car.length > 1) return ['warn', tr('車道同時亮了兩盞燈')];
+    if (wg && wr) return ['warn', tr('行人的紅燈和綠燈同時亮')];
+    if (wg && car[0] !== 'red') return ['warn', tr('行人綠燈亮了，車道卻不是紅燈')];
+    if (!car.length) return ['off', tr('車道的燈沒有亮')];
+    if (io.on('ped_btn') && !io.on('wait_lamp') && (!wg || s.flash)) return ['off', tr('ped_btn 按著，請稍候燈還沒亮')];
+    if (car[0] === 'green') return ['on', io.on('wait_lamp') ? tr('有人按了按鈕，等車道綠燈滿 5 秒') : tr('車道綠燈，沒有人要過馬路')];
+    if (car[0] === 'yellow') return ['on', tr('車道黃燈，準備停車')];
+    if (wr) return ['on', tr('全紅，清空穿越道')];
+    if (s.flash) return ['on', tr('行人綠燈閃爍，快走')];
+    return wg ? ['on', tr('行人綠燈，可以通行')] : ['off', tr('行人的燈沒有亮')];
   },
   draw(s, io) {
     const g = stage(T.sage, 12, 9.4, 2.8);
@@ -375,8 +376,8 @@ export const pedCrossing = defineRig({
     tree(g, 1.4, 8.2, 1.2);
     tree(g, 10.6, 8.4, 1.1);
     const lit = ['red', 'yellow', 'green'].find((c) => io.on(`car_${c}`));
-    const walk = io.on('walk_green') ? 'walk_green' : io.on('walk_red') ? 'walk_red' : 'walk 全熄';
-    g.tag(STOP_X, ROAD[0] - 0.15, 2.8, -60, -34, lit ? `car_${lit}` : 'car 全熄', Boolean(lit), 'info');
+    const walk = io.on('walk_green') ? 'walk_green' : io.on('walk_red') ? 'walk_red' : tr('walk 全熄');
+    g.tag(STOP_X, ROAD[0] - 0.15, 2.8, -60, -34, lit ? `car_${lit}` : tr('car 全熄'), Boolean(lit), 'info');
     g.tag(ZEBRA[1] + 0.5, ROAD[0] - 0.25, 2, 64, -40, walk, io.on('walk_green') || io.on('walk_red'), 'info');
     g.tag(6.9, 6.62, 1.4, 70, -6, 'wait_lamp', io.on('wait_lamp'), 'warn');
     g.tag(6.9, 6.62, 1.05, 50, 44, 'ped_btn', io.on('ped_btn'));
@@ -388,12 +389,12 @@ export const pedCrossing = defineRig({
 
 /** 高水位在槽的幾成高 */
 const HI = 0.72;
-const STEP_NAME = ['待機', '進水', '洗滌', '排水', '脫水', '完成'];
+const STEP_NAME = () => [tr('待機'), tr('進水'), tr('洗滌'), tr('排水'), tr('脫水'), tr('完成')];
 const CLOTHES = ['#E2694A', '#F2B21B', '#F7F3E4'];
 
 export const washer = defineRig({
   ...T.deep,
-  aria: '洗衣機行程的 2.5D 動畫',
+  aria: tr('洗衣機行程的 2.5D 動畫'),
   sensors: ['level_hi', 'level_empty'],
   presets: { lid_closed: true },
   smooth: ['level', 'a'],
@@ -420,24 +421,24 @@ export const washer = defineRig({
   status(s, io) {
     const [fill, cw, ccw, drain, spin, lid] = ['fill_valve', 'wash_cw', 'wash_ccw', 'drain_pump', 'spin', 'lid_closed'].map(io.on);
     const step = io.num('step');
-    if (cw && ccw) return ['warn', '正轉和逆轉同時吸合，馬達短路'];
-    if (fill && drain) return ['warn', '進水和排水同時開，水一直流掉'];
-    if (!lid && (fill || cw || ccw || drain || spin)) return ['warn', '上蓋開著，機器卻還在動'];
-    if (s.over > SLACK * 2) return ['warn', '已經到高水位，進水閥還開著'];
-    if (spin && s.level > 0.08) return ['warn', '水還沒排完就開始脫水'];
-    if ((cw || ccw) && s.level < HI - 0.1) return ['warn', '水位還不夠就開始洗'];
-    if (io.on('done_lamp')) return ['on', '洗好了，打開上蓋取衣'];
-    if (step > 0 && step < 5 && !lid) return ['off', '上蓋打開，行程暫停'];
-    if (fill) return ['on', '進水中，到高水位就停'];
-    if (cw || ccw) return ['on', cw ? '洗滌：正轉' : '洗滌：逆轉'];
-    if (spin) return ['on', '脫水中'];
-    if (drain) return ['on', '排水中，排空就脫水'];
-    if (step === 2) return ['on', '洗滌：停 1 秒再換方向'];
-    if (step === 1 && !io.on('level_hi')) return ['off', '在進水的步驟，進水閥還沒開'];
-    if (step === 3 && !io.on('level_empty')) return ['off', '在排水的步驟，排水泵浦還沒轉'];
-    if (step === 0 && s.asked) return ['off', 'start 按下了，行程還沒啟動'];
-    if (step === 0) return ['off', lid ? '待機，按 start 開始' : '待機，上蓋開著不能啟動'];
-    return ['off', `step 是 ${step}，沒有輸出在動作`];
+    if (cw && ccw) return ['warn', tr('正轉和逆轉同時吸合，馬達短路')];
+    if (fill && drain) return ['warn', tr('進水和排水同時開，水一直流掉')];
+    if (!lid && (fill || cw || ccw || drain || spin)) return ['warn', tr('上蓋開著，機器卻還在動')];
+    if (s.over > SLACK * 2) return ['warn', tr('已經到高水位，進水閥還開著')];
+    if (spin && s.level > 0.08) return ['warn', tr('水還沒排完就開始脫水')];
+    if ((cw || ccw) && s.level < HI - 0.1) return ['warn', tr('水位還不夠就開始洗')];
+    if (io.on('done_lamp')) return ['on', tr('洗好了，打開上蓋取衣')];
+    if (step > 0 && step < 5 && !lid) return ['off', tr('上蓋打開，行程暫停')];
+    if (fill) return ['on', tr('進水中，到高水位就停')];
+    if (cw || ccw) return ['on', cw ? tr('洗滌：正轉') : tr('洗滌：逆轉')];
+    if (spin) return ['on', tr('脫水中')];
+    if (drain) return ['on', tr('排水中，排空就脫水')];
+    if (step === 2) return ['on', tr('洗滌：停 1 秒再換方向')];
+    if (step === 1 && !io.on('level_hi')) return ['off', tr('在進水的步驟，進水閥還沒開')];
+    if (step === 3 && !io.on('level_empty')) return ['off', tr('在排水的步驟，排水泵浦還沒轉')];
+    if (step === 0 && s.asked) return ['off', tr('start 按下了，行程還沒啟動')];
+    if (step === 0) return ['off', lid ? tr('待機，按 start 開始') : tr('待機，上蓋開著不能啟動')];
+    return ['off', tr('step 是 {0}，沒有輸出在動作', step)];
   },
   draw(s, io) {
     const g = stage(T.deep, 10, 7.4, 5.6);
@@ -452,7 +453,7 @@ export const washer = defineRig({
     valve(g, 1.8, Y + 1, 4.5, fill, 0.85);
     // 控制面板
     g.box(X, Y - 0.05, 3.45, W, 0.3, 1.05, C.white);
-    panel(g, X + 0.2, Y + 0.41, 3.62, W - 1.15, 0.72, [[STEP_NAME[step] ?? `step ${step}`, '#7CCDF0']], 0.36);
+    panel(g, X + 0.2, Y + 0.41, 3.62, W - 1.15, 0.72, [[STEP_NAME()[step] ?? `step ${step}`, '#7CCDF0']], 0.36);
     g.cyl('y', X + W - 0.5, Y + 0.25, 3.98, 0.2, 0.06, C.ink, { n: 8 });
     g.lamp(X + W - 0.5, Y + 0.32, 3.98, 0.14, C.green, done);
     // 機身與透明的洗衣槽

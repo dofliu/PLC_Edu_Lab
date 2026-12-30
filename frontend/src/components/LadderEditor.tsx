@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Diagnostic, LdIr, LogicNode, OutputNode, PlcVariable, Rung, SimState } from '../types/plc';
 import { conducts, outputActive, readOperand, rungPower } from '../utils/powerFlow';
+import { tr } from '../i18n';
 
 interface Props {
   ldIr: LdIr;
@@ -21,8 +22,8 @@ interface Selection {
 let seq = 100;
 const uid = (p: string) => `${p}${Date.now().toString(36).slice(-3)}${++seq}`;
 
-const CONTACT_NAME = { NO: '常開', NC: '常閉', P: '正緣', N: '負緣' } as const;
-const COIL_NAME = { NORMAL: '一般線圈', NEG: '反相線圈', SET: '置位線圈（SET）', RESET: '復位線圈（RESET）' } as const;
+const CONTACT_NAME = { NO: tr('常開'), NC: tr('常閉'), P: tr('正緣'), N: tr('負緣') } as const;
+const COIL_NAME = { NORMAL: tr('一般線圈'), NEG: tr('反相線圈'), SET: tr('置位線圈（SET）'), RESET: tr('復位線圈（RESET）') } as const;
 const COIL_MARK = { NORMAL: '', NEG: '/', SET: 'S', RESET: 'R' } as const;
 
 const NEXT_CONTACT_OP: Record<'NO' | 'NC' | 'P' | 'N', 'NO' | 'NC' | 'P' | 'N'> = {
@@ -46,7 +47,7 @@ const CMP_SYM: Record<string, string> = {
   LE: '≤',
 };
 type CmpOp = Extract<LogicNode, { kind: 'compare' }>['op'];
-const CMP_NAME: Record<CmpOp, string> = { GT: '大於', GE: '大於等於', LT: '小於', LE: '小於等於', EQ: '等於', NE: '不等於' };
+const CMP_NAME: Record<CmpOp, string> = { GT: tr('大於'), GE: tr('大於等於'), LT: tr('小於'), LE: tr('小於等於'), EQ: tr('等於'), NE: tr('不等於') };
 const NEXT_CMP_OP: Record<CmpOp, CmpOp> = { GT: 'GE', GE: 'LT', LT: 'LE', LE: 'EQ', EQ: 'NE', NE: 'GT' };
 
 type FbNode = Extract<OutputNode, { kind: 'fb' }>;
@@ -65,10 +66,10 @@ function collectUsedVars(node: LogicNode, out = new Set<string>()): Set<string> 
 function findNodeLabel(node: LogicNode, targetId: string): string | null {
   if (node.id === targetId) {
     if (node.kind === 'contact') return node.var;
-    if (node.kind === 'parallel') return '並聯群組';
-    if (node.kind === 'series') return '串聯群組';
+    if (node.kind === 'parallel') return tr('並聯群組');
+    if (node.kind === 'series') return tr('串聯群組');
     if (node.kind === 'compare') return `${node.left}${CMP_SYM[node.op] || node.op}${node.right}`;
-    return '節點';
+    return tr('節點');
   }
   if (node.kind === 'series') {
     for (const it of node.items) {
@@ -203,7 +204,7 @@ export const LadderEditor: React.FC<Props> = ({
       const label = findNodeLabel(rung.logic, selected.nodeId);
       if (label) return { nodeId: selected.nodeId, label };
     }
-    return { nodeId: 'ROOT', label: '整條迴路' };
+    return { nodeId: 'ROOT', label: tr('整條迴路') };
   };
 
   const addSeriesContact = (rung: Rung, op: 'NO' | 'NC' | 'P' | 'N', targetId?: string) => {
@@ -228,7 +229,7 @@ export const LadderEditor: React.FC<Props> = ({
     let nextVars: PlcVariable[] = ldIr.variables;
     if (!inst) {
       inst = ftype === 'TON' ? `t_${uid('')}` : `c_${uid('')}`;
-      nextVars = [...ldIr.variables, { name: inst, type: ftype, dir: 'VAR', comment: `${ftype} 實例` }];
+      nextVars = [...ldIr.variables, { name: inst, type: ftype, dir: 'VAR', comment: tr('{0} 實例', ftype) }];
     }
     const fbOut: OutputNode =
       ftype === 'TON'
@@ -268,7 +269,7 @@ export const LadderEditor: React.FC<Props> = ({
         ...ldIr.rungs,
         {
           id: rid,
-          comment: '新增階梯迴路',
+          comment: tr('新增階梯迴路'),
           logic: { kind: 'contact', id: uid('n'), op: 'NO', var: inVar },
           outputs: [{ kind: 'coil', id: uid('c'), op: 'NORMAL', var: outVar }],
         },
@@ -326,7 +327,7 @@ export const LadderEditor: React.FC<Props> = ({
     const rid = uid('r');
     const copy: Rung = {
       id: rid,
-      comment: src.comment ? `${src.comment}（複本）` : '複製的迴路',
+      comment: src.comment ? tr('{0}（複本）', src.comment) : tr('複製的迴路'),
       logic: cloneLogicFresh(src.logic),
       outputs: src.outputs.map(cloneOutputFresh),
     };
@@ -346,7 +347,7 @@ export const LadderEditor: React.FC<Props> = ({
     if (tpl === 'latch') {
       const rung: Rung = {
         id: rid,
-        comment: '啟動、自保持、停止優先',
+        comment: tr('啟動、自保持、停止優先'),
         logic: {
           kind: 'series',
           id: uid('s'),
@@ -374,7 +375,7 @@ export const LadderEditor: React.FC<Props> = ({
     let nextVars: PlcVariable[] = ldIr.variables;
     if (!inst) {
       inst = ftype === 'TON' ? `t_${uid('')}` : `c_${uid('')}`;
-      nextVars = [...ldIr.variables, { name: inst, type: ftype, dir: 'VAR', comment: `${ftype} 實例` }];
+      nextVars = [...ldIr.variables, { name: inst, type: ftype, dir: 'VAR', comment: tr('{0} 實例', ftype) }];
     }
     const fbOut: OutputNode =
       ftype === 'TON'
@@ -396,7 +397,7 @@ export const LadderEditor: React.FC<Props> = ({
           };
     const rung: Rung = {
       id: rid,
-      comment: ftype === 'TON' ? '成立 2 秒後才輸出' : '計滿 3 次輸出',
+      comment: ftype === 'TON' ? tr('成立 2 秒後才輸出') : tr('計滿 3 次輸出'),
       logic: { kind: 'contact', id: uid('n'), op: ftype === 'CTU' ? 'P' : 'NO', var: in1 },
       outputs: [fbOut],
     };
@@ -488,7 +489,7 @@ export const LadderEditor: React.FC<Props> = ({
         <div className={`ld-cell ${isSel ? 'selected' : ''}`} onClick={select}>
           <i className={`ld-wire ${live ? 'on' : ''}`} />
           <div className={`ld-box ${closed ? 'on' : ''} ${isSel ? 'selected' : ''}`}>
-            <b>比較</b>
+            <b>{tr('比較')}</b>
             {readOnly ? (
               <span>
                 {node.left} {CMP_SYM[node.op] || node.op} {node.right}
@@ -498,8 +499,8 @@ export const LadderEditor: React.FC<Props> = ({
                 {node.left}
                 <button
                   type="button"
-                  aria-label={`比較方式：${CMP_NAME[node.op]}，點一下切換`}
-                  title={`${CMP_NAME[node.op]}，點一下切換`}
+                  aria-label={tr('比較方式：{0}，點一下切換', CMP_NAME[node.op])}
+                  title={tr('{0}，點一下切換', CMP_NAME[node.op])}
                   onClick={(e) => {
                     e.stopPropagation();
                     change({ op: NEXT_CMP_OP[node.op] });
@@ -510,7 +511,7 @@ export const LadderEditor: React.FC<Props> = ({
                 <input
                   value={node.right}
                   size={Math.max(3, node.right.length)}
-                  aria-label={`和 ${node.left} 比較的數值`}
+                  aria-label={tr('和 {0} 比較的數值', node.left)}
                   onClick={(e) => e.stopPropagation()}
                   onChange={(e) => change({ right: e.target.value })}
                 />
@@ -528,8 +529,8 @@ export const LadderEditor: React.FC<Props> = ({
           <div className="ld-mini">
             <button
               type="button"
-              title={`與「${node.var}」並聯（OR）`}
-              aria-label={`與「${node.var}」並聯`}
+              title={tr('與「{0}」並聯（OR）', node.var)}
+              aria-label={tr('與「{0}」並聯', node.var)}
               onClick={(e) => {
                 e.stopPropagation();
                 addParallelBranch(rung, node.id);
@@ -540,8 +541,8 @@ export const LadderEditor: React.FC<Props> = ({
             <button
               type="button"
               className="del"
-              title="刪除此接點"
-              aria-label={`刪除接點「${node.var}」`}
+              title={tr('刪除此接點')}
+              aria-label={tr('刪除接點「{0}」', node.var)}
               onClick={(e) => {
                 e.stopPropagation();
                 updateRung(rid, (r) => ({ ...r, logic: mapLogic(r.logic, (n) => (n.id === node.id ? null : n)) }));
@@ -552,7 +553,7 @@ export const LadderEditor: React.FC<Props> = ({
             </button>
           </div>
         )}
-        {renderVarPicker(node.var, boolVars, '接點變數', (name) =>
+        {renderVarPicker(node.var, boolVars, tr('接點變數'), (name) =>
           updateRung(rid, (r) => ({
             ...r,
             logic: mapLogic(r.logic, (n) => (n.id === node.id && n.kind === 'contact' ? { ...n, var: name } : n)),
@@ -564,8 +565,8 @@ export const LadderEditor: React.FC<Props> = ({
             type="button"
             className={`ld-sym ${closed ? 'on' : ''}`}
             disabled={readOnly}
-            aria-label={`${node.var} ${CONTACT_NAME[node.op]}接點`}
-            title={readOnly ? `${CONTACT_NAME[node.op]}接點` : `${CONTACT_NAME[node.op]}接點，先點選，再點一下切換常開／常閉／正緣／負緣`}
+            aria-label={tr('{0} {1}接點', node.var, CONTACT_NAME[node.op])}
+            title={readOnly ? tr('{0}接點', CONTACT_NAME[node.op]) : tr('{0}接點，先點選，再點一下切換常開／常閉／正緣／負緣', CONTACT_NAME[node.op])}
             onClick={(e) => {
               e.stopPropagation();
               // 第一下只選取；已經選到的接點再點才換型式，照步驟點接點時才不會誤改成常閉
@@ -607,13 +608,13 @@ export const LadderEditor: React.FC<Props> = ({
     <div className="ld-node coil">
       {edit && (
         <div className="ld-mini">
-          <button type="button" className="del" title="刪除此輸出" aria-label={`刪除線圈「${out.var}」`} onClick={edit.remove}>
+          <button type="button" className="del" title={tr('刪除此輸出')} aria-label={tr('刪除線圈「{0}」', out.var)} onClick={edit.remove}>
             ×
           </button>
         </div>
       )}
       {edit ? (
-        renderVarPicker(out.var, writableBoolVars, '線圈變數', (name) => edit.change({ var: name }))
+        renderVarPicker(out.var, writableBoolVars, tr('線圈變數'), (name) => edit.change({ var: name }))
       ) : (
         <span className="ld-name" title={out.var}>
           {out.var}
@@ -626,7 +627,7 @@ export const LadderEditor: React.FC<Props> = ({
           className={`ld-sym coil ${live ? 'on' : ''}`}
           disabled={!edit}
           aria-label={`${out.var} ${COIL_NAME[out.op]}`}
-          title={edit ? `${COIL_NAME[out.op]}，點一下切換一般／SET／RESET／反相` : COIL_NAME[out.op]}
+          title={edit ? tr('{0}，點一下切換一般／SET／RESET／反相', COIL_NAME[out.op]) : COIL_NAME[out.op]}
           onClick={() => edit?.change({ op: NEXT_COIL_OP[out.op] })}
         >
           <svg width="40" height="34" viewBox="0 0 40 34" aria-hidden="true">
@@ -656,7 +657,7 @@ export const LadderEditor: React.FC<Props> = ({
     if (out.kind === 'st_block') {
       return (
         <div className="ld-st">
-          <b>ST 內嵌方塊：{out.title}</b>
+          <b>{tr('ST 內嵌方塊：')}{out.title}</b>
           <pre>{out.code}</pre>
         </div>
       );
@@ -674,8 +675,8 @@ export const LadderEditor: React.FC<Props> = ({
               <button
                 type="button"
                 className="ld-fb-type"
-                aria-label={`${out.instance} 的種類：${out.fb_type}，點一下換成 ${NEXT_FB_TYPE[out.fb_type]}`}
-                title={`點一下換成 ${NEXT_FB_TYPE[out.fb_type]}`}
+                aria-label={tr('{0} 的種類：{1}，點一下換成 {2}', out.instance, out.fb_type, NEXT_FB_TYPE[out.fb_type])}
+                title={tr('點一下換成 {0}', NEXT_FB_TYPE[out.fb_type])}
                 onClick={() => switchFbType(out)}
               >
                 {out.fb_type}
@@ -687,7 +688,7 @@ export const LadderEditor: React.FC<Props> = ({
             )}
             <em>{out.kind === 'fb' ? out.instance : `→ ${out.output}`}</em>
             {editable && (
-              <button type="button" className="ld-box-del" aria-label={`刪除${out.kind === 'fb' ? out.instance : out.op}`} title="刪除此輸出" onClick={remove}>
+              <button type="button" className="ld-box-del" aria-label={tr('刪除{0}', out.kind === 'fb' ? out.instance : out.op)} title={tr('刪除此輸出')} onClick={remove}>
                 ×
               </button>
             )}
@@ -698,7 +699,7 @@ export const LadderEditor: React.FC<Props> = ({
               {out.kind === 'fb' && editable ? (
                 <input
                   value={v}
-                  aria-label={`${out.instance} 的 ${k}`}
+                  aria-label={tr('{0} 的 {1}', out.instance, k)}
                   onChange={(e) => patch({ params: { ...out.params, [k]: e.target.value } })}
                 />
               ) : (
@@ -773,8 +774,8 @@ export const LadderEditor: React.FC<Props> = ({
                   <input
                     className="ld-note"
                     value={rung.comment || ''}
-                    placeholder="這條迴路在做什麼？"
-                    aria-label={`R${String(idx + 1).padStart(2, '0')} 的說明`}
+                    placeholder={tr('這條迴路在做什麼？')}
+                    aria-label={tr('R{0} 的說明', String(idx + 1).padStart(2, '0'))}
                     onClick={(e) => e.stopPropagation()}
                     onChange={(e) => updateRung(rung.id, (r) => ({ ...r, comment: e.target.value }))}
                   />
@@ -783,14 +784,14 @@ export const LadderEditor: React.FC<Props> = ({
                   <div className="ld-head-acts" onClick={(e) => e.stopPropagation()}>
                     {ldIr.rungs.length > 1 && (
                       <>
-                        <button type="button" disabled={idx === 0} title="上移此迴路" aria-label="上移此迴路" onClick={() => moveRung(idx, -1)}>
+                        <button type="button" disabled={idx === 0} title={tr('上移此迴路')} aria-label={tr('上移此迴路')} onClick={() => moveRung(idx, -1)}>
                           ↑
                         </button>
                         <button
                           type="button"
                           disabled={idx === ldIr.rungs.length - 1}
-                          title="下移此迴路"
-                          aria-label="下移此迴路"
+                          title={tr('下移此迴路')}
+                          aria-label={tr('下移此迴路')}
                           onClick={() => moveRung(idx, 1)}
                         >
                           ↓
@@ -798,7 +799,7 @@ export const LadderEditor: React.FC<Props> = ({
                       </>
                     )}
                     <button type="button" className="txt" onClick={() => duplicateRung(idx)}>
-                      複製
+                      {tr('複製')}
                     </button>
                     {ldIr.rungs.length > 1 && (
                       <button
@@ -806,7 +807,7 @@ export const LadderEditor: React.FC<Props> = ({
                         className="txt del"
                         onClick={() => onChange?.({ ...ldIr, rungs: ldIr.rungs.filter((r) => r.id !== rung.id) })}
                       >
-                        刪除
+                        {tr('刪除')}
                       </button>
                     )}
                   </div>
@@ -830,23 +831,23 @@ export const LadderEditor: React.FC<Props> = ({
           );
         })}
         {readOnly && ldIr.rungs.length === 0 && (
-          <p className="ld-empty">還沒有迴路。在 ST 寫下第一行邏輯，這裡就會畫出對應的階梯圖。</p>
+          <p className="ld-empty">{tr('還沒有迴路。在 ST 寫下第一行邏輯，這裡就會畫出對應的階梯圖。')}</p>
         )}
         {!readOnly && (
           <div className="ld-add" onClick={(e) => e.stopPropagation()}>
             <button type="button" onClick={addRung}>
-              ＋ 新增階梯迴路
+              {tr('＋ 新增階梯迴路')}
             </button>
-            <div role="group" aria-label="常用迴路模板">
-              <span>套用模板</span>
-              <button type="button" onClick={() => addTemplateRung('latch')} title="啟動並聯輸出，再串聯停止常閉">
-                自保持
+            <div role="group" aria-label={tr('常用迴路模板')}>
+              <span>{tr('套用模板')}</span>
+              <button type="button" onClick={() => addTemplateRung('latch')} title={tr('啟動並聯輸出，再串聯停止常閉')}>
+                {tr('自保持')}
               </button>
-              <button type="button" onClick={() => addTemplateRung('ton')} title="接點成立 2 秒後才輸出">
-                TON 延時
+              <button type="button" onClick={() => addTemplateRung('ton')} title={tr('接點成立 2 秒後才輸出')}>
+                {tr('TON 延時')}
               </button>
-              <button type="button" onClick={() => addTemplateRung('ctu')} title="正緣計數，滿 3 次輸出">
-                CTU 計數
+              <button type="button" onClick={() => addTemplateRung('ctu')} title={tr('正緣計數，滿 3 次輸出')}>
+                {tr('CTU 計數')}
               </button>
             </div>
           </div>
@@ -854,14 +855,14 @@ export const LadderEditor: React.FC<Props> = ({
       </div>
 
       {activeRung && target && (
-        <div className="ld-tools" role="toolbar" aria-label="階梯圖元件工具列">
+        <div className="ld-tools" role="toolbar" aria-label={tr('階梯圖元件工具列')}>
           <span className="ld-target">
-            {activeNo}　目標：{target.label}
+            {activeNo}{tr('　目標：')}{target.label}
             {isNodeTarget && (
               <button
                 type="button"
-                aria-label="改回整條迴路"
-                title="改回整條迴路"
+                aria-label={tr('改回整條迴路')}
+                title={tr('改回整條迴路')}
                 onClick={() => setSelected({ rungId: activeRung.id, nodeId: 'ROOT' })}
               >
                 ×
@@ -873,9 +874,9 @@ export const LadderEditor: React.FC<Props> = ({
               type="button"
               className="hot"
               onClick={() => addParallelBranch(activeRung, target.nodeId)}
-              title={`只針對「${target.label}」建立並聯分支`}
+              title={tr('只針對「{0}」建立並聯分支', target.label)}
             >
-              ＋與「{target.label}」並聯
+              {tr('＋與「{0}」並聯', target.label)}
             </button>
           )}
           {activeContact && (activeContact.op === 'NO' || activeContact.op === 'NC') && (
@@ -889,31 +890,31 @@ export const LadderEditor: React.FC<Props> = ({
                 }));
               }}
             >
-              改成{activeContact.op === 'NO' ? '常閉 NC' : '常開 NO'}
+              {activeContact.op === 'NO' ? tr('改成常閉 NC') : tr('改成常開 NO')}
             </button>
           )}
           <button type="button" onClick={() => addSeriesContact(activeRung, 'NO')}>
-            ＋串聯 NO
+            {tr('＋串聯 NO')}
           </button>
           <button type="button" onClick={() => addSeriesContact(activeRung, 'NC')}>
-            ＋串聯 NC
+            {tr('＋串聯 NC')}
           </button>
           <button
             type="button"
             className={isNodeTarget ? '' : 'hot'}
             onClick={() => addParallelBranch(activeRung, 'ROOT')}
-            title="在整條迴路的條件外層加上 OR 分支"
+            title={tr('在整條迴路的條件外層加上 OR 分支')}
           >
-            ＋並聯整條 (OR)
+            {tr('＋並聯整條 (OR)')}
           </button>
           <button type="button" onClick={() => addSeriesContact(activeRung, 'P')}>
-            ＋正緣 P
+            {tr('＋正緣 P')}
           </button>
           <button type="button" onClick={() => addTimerOutput(activeRung.id, 'TON')}>
-            ＋TON
+            {tr('＋TON')}
           </button>
           <button type="button" onClick={() => addTimerOutput(activeRung.id, 'CTU')}>
-            ＋CTU
+            {tr('＋CTU')}
           </button>
           <button
             type="button"
@@ -924,7 +925,7 @@ export const LadderEditor: React.FC<Props> = ({
               }))
             }
           >
-            ＋線圈
+            {tr('＋線圈')}
           </button>
           {isNodeTarget && (
             <button
@@ -938,7 +939,7 @@ export const LadderEditor: React.FC<Props> = ({
                 setSelected({ rungId: activeRung.id, nodeId: 'ROOT' });
               }}
             >
-              刪除「{target.label}」
+              {tr('刪除「{0}」', target.label)}
             </button>
           )}
         </div>

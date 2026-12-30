@@ -7,6 +7,14 @@ import type {
   TestRunResult,
   LdIr,
 } from '../types/plc';
+import { currentLang, tr } from '../i18n';
+
+/** Worker 裡沒有字典，載入進度的文字由這邊顯示 */
+const PHASE_TEXT: Record<string, string> = {
+  loading_pyodide: tr('正在載入 Python 模擬核心 (Pyodide)...'),
+  loading_runtime: tr('正在掛載 plc-st-auto 與 LD⇄ST 引擎...'),
+  ready: tr('引擎就緒'),
+};
 
 type StatusListener = (phase: string, message: string) => void;
 
@@ -32,7 +40,7 @@ export class PlcWorkerClient {
       const msg = ev.data;
       if (msg?.event === 'status') {
         if (msg.phase === 'ready') this.ready = true;
-        this.onStatus(msg.phase, msg.message);
+        this.onStatus(msg.phase, PHASE_TEXT[msg.phase] ?? msg.message);
         return;
       }
       const p = this.pending.get(msg?.id);
@@ -46,7 +54,7 @@ export class PlcWorkerClient {
       }
     };
     w.onerror = (ev) => {
-      this.onStatus('error', `Worker 錯誤：${ev.message || '未知錯誤'}`);
+      this.onStatus('error', tr('Worker 錯誤：{0}', ev.message || tr('未知錯誤')));
     };
     this.worker = w;
     return w;
@@ -60,8 +68,8 @@ export class PlcWorkerClient {
         this.pending.delete(id);
         this.ready = false;
         this.spawn();
-        this.onStatus('error', '程式執行逾時（可能陷入無窮迴圈），已安全重啟模擬引擎。');
-        reject(new Error('執行逾時：已安全終止並重啟模擬引擎'));
+        this.onStatus('error', tr('程式執行逾時（可能陷入無窮迴圈），已安全重啟模擬引擎。'));
+        reject(new Error(tr('執行逾時：已安全終止並重啟模擬引擎')));
       }, timeoutMs);
 
       this.pending.set(id, { resolve, reject, timer });
@@ -73,7 +81,7 @@ export class PlcWorkerClient {
     // Allow generous timeout on first Pyodide WASM download
     return this.call<{ ready: boolean; plcStVersion: string; pythonVersion: string }>(
       'init',
-      { runtimeUrl: this.runtimeUrl },
+      { runtimeUrl: this.runtimeUrl, lang: currentLang() },
       90000
     );
   }
@@ -83,7 +91,7 @@ export class PlcWorkerClient {
     this.ready = false;
     this.pending.forEach((p) => {
       window.clearTimeout(p.timer);
-      p.reject(new Error('引擎重新啟動中'));
+      p.reject(new Error(tr('引擎重新啟動中')));
     });
     this.pending.clear();
     this.spawn();

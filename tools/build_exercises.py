@@ -15,6 +15,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from exercises_extra import build_extra  # noqa: E402
+from i18n_exercises import CODE_KEYS, HAN, load_table, strip_comments, translate, units
 
 
 def _parse_points_csv(csv_text: str) -> list[dict[str, Any]]:
@@ -1552,17 +1553,45 @@ def main() -> None:
     order = {"element": -1, "warmup": 0, "basic": 1, "intermediate": 2, "advanced": 3}
     exercises.sort(key=lambda e: (order.get(e["tier"], 9), e["difficulty"], e["exercise_id"]))
 
+    # 英文版：同一份題目，文字換成 tools/i18n/exercises_en.json 裡的英文，程式碼只換註解
+    table = load_table()
+    missing: list[str] = []
+    english = [translate(ex, table, missing) for ex in exercises]
+    missing = list(dict.fromkeys(missing))
+    unused = sorted(set(table) - {zh for ex in exercises for _, zh in units(ex)})
+
     if args.verify:
         sys.path.insert(0, str(args.plc_st_root))
         from plc_st.scenario import run_scenario_full
 
-        for ex in exercises:
-            res = run_scenario_full(ex["reference_st"], ex["scenario"], profile="iec", budget_s=3.0)
-            steps = res.get("steps") or []
-            if not all(s.get("passed") for s in steps):
-                raise RuntimeError(f"Reference failed for {ex['exercise_id']}: {[s for s in steps if not s.get('passed')]}")
+        if missing:
+            raise RuntimeError(f"{len(missing)} 句題庫文字還沒有英文，補到 tools/i18n/exercises_en.json：{missing[:5]}")
+        if unused:
+            raise RuntimeError(f"exercises_en.json 有 {len(unused)} 句已經沒有題目在用，請刪掉：{unused[:5]}")
+        for zh, en in zip(exercises, english):
+            left = HAN.search(json.dumps(en, ensure_ascii=False))
+            if left:
+                raise RuntimeError(f"{en['exercise_id']} 的英文版還有中文或全形標點：{left[0]}")
+            for key in CODE_KEYS:
+                if strip_comments(zh.get(key) or "") != strip_comments(en.get(key) or ""):
+                    raise RuntimeError(f"{en['exercise_id']} 的 {key} 翻譯後程式碼變了，註解以外不能動")
+        for label, packs in (("", exercises), (" (English)", english)):
+            for ex in packs:
+                res = run_scenario_full(ex["reference_st"], ex["scenario"], profile="iec", budget_s=3.0)
+                steps = res.get("steps") or []
+                if not all(s.get("passed") for s in steps):
+                    raise RuntimeError(f"Reference failed for {ex['exercise_id']}{label}: {[s for s in steps if not s.get('passed')]}")
         print(f"Verified all {len(exercises)} reference solutions PASS 100%!")
+    elif missing:
+        print(f"注意：{len(missing)} 句題庫文字還沒有英文，英文版會顯示中文。")
 
+    write_set(exercises, out_dir)
+    write_set(english, out_dir / "en")
+    print(f"Generated {len(exercises)} exercises -> {out_dir} (+ en/)")
+
+
+def write_set(exercises: list[dict[str, Any]], out_dir: pathlib.Path) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
     catalog = []
     for ex in exercises:
         fname = f"{ex['exercise_id'].lower().replace('-', '_')}.json"
@@ -1580,9 +1609,7 @@ def main() -> None:
             "widget": ex["widget"],
             "source_task": ex.get("source_task"),
         })
-
     (out_dir / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Generated {len(catalog)} exercises -> {out_dir}")
 
 
 if __name__ == "__main__":

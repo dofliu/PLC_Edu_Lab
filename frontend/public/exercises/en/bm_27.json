@@ -1,0 +1,360 @@
+{
+  "exercise_id": "BM-27",
+  "source_task": "BM-27",
+  "tier": "advanced",
+  "tier_label": "Real-world challenges",
+  "difficulty": 4,
+  "title": "CIP clean-in-place sequence (timing paused at low temperature + drain on abort)",
+  "tags": [
+    "Sequence control",
+    "CASE",
+    "TON",
+    "Accumulated timing",
+    "R_TRIG",
+    "Safety interlock"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "water_tank",
+  "description": "CIP (clean-in-place) sequence control for a food pipeline (PROGRAM), scanned once every 100 ms. `phase` outputs the current phase.\n\n| phase | Phase | Open valve | Time |\n|---|---|---|---|\n| 0 | Standby | None | — |\n| 1 | Pre-rinse | `v_water` | 3 s |\n| 2 | Caustic wash | `v_caustic` | 5 s of effective time in total (see below) |\n| 3 | Intermediate rinse | `v_water` | 3 s |\n| 4 | Acid wash | `v_acid` | 4 s |\n| 5 | Final rinse | `v_water` | 3 s |\n| 6 | Done | None, `done` = TRUE | — |\n| 9 | Abort drain | `v_drain` | Back to 0 after 2 s |\n\n- In standby or when done, press `start` (rising edge) to begin (from phase 1); the circulation pump `pump` runs in phases 1–5.\n- **Caustic wash temperature**: caustic wash time adds up only while `temp` ≥ 70 (°C); when the temperature is below 70, the timing is **paused** (not reset to zero), and it continues to add up when the temperature comes back. Phase 3 begins only when the total reaches 5 seconds.\n  During the caustic wash, the heater `heater` is on while `temp` < 75.\n- If `abort` is pressed in phases 1–5: close all cleaning valves and stop the pump at once, enter phase 9 and open `v_drain` to drain for 2 seconds, then return to phase 0.\n- Safety: the caustic valve and the acid valve must not be open at the same time; while the caustic or acid valve is open, the pump must run and the clean water valve must be closed; the pump must not run while the drain valve is open; the heater may act only while the caustic valve is open.",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Start cleaning"
+    },
+    {
+      "name": "abort",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Abort"
+    },
+    {
+      "name": "temp",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Return temperature in °C"
+    },
+    {
+      "name": "pump",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Circulation pump"
+    },
+    {
+      "name": "v_water",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Clean water valve"
+    },
+    {
+      "name": "v_caustic",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Caustic valve"
+    },
+    {
+      "name": "v_acid",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Acid valve"
+    },
+    {
+      "name": "v_drain",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Drain valve"
+    },
+    {
+      "name": "heater",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Heater"
+    },
+    {
+      "name": "phase",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Current stage"
+    },
+    {
+      "name": "done",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Cleaning done"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_27\nVAR_INPUT\n  start : BOOL;  (* Start cleaning *)\n  abort : BOOL;  (* Abort *)\n  temp : INT;  (* Return temperature in °C *)\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;  (* Circulation pump *)\n  v_water : BOOL;  (* Clean water valve *)\n  v_caustic : BOOL;  (* Caustic valve *)\n  v_acid : BOOL;  (* Acid valve *)\n  v_drain : BOOL;  (* Drain valve *)\n  heater : BOOL;  (* Heater *)\n  phase : INT;  (* Current stage *)\n  done : BOOL;  (* Cleaning done *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM CipSequence\nVAR_INPUT\n  start : BOOL;\n  abort : BOOL;\n  temp : INT;\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;\n  v_water : BOOL;\n  v_caustic : BOOL;\n  v_acid : BOOL;\n  v_drain : BOOL;\n  heater : BOOL;\n  phase : INT;\n  done : BOOL;\nEND_VAR\nVAR\n  start_edge : R_TRIG;\n  t1 : TON;\n  t3 : TON;\n  t4 : TON;\n  t5 : TON;\n  t9 : TON;\n  c_t : TON;          (* Effective caustic wash time (one continuous period when the temperature is high enough) *)\n  c_in : BOOL;\n  c_acc : TIME;       (* Total of the earlier periods *)\n  c_total : TIME;     (* Total effective caustic wash time *)\nEND_VAR\n\nstart_edge(CLK := start);\nt1(IN := phase = 1, PT := T#3s);\nt3(IN := phase = 3, PT := T#3s);\nt4(IN := phase = 4, PT := T#4s);\nt5(IN := phase = 5, PT := T#3s);\nt9(IN := phase = 9, PT := T#2s);\n\n(* Caustic wash timing: paused when the temperature is too low, not reset to zero *)\nc_in := phase = 2 AND temp >= 70;\nc_t(IN := c_in, PT := T#1h);\nIF c_in THEN\n  c_total := c_acc + c_t.ET;\nELSE\n  c_acc := c_total;\nEND_IF;\n\nIF abort AND phase >= 1 AND phase <= 5 THEN\n  phase := 9;\nEND_IF;\n\nCASE phase OF\n  0, 6:\n    IF start_edge.Q THEN\n      phase := 1;\n    END_IF;\n  1:\n    IF t1.Q THEN\n      phase := 2;\n      c_acc := T#0s;\n      c_total := T#0s;\n    END_IF;\n  2:\n    IF c_total >= T#5s THEN\n      phase := 3;\n    END_IF;\n  3:\n    IF t3.Q THEN\n      phase := 4;\n    END_IF;\n  4:\n    IF t4.Q THEN\n      phase := 5;\n    END_IF;\n  5:\n    IF t5.Q THEN\n      phase := 6;\n    END_IF;\n  9:\n    IF t9.Q THEN\n      phase := 0;\n    END_IF;\nEND_CASE;\n\npump := phase >= 1 AND phase <= 5;\nv_water := phase = 1 OR phase = 3 OR phase = 5;\nv_caustic := phase = 2;\nv_acid := phase = 4;\nv_drain := phase = 9;\nheater := phase = 2 AND temp < 75;\ndone := phase = 6;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Acid and caustic not at the same time",
+        "expr": "NOT (v_caustic AND v_acid)"
+      },
+      {
+        "name": "Chemicals must circulate",
+        "expr": "NOT (v_caustic OR v_acid) OR pump"
+      },
+      {
+        "name": "Chemicals not mixed with clean water",
+        "expr": "NOT ((v_caustic OR v_acid) AND v_water)"
+      },
+      {
+        "name": "Pump stopped while draining",
+        "expr": "NOT (v_drain AND pump)"
+      },
+      {
+        "name": "Heating only during caustic wash",
+        "expr": "NOT heater OR v_caustic"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Standby",
+        "set": {
+          "temp": 40
+        },
+        "cycles": 2,
+        "expect": {
+          "phase": 0,
+          "pump": false,
+          "done": false
+        }
+      },
+      {
+        "name": "Start → pre-rinse",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "phase": 1,
+          "pump": true,
+          "v_water": true
+        }
+      },
+      {
+        "name": "Pre-rinse in progress",
+        "set": {
+          "start": false
+        },
+        "ms": 2500,
+        "expect": {
+          "phase": 1
+        }
+      },
+      {
+        "name": "3 seconds → caustic wash, heating at low temperature",
+        "ms": 700,
+        "expect": {
+          "phase": 2,
+          "v_caustic": true,
+          "v_water": false,
+          "heater": true
+        }
+      },
+      {
+        "name": "Temperature too low for 3 seconds: no timing",
+        "ms": 3000,
+        "expect": {
+          "phase": 2
+        }
+      },
+      {
+        "name": "Back up to 72 °C, 3 seconds added (still heating)",
+        "set": {
+          "temp": 72
+        },
+        "ms": 3000,
+        "expect": {
+          "phase": 2,
+          "heater": true
+        }
+      },
+      {
+        "name": "Down to 65 °C, paused for 2 seconds",
+        "set": {
+          "temp": 65
+        },
+        "ms": 2000,
+        "expect": {
+          "phase": 2,
+          "heater": true
+        }
+      },
+      {
+        "name": "Back up to 80 °C, 1.5 seconds more (4.5 seconds in total)",
+        "set": {
+          "temp": 80
+        },
+        "ms": 1500,
+        "expect": {
+          "phase": 2,
+          "heater": false
+        }
+      },
+      {
+        "name": "Total reaches 5 seconds → intermediate rinse",
+        "ms": 800,
+        "expect": {
+          "phase": 3,
+          "v_caustic": false,
+          "v_water": true,
+          "heater": false
+        }
+      },
+      {
+        "name": "Intermediate rinse 3 seconds → acid wash",
+        "ms": 3200,
+        "expect": {
+          "phase": 4,
+          "v_acid": true,
+          "v_water": false
+        }
+      },
+      {
+        "name": "Acid wash 4 seconds → final rinse",
+        "ms": 4200,
+        "expect": {
+          "phase": 5,
+          "v_acid": false,
+          "v_water": true
+        }
+      },
+      {
+        "name": "Final rinse 3 seconds → done",
+        "ms": 3200,
+        "expect": {
+          "phase": 6,
+          "done": true,
+          "pump": false,
+          "v_water": false
+        }
+      },
+      {
+        "name": "Start again after done",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "phase": 1,
+          "done": false,
+          "pump": true
+        }
+      },
+      {
+        "name": "Enter caustic wash",
+        "set": {
+          "start": false,
+          "temp": 80
+        },
+        "ms": 3500,
+        "expect": {
+          "phase": 2
+        }
+      },
+      {
+        "name": "Abort during caustic wash → drain",
+        "set": {
+          "abort": true
+        },
+        "expect": {
+          "phase": 9,
+          "v_drain": true,
+          "pump": false,
+          "v_caustic": false,
+          "heater": false
+        }
+      },
+      {
+        "name": "Draining",
+        "set": {
+          "abort": false
+        },
+        "ms": 1500,
+        "expect": {
+          "phase": 9,
+          "v_drain": true
+        }
+      },
+      {
+        "name": "Drain 2 seconds → standby",
+        "ms": 700,
+        "expect": {
+          "phase": 0,
+          "v_drain": false
+        }
+      },
+      {
+        "name": "Abort has no effect in standby",
+        "set": {
+          "abort": true
+        },
+        "cycles": 2,
+        "expect": {
+          "phase": 0,
+          "v_drain": false
+        }
+      },
+      {
+        "name": "New run: caustic wash timing starts from 0",
+        "set": {
+          "abort": false,
+          "start": true
+        },
+        "cycles": 1,
+        "expect": {
+          "phase": 1
+        }
+      },
+      {
+        "name": "New run: caustic wash not finished at 4 seconds",
+        "set": {
+          "start": false,
+          "temp": 80
+        },
+        "ms": 7200,
+        "expect": {
+          "phase": 2
+        }
+      },
+      {
+        "name": "New run: caustic wash reaches 5 seconds",
+        "ms": 1200,
+        "expect": {
+          "phase": 3
+        }
+      }
+    ]
+  }
+}

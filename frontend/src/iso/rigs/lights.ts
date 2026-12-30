@@ -2,6 +2,7 @@
 import { clamp, darken, lighten, mix, type Iso } from '../engine';
 import { C, T, bulb, button, panel, person, roundLamp, stage, station, tree, walls } from '../parts';
 import { blame, defineRig, rising, toward, wrap } from '../rig';
+import { tr } from '../../i18n';
 
 /* ---------- G0-01 串並聯燈控 ---------- */
 
@@ -20,17 +21,17 @@ function contact(g: Iso, x: number, z: number, closed: boolean, live: boolean, n
 
 export const circuitBoard = defineRig({
   ...T.teal,
-  aria: '串並聯電路展示板的 2.5D 動畫',
+  aria: tr('串並聯電路展示板的 2.5D 動畫'),
   init: () => ({}),
   status(_, io) {
     const series = io.on('sw1') && io.on('sw2');
     const path = series || io.on('override');
     if (io.on('lamp')) {
-      if (!path) return ['warn', '兩條路徑都沒接通，燈卻亮了'];
-      return ['on', series ? 'sw1、sw2 串聯接通，燈亮' : 'override 並聯接通，燈亮'];
+      if (!path) return ['warn', tr('兩條路徑都沒接通，燈卻亮了')];
+      return ['on', series ? tr('sw1、sw2 串聯接通，燈亮') : tr('override 並聯接通，燈亮')];
     }
-    if (path) return ['off', '路徑已接通，燈還沒亮'];
-    return ['off', io.on('sw1') || io.on('sw2') ? '只合上一個開關，路徑還沒接通' : '路徑沒有接通，燈熄'];
+    if (path) return ['off', tr('路徑已接通，燈還沒亮')];
+    return ['off', io.on('sw1') || io.on('sw2') ? tr('只合上一個開關，路徑還沒接通') : tr('路徑沒有接通，燈熄')];
   },
   draw(_, io) {
     const g = stage(T.teal, 9.4, 6.4, 4.8);
@@ -75,7 +76,7 @@ export const circuitBoard = defineRig({
 
 export const jogLatch = defineRig({
   ...T.yellow,
-  aria: '點動燈與自保持燈對照台的 2.5D 動畫',
+  aria: tr('點動燈與自保持燈對照台的 2.5D 動畫'),
   init: () => ({ hold: false }),
   scan(s, io) {
     s.hold = (s.hold || io.on('btn_latch')) && !io.on('btn_off');
@@ -85,13 +86,13 @@ export const jogLatch = defineRig({
   },
   status(s, io) {
     const [jog, latch] = [io.on('lamp_jog'), io.on('lamp_latch')];
-    if (jog && !io.on('btn_jog')) return ['warn', 'btn_jog 放開了，點動燈卻還亮著'];
-    if (latch && io.on('btn_off')) return ['warn', 'btn_off 按下了，自保持燈卻沒熄'];
-    if (latch && !s.hold) return ['warn', '沒有按過 btn_latch，自保持燈卻亮了'];
-    if (io.on('btn_jog') && !jog) return ['off', '按著 btn_jog，點動燈還沒亮'];
-    if (s.hold && !latch) return ['off', io.on('btn_latch') ? '按下 btn_latch，自保持燈還沒亮' : '放開 btn_latch 後，自保持燈沒有保持住'];
-    if (jog) return ['on', latch ? '兩盞燈都亮著' : '點動中，放開就熄'];
-    return latch ? ['on', '自保持中，按 btn_off 才熄'] : ['off', '兩盞燈都熄著'];
+    if (jog && !io.on('btn_jog')) return ['warn', tr('btn_jog 放開了，點動燈卻還亮著')];
+    if (latch && io.on('btn_off')) return ['warn', tr('btn_off 按下了，自保持燈卻沒熄')];
+    if (latch && !s.hold) return ['warn', tr('沒有按過 btn_latch，自保持燈卻亮了')];
+    if (io.on('btn_jog') && !jog) return ['off', tr('按著 btn_jog，點動燈還沒亮')];
+    if (s.hold && !latch) return ['off', io.on('btn_latch') ? tr('按下 btn_latch，自保持燈還沒亮') : tr('放開 btn_latch 後，自保持燈沒有保持住')];
+    if (jog) return ['on', latch ? tr('兩盞燈都亮著') : tr('點動中，放開就熄')];
+    return latch ? ['on', tr('自保持中，按 btn_off 才熄')] : ['off', tr('兩盞燈都熄著')];
   },
   draw(_, io) {
     const g = stage(T.yellow, 9.4, 6, 4.6);
@@ -99,8 +100,8 @@ export const jogLatch = defineRig({
     g.box(0.6, 0.8, 1.3, 8.2, 0.6, 3.2, C.white);
     g.box(0.6, 0.8, 0, 8.2, 2.8, 1.3, C.teal);
     g.line([[4.7, 1.41, 1.5], [4.7, 1.41, 4.3]], '#C3CDC9', 0.06);
-    g.text('y', 2.6, 1.42, 1.6, '點動', 0.44, C.ink);
-    g.text('y', 6.8, 1.42, 1.6, '自保持', 0.44, C.ink);
+    g.text('y', 2.6, 1.42, 1.6, tr('點動'), 0.44, C.ink);
+    g.text('y', 6.8, 1.42, 1.6, tr('自保持'), 0.44, C.ink);
     roundLamp(g, 2.6, 1.42, 3.2, 0.78, '#FFB02E', io.on('lamp_jog'));
     roundLamp(g, 6.8, 1.42, 3.2, 0.78, C.green, io.on('lamp_latch'));
     const spots: [string, number, string][] = [['btn_jog', 2.6, '#FFB02E'], ['btn_latch', 5.7, C.green], ['btn_off', 7.7, C.red]];
@@ -122,7 +123,7 @@ const stairZ = (x: number) => (x < 3.2 ? 3 : x > 8 ? 0 : 3 * (1 - (Math.floor((x
 
 export const stairs = defineRig({
   ...T.slate,
-  aria: '樓梯雙控燈的 2.5D 動畫',
+  aria: tr('樓梯雙控燈的 2.5D 動畫'),
   smooth: ['px'],
   init: () => ({ px: 9.2, goal: 9.2, e: {} as Record<string, boolean> }),
   scan(s, io) {
@@ -136,8 +137,8 @@ export const stairs = defineRig({
   },
   status(_, io) {
     const differ = io.on('sw_down') !== io.on('sw_up');
-    if (io.on('hall_lamp')) return differ ? ['on', '兩個開關狀態不同，燈亮'] : ['warn', '兩個開關狀態相同，燈卻亮著'];
-    return differ ? ['off', '兩個開關狀態不同，燈還沒亮'] : ['off', '兩個開關狀態相同，燈熄'];
+    if (io.on('hall_lamp')) return differ ? ['on', tr('兩個開關狀態不同，燈亮')] : ['warn', tr('兩個開關狀態相同，燈卻亮著')];
+    return differ ? ['off', tr('兩個開關狀態不同，燈還沒亮')] : ['off', tr('兩個開關狀態相同，燈熄')];
   },
   draw(s, io) {
     const on = io.on('hall_lamp');
@@ -179,7 +180,7 @@ const ZONE: [number, number] = [4.4, 8.2];
 
 export const corridor = defineRig({
   ...T.dusk,
-  aria: '人體感應走廊燈的 2.5D 動畫',
+  aria: tr('人體感應走廊燈的 2.5D 動畫'),
   sensors: ['pir'],
   smooth: ['px'],
   init: () => ({ px: 0.6, wait: 0, seen: false, since: 99 }),
@@ -207,10 +208,10 @@ export const corridor = defineRig({
   },
   status(s, io) {
     const on = io.on('hall_lamp');
-    if (io.on('manual_on')) return on ? ['on', '手動長亮'] : ['off', 'manual_on 已開，燈還沒亮'];
-    if (io.on('pir')) return on ? ['on', '有人經過，燈亮'] : ['off', '有人經過，燈還沒亮'];
-    if (on) return s.since > 3.3 ? ['warn', '人離開超過 3 秒，燈還亮著'] : ['on', '人剛離開，延時 3 秒後熄燈'];
-    return ['off', s.since > 2.8 ? '走廊沒有人，燈熄' : '人一離開燈就熄了，應該再亮 3 秒'];
+    if (io.on('manual_on')) return on ? ['on', tr('手動長亮')] : ['off', tr('manual_on 已開，燈還沒亮')];
+    if (io.on('pir')) return on ? ['on', tr('有人經過，燈亮')] : ['off', tr('有人經過，燈還沒亮')];
+    if (on) return s.since > 3.3 ? ['warn', tr('人離開超過 3 秒，燈還亮著')] : ['on', tr('人剛離開，延時 3 秒後熄燈')];
+    return ['off', s.since > 2.8 ? tr('走廊沒有人，燈熄') : tr('人一離開燈就熄了，應該再亮 3 秒')];
   },
   draw(s, io) {
     const on = io.on('hall_lamp');
@@ -260,7 +261,7 @@ function clockRate(sec: number, manual: number): number {
 
 export const siteLighting = defineRig({
   ...T.slate,
-  aria: '廠區日夜照明的 2.5D 動畫',
+  aria: tr('廠區日夜照明的 2.5D 動畫'),
   sensors: ['rtc_tod', 'lux_low'],
   presets: { workday: true },
   pace: { tickMs: 100, cycles: (s) => clockRate(wrap((s as { clock: number }).clock, 86400), (s as { man: number }).man) },
@@ -292,15 +293,15 @@ export const siteLighting = defineRig({
     const night = sec >= 18 * HOUR || sec < 6 * HOUR;
     const work = io.on('workday') && sec >= 7.5 * HOUR && sec < 18 * HOUR;
     const main = io.on('light_main');
-    if (io.on('light_night') && !night) return ['warn', '還沒到夜間，安全燈卻亮著'];
-    if (!io.on('light_night') && night) return ['off', '夜間了，安全燈還沒亮'];
-    if (main && s.man <= 0 && !work) return ['warn', '不在工作時段，主照明卻亮著'];
-    if (main && s.man <= 0 && s.dark > 0 && s.dark < 50) return ['on', '主照明亮，照度不足計時中'];
+    if (io.on('light_night') && !night) return ['warn', tr('還沒到夜間，安全燈卻亮著')];
+    if (!io.on('light_night') && night) return ['off', tr('夜間了，安全燈還沒亮')];
+    if (main && s.man <= 0 && !work) return ['warn', tr('不在工作時段，主照明卻亮著')];
+    if (main && s.man <= 0 && s.dark > 0 && s.dark < 50) return ['on', tr('主照明亮，照度不足計時中')];
     // 快轉時一次更新就過了好幾十秒，快到時間的那一格不能算錯
-    if (s.man > Math.max(5, s.rate * 2) && !main) return ['off', '手動延長 30 分鐘內，主照明沒有亮'];
-    if (work && s.dark > 70 && !main) return ['off', '照度不足超過 60 秒，主照明還沒亮'];
-    if (main) return ['on', s.man > 0 ? '手動延長照明中' : '工作時段照度不足，主照明亮'];
-    return night ? ['on', '夜間，安全燈亮'] : ['off', '白天光線充足，主照明熄'];
+    if (s.man > Math.max(5, s.rate * 2) && !main) return ['off', tr('手動延長 30 分鐘內，主照明沒有亮')];
+    if (work && s.dark > 70 && !main) return ['off', tr('照度不足超過 60 秒，主照明還沒亮')];
+    if (main) return ['on', s.man > 0 ? tr('手動延長照明中') : tr('工作時段照度不足，主照明亮')];
+    return night ? ['on', tr('夜間，安全燈亮')] : ['off', tr('白天光線充足，主照明熄')];
   },
   draw(s, io) {
     const sec = wrap(s.clock, 86400);
@@ -345,7 +346,7 @@ export const siteLighting = defineRig({
     const hh = String(Math.floor(sec / HOUR)).padStart(2, '0');
     const mm = String(Math.floor((sec % HOUR) / 60)).padStart(2, '0');
     g.cyl('z', 9.8, 4.6, 0, 0.12, 1.2, C.steel, { n: 4 });
-    panel(g, 8.5, 4.7, 1.2, 2.5, 1.5, [[`${hh}:${mm}`, '#FFC94D'], [`快轉 ×${Math.round(s.rate * 10)}`, lighten(C.steel, 0.5)]], 0.5);
+    panel(g, 8.5, 4.7, 1.2, 2.5, 1.5, [[`${hh}:${mm}`, '#FFC94D'], [tr('快轉 ×{0}', Math.round(s.rate * 10)), lighten(C.steel, 0.5)]], 0.5);
     g.tag(4.3, 2.8, 4, -96, -40, 'lux_low', lux, 'info');
     g.tag(2.4, 4.45, 1.8, -86, 20, 'light_main', main);
     g.tag(9, 6.5, 2.4, 16, 96, 'light_night', night);

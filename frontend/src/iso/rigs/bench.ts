@@ -9,6 +9,7 @@ import { toward, wrap, type Rig } from '../rig';
 import type { SimFbState } from '../../types/plc';
 import { DEVICE_VERB, describeDevice, type Device } from '../../utils/ioDevice';
 import { clockText, describeControl, isClock } from '../../utils/ioStation';
+import { tr } from '../../i18n';
 
 interface Output extends Device {
   id: string;
@@ -131,16 +132,16 @@ function advance(s: Bench, dt: number, vars: Vars, _auto: boolean, fbs: Record<s
 }
 
 function status(s: Bench): StageStatus {
-  if (s.outs.length === 0) return { tone: 'off', text: '這支程式還沒有輸出點位' };
+  if (s.outs.length === 0) return { tone: 'off', text: tr('這支程式還沒有輸出點位') };
   const parts: string[] = [];
   const active = s.outs.filter((o) => o.on);
-  if (active.length > 2) parts.push(`${active.length} 個輸出動作中`);
+  if (active.length > 2) parts.push(tr('{0} 個輸出動作中', active.length));
   else for (const o of active) if (o.kind !== 'number') parts.push(`${o.name} ${DEVICE_VERB[o.kind]}`);
   const timing = s.blocks.filter((b) => b.busy);
-  if (timing.length) parts.push(timing.length > 1 ? `${timing.length} 個計時器計時中` : `${timing[0].name} 計時中`);
-  if (parts.length) return { tone: 'on', text: parts.join('，') };
+  if (timing.length) parts.push(timing.length > 1 ? tr('{0} 個計時器計時中', timing.length) : tr('{0} 計時中', timing[0].name));
+  if (parts.length) return { tone: 'on', text: parts.join(tr('，')) };
   const digital = s.outs.some((o) => o.kind !== 'number');
-  return { tone: 'off', text: digital ? '輸出都是 FALSE' : `${s.outs[0].name} 是 ${s.outs[0].text}` };
+  return { tone: 'off', text: digital ? tr('輸出都是 FALSE') : tr('{0} 是 {1}', s.outs[0].name, s.outs[0].text) };
 }
 
 /* ---------- 畫面 ---------- */
@@ -298,7 +299,7 @@ function lampBoard(g: Iso, outs: Output[], x: number, y: number) {
     const label = o.kind === 'number' ? `${o.name} ${o.text}` : o.name;
     g.text('y', px + 0.68, y + 1.07, z - 0.08, label.length > 8 ? `${label.slice(0, 7)}…` : label, 0.23, '#FFFFFF');
   });
-  if (more > 0) g.text('y', x + 0.25 + 1.45 + 0.6, y + 1.07, 2.3 - 3 * 0.45 - 0.08, `還有 ${more + 1} 個`, 0.23, '#FFC94D');
+  if (more > 0) g.text('y', x + 0.25 + 1.45 + 0.6, y + 1.07, 2.3 - 3 * 0.45 - 0.08, tr('還有 {0} 個', more + 1), 0.23, '#FFC94D');
 }
 
 function stand(g: Iso, i: Input, x: number, y: number): Vec3 {
@@ -417,5 +418,5 @@ const machine: Machine<Bench> = {
 
 export const bench: Rig = {
   machine,
-  view: { bg: T.yellow.bg, leader: T.yellow.leader, aria: '實習台的 2.5D 動畫：前排是輸入，中間是 PLC，後排是輸出接的設備', draw: (s) => draw(s as Bench) },
+  view: { bg: T.yellow.bg, leader: T.yellow.leader, aria: tr('實習台的 2.5D 動畫：前排是輸入，中間是 PLC，後排是輸出接的設備'), draw: (s) => draw(s as Bench) },
 };

@@ -1,0 +1,281 @@
+{
+  "exercise_id": "L-03",
+  "tier": "basic",
+  "tier_label": "Core basics",
+  "difficulty": 2,
+  "title": "Inspect and reject parts on a production line (sort out abnormal height/weight)",
+  "tags": [
+    "Part inspection",
+    "Conveyor",
+    "Reject removal"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "conveyor",
+  "description": "A vision/sensor inspection station, common in factories. When a part passes the inspection point (rising edge of `part_present`):\n- If the height is over spec (`ng_height`) **or** the weight is abnormal (`ng_weight`), turn on the reject cylinder `pusher` and the warning lamp `ng_lamp`, and add 1 to the reject count `ng_count`.\n- Otherwise the part is good: add 1 to the good-part count `ok_count`, and the reject pusher must not turn on.\n- Press `reset` to clear the good-part and reject counts.",
+  "variables": [
+    {
+      "name": "part_present",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Part-arrival photo-eye at the inspection point"
+    },
+    {
+      "name": "ng_height",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Height fault (over spec)"
+    },
+    {
+      "name": "ng_weight",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Weight fault (too low)"
+    },
+    {
+      "name": "reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Count reset-to-zero button"
+    },
+    {
+      "name": "pusher",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Reject removal cylinder"
+    },
+    {
+      "name": "ng_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "NG warning lamp"
+    },
+    {
+      "name": "ok_count",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "Good-part total"
+    },
+    {
+      "name": "ng_count",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "Reject total"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM QualityRejectLine\nVAR_INPUT\n  part_present : BOOL;\n  ng_height : BOOL;\n  ng_weight : BOOL;\n  reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  pusher : BOOL;\n  ng_lamp : BOOL;\n  ok_count : INT;\n  ng_count : INT;\nEND_VAR\nVAR\n  p_edge : R_TRIG;\nEND_VAR\n\np_edge(CLK := part_present);\nIF reset THEN\n  ok_count := 0;\n  ng_count := 0;\n  ng_lamp := FALSE;\n  pusher := FALSE;\nELSE\n  pusher := part_present AND (ng_height OR ng_weight);\n  ng_lamp := pusher;\n  IF p_edge.Q THEN\n    IF ng_height OR ng_weight THEN\n      ng_count := ng_count + 1;\n    ELSE\n      ok_count := ok_count + 1;\n    END_IF;\n  END_IF;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Link the reject pusher and the warning lamp",
+      "concept": "When a part is at the inspection point and its height or weight is abnormal, drive the reject pusher and the red lamp at once.",
+      "instruction_ld": "Build `part_present(NO)` in series with `(ng_height OR ng_weight)` to drive `pusher` and `ng_lamp`.",
+      "instruction_st": "Write `pusher := part_present AND (ng_height OR ng_weight); ng_lamp := pusher;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Good part is not rejected",
+            "set": {
+              "part_present": true,
+              "ng_height": false,
+              "ng_weight": false,
+              "reset": false
+            },
+            "expect": {
+              "pusher": false,
+              "ng_lamp": false
+            }
+          },
+          {
+            "name": "Bad height, rejected",
+            "set": {
+              "part_present": true,
+              "ng_height": true
+            },
+            "expect": {
+              "pusher": true,
+              "ng_lamp": true
+            }
+          },
+          {
+            "name": "Leaves, back to rest",
+            "set": {
+              "part_present": false,
+              "ng_height": false
+            },
+            "expect": {
+              "pusher": false,
+              "ng_lamp": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Count good parts and rejects separately on the rising edge (ok_count / ng_count), and reset to zero",
+      "concept": "Use `R_TRIG` to detect the rising edge of `part_present`, so that a part that stays at the photo-eye for several scan cycles is counted only once.",
+      "instruction_ld": "Switch to the ST code tab and add `p_edge(CLK := part_present)` for counting and `IF reset THEN` for the reset to zero.",
+      "instruction_st": "Inside `IF p_edge.Q THEN`, add to the good-part count or the reject count, and handle the `reset` to zero.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Good part passes (not rejected)",
+            "set": {
+              "part_present": true,
+              "ng_height": false,
+              "ng_weight": false,
+              "reset": false
+            },
+            "cycles": 2,
+            "expect": {
+              "pusher": false,
+              "ok_count": 1,
+              "ng_count": 0
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "part_present": false
+            },
+            "expect": {
+              "pusher": false
+            }
+          },
+          {
+            "name": "Bad height, rejected",
+            "set": {
+              "part_present": true,
+              "ng_height": true
+            },
+            "expect": {
+              "pusher": true,
+              "ng_lamp": true,
+              "ng_count": 1
+            }
+          },
+          {
+            "name": "Leaves, back to rest",
+            "set": {
+              "part_present": false,
+              "ng_height": false
+            },
+            "expect": {
+              "pusher": false,
+              "ng_lamp": false
+            }
+          },
+          {
+            "name": "Bad weight, rejected",
+            "set": {
+              "part_present": true,
+              "ng_weight": true
+            },
+            "expect": {
+              "pusher": true,
+              "ng_count": 2,
+              "ok_count": 1
+            }
+          },
+          {
+            "name": "Reset count to zero",
+            "set": {
+              "part_present": false,
+              "ng_weight": false,
+              "reset": true
+            },
+            "expect": {
+              "ok_count": 0,
+              "ng_count": 0
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Good part passes (not rejected)",
+        "set": {
+          "part_present": true,
+          "ng_height": false,
+          "ng_weight": false,
+          "reset": false
+        },
+        "cycles": 2,
+        "expect": {
+          "pusher": false,
+          "ok_count": 1,
+          "ng_count": 0
+        }
+      },
+      {
+        "name": "Leaves",
+        "set": {
+          "part_present": false
+        },
+        "expect": {
+          "pusher": false
+        }
+      },
+      {
+        "name": "Bad height, rejected",
+        "set": {
+          "part_present": true,
+          "ng_height": true
+        },
+        "expect": {
+          "pusher": true,
+          "ng_lamp": true,
+          "ng_count": 1
+        }
+      },
+      {
+        "name": "Leaves, back to rest",
+        "set": {
+          "part_present": false,
+          "ng_height": false
+        },
+        "expect": {
+          "pusher": false,
+          "ng_lamp": false
+        }
+      },
+      {
+        "name": "Bad weight, rejected",
+        "set": {
+          "part_present": true,
+          "ng_weight": true
+        },
+        "expect": {
+          "pusher": true,
+          "ng_count": 2,
+          "ok_count": 1
+        }
+      },
+      {
+        "name": "Reset count to zero",
+        "set": {
+          "part_present": false,
+          "ng_weight": false,
+          "reset": true
+        },
+        "expect": {
+          "ok_count": 0,
+          "ng_count": 0
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_03\nVAR_INPUT\n  part_present : BOOL;  (* Part-arrival photo-eye at the inspection point *)\n  ng_height : BOOL;  (* Height fault (over spec) *)\n  ng_weight : BOOL;  (* Weight fault (too low) *)\n  reset : BOOL;  (* Count reset-to-zero button *)\nEND_VAR\nVAR_OUTPUT\n  pusher : BOOL;  (* Reject removal cylinder *)\n  ng_lamp : BOOL;  (* NG warning lamp *)\n  ok_count : INT;  (* Good-part total *)\n  ng_count : INT;  (* Reject total *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

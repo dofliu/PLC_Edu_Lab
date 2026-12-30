@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { currentLang, inSource, isEnglish } from '../i18n';
 import { RIGS } from '../iso/rigs';
 import { pointsOf } from '../utils/points';
 
@@ -22,7 +23,8 @@ for line in sys.stdin:
 /** 機台用灰字指出「該動卻沒動」的說法；參考解跑的時候不應該出現 */
 export const BLAME = /應該|追不上|沒有輪替|對不上|沒有跟上|沒有保持|沒有放行|馬達沒有動作|(燈|閥|泵浦|風扇|柵欄|門|電梯|推桿|輸送帶|加熱器|主照明|空壓機|安全燈|警報|副機|風機|灑水|蜂鳴器|送風|出水|接觸器|線圈)還沒|還沒(有提示|有警報|動$|切換|啟動$)|沒有亮/;
 
-export const readPack = (id) => JSON.parse(readFileSync(at(`exercises/${id.toLowerCase().replace(/-/g, '_')}.json`), 'utf8'));
+/** 題目資料跟著語言走：英文版放在 exercises/en/ */
+export const readPack = (id, lang = currentLang()) => JSON.parse(readFileSync(at(`exercises/${lang === 'en' ? 'en/' : ''}${id.toLowerCase().replace(/-/g, '_')}.json`), 'utf8'));
 
 export function startPlc() {
   if (!existsSync(ZIP)) throw new Error('找不到 plc_edu_runtime.zip，請先執行 tools/pack_core.py 打包執行環境');
@@ -34,7 +36,9 @@ export function startPlc() {
     if (!res.ok) throw new Error(`${type}: ${res.error ?? JSON.stringify(res.issues)}`);
     return res;
   };
-  return { call, stop: () => child.kill() };
+  // 執行環境的訊息也跟著語言走
+  const ready = call('init', { lang: currentLang() });
+  return { call: async (type, params) => (await ready, call(type, params)), stop: () => child.kill() };
 }
 
 /** 一座機台配一支程式。scan() 前進指定秒數，並把看到的狀態記下來 */
@@ -63,6 +67,7 @@ export async function closedLoop(plc, id, edit = (st) => st) {
     t: 0,
     log: [],
     warnings: new Set(),
+    shown: new Set(),
     onScan: () => {},
     /** 學生改了程式重新載入：PLC 從頭開始，機台停在原地 */
     async reload() {
@@ -80,7 +85,9 @@ export async function closedLoop(plc, id, edit = (st) => st) {
         const prev = structuredClone(loop.s);
         machine.advance(loop.s, (state.scanMs / 1000) * cycles, state.vars, !manual, state.fbs);
         loop.vars = state.vars;
-        const { text, tone } = machine.status(loop.s, state.vars);
+        // 劇本和測試都用中文原文比對；畫面上顯示的那一句另外記在 shown
+        const { text, tone } = inSource(() => machine.status(loop.s, state.vars));
+        if (isEnglish()) loop.shown.add(machine.status(loop.s, state.vars).text);
         loop.t += tick;
         if (loop.texts.at(-1) !== text) {
           loop.texts.push(text);

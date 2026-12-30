@@ -18,6 +18,7 @@ import re
 from typing import Any
 
 from .ld_ir import VALID_FB_TYPES
+from .i18n import tr
 
 CMP_FROM_ST = {
     "=": "EQ",
@@ -119,7 +120,7 @@ def st_to_ld_ir(st_code: str, max_rungs: int = 80) -> dict[str, Any]:
         return {"ok": False, "error": str(exc), "ldIr": None, "stLineToRung": {}, "mode": "hybrid"}
 
     if not isinstance(ast, dict) or "body" not in ast:
-        return {"ok": False, "error": "找不到 PROGRAM 主程式區段", "ldIr": None, "stLineToRung": {}, "mode": "hybrid"}
+        return {"ok": False, "error": tr("找不到 PROGRAM 主程式區段"), "ldIr": None, "stLineToRung": {}, "mode": "hybrid"}
 
     src_lines = st_code.splitlines()
     comments = _decl_comments(st_code)
@@ -325,7 +326,7 @@ def st_to_ld_ir(st_code: str, max_rungs: int = 80) -> dict[str, Any]:
                     rnode = expr_to_logic(rhs)
                     if rnode is not None:
                         full = make_series(cond_stack + [rnode])
-                        push_rung(full, [{"kind": "coil", "id": next_nid("q"), "op": "NORMAL", "var": target}], f"{target} 線圈", ln)
+                        push_rung(full, [{"kind": "coil", "id": next_nid("q"), "op": "NORMAL", "var": target}], tr("{0} 線圈", target), ln)
                         continue
 
                 # Numeric MOVE for simple assignments
@@ -340,7 +341,7 @@ def st_to_ld_ir(st_code: str, max_rungs: int = 80) -> dict[str, Any]:
 
                 # Fallback: preserve exact ST line inside st_block
                 code = raw_lines_slice(ln, ln) if ln > 0 else f"{target} := {_strip_outer_parens(_fmt_expr(rhs))};"
-                push_st_block(f"ST 運算：{target}", code, cond_stack, ln, ln)
+                push_st_block(tr("ST 運算：{0}", target), code, cond_stack, ln, ln)
 
             elif kind in {"call", "fbcall"}:
                 inst = _fmt_expr(st[1])
@@ -349,7 +350,7 @@ def st_to_ld_ir(st_code: str, max_rungs: int = 80) -> dict[str, Any]:
                 ftype = fb_types.get(inst.lower())
                 if ftype not in VALID_FB_TYPES:
                     code = raw_lines_slice(ln, ln) if ln > 0 else f"{inst}(...);"
-                    push_st_block(f"呼叫 {inst}", code, cond_stack, ln, ln)
+                    push_st_block(tr("呼叫 {0}", inst), code, cond_stack, ln, ln)
                     continue
                 in_expr = None
                 params: dict[str, str] = {}
@@ -372,7 +373,7 @@ def st_to_ld_ir(st_code: str, max_rungs: int = 80) -> dict[str, Any]:
                 push_rung(
                     make_series(logic_parts),
                     [{"kind": "fb", "id": next_nid("fb"), "fb_type": ftype, "instance": inst, "params": params}],
-                    f"{ftype} 實例 {inst}",
+                    tr("{0} 實例 {1}", ftype, inst),
                     ln,
                 )
 
@@ -401,7 +402,7 @@ def st_to_ld_ir(st_code: str, max_rungs: int = 80) -> dict[str, Any]:
                             push_rung(
                                 make_series(cond_stack + [cnode]),
                                 [{"kind": "coil", "id": next_nid("q"), "op": "NORMAL", "var": target}],
-                                f"{target}（由 IF/ELSE 化簡）",
+                                tr("{0}（由 IF/ELSE 化簡）", target),
                                 ln0,
                                 ln1,
                             )
@@ -414,7 +415,7 @@ def st_to_ld_ir(st_code: str, max_rungs: int = 80) -> dict[str, Any]:
                         can_convert_all = False
                         break
                 if not can_convert_all:
-                    push_st_block("IF 條件區塊", raw_lines_slice(ln0, ln1), cond_stack, ln0, ln1)
+                    push_st_block(tr("IF 條件區塊"), raw_lines_slice(ln0, ln1), cond_stack, ln0, ln1)
                     continue
                 for cond, body in branches:
                     cnode = expr_to_logic(cond)
@@ -434,7 +435,7 @@ def st_to_ld_ir(st_code: str, max_rungs: int = 80) -> dict[str, Any]:
                 if len(arms) > 8:
                     # Keep giant state machines readable as a clean ST block
                     last_ln = ln0 + len(arms) * 3
-                    push_st_block(f"CASE {sel_str} 狀態機", raw_lines_slice(ln0, last_ln), cond_stack, ln0, last_ln)
+                    push_st_block(tr("CASE {0} 狀態機", sel_str), raw_lines_slice(ln0, last_ln), cond_stack, ln0, last_ln)
                     continue
                 for labels, body in arms:
                     label_branches = []
@@ -465,7 +466,7 @@ def st_to_ld_ir(st_code: str, max_rungs: int = 80) -> dict[str, Any]:
                     if end_kw in src_lines[scan_i].upper():
                         end_ln = scan_i + 1
                         break
-                push_st_block(f"{kind.upper()} 迴圈區塊", raw_lines_slice(ln, end_ln), cond_stack, ln, end_ln)
+                push_st_block(tr("{0} 迴圈區塊", kind.upper()), raw_lines_slice(ln, end_ln), cond_stack, ln, end_ln)
 
     walk(list(ast.get("body") or []), [])
 

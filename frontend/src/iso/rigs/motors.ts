@@ -2,12 +2,13 @@
 import { TAU, clamp, lighten, mix, type Iso, type Vec3 } from '../engine';
 import { C, T, bar, beacon, button, cabinet, crate, fan, gauge, motorX, panel, sound, spark, stage, station, wheelX, beltX } from '../parts';
 import { blame, defineRig, rising, toward, wrap, type Io } from '../rig';
+import { tr } from '../../i18n';
 
 /* ---------- G0-03 兩顆按鈕控制一台馬達 ---------- */
 
 export const twoButtons = defineRig({
   ...T.teal,
-  aria: '現場與遠端按鈕共同控制馬達的 2.5D 動畫',
+  aria: tr('現場與遠端按鈕共同控制馬達的 2.5D 動畫'),
   smooth: ['a'],
   init: () => ({ a: 0, w: 0 }),
   move(s, h, io) {
@@ -16,9 +17,9 @@ export const twoButtons = defineRig({
   },
   status(_, io) {
     const [a, b, m] = [io.on('btn_a'), io.on('btn_b'), io.on('motor')];
-    if (m) return a || b ? ['on', `${a && b ? '兩顆按鈕都按著' : a ? 'btn_a 按著' : 'btn_b 按著'}，馬達運轉`] : ['warn', '沒有按鈕按下，馬達卻在轉'];
-    if (a || b) return ['off', `按著 ${a ? 'btn_a' : 'btn_b'}，馬達沒有動：輸出可能被後面的階梯蓋掉`];
-    return ['off', '馬達停止'];
+    if (m) return a || b ? ['on', tr('{0}，馬達運轉', a && b ? tr('兩顆按鈕都按著') : a ? tr('btn_a 按著') : tr('btn_b 按著'))] : ['warn', tr('沒有按鈕按下，馬達卻在轉')];
+    if (a || b) return ['off', tr('按著 {0}，馬達沒有動：輸出可能被後面的階梯蓋掉', a ? 'btn_a' : 'btn_b')];
+    return ['off', tr('馬達停止')];
   },
   draw(s, io) {
     const g = stage(T.teal, 11.4, 7.4, 3);
@@ -29,14 +30,14 @@ export const twoButtons = defineRig({
     g.shade(7.4, 0.5, 3.2, 1.6, 3, 0.16);
     g.box(7.4, 0.5, 0, 3.2, 1.6, 2.9, C.white);
     g.poly([[7.7, 2.12, 1.5], [9.1, 2.12, 1.5], [9.1, 2.12, 2.5], [7.7, 2.12, 2.5]], '#7FB2C4');
-    g.text('y', 9.9, 2.12, 2.1, '遠端', 0.42, C.ink);
+    g.text('y', 9.9, 2.12, 2.1, tr('遠端'), 0.42, C.ink);
     g.box(9.4, 2.1, 0.8, 0.95, 0.2, 0.9, C.yellow);
     button(g, 9.88, 2.3, 1.25, C.green, b, 0.26);
     g.shade(3, 2, 5.4, 2.4, 2.4, 0.16);
     const [x, y, z] = motorX(g, 2.8, 2, 1.02);
     wheelX(g, x, y, z, 1.15, s.a);
     const [p] = station(g, 1.4, 5.2, [{ on: a, c: C.green }]);
-    g.text('z', 3.1, 6.3, 0.01, '現場', 0.5, '#5C6B73');
+    g.text('z', 3.1, 6.3, 0.01, tr('現場'), 0.5, '#5C6B73');
     g.tag(...p, -62, 30, 'btn_a', a);
     g.tag(9.88, 2.5, 1.25, 40, 56, 'btn_b', b);
     g.tag(5.2, 2.6, 3.1, -70, -52, 'motor', m);
@@ -48,7 +49,7 @@ export const twoButtons = defineRig({
 
 export const delayFan = defineRig({
   ...T.sky,
-  aria: '延時啟動風扇的 2.5D 動畫',
+  aria: tr('延時啟動風扇的 2.5D 動畫'),
   smooth: ['a', 'on'],
   init: () => ({ a: 0, w: 0, on: 0 }),
   scan(s, io, dt) {
@@ -63,9 +64,9 @@ export const delayFan = defineRig({
   },
   status(s, io) {
     const m = io.on('motor');
-    if (!io.on('sw_start')) return m ? ['warn', '開關放開了，風扇卻還在運轉'] : ['off', '開關未開，風扇停止'];
-    if (m) return s.on < 1.85 ? ['warn', '還沒滿 2 秒，風扇就啟動了'] : ['on', '延時到，風扇運轉中'];
-    return s.on > 2.4 ? ['off', '超過 2 秒了，風扇還沒啟動'] : ['on', '計時中，滿 2 秒才啟動'];
+    if (!io.on('sw_start')) return m ? ['warn', tr('開關放開了，風扇卻還在運轉')] : ['off', tr('開關未開，風扇停止')];
+    if (m) return s.on < 1.85 ? ['warn', tr('還沒滿 2 秒，風扇就啟動了')] : ['on', tr('延時到，風扇運轉中')];
+    return s.on > 2.4 ? ['off', tr('超過 2 秒了，風扇還沒啟動')] : ['on', tr('計時中，滿 2 秒才啟動')];
   },
   draw(s, io) {
     const g = stage(T.sky, 10.6, 6.4, 4);
@@ -109,7 +110,7 @@ function cargo(g: Iso, travel: number, x0: number, len: number, y: number, z: nu
 
 export const fwdRev = defineRig({
   ...T.coral,
-  aria: '馬達正逆轉輸送帶的 2.5D 動畫',
+  aria: tr('馬達正逆轉輸送帶的 2.5D 動畫'),
   smooth: ['pos', 'w'],
   init: () => ({ pos: 0, w: 0 }),
   // 新程式不記得上一次停止的時間，馬達也從靜止開始
@@ -118,7 +119,7 @@ export const fwdRev = defineRig({
   },
   scan(s, io) {
     const [f, r] = [io.on('fwd'), io.on('rev')];
-    if ((f && !r && s.w < -0.12) || (r && !f && s.w > 0.12)) blame(s, '馬達還沒停穩就換向了');
+    if ((f && !r && s.w < -0.12) || (r && !f && s.w > 0.12)) blame(s, tr('馬達還沒停穩就換向了'));
   },
   move(s, h, io) {
     const want = Number(io.on('fwd')) - Number(io.on('rev'));
@@ -127,12 +128,12 @@ export const fwdRev = defineRig({
   },
   status(s, io) {
     const [f, r] = [io.on('fwd'), io.on('rev')];
-    if (f && r) return ['warn', '正轉與逆轉同時吸合，主迴路短路'];
-    if (io.on('stop') && (f || r)) return ['warn', '按下 stop 了，馬達卻還在運轉'];
-    if (f) return ['on', '正轉中'];
-    if (r) return ['on', '逆轉中'];
-    if (io.on('wait_lamp')) return ['on', '停止後等待 2 秒才能換向'];
-    return ['off', Math.abs(s.w) > 0.1 ? '馬達慣性減速中' : '馬達停止'];
+    if (f && r) return ['warn', tr('正轉與逆轉同時吸合，主迴路短路')];
+    if (io.on('stop') && (f || r)) return ['warn', tr('按下 stop 了，馬達卻還在運轉')];
+    if (f) return ['on', tr('正轉中')];
+    if (r) return ['on', tr('逆轉中')];
+    if (io.on('wait_lamp')) return ['on', tr('停止後等待 2 秒才能換向')];
+    return ['off', Math.abs(s.w) > 0.1 ? tr('馬達慣性減速中') : tr('馬達停止')];
   },
   draw(s, io) {
     const g = stage(T.coral, 13, 7.8, 4);
@@ -170,13 +171,13 @@ export const fwdRev = defineRig({
 
 export const safetyCell = defineRig({
   ...T.yellow,
-  aria: '急停與安全門加工機的 2.5D 動畫',
+  aria: tr('急停與安全門加工機的 2.5D 動畫'),
   presets: { estop_ok: true, door_closed: true },
   smooth: ['a', 'door'],
   init: () => ({ a: 0, w: 0, door: 1, e: {} as Record<string, boolean> }),
   scan(s, io) {
-    if (rising(s.e, 'm', io.on('motor')) && !io.on('start')) blame(s, '沒有按 start，主軸自己轉起來了');
-    if (rising(s.e, 's', io.on('safety_ok')) && !io.on('reset')) blame(s, '沒有按 reset，安全迴路自己恢復了');
+    if (rising(s.e, 'm', io.on('motor')) && !io.on('start')) blame(s, tr('沒有按 start，主軸自己轉起來了'));
+    if (rising(s.e, 's', io.on('safety_ok')) && !io.on('reset')) blame(s, tr('沒有按 reset，安全迴路自己恢復了'));
   },
   move(s, h, io) {
     s.door = toward(s.door, io.on('door_closed') ? 1 : 0, h * 3);
@@ -185,14 +186,14 @@ export const safetyCell = defineRig({
   },
   status(_, io) {
     const [estop, door, safe, m] = [io.on('estop_ok'), io.on('door_closed'), io.on('safety_ok'), io.on('motor')];
-    if (m && !estop) return ['warn', '急停已觸發，主軸卻還在轉'];
-    if (m && !door) return ['warn', '安全門開著，主軸卻還在轉'];
-    if (m && !safe) return ['warn', '安全迴路還沒復歸，主軸卻在轉'];
-    if (safe && !estop) return ['warn', '急停已觸發，安全迴路卻還是正常'];
-    if (!estop) return ['off', '急停觸發，機台鎖定'];
-    if (!safe) return ['off', '安全迴路未建立，按 reset 復歸'];
-    if (!door) return ['off', '安全門開著，主軸不能啟動'];
-    return m ? ['on', '主軸運轉中'] : ['off', '安全迴路正常，按 start 啟動'];
+    if (m && !estop) return ['warn', tr('急停已觸發，主軸卻還在轉')];
+    if (m && !door) return ['warn', tr('安全門開著，主軸卻還在轉')];
+    if (m && !safe) return ['warn', tr('安全迴路還沒復歸，主軸卻在轉')];
+    if (safe && !estop) return ['warn', tr('急停已觸發，安全迴路卻還是正常')];
+    if (!estop) return ['off', tr('急停觸發，機台鎖定')];
+    if (!safe) return ['off', tr('安全迴路未建立，按 reset 復歸')];
+    if (!door) return ['off', tr('安全門開著，主軸不能啟動')];
+    return m ? ['on', tr('主軸運轉中')] : ['off', tr('安全迴路正常，按 start 啟動')];
   },
   draw(s, io) {
     const g = stage(T.yellow, 11, 7.8, 5);
@@ -246,7 +247,7 @@ export const safetyCell = defineRig({
 
 export const starDelta = defineRig({
   ...T.teal,
-  aria: '星三角降壓啟動的 2.5D 動畫',
+  aria: tr('星三角降壓啟動的 2.5D 動畫'),
   smooth: ['a', 'w', 'amp'],
   init: () => ({ a: 0, w: 0, amp: 0, star: 0, off: 99, e: {} as Record<string, boolean> }),
   scan(s, io, dt) {
@@ -254,11 +255,11 @@ export const starDelta = defineRig({
     s.star = y ? s.star + dt : 0;
     // 兩個同時吸合是短路，由 status 直接指出，不在這裡用較輕的說法蓋過去
     if (rising(s.e, 'd', d) && !y) {
-      if (s.w < 0.55) blame(s, '轉速還沒上來就切三角形，啟動電流過大');
-      else if (s.off < 0.25) blame(s, '星形剛斷開就接三角形，沒有留切換空檔');
+      if (s.w < 0.55) blame(s, tr('轉速還沒上來就切三角形，啟動電流過大'));
+      else if (s.off < 0.25) blame(s, tr('星形剛斷開就接三角形，沒有留切換空檔'));
     }
     s.off = y ? 0 : s.off + dt;
-    if (m && (y || d) && (io.on('stop') || io.on('overload'))) blame(s, '應該立即斷開，接觸器卻還吸合著');
+    if (m && (y || d) && (io.on('stop') || io.on('overload'))) blame(s, tr('應該立即斷開，接觸器卻還吸合著'));
   },
   reload(s) {
     s.star = 0;
@@ -272,14 +273,14 @@ export const starDelta = defineRig({
   },
   status(s, io) {
     const [m, y, d] = [io.on('km_main'), io.on('km_star'), io.on('km_delta')];
-    if (y && d) return ['warn', '星形與三角形同時吸合，電源短路'];
-    if (d && !m) return ['warn', '主接觸器沒吸合，三角形卻先吸合了'];
-    if (m && d) return ['on', '三角形全壓運轉中'];
-    if (y && !m) return ['off', '星形吸合了，主接觸器還沒吸合'];
-    if (m && y) return s.star > 5.6 ? ['off', '星形運轉超過 5 秒，還沒切換'] : ['on', '星形降壓啟動中'];
-    if (m) return ['on', '切換空檔，等待三角形吸合'];
-    if (io.on('overload')) return ['off', '過載跳脫，三個接觸器斷開'];
-    return ['off', s.w > 0.05 ? '馬達慣性減速中' : '馬達停止'];
+    if (y && d) return ['warn', tr('星形與三角形同時吸合，電源短路')];
+    if (d && !m) return ['warn', tr('主接觸器沒吸合，三角形卻先吸合了')];
+    if (m && d) return ['on', tr('三角形全壓運轉中')];
+    if (y && !m) return ['off', tr('星形吸合了，主接觸器還沒吸合')];
+    if (m && y) return s.star > 5.6 ? ['off', tr('星形運轉超過 5 秒，還沒切換')] : ['on', tr('星形降壓啟動中')];
+    if (m) return ['on', tr('切換空檔，等待三角形吸合')];
+    if (io.on('overload')) return ['off', tr('過載跳脫，三個接觸器斷開')];
+    return ['off', s.w > 0.05 ? tr('馬達慣性減速中') : tr('馬達停止')];
   },
   draw(s, io) {
     const g = stage(T.teal, 13, 7.6, 4.6);
@@ -296,15 +297,15 @@ export const starDelta = defineRig({
     const seg = (pts: [number, number][], on: boolean, c: string) => g.line(pts.map(([u, v]): Vec3 => [u, Y, v]), on ? c : '#4B5A63', 0.13);
     [[0, 0.95], [-0.82, -0.5], [0.82, -0.5]].forEach(([u, v]) => seg([[6.35, 2.5], [6.35 + u, 2.5 + v]], m && y, '#FFB02E'));
     seg([[8.65, 3.45], [7.8, 2], [9.5, 2], [8.65, 3.45]], m && d, '#2BD98F');
-    g.text('y', 6.35, Y, 1.3, '星形', 0.42, y ? '#FFC94D' : '#8A979E');
-    g.text('y', 8.65, Y, 1.3, '三角形', 0.42, d ? '#2BD98F' : '#8A979E');
+    g.text('y', 6.35, Y, 1.3, tr('星形'), 0.42, y ? '#FFC94D' : '#8A979E');
+    g.text('y', 8.65, Y, 1.3, tr('三角形'), 0.42, d ? '#2BD98F' : '#8A979E');
     // 馬達與電流表
     g.shade(4.6, 3, 6.4, 2.6, 2.6, 0.16);
     const [x, my, mz] = motorX(g, 4.4, 3, 1.1, '#386F9E');
     wheelX(g, x, my, mz, 1.2, s.a);
     g.box(11, 1.4, 0, 0.8, 0.5, 1.7, C.steel);
     gauge(g, 11.4, 1.9, 2.4, 0.85, s.amp);
-    g.text('y', 11.4, 1.92, 1.1, '電流', 0.42, C.white);
+    g.text('y', 11.4, 1.92, 1.1, tr('電流'), 0.42, C.white);
     g.lamp(6.9, my, mz + 1.95, 0.16, C.green, run);
     const [p1, p2, p3] = station(g, 1, 5, [{ on: io.on('start') }, { on: io.on('stop'), c: C.red }, { on: io.on('overload'), c: '#FFB02E' }]);
     g.tag(...p1, -78, -22, 'start', io.on('start'));
@@ -324,7 +325,7 @@ const SUPPLY = (t: number) => 560 + 130 * Math.sin(t * 0.35);
 
 export const winder = defineRig({
   ...T.coral,
-  aria: '線材收捲機的 2.5D 動畫',
+  aria: tr('線材收捲機的 2.5D 動畫'),
   sensors: ['tension'],
   smooth: ['a', 'b', 'ten'],
   init: () => ({ a: 0, b: 0, ten: 0, cut: false, low: 0 }),
@@ -351,13 +352,13 @@ export const winder = defineRig({
   },
   status(s, io) {
     const [m, speed] = [io.on('motor'), io.num('speed')];
-    if (io.on('break_alarm')) return m ? ['warn', '斷線警報中，馬達卻還在轉'] : ['off', '斷線警報，關掉 run 再按 reset'];
-    if (!io.on('run')) return m ? ['warn', 'run 已關，收捲馬達卻還在轉'] : ['off', '收捲機停止'];
-    if (s.low > 1.3) return ['warn', '線已經斷了超過 1 秒，馬達還在轉'];
-    if (!m) return ['off', 'run 已開，收捲馬達還沒動'];
-    if (speed < 100 || speed > 1000) return ['warn', '速度命令超出 100 到 1000 的範圍'];
-    if (io.num('tension') > 550) return ['on', '張力偏高，正在減速'];
-    return io.num('tension') < 450 ? ['on', '張力偏低，正在加速'] : ['on', '張力在範圍內，速度不變'];
+    if (io.on('break_alarm')) return m ? ['warn', tr('斷線警報中，馬達卻還在轉')] : ['off', tr('斷線警報，關掉 run 再按 reset')];
+    if (!io.on('run')) return m ? ['warn', tr('run 已關，收捲馬達卻還在轉')] : ['off', tr('收捲機停止')];
+    if (s.low > 1.3) return ['warn', tr('線已經斷了超過 1 秒，馬達還在轉')];
+    if (!m) return ['off', tr('run 已開，收捲馬達還沒動')];
+    if (speed < 100 || speed > 1000) return ['warn', tr('速度命令超出 100 到 1000 的範圍')];
+    if (io.num('tension') > 550) return ['on', tr('張力偏高，正在減速')];
+    return io.num('tension') < 450 ? ['on', tr('張力偏低，正在加速')] : ['on', tr('張力在範圍內，速度不變')];
   },
   draw(s, io) {
     const g = stage(T.coral, 13, 6.8, 3.6);
@@ -396,7 +397,7 @@ export const winder = defineRig({
     roll(5.15, 3.2, C.white);
     roll(6.45, 1.1 + dz, C.yellow);
     roll(7.75, 3.2, C.white);
-    panel(g, 4.6, 5.2, 0.5, 3.9, 1.5, [[`張力 ${Math.round(ten)} N`, ten > 550 || ten < 450 ? '#FFC94D' : '#2BD98F'], [`速度 ${io.num('speed')} ‰`]], 0.5);
+    panel(g, 4.6, 5.2, 0.5, 3.9, 1.5, [[tr('張力 {0} N', Math.round(ten)), ten > 550 || ten < 450 ? '#FFC94D' : '#2BD98F'], [tr('速度 {0} ‰', io.num('speed'))]], 0.5);
     beacon(g, 12.2, 1, 0, C.red, alarm, 0.32);
     g.tag(6.45, 3.4, 1.1 + dz, 24, -112, 'tension', !broken && ten > 0, 'info');
     g.tag(10.4, 1, 3, 56, -56, 'motor', m);
@@ -409,7 +410,7 @@ export const winder = defineRig({
 
 export const indexTable = defineRig({
   ...T.sky,
-  aria: '八工位旋轉分度台的 2.5D 動畫',
+  aria: tr('八工位旋轉分度台的 2.5D 動畫'),
   sensors: ['index_sw', 'clamped'],
   smooth: ['pos', 'cl', 'dz', 'a'],
   init: () => ({ pos: 0, cl: 0, dz: 0, a: 0, base: 0, rest: 9, holes: Array.from({ length: 8 }, () => false), e: {} as Record<string, boolean> }),
@@ -438,16 +439,16 @@ export const indexTable = defineRig({
   },
   status(s, io) {
     const [m, c, d] = [io.on('motor'), io.on('clamp'), io.on('drill')];
-    if (m && c) return ['warn', '夾緊閥動作中，分度台卻在轉'];
-    if (d && !io.on('clamped')) return ['warn', '還沒夾緊就下鑽了'];
-    if (d && m) return ['warn', '分度台還在轉就下鑽了'];
-    if (io.on('fault')) return ['warn', '動作逾時故障，按 reset 解除'];
-    if (io.auto && !m && !c && io.on('index_sw') && io.num('station') !== wrap(Math.round(s.pos) - s.base, 8)) return ['off', '轉到新工位了，station 沒有跟上'];
-    if (d) return ['on', '鑽孔中'];
-    if (m) return ['on', '轉到下一個工位'];
-    if (c) return ['on', io.on('clamped') ? '夾緊到位' : '夾緊中'];
-    if (io.on('clamped')) return ['off', '鬆開中'];
-    return s.rest < 0.3 && io.on('index_sw') ? ['on', '到達工位'] : ['off', '分度台待機'];
+    if (m && c) return ['warn', tr('夾緊閥動作中，分度台卻在轉')];
+    if (d && !io.on('clamped')) return ['warn', tr('還沒夾緊就下鑽了')];
+    if (d && m) return ['warn', tr('分度台還在轉就下鑽了')];
+    if (io.on('fault')) return ['warn', tr('動作逾時故障，按 reset 解除')];
+    if (io.auto && !m && !c && io.on('index_sw') && io.num('station') !== wrap(Math.round(s.pos) - s.base, 8)) return ['off', tr('轉到新工位了，station 沒有跟上')];
+    if (d) return ['on', tr('鑽孔中')];
+    if (m) return ['on', tr('轉到下一個工位')];
+    if (c) return ['on', io.on('clamped') ? tr('夾緊到位') : tr('夾緊中')];
+    if (io.on('clamped')) return ['off', tr('鬆開中')];
+    return s.rest < 0.3 && io.on('index_sw') ? ['on', tr('到達工位')] : ['off', tr('分度台待機')];
   },
   draw(s, io) {
     const g = stage(T.sky, 10.6, 8.4, 4.2);
@@ -499,7 +500,7 @@ const dueSoon = (s: { svc: number }, io: Io) => io.num('svc_interval') > 0 && s.
 
 export const hourMeter = defineRig({
   ...T.sage,
-  aria: '設備運轉時數與保養提醒的 2.5D 動畫',
+  aria: tr('設備運轉時數與保養提醒的 2.5D 動畫'),
   presets: { svc_interval: 20 },
   smooth: ['a', 'svc'],
   init: () => ({ a: 0, w: 0, svc: 0, wrench: 0, e: {} as Record<string, boolean> }),
@@ -520,11 +521,11 @@ export const hourMeter = defineRig({
   },
   status(s, io) {
     const [due, limit] = [io.on('svc_due'), io.num('svc_interval')];
-    if (due && !dueSoon({ svc: s.svc + 1.5 }, io)) return ['warn', '還沒到保養間隔，就提示保養了'];
-    if (!due && dueSoon({ svc: s.svc - 1.5 }, io)) return ['off', '已到保養間隔，還沒有提示'];
-    if (due) return ['on', '保養到期，按 svc_ack 確認保養完成'];
-    if (io.on('running')) return ['on', limit > 0 ? '設備運轉，累計時間中' : '設備運轉，尚未設定保養間隔'];
-    return ['off', '設備停止，累計時間保留'];
+    if (due && !dueSoon({ svc: s.svc + 1.5 }, io)) return ['warn', tr('還沒到保養間隔，就提示保養了')];
+    if (!due && dueSoon({ svc: s.svc - 1.5 }, io)) return ['off', tr('已到保養間隔，還沒有提示')];
+    if (due) return ['on', tr('保養到期，按 svc_ack 確認保養完成')];
+    if (io.on('running')) return ['on', limit > 0 ? tr('設備運轉，累計時間中') : tr('設備運轉，尚未設定保養間隔')];
+    return ['off', tr('設備停止，累計時間保留')];
   },
   draw(s, io) {
     const g = stage(T.sage, 11.6, 7, 4.6);
@@ -533,7 +534,7 @@ export const hourMeter = defineRig({
     const total = Math.max(1, io.num('svc_interval'));
     g.shade(0.8, 0.6, 5.2, 0.4, 4, 0.14);
     g.box(0.8, 0.6, 0, 5.2, 0.4, 4.2, C.teal);
-    panel(g, 1.05, 1.16, 2, 4.7, 2, [[`運轉 ${io.num('run_h')} 小時`, '#FFC94D'], [`保養剩 ${left} 秒`, due ? '#FF8A75' : '#FFFFFF']], 0.56);
+    panel(g, 1.05, 1.16, 2, 4.7, 2, [[tr('運轉 {0} 小時', io.num('run_h')), '#FFC94D'], [tr('保養剩 {0} 秒', left), due ? '#FF8A75' : '#FFFFFF']], 0.56);
     bar(g, 1.15, 1.18, 1.35, 4.5, 0.36, 1 - left / total, due ? C.red : C.green);
     g.shade(4.6, 2.6, 5.6, 2.6, 2.6, 0.16);
     const [x, y, z] = motorX(g, 4.6, 2.6, 1.08, '#C7743A');

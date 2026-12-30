@@ -2,12 +2,13 @@
 import { clamp, darken, lighten, mix, type Iso, type Vec3 } from '../engine';
 import { C, T, beacon, button, car, fan, flame, panel, person, pipe, smoke, sound, spray, stage, station, stream, tower, tree, walls } from '../parts';
 import { blame, defineRig, rising, toward, wrap } from '../rig';
+import { tr } from '../../i18n';
 
 /* ---------- L-06 洗手台 ---------- */
 
 export const washroom = defineRig({
   ...T.sky,
-  aria: '感應洗手台與烘手機的 2.5D 動畫',
+  aria: tr('感應洗手台與烘手機的 2.5D 動畫'),
   sensors: ['hand_wash', 'hand_dry'],
   smooth: ['hw', 'hd'],
   init: () => ({ hw: 0, hd: 0, wash: false, dry: false, sinceW: 9, sinceD: 9 }),
@@ -31,15 +32,15 @@ export const washroom = defineRig({
   },
   status(s, io) {
     const [water, air, lock] = [io.on('water_valve'), io.on('dryer_fan'), io.on('maint_stop')];
-    if (lock && (water || air)) return ['warn', `保養鎖定中，${water ? '水閥' : '烘手機'}卻還在動作`];
-    if (lock) return ['off', '清潔保養鎖定，設備停用'];
-    if (water && s.sinceW > 1.3) return ['warn', '手離開超過 1 秒，水還沒關'];
-    if (air && s.sinceD > 2.3) return ['warn', '手離開超過 2 秒，烘手機還沒停'];
-    if (io.on('hand_wash') && !water) return ['off', '手在水龍頭下，還沒出水'];
-    if (io.on('hand_dry') && !air) return ['off', '手在烘手機下，還沒送風'];
-    if (water) return ['on', io.on('hand_wash') ? '出水中' : '手已移開，延時 1 秒關水'];
-    if (air) return ['on', io.on('hand_dry') ? '熱風烘手中' : '手已移開，延時 2 秒停機'];
-    return ['off', '等待使用者伸手'];
+    if (lock && (water || air)) return ['warn', tr('保養鎖定中，{0}卻還在動作', water ? tr('水閥') : tr('烘手機'))];
+    if (lock) return ['off', tr('清潔保養鎖定，設備停用')];
+    if (water && s.sinceW > 1.3) return ['warn', tr('手離開超過 1 秒，水還沒關')];
+    if (air && s.sinceD > 2.3) return ['warn', tr('手離開超過 2 秒，烘手機還沒停')];
+    if (io.on('hand_wash') && !water) return ['off', tr('手在水龍頭下，還沒出水')];
+    if (io.on('hand_dry') && !air) return ['off', tr('手在烘手機下，還沒送風')];
+    if (water) return ['on', io.on('hand_wash') ? tr('出水中') : tr('手已移開，延時 1 秒關水')];
+    if (air) return ['on', io.on('hand_dry') ? tr('熱風烘手中') : tr('手已移開，延時 2 秒停機')];
+    return ['off', tr('等待使用者伸手')];
   },
   draw(s, io) {
     const g = stage(T.sky, 10.6, 5, 5.2);
@@ -78,7 +79,7 @@ export const washroom = defineRig({
     // 保養立牌
     if (lock) {
       g.poly([[5.9, 3.6, 0], [7.1, 3.6, 0], [6.8, 3.4, 1.6], [6.2, 3.4, 1.6]], C.yellow);
-      g.text('y', 6.5, 3.6, 0.55, '保養中', 0.36, C.ink);
+      g.text('y', 6.5, 3.6, 0.55, tr('保養中'), 0.36, C.ink);
     }
     const [p] = station(g, 9.2, 3, [{ on: lock, knob: true }]);
     g.tag(...p, 26, 46, 'maint_stop', lock, 'warn');
@@ -94,7 +95,7 @@ export const washroom = defineRig({
 
 export const autoDoor = defineRig({
   ...T.dusk,
-  aria: '商店自動門的 2.5D 動畫',
+  aria: tr('商店自動門的 2.5D 動畫'),
   sensors: ['sensor', 'open_lim', 'closed_lim'],
   smooth: ['d', 'py'],
   init: () => ({ d: 0.55, folks: [] as { id: number; py: number; wait: number; back: boolean }[], id: 0, gap: 2, n: 0, manual: false }),
@@ -132,18 +133,18 @@ export const autoDoor = defineRig({
   },
   status(s, io) {
     const [o, c, who] = [io.on('open_motor'), io.on('close_motor'), io.on('sensor')];
-    if (o && c) return ['warn', '開門和關門馬達同時動作'];
-    if (c && who) return ['warn', '有人在門口，門卻還在關'];
-    if (o && io.on('open_lim')) return ['warn', '門已經全開，開門馬達還在推'];
-    if (c && io.on('closed_lim')) return ['warn', '門已經全關，關門馬達還在推'];
-    if (o) return ['on', '開門中'];
-    if (c) return ['on', '關門中'];
-    if (io.on('open_lim')) return ['on', who ? '門開著，有人通過' : '門開著，等 3 秒後關門'];
+    if (o && c) return ['warn', tr('開門和關門馬達同時動作')];
+    if (c && who) return ['warn', tr('有人在門口，門卻還在關')];
+    if (o && io.on('open_lim')) return ['warn', tr('門已經全開，開門馬達還在推')];
+    if (c && io.on('closed_lim')) return ['warn', tr('門已經全關，關門馬達還在推')];
+    if (o) return ['on', tr('開門中')];
+    if (c) return ['on', tr('關門中')];
+    if (io.on('open_lim')) return ['on', who ? tr('門開著，有人通過') : tr('門開著，等 3 秒後關門')];
     if (io.on('closed_lim')) {
-      if (who) return ['off', io.on('lock') ? '夜間上鎖，門不會開' : '有人靠近，門還沒開'];
-      return ['off', io.on('lock') ? '夜間上鎖' : '門關著，等待客人'];
+      if (who) return ['off', io.on('lock') ? tr('夜間上鎖，門不會開') : tr('有人靠近，門還沒開')];
+      return ['off', io.on('lock') ? tr('夜間上鎖') : tr('門關著，等待客人')];
     }
-    return ['off', '門停在半開位置，馬達沒有動作'];
+    return ['off', tr('門停在半開位置，馬達沒有動作')];
   },
   draw(s, io) {
     const g = stage(T.dusk, 10.4, 7.6, 5);
@@ -172,7 +173,7 @@ export const autoDoor = defineRig({
     pane(0.6, 3.7, Y + 0.12, '#A9DCEB', 0.28);
     pane(6.7, 9.8, Y + 0.12, '#A9DCEB', 0.28);
     g.box(0.6, Y, 3, 9.2, 0.35, 0.9, C.orange);
-    g.text('y', 5.2, Y + 0.36, 3.24, lock ? '已打烊' : '歡迎光臨', 0.56, C.white);
+    g.text('y', 5.2, Y + 0.36, 3.24, lock ? tr('已打烊') : tr('歡迎光臨'), 0.56, C.white);
     g.box(4.9, Y + 0.35, 2.85, 0.6, 0.2, 0.22, C.ink);
     g.lamp(5.2, Y + 0.56, 2.96, 0.09, C.green, who);
     g.poly([[3.6, 3.1, 0.02], [6.8, 3.1, 0.02], [6.8, 5.6, 0.02], [3.6, 5.6, 0.02]], who ? C.green : '#8F8AC2', 0.35);
@@ -227,7 +228,7 @@ function parkingLot(n: LotNames, title: string) {
   const count = (s: { cars: Car[] }) => s.cars.filter((c) => c.mode === 'park' || c.mode === 'in').length;
   return defineRig({
     ...T.slate,
-    aria: `${title}的 2.5D 動畫`,
+    aria: tr('{0}的 2.5D 動畫', title),
     sensors: [n.carIn, n.carOut, ...(n.request ? [n.request] : [])],
     smooth: ['x', 'y', 'arm'],
     init: () => ({ cars: [] as Car[], id: 0, gap: 0.6, leave: 9, arm: 0, n: 0, wait: 0, e: {} as Record<string, boolean> }),
@@ -281,7 +282,7 @@ function parkingLot(n: LotNames, title: string) {
           const free = Array.from({ length: n.capacity }, (_, i) => i).find((i) => !s.cars.some((q) => q.slot === i && q.mode !== 'wait'));
           const exiting = s.cars.some((q) => q.mode === 'out');
           if (io.auto && c.x >= 0.2 && open && s.arm > 0.9 && !entering && !exiting) {
-            if (free === undefined) blame(s, '車位已滿，柵欄卻讓車子進場');
+            if (free === undefined) blame(s, tr('車位已滿，柵欄卻讓車子進場'));
             else {
               c.mode = 'in';
               c.slot = free;
@@ -322,13 +323,13 @@ function parkingLot(n: LotNames, title: string) {
     status(s, io) {
       const free = io.num(n.free);
       const [gate, full] = [io.on(n.gate), io.on(n.full)];
-      if (gate && s.n >= n.capacity) return ['warn', '車位已滿，柵欄卻打開了'];
-      if (free !== n.capacity - s.n) return ['off', '剩餘車位和場內車輛數對不上'];
-      if (full !== s.n >= n.capacity) return full ? ['warn', '還有車位，滿位燈卻亮了'] : ['off', '車位已滿，滿位燈還沒亮'];
-      if (full) return ['on', '車位已滿，禁止進場'];
-      if (n.request && io.on(n.request) && !gate) return ['off', '有車等待進場，柵欄還沒開'];
-      if (!n.request && !gate) return ['off', '還有車位，柵欄沒有放行'];
-      return ['on', n.request && !io.on(n.request) ? '尚有車位，等待車輛進場' : '尚有車位，放行進場'];
+      if (gate && s.n >= n.capacity) return ['warn', tr('車位已滿，柵欄卻打開了')];
+      if (free !== n.capacity - s.n) return ['off', tr('剩餘車位和場內車輛數對不上')];
+      if (full !== s.n >= n.capacity) return full ? ['warn', tr('還有車位，滿位燈卻亮了')] : ['off', tr('車位已滿，滿位燈還沒亮')];
+      if (full) return ['on', tr('車位已滿，禁止進場')];
+      if (n.request && io.on(n.request) && !gate) return ['off', tr('有車等待進場，柵欄還沒開')];
+      if (!n.request && !gate) return ['off', tr('還有車位，柵欄沒有放行')];
+      return ['on', n.request && !io.on(n.request) ? tr('尚有車位，等待車輛進場') : tr('尚有車位，放行進場')];
     },
     draw(s, io) {
       const g = stage(T.slate, 12.6, 9, 2.6);
@@ -354,7 +355,7 @@ function parkingLot(n: LotNames, title: string) {
       // 看板
       g.box(0.8, 1.6, 0, 0.22, 0.16, 1.4, C.steel);
       g.box(2.4, 1.6, 0, 0.22, 0.16, 1.4, C.steel);
-      panel(g, 0.4, 1.8, 1.3, 2.5, 1.7, [[`剩 ${io.num(n.free)} 位`, full ? '#FF8A75' : '#2BD98F']], 0.75);
+      panel(g, 0.4, 1.8, 1.3, 2.5, 1.7, [[tr('剩 {0} 位', io.num(n.free)), full ? '#FF8A75' : '#2BD98F']], 0.75);
       g.lamp(0.75, 1.82, 1.55, 0.13, C.red, full);
       g.lamp(2.55, 1.82, 1.55, 0.13, C.green, open);
       // 入口柵欄
@@ -384,11 +385,11 @@ function parkingLot(n: LotNames, title: string) {
 
 export const parkingRetain = parkingLot(
   { capacity: 8, carIn: 'car_in', carOut: 'car_out', request: 'entry_request', reset: 'reset_count', free: 'free_spaces', full: 'full_lamp', gate: 'gate_open' },
-  '八格停車場車位計數'
+  tr('八格停車場車位計數')
 );
 export const parkingFive = parkingLot(
   { capacity: 5, carIn: 'car_enter', carOut: 'car_exit', reset: 'reset_lot', free: 'free_spots', full: 'full_lamp', open: 'open_lamp', gate: 'gate_allow' },
-  '五格停車場剩餘車位顯示'
+  tr('五格停車場剩餘車位顯示')
 );
 
 /* ---------- BM-04 十字路口 ---------- */
@@ -398,7 +399,7 @@ const LEN = 11;
 
 export const crossroads = defineRig({
   ...T.sage,
-  aria: '十字路口交通號誌的 2.5D 動畫',
+  aria: tr('十字路口交通號誌的 2.5D 動畫'),
   smooth: ['q'],
   init: () => ({
     id: 6,
@@ -428,18 +429,18 @@ export const crossroads = defineRig({
   status(_, io) {
     const lit = (d: string) => ['red', 'yellow', 'green'].filter((c) => io.on(`${d}_${c}`));
     const [ns, ew] = [lit('ns'), lit('ew')];
-    if (io.on('ns_green') && io.on('ew_green')) return ['warn', '兩個方向同時綠燈，車子會相撞'];
-    if (ns.length > 1 || ew.length > 1) return ['warn', `${ns.length > 1 ? '南北' : '東西'}向同時亮了兩盞燈`];
+    if (io.on('ns_green') && io.on('ew_green')) return ['warn', tr('兩個方向同時綠燈，車子會相撞')];
+    if (ns.length > 1 || ew.length > 1) return ['warn', tr('{0}向同時亮了兩盞燈', ns.length > 1 ? tr('南北') : tr('東西'))];
     if (!io.on('run')) {
-      if ([...ns, ...ew].some((c) => c !== 'yellow')) return ['off', '夜間模式，應該只有黃燈閃爍'];
-      return io.num('phase') === 0 ? ['on', '夜間模式，黃燈閃爍'] : ['off', '夜間模式，phase 應該是 0'];
+      if ([...ns, ...ew].some((c) => c !== 'yellow')) return ['off', tr('夜間模式，應該只有黃燈閃爍')];
+      return io.num('phase') === 0 ? ['on', tr('夜間模式，黃燈閃爍')] : ['off', tr('夜間模式，phase 應該是 0')];
     }
-    if ((ns[0] === 'green' || ns[0] === 'yellow') && ew[0] !== 'red') return ['warn', '南北向通行中，東西向卻不是紅燈'];
-    if ((ew[0] === 'green' || ew[0] === 'yellow') && ns[0] !== 'red') return ['warn', '東西向通行中，南北向卻不是紅燈'];
-    if (!ns.length || !ew.length) return ['off', 'run 已開，還有方向沒有亮燈'];
-    if (ns[0] === 'red' && ew[0] === 'red') return ['on', '全紅，清空路口'];
-    const [d, c] = ns[0] === 'red' ? ['東西', ew[0]] : ['南北', ns[0]];
-    return ['on', `${d}向${c === 'green' ? '綠燈通行' : '黃燈，準備停車'}`];
+    if ((ns[0] === 'green' || ns[0] === 'yellow') && ew[0] !== 'red') return ['warn', tr('南北向通行中，東西向卻不是紅燈')];
+    if ((ew[0] === 'green' || ew[0] === 'yellow') && ns[0] !== 'red') return ['warn', tr('東西向通行中，南北向卻不是紅燈')];
+    if (!ns.length || !ew.length) return ['off', tr('run 已開，還有方向沒有亮燈')];
+    if (ns[0] === 'red' && ew[0] === 'red') return ['on', tr('全紅，清空路口')];
+    const [d, c] = ns[0] === 'red' ? [tr('東西'), ew[0]] : [tr('南北'), ns[0]];
+    return ['on', tr('{0}向{1}', d, c === 'green' ? tr('綠燈通行') : tr('黃燈，準備停車'))];
   },
   draw(s, io) {
     const night = !io.on('run');
@@ -493,8 +494,8 @@ export const crossroads = defineRig({
     const [p] = station(g, 0.6, 7.6, [{ on: io.on('run'), knob: true }]);
     g.tag(...p, -56, -40, 'run', io.on('run'));
     const lamp = (d: string) => ['red', 'yellow', 'green'].find((c) => io.on(`${d}_${c}`));
-    g.tag(7.5, 3.6, 2.6, 66, -44, lamp('ns') ? `ns_${lamp('ns')}` : 'ns 全熄', Boolean(lamp('ns')), 'info');
-    g.tag(3.5, 7.8, 2.4, -84, 40, lamp('ew') ? `ew_${lamp('ew')}` : 'ew 全熄', Boolean(lamp('ew')), 'info');
+    g.tag(7.5, 3.6, 2.6, 66, -44, lamp('ns') ? `ns_${lamp('ns')}` : tr('ns 全熄'), Boolean(lamp('ns')), 'info');
+    g.tag(3.5, 7.8, 2.4, -84, 40, lamp('ew') ? `ew_${lamp('ew')}` : tr('ew 全熄'), Boolean(lamp('ew')), 'info');
     return g;
   },
 });
@@ -503,15 +504,15 @@ export const crossroads = defineRig({
 
 export const fireFloor = defineRig({
   ...T.slate,
-  aria: '大樓火警排煙與灑水連動的 2.5D 動畫',
+  aria: tr('大樓火警排煙與灑水連動的 2.5D 動畫'),
   sensors: ['smoke_det', 'temp_hi'],
   smooth: ['fire', 'fog', 'a'],
   init: () => ({ fire: 0, fog: 0, a: 0, burning: false, rest: 3, wet: false }),
   sense: (s) => ({ smoke_det: s.fog > 0.22, temp_hi: s.fire > 0.72 }),
   scan(s, io) {
     const wet = io.on('sprinkler');
-    if (s.wet && !wet && !io.on('reset_btn')) blame(s, '灑水中途停掉了，只有復歸才能關');
-    if (s.wet && !wet && io.on('reset_btn') && (io.on('smoke_det') || io.on('temp_hi'))) blame(s, '火警還沒解除，復歸卻把灑水關了');
+    if (s.wet && !wet && !io.on('reset_btn')) blame(s, tr('灑水中途停掉了，只有復歸才能關'));
+    if (s.wet && !wet && io.on('reset_btn') && (io.on('smoke_det') || io.on('temp_hi'))) blame(s, tr('火警還沒解除，復歸卻把灑水關了'));
     s.wet = wet;
   },
   reload(s) {
@@ -541,13 +542,13 @@ export const fireFloor = defineRig({
     const [f, ex, sp, bell] = ['fire_latched', 'exhaust_fan', 'sprinkler', 'alarm_bell'].map(io.on);
     const [sm, hot] = [io.on('smoke_det'), io.on('temp_hi')];
     if (!f) {
-      if (sm || hot) return ['off', '偵測到火警，系統還沒鎖存'];
-      return ex || sp || bell ? ['warn', '沒有火警，設備卻動作了'] : ['off', '正常監視中'];
+      if (sm || hot) return ['off', tr('偵測到火警，系統還沒鎖存')];
+      return ex || sp || bell ? ['warn', tr('沒有火警，設備卻動作了')] : ['off', tr('正常監視中')];
     }
-    if (!ex) return ['off', '火警已鎖存，排煙風機還沒啟動'];
-    if (hot && !sp) return ['off', '高溫觸發，灑水還沒啟動'];
-    if (!sm && !hot) return ['on', '煙霧和高溫都解除，可以按 reset_btn 復歸'];
-    return ['on', sp ? '灑水滅火與排煙中' : '火警，排煙中'];
+    if (!ex) return ['off', tr('火警已鎖存，排煙風機還沒啟動')];
+    if (hot && !sp) return ['off', tr('高溫觸發，灑水還沒啟動')];
+    if (!sm && !hot) return ['on', tr('煙霧和高溫都解除，可以按 reset_btn 復歸')];
+    return ['on', sp ? tr('灑水滅火與排煙中') : tr('火警，排煙中')];
   },
   draw(s, io) {
     const g = stage(T.slate, 10.8, 6, 5.8);
@@ -599,7 +600,7 @@ export const fireFloor = defineRig({
 
 export const vending = defineRig({
   ...T.coral,
-  aria: '飲料自動販賣機的 2.5D 動畫',
+  aria: tr('飲料自動販賣機的 2.5D 動畫'),
   smooth: ['cz', 'fz', 'back'],
   init: () => ({ cash: 0, cz: 0, coin: 0, fz: 0, drop: false, tray: 0, back: 0, e: {} as Record<string, boolean> }),
   scan(s, io) {
@@ -618,7 +619,7 @@ export const vending = defineRig({
       s.cash = 0;
     }
     if (rising(s.e, 'out', io.on('dispense'))) {
-      if (s.cash < 30) blame(s, '餘額不到 30 元卻出貨了');
+      if (s.cash < 30) blame(s, tr('餘額不到 30 元卻出貨了'));
       s.cash = Math.max(0, s.cash - 30);
       if (s.drop) s.tray = Math.min(3, s.tray + 1);
       s.drop = true;
@@ -642,12 +643,12 @@ export const vending = defineRig({
   },
   status(s, io) {
     const bal = io.num('balance');
-    if (io.on('ready_lamp') && bal < 30) return ['warn', '餘額不到 30 元，可購買燈卻亮了'];
-    if (bal !== s.cash) return ['off', bal > s.cash ? '餘額比投入的金額還多' : '餘額比投入的金額還少'];
-    if (s.drop || io.on('dispense')) return ['on', '出貨中'];
-    if (s.back > 0) return ['on', '已退幣'];
-    if (bal >= 30) return io.on('ready_lamp') ? ['on', '餘額足夠，按 buy_btn 購買'] : ['off', '餘額足夠，可購買燈還沒亮'];
-    return ['off', bal > 0 ? '餘額不足 30 元，繼續投幣' : '請投幣，每罐 30 元'];
+    if (io.on('ready_lamp') && bal < 30) return ['warn', tr('餘額不到 30 元，可購買燈卻亮了')];
+    if (bal !== s.cash) return ['off', bal > s.cash ? tr('餘額比投入的金額還多') : tr('餘額比投入的金額還少')];
+    if (s.drop || io.on('dispense')) return ['on', tr('出貨中')];
+    if (s.back > 0) return ['on', tr('已退幣')];
+    if (bal >= 30) return io.on('ready_lamp') ? ['on', tr('餘額足夠，按 buy_btn 購買')] : ['off', tr('餘額足夠，可購買燈還沒亮')];
+    return ['off', bal > 0 ? tr('餘額不足 30 元，繼續投幣') : tr('請投幣，每罐 30 元')];
   },
   draw(s, io) {
     const g = stage(T.coral, 9.6, 6.2, 5.4);
@@ -669,7 +670,7 @@ export const vending = defineRig({
     if (s.drop) can(x + 1.7, F - 0.15, 0.6 + s.fz * 1.35, '#F2B21B');
     g.poly([[x + 0.25, F + 0.04, 1.7], [x + 3.2, F + 0.04, 1.7], [x + 3.2, F + 0.04, 5], [x + 0.25, F + 0.04, 5]], '#BFE3EE', 0.16);
     g.poly([[x + 0.25, F + 0.02, 5.08], [x + w - 0.2, F + 0.02, 5.08], [x + w - 0.2, F + 0.02, 5.5], [x + 0.25, F + 0.02, 5.5]], ready ? '#2BD98F' : '#F7F3E4');
-    g.text('y', x + 2.4, F + 0.03, 5.14, '每罐 30 元', 0.34, C.ink);
+    g.text('y', x + 2.4, F + 0.03, 5.14, tr('每罐 30 元'), 0.34, C.ink);
     // 取物口
     g.poly([[x + 0.6, F + 0.02, 0.4], [x + 2.9, F + 0.02, 0.4], [x + 2.9, F + 0.02, 1.2], [x + 0.6, F + 0.02, 1.2]], C.ink);
     for (let i = 0; i < s.tray; i++) g.cyl('x', x + 0.75 + i * 0.7, F + 0.05, 0.62, 0.18, 0.55, colors[(i + 1) % 5], { n: 6 });
@@ -705,11 +706,12 @@ export const vending = defineRig({
 
 /* ---------- BM-17 洗車機 ---------- */
 
-const STAGES = ['待機', '預洗中', '泡沫中', '刷洗中', '沖洗中', '吹乾中'];
+// 寫成函式：狀態文字要在用到的時候才算，過關劇本才能拿到中文原文比對
+const STAGES = () => [tr('待機'), tr('預洗中'), tr('泡沫中'), tr('刷洗中'), tr('沖洗中'), tr('吹乾中')];
 
 export const carWash = defineRig({
   ...T.sky,
-  aria: '門型自動洗車機的 2.5D 動畫',
+  aria: tr('門型自動洗車機的 2.5D 動畫'),
   sensors: ['car_present'],
   smooth: ['cx', 'gx', 'a', 'foam', 'dirt'],
   init: () => ({ cx: 1.4, gx: 4, dir: 1, a: 0, foam: 0, dirt: 1, clean: false, dry: 0, n: 0 }),
@@ -736,14 +738,14 @@ export const carWash = defineRig({
   status(_, io) {
     const [w, soap, brush, dry] = ['water', 'soap', 'brush', 'dryer'].map(io.on);
     const any = w || soap || brush || dry;
-    if (any && io.on('estop')) return ['warn', '緊急停止按下了，設備卻還在動作'];
-    if (brush && !io.on('car_present')) return ['warn', '沒有車輛，刷子卻在轉'];
-    if (dry && w) return ['warn', '吹乾和清水同時動作'];
-    if (soap && w) return ['warn', '泡沫和清水同時動作'];
-    if (io.on('abort_lamp')) return ['off', io.on('estop') ? '緊急停止，洗車中止' : '洗車已中止，按 start 重新開始'];
-    if (io.on('busy')) return ['on', STAGES[io.num('stage')] ?? '洗車中'];
-    if (any) return ['on', '洗車中，busy 還沒亮'];
-    return ['off', io.on('car_present') ? '車輛就位，按 start 開始洗車' : '等待車輛就位'];
+    if (any && io.on('estop')) return ['warn', tr('緊急停止按下了，設備卻還在動作')];
+    if (brush && !io.on('car_present')) return ['warn', tr('沒有車輛，刷子卻在轉')];
+    if (dry && w) return ['warn', tr('吹乾和清水同時動作')];
+    if (soap && w) return ['warn', tr('泡沫和清水同時動作')];
+    if (io.on('abort_lamp')) return ['off', io.on('estop') ? tr('緊急停止，洗車中止') : tr('洗車已中止，按 start 重新開始')];
+    if (io.on('busy')) return ['on', STAGES()[io.num('stage')] ?? tr('洗車中')];
+    if (any) return ['on', tr('洗車中，busy 還沒亮')];
+    return ['off', io.on('car_present') ? tr('車輛就位，按 start 開始洗車') : tr('等待車輛就位')];
   },
   draw(s, io) {
     const g = stage(T.sky, 12.6, 7.4, 3.6);
@@ -777,7 +779,7 @@ export const carWash = defineRig({
     g.lamp(X + 1.15, 6.02, 3.4, 0.16, C.green, busy);
     beacon(g, 11, 1.4, 0, C.red, abort, 0.36);
     g.box(10.4, 5.9, 0, 0.24, 0.16, 0.8, C.steel);
-    panel(g, 9.4, 6.1, 0.7, 2.4, 0.95, [[STAGES[io.num('stage')] ?? '—', '#FFC94D']], 0.54);
+    panel(g, 9.4, 6.1, 0.7, 2.4, 0.95, [[STAGES()[io.num('stage')] ?? '—', '#FFC94D']], 0.54);
     const [p1, p2] = station(g, 1, 5.9, [{ on: io.on('start') }, { on: io.on('estop'), c: C.red }]);
     g.tag(...p1, -44, -44, 'start', io.on('start'));
     g.tag(...p2, 38, 46, 'estop', io.on('estop'), 'warn');
@@ -796,7 +798,7 @@ export const carWash = defineRig({
 
 export const alarmPanel = defineRig({
   ...T.dusk,
-  aria: '警報確認盤的 2.5D 動畫',
+  aria: tr('警報確認盤的 2.5D 動畫'),
   init: () => ({ u1: false, u2: false, e: {} as Record<string, boolean> }),
   scan(s, io) {
     if (rising(s.e, 'a', io.on('alm1'))) s.u1 = true;
@@ -811,14 +813,14 @@ export const alarmPanel = defineRig({
     const list: [string, boolean][] = [['unacked1', s.u1], ['unacked2', s.u2]];
     const late = list.find(([n, want]) => want && !io.on(n));
     const stuck = list.find(([n, want]) => !want && io.on(n));
-    if (stuck) return ['warn', `${stuck[0]} 應該是已確認，卻還標示未確認`];
-    if (late) return ['off', `警報發生過，${late[0]} 還沒有標示未確認`];
+    if (stuck) return ['warn', tr('{0} 應該是已確認，卻還標示未確認', stuck[0])];
+    if (late) return ['off', tr('警報發生過，{0} 還沒有標示未確認', late[0])];
     const waiting = s.u1 || s.u2;
-    if (io.on('horn') !== waiting) return waiting ? ['off', '有未確認警報，蜂鳴器還沒響'] : ['warn', '警報都確認了，蜂鳴器卻還在響'];
-    if (waiting) return ['on', '有未確認警報，燈閃爍、蜂鳴器響'];
-    if (io.on('alm1') || io.on('alm2')) return io.on('lamp') ? ['on', '警報已確認但異常還在，燈恆亮'] : ['off', '異常還在，警報燈應該恆亮'];
-    if (io.on('lamp_test')) return io.on('lamp') ? ['on', '燈號測試'] : ['off', '燈號測試中，警報燈還沒亮'];
-    return io.on('lamp') ? ['warn', '沒有任何異常，警報燈卻亮著'] : ['off', '沒有警報'];
+    if (io.on('horn') !== waiting) return waiting ? ['off', tr('有未確認警報，蜂鳴器還沒響')] : ['warn', tr('警報都確認了，蜂鳴器卻還在響')];
+    if (waiting) return ['on', tr('有未確認警報，燈閃爍、蜂鳴器響')];
+    if (io.on('alm1') || io.on('alm2')) return io.on('lamp') ? ['on', tr('警報已確認但異常還在，燈恆亮')] : ['off', tr('異常還在，警報燈應該恆亮')];
+    if (io.on('lamp_test')) return io.on('lamp') ? ['on', tr('燈號測試')] : ['off', tr('燈號測試中，警報燈還沒亮')];
+    return io.on('lamp') ? ['warn', tr('沒有任何異常，警報燈卻亮著')] : ['off', tr('沒有警報')];
   },
   draw(s, io) {
     const g = stage(T.dusk, 12, 7, 4.4);
@@ -843,10 +845,10 @@ export const alarmPanel = defineRig({
       const flash = unack && Math.floor(s.t * 2) % 2 === 0;
       g.poly([[x, Y, 2.5], [x + 2.4, Y, 2.5], [x + 2.4, Y, 3.7], [x, Y, 3.7]], unack ? (flash ? '#FF5A3C' : '#8E2D1E') : on ? '#FFB02E' : '#3A464D');
       g.text('y', x + 1.2, Y + 0.01, 3.2, text, 0.42, C.white);
-      g.text('y', x + 1.2, Y + 0.01, 2.68, unack ? '未確認' : on ? '已確認' : '正常', 0.36, C.white);
+      g.text('y', x + 1.2, Y + 0.01, 2.68, unack ? tr('未確認') : on ? tr('已確認') : tr('正常'), 0.36, C.white);
     };
-    tile(1.5, a1, io.on('unacked1'), '警報 1');
-    tile(4.1, a2, io.on('unacked2'), '警報 2');
+    tile(1.5, a1, io.on('unacked1'), tr('警報 1'));
+    tile(4.1, a2, io.on('unacked2'), tr('警報 2'));
     g.cyl('y', 2.4, 1.7, 1.3, 0.55, 0.3, C.ink, { n: 12, cap: C.steel });
     g.disc('y', 2.4, 2.02, 1.3, 0.2, horn ? C.yellow : C.ink);
     if (horn) sound(g, 'y', 2.4, 2.05, 1.3, 0.6, s.t);
@@ -868,7 +870,7 @@ export const alarmPanel = defineRig({
 
 export const signalTower = defineRig({
   ...T.teal,
-  aria: '機台三色塔燈與蜂鳴器的 2.5D 動畫',
+  aria: tr('機台三色塔燈與蜂鳴器的 2.5D 動畫'),
   smooth: ['a'],
   init: () => ({ a: 0, buzz: 0, quiet: 0 }),
   scan(s, io, dt) {
@@ -884,16 +886,16 @@ export const signalTower = defineRig({
   },
   status(s, io) {
     const [run, warn, fault, ack, g, y, r, b] = ['running', 'warning', 'fault', 'ack', 'green', 'yellow', 'red', 'buzzer'].map(io.on);
-    if (Number(g) + Number(y) + Number(r) > 1) return ['warn', '同時亮了兩盞以上的燈'];
-    if (fault && (g || y)) return ['warn', '故障中，綠燈或黃燈卻亮著'];
-    if (!fault && b) return ['warn', '沒有故障，蜂鳴器卻在響'];
-    if (!fault && r) return ['warn', '沒有故障，紅燈卻亮著'];
-    if (s.buzz > 10.4) return ['warn', '蜂鳴器響超過 10 秒，沒有自動靜音'];
-    if (s.quiet > 0.3) return ['warn', '按下 ack 了，蜂鳴器還在響'];
-    if (fault) return ['on', b ? '新故障，按 ack 確認' : ack ? '故障已確認' : '故障中，蜂鳴器靜音'];
-    if (warn) return g ? ['warn', '警告優先於運轉，綠燈不該亮'] : ['on', '警告，黃燈閃爍'];
-    if (run) return g ? ['on', '運轉中，綠燈亮'] : ['off', '設備運轉中，綠燈還沒亮'];
-    return y ? ['on', '閒置，黃燈恆亮'] : ['off', '設備閒置，黃燈還沒亮'];
+    if (Number(g) + Number(y) + Number(r) > 1) return ['warn', tr('同時亮了兩盞以上的燈')];
+    if (fault && (g || y)) return ['warn', tr('故障中，綠燈或黃燈卻亮著')];
+    if (!fault && b) return ['warn', tr('沒有故障，蜂鳴器卻在響')];
+    if (!fault && r) return ['warn', tr('沒有故障，紅燈卻亮著')];
+    if (s.buzz > 10.4) return ['warn', tr('蜂鳴器響超過 10 秒，沒有自動靜音')];
+    if (s.quiet > 0.3) return ['warn', tr('按下 ack 了，蜂鳴器還在響')];
+    if (fault) return ['on', b ? tr('新故障，按 ack 確認') : ack ? tr('故障已確認') : tr('故障中，蜂鳴器靜音')];
+    if (warn) return g ? ['warn', tr('警告優先於運轉，綠燈不該亮')] : ['on', tr('警告，黃燈閃爍')];
+    if (run) return g ? ['on', tr('運轉中，綠燈亮')] : ['off', tr('設備運轉中，綠燈還沒亮')];
+    return y ? ['on', tr('閒置，黃燈恆亮')] : ['off', tr('設備閒置，黃燈還沒亮')];
   },
   draw(s, io) {
     const g = stage(T.teal, 11, 7.4, 5);
@@ -914,7 +916,7 @@ export const signalTower = defineRig({
     g.poly([[2.7, Y + 0.09, 1.1], [3.5, Y + 0.09, 1.1], [4.5, Y + 0.09, 2.9], [3.7, Y + 0.09, 2.9]], '#BFE3EE', 0.18);
     g.outline([[2.5, Y + 0.1, 1.1], [6, Y + 0.1, 1.1], [6, Y + 0.1, 2.9], [2.5, Y + 0.1, 2.9]], C.teal, 3.4);
     g.box(6.5, Y, 1.2, 1.5, 0.12, 1.5, C.ink);
-    g.text('y', 7.25, Y + 0.13, 1.8, fault ? '故障' : warn ? '警告' : run ? '運轉' : '閒置', 0.5, fault ? '#FF8A75' : warn ? '#FFC94D' : run ? '#2BD98F' : C.white);
+    g.text('y', 7.25, Y + 0.13, 1.8, fault ? tr('故障') : warn ? tr('警告') : run ? tr('運轉') : tr('閒置'), 0.5, fault ? '#FF8A75' : warn ? '#FFC94D' : run ? '#2BD98F' : C.white);
     if (fault) smoke(g, 3.2, 1.6, 3.4, s.t, 1.6, '#C2CCCF');
     // 塔燈與蜂鳴器
     const top = tower(g, 6.8, 1.6, 3.4, [['#19C37D', gr], ['#FFC22E', ye], ['#F0402A', re]], 0.4, 0.35);

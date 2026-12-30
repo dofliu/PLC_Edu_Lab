@@ -9,6 +9,7 @@ import { DevicePanel, type LocalStorageSummary } from './DevicePanel';
 import { LevelsPanel } from './LevelsPanel';
 import { RecordsPanel } from './RecordsPanel';
 import { RosterPanel } from './RosterPanel';
+import { tr } from '../../i18n';
 
 interface Props {
   tab: TeacherTab;
@@ -24,10 +25,10 @@ interface Props {
 }
 
 const TABS: [TeacherTab, string][] = [
-  ['levels', '關卡開放'],
-  ['roster', '班級名單'],
-  ['records', '學生紀錄'],
-  ['device', '本機資訊'],
+  ['levels', tr('關卡開放')],
+  ['roster', tr('班級名單')],
+  ['records', tr('學生紀錄')],
+  ['device', tr('本機資訊')],
 ];
 
 export const TeacherPage: React.FC<Props> = ({ tab, onTab, back, menu, catalog, config, local, onChange, onToast }) => {
@@ -49,7 +50,7 @@ export const TeacherPage: React.FC<Props> = ({ tab, onTab, back, menu, catalog, 
   };
 
   useEffect(() => {
-    document.title = '教師管理｜PLC Edu Lab';
+    document.title = tr('教師管理｜PLC Edu Lab');
   }, []);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -73,11 +74,11 @@ export const TeacherPage: React.FC<Props> = ({ tab, onTab, back, menu, catalog, 
             <BackIcon />
             <span>{back.label}</span>
           </a>
-          <h1>教師管理</h1>
+          <h1>{tr('教師管理')}</h1>
           <MoreMenu groups={menu} />
         </div>
         {unlocked && (
-          <nav className="tc-tabs" aria-label="教師管理">
+          <nav className="tc-tabs" aria-label={tr('教師管理')}>
             {TABS.map(([key, name]) => (
               <button key={key} type="button" aria-current={tab === key ? 'page' : undefined} onClick={() => onTab(key)}>
                 {name}
@@ -100,7 +101,7 @@ export const TeacherPage: React.FC<Props> = ({ tab, onTab, back, menu, catalog, 
           >
             <LockIcon size={30} />
             <h2>
-              <label htmlFor="tc-unlock">輸入管理 PIN</label>
+              <label htmlFor="tc-unlock">{tr('輸入管理 PIN')}</label>
             </h2>
             <div className="tc-inline">
               <input
@@ -117,11 +118,11 @@ export const TeacherPage: React.FC<Props> = ({ tab, onTab, back, menu, catalog, 
                 }}
               />
               <button type="submit" className="tc-primary">
-                解鎖
+                {tr('解鎖')}
               </button>
             </div>
             <p id="tc-unlock-note" role={wrong ? 'alert' : undefined} className={wrong ? 'wrong' : ''}>
-              {wrong ? 'PIN 不對，請再試一次。' : '這是在這台電腦上設定的 PIN。'}
+              {wrong ? tr('PIN 不對，請再試一次。') : tr('這是在這台電腦上設定的 PIN。')}
             </p>
           </form>
         ) : tab === 'levels' ? (
@@ -170,7 +171,7 @@ export const TeacherPage: React.FC<Props> = ({ tab, onTab, back, menu, catalog, 
           />
         )}
       </main>
-      <footer className="ws-safety">非安全等級教學模擬，勿用於真實急停與安全控制</footer>
+      <footer className="ws-safety">{tr('非安全等級教學模擬，勿用於真實急停與安全控制')}</footer>
     </div>
   );
 };

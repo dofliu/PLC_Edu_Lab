@@ -1,0 +1,636 @@
+{
+  "exercise_id": "B-01",
+  "source_task": "BM-01",
+  "tier": "basic",
+  "tier_label": "Core basics",
+  "difficulty": 1,
+  "title": "Motor start/stop seal-in + overload trip and reset",
+  "tags": [
+    "Seal-in",
+    "Stop has priority",
+    "Fault latch"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "motor_panel",
+  "description": "Start/stop control of a three-phase induction motor (PROGRAM).\n\n- Press `start` to start the motor `motor`. After release, it seals in and keeps running.\n- Press `stop` to stop the motor. When `start` and `stop` are pressed together, stop has priority (the motor must stay off).\n- When the thermal overload relay `overload` trips (TRUE), the motor stops at once and the fault lamp `fault_lamp` turns on. The fault lamp must stay on after the overload clears (latch).\n- The fault lamp can be cleared with `reset` only after the overload has cleared. Pressing `reset` while the overload is still present has no effect.\n- While the fault lamp is on, pressing `start` must not start the motor. After the reset, `start` must be pressed again to start it (the reset itself does not start the motor).",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Start button (TRUE when pressed)"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Stop button (TRUE when pressed)"
+    },
+    {
+      "name": "overload",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Thermal overload relay (TRUE when tripped)"
+    },
+    {
+      "name": "reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Fault reset button"
+    },
+    {
+      "name": "motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Motor contactor"
+    },
+    {
+      "name": "fault_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Overload fault lamp"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "MotorStartStop",
+    "variables": [
+      {
+        "name": "start",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Start button"
+      },
+      {
+        "name": "stop",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Stop button"
+      },
+      {
+        "name": "overload",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Overload trip"
+      },
+      {
+        "name": "reset",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Fault reset"
+      },
+      {
+        "name": "motor",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Motor output"
+      },
+      {
+        "name": "fault_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Fault lamp"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Try adding the seal-in and the overload fault latch, and make sure stop has priority",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "start"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "motor"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_B_01\nVAR_INPUT\n  start : BOOL;  (* Start button (TRUE when pressed) *)\n  stop : BOOL;  (* Stop button (TRUE when pressed) *)\n  overload : BOOL;  (* Thermal overload relay (TRUE when tripped) *)\n  reset : BOOL;  (* Fault reset button *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;  (* Motor contactor *)\n  fault_lamp : BOOL;  (* Overload fault lamp *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM MotorStartStop\nVAR_INPUT\n  start : BOOL;      (* Start button *)\n  stop : BOOL;       (* Stop button *)\n  overload : BOOL;   (* Thermal overload relay, TRUE when tripped *)\n  reset : BOOL;      (* Fault reset *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;\n  fault_lamp : BOOL;\nEND_VAR\n\n(* Fault latch: set on overload, can be reset only after the overload clears *)\nIF overload THEN\n  fault_lamp := TRUE;\nELSIF reset THEN\n  fault_lamp := FALSE;\nEND_IF;\n\n(* Stop and fault have priority over start *)\nIF stop OR fault_lamp THEN\n  motor := FALSE;\nELSIF start THEN\n  motor := TRUE;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Complete the motor seal-in",
+      "concept": "After the start button is pressed once and released, the output motor must keep itself on through its own parallel contact.",
+      "instruction_ld": "Click the `start` contact in Rung 1, then click \"+ Parallel with \"start\"\" (or click the `∥` at the top right of the contact), and set the new contact to `motor` (NO).",
+      "instruction_st": "Write `motor := start OR motor;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Press start",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Released, still sealed in",
+            "set": {
+              "start": false
+            },
+            "cycles": 3,
+            "expect": {
+              "motor": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Make sure stop has priority",
+      "concept": "The normally closed stop contact must be in series outside the seal-in group. Only then does the motor stop at once when start and stop are pressed together.",
+      "instruction_ld": "First make sure the target is \"whole rung\" (click an empty area of Rung 1). Click \"+ Series NC\" and set the new contact to `stop`.",
+      "instruction_st": "Write `motor := (start OR motor) AND NOT stop;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Motor must not run while stop is pressed",
+            "expr": "NOT (motor AND stop)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Press start",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Press start and stop together",
+            "set": {
+              "start": true,
+              "stop": true
+            },
+            "expect": {
+              "motor": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Add the overload latch (SET / RESET)",
+      "concept": "When the overload trips, fault_lamp must be latched, and pressing reset must have no effect while the overload is still present.",
+      "instruction_ld": "Add a rung: overload(NO) → SET fault_lamp. Then add another rung: reset(NO) + overload(NC) → RESET fault_lamp.",
+      "instruction_st": "Write `IF overload THEN fault_lamp := TRUE; ELSIF reset THEN fault_lamp := FALSE; END_IF;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Overload latched",
+            "set": {
+              "overload": true
+            },
+            "expect": {
+              "fault_lamp": true
+            }
+          },
+          {
+            "name": "Reset has no effect during overload",
+            "set": {
+              "reset": true
+            },
+            "expect": {
+              "fault_lamp": true
+            }
+          },
+          {
+            "name": "Reset after the overload clears",
+            "set": {
+              "overload": false,
+              "reset": true
+            },
+            "expect": {
+              "fault_lamp": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "Step 4: Fault interlock cuts off the motor",
+      "concept": "Put a normally closed contact of fault_lamp in series in the motor rung to complete the protection.",
+      "instruction_ld": "In the motor rung, add a normally closed contact (NC) of fault_lamp in series.",
+      "instruction_st": "Add `AND NOT fault_lamp` to the motor condition (or first write `IF stop OR fault_lamp THEN motor := FALSE;`).",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Motor must not run while stop is pressed",
+            "expr": "NOT (motor AND stop)"
+          },
+          {
+            "name": "Motor must not run during overload",
+            "expr": "NOT (motor AND overload)"
+          },
+          {
+            "name": "Motor must not run while the fault lamp is on",
+            "expr": "NOT (motor AND fault_lamp)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-on standby",
+            "cycles": 3,
+            "expect": {
+              "motor": false,
+              "fault_lamp": false
+            }
+          },
+          {
+            "name": "Press start",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Release start, sealed in",
+            "set": {
+              "start": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Press stop",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "Release stop",
+            "set": {
+              "stop": false
+            },
+            "cycles": 3,
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "Press start and stop together",
+            "set": {
+              "start": true,
+              "stop": true
+            },
+            "cycles": 3,
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "Release both",
+            "set": {
+              "start": false,
+              "stop": false
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "Start again",
+            "set": {
+              "start": true
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Release",
+            "set": {
+              "start": false
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Overload trip",
+            "set": {
+              "overload": true
+            },
+            "expect": {
+              "motor": false,
+              "fault_lamp": true
+            }
+          },
+          {
+            "name": "Reset has no effect during overload",
+            "set": {
+              "reset": true
+            },
+            "cycles": 2,
+            "expect": {
+              "fault_lamp": true
+            }
+          },
+          {
+            "name": "Release reset, overload clears",
+            "set": {
+              "reset": false,
+              "overload": false
+            },
+            "cycles": 3,
+            "expect": {
+              "motor": false,
+              "fault_lamp": true
+            }
+          },
+          {
+            "name": "Start has no effect during a fault",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "Release start",
+            "set": {
+              "start": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Reset",
+            "set": {
+              "reset": true
+            },
+            "expect": {
+              "fault_lamp": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "Release reset, no automatic start",
+            "set": {
+              "reset": false
+            },
+            "cycles": 3,
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "Start again after reset",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "start": false
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Motor must not run while stop is pressed",
+        "expr": "NOT (motor AND stop)"
+      },
+      {
+        "name": "Motor must not run during overload",
+        "expr": "NOT (motor AND overload)"
+      },
+      {
+        "name": "Motor must not run while the fault lamp is on",
+        "expr": "NOT (motor AND fault_lamp)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Power-on standby",
+        "cycles": 3,
+        "expect": {
+          "motor": false,
+          "fault_lamp": false
+        }
+      },
+      {
+        "name": "Press start",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "Release start, sealed in",
+        "set": {
+          "start": false
+        },
+        "cycles": 5,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "Press stop",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Release stop",
+        "set": {
+          "stop": false
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Press start and stop together",
+        "set": {
+          "start": true,
+          "stop": true
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Release both",
+        "set": {
+          "start": false,
+          "stop": false
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Start again",
+        "set": {
+          "start": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Release",
+        "set": {
+          "start": false
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "Overload trip",
+        "set": {
+          "overload": true
+        },
+        "expect": {
+          "motor": false,
+          "fault_lamp": true
+        }
+      },
+      {
+        "name": "Reset has no effect during overload",
+        "set": {
+          "reset": true
+        },
+        "cycles": 2,
+        "expect": {
+          "fault_lamp": true
+        }
+      },
+      {
+        "name": "Release reset, overload clears",
+        "set": {
+          "reset": false,
+          "overload": false
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": false,
+          "fault_lamp": true
+        }
+      },
+      {
+        "name": "Start has no effect during a fault",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Release start",
+        "set": {
+          "start": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Reset",
+        "set": {
+          "reset": true
+        },
+        "expect": {
+          "fault_lamp": false,
+          "motor": false
+        }
+      },
+      {
+        "name": "Release reset, no automatic start",
+        "set": {
+          "reset": false
+        },
+        "cycles": 3,
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Start again after reset",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "start": false
+        },
+        "cycles": 2,
+        "expect": {
+          "motor": true
+        }
+      }
+    ]
+  }
+}

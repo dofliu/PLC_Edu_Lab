@@ -1,6 +1,7 @@
 /** BM-05 水塔液位：低於 30% 啟泵、高於 80% 停泵的回差控制。 */
 import { Iso, clamp, type IsoScene, type Vec3 } from '../engine';
 import { isOn, num, substeps, type Machine, type Vars } from '../machine';
+import { tr } from '../../i18n';
 
 interface TankState {
   t: number;
@@ -42,15 +43,15 @@ export const tankMachine: Machine<TankState> = {
     const level = num(vars, 'level');
     const auto = isOn(vars, 'auto_on');
     if (level < 0 || level > 1000) {
-      if (s.pump) return { text: '液位計讀值異常，泵浦卻還在抽', tone: 'warn' };
-      return { text: s.bad ? '液位計故障，泵浦停止' : '液位計讀值異常，故障燈沒有亮', tone: 'warn' };
+      if (s.pump) return { text: tr('液位計讀值異常，泵浦卻還在抽'), tone: 'warn' };
+      return { text: s.bad ? tr('液位計故障，泵浦停止') : tr('液位計讀值異常，故障燈沒有亮'), tone: 'warn' };
     }
-    if (s.pump && !auto) return { text: '自動已關，泵浦卻還在抽', tone: 'warn' };
-    if (s.pump && level >= 1000) return { text: '水塔滿了還在抽，水溢出來了', tone: 'warn' };
-    if (s.pump && level > 800) return { text: '液位超過 80%，泵浦還在抽', tone: 'warn' };
-    if (!s.pump && level <= 0) return auto ? { text: '水塔空了，住戶沒水用', tone: 'warn' } : { text: '自動沒有開，水塔已經空了', tone: 'off' };
-    if (auto && !s.pump && level < 300) return { text: '液位低於 30%，泵浦還沒啟動', tone: 'off' };
-    return s.pump ? { text: '泵浦抽水中', tone: 'on' } : { text: '泵浦停止', tone: 'off' };
+    if (s.pump && !auto) return { text: tr('自動已關，泵浦卻還在抽'), tone: 'warn' };
+    if (s.pump && level >= 1000) return { text: tr('水塔滿了還在抽，水溢出來了'), tone: 'warn' };
+    if (s.pump && level > 800) return { text: tr('液位超過 80%，泵浦還在抽'), tone: 'warn' };
+    if (!s.pump && level <= 0) return auto ? { text: tr('水塔空了，住戶沒水用'), tone: 'warn' } : { text: tr('自動沒有開，水塔已經空了'), tone: 'off' };
+    if (auto && !s.pump && level < 300) return { text: tr('液位低於 30%，泵浦還沒啟動'), tone: 'off' };
+    return s.pump ? { text: tr('泵浦抽水中'), tone: 'on' } : { text: tr('泵浦停止'), tone: 'off' };
   },
 };
 
@@ -74,7 +75,7 @@ export const tank: IsoScene<TankState> = {
   bg: '#14506B',
   leader: '#FFFFFF',
   warm: 7,
-  aria: '水塔液位回差控制的 2.5D 動畫',
+  aria: tr('水塔液位回差控制的 2.5D 動畫'),
   init: () => ({ ...tankMachine.init(), pump: true }),
   step(s, dt) {
     tankMachine.advance(s, dt, demoControl(s), true);
@@ -163,8 +164,8 @@ export const tank: IsoScene<TankState> = {
     const alarms = [s.bad && 'sensor_fault', s.hi && 'alarm_high', s.lo && 'alarm_low'].filter(Boolean);
     if (alarms.length) g.tag(0.35, 4.3, 4.4, 10, -46, alarms.join(' + '), true, 'warn');
     g.tag(9.5, 2.75, 1.6, 84, 30, 'pump', s.pump);
-    g.tag(X + 1.9, Y + 1.2, z0 + HH * 0.8, 104, -18, '80% 停泵', false);
-    g.tag(X + 1.9, Y + 1.2, z0 + HH * 0.3, 124, -34, '30% 啟動', false);
+    g.tag(X + 1.9, Y + 1.2, z0 + HH * 0.8, 104, -18, tr('80% 停泵'), false);
+    g.tag(X + 1.9, Y + 1.2, z0 + HH * 0.3, 124, -34, tr('30% 啟動'), false);
     return g;
   },
 };

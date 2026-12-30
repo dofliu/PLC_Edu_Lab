@@ -5,6 +5,8 @@
 [![Deploy](https://img.shields.io/badge/deploy-GitHub%20Pages%20%2B%20Pyodide-16703d)](#系統架構總覽)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+> **English:** PLC Edu Lab is a browser-only practice space for IEC 61131-3 Structured Text and ladder diagrams: 64 graded exercises, live ST ⇄ LD conversion, and 2.5D machines driven by the program you write. The app is available in Traditional Chinese and English: it follows your browser language, and you can switch with the **English / 中文** button on the home page (or the ⋯ menu). Try it at <https://dofliu.github.io/PLC_Edu_Lab/?lang=en>.
+
 專為**大學部與工程學習者**打造的純網頁 **PLC Structured Text (ST) ＋ Ladder Diagram (LD)** 自由練習、即時編譯與測試訓練空間（不綁定學期週次）。  
 免安裝軟體、免架設後端，打開瀏覽器即可：
 - 在 **ST 與 Ladder 之間即時雙向轉換**（用 Ladder 開發可轉成 ST 繼續寫，用 ST 開發也能即時轉成 Ladder 檢視/編輯）
@@ -26,12 +28,13 @@
 - **題庫首頁與工作台**：64 題畫成一條條練習階梯，通過就通電；工作台把階梯圖／ST、2.5D 機台、操作盒與訊號波形放在同一個畫面，手機上機台與按鈕也不會被捲走。
 - **64 題都有由學生程式驅動的 2.5D 工作台機台**：從燈箱、星三角啟動、停車場到 CIP 清洗與分度台，每題都有自己的機台；元件練習用實習台，會說出「還沒滿 3 秒，燈就亮了」「按著不放，數字卻一直加」這類話。除了馬達（`B-01`）以外都是閉迴路：每次掃描都由機台送出感測器、再依程式輸出前進一格，並用文字指出「安全門開著，主軸卻還在轉」這類錯誤；感測器也可以改成手動操作。跨日的 `BM-29` 會自動快轉時間。
 - **自由沙盒有自己的 2.5D 實習台**：前排是輸入點位的按鈕與旋鈕，中間是 PLC，後排依輸出點位的名稱或說明擺上馬達、泵浦、風扇、閥、輸送帶、燈、警報等十四種設備，計時器與計數器有看板顯示目前值與設定值。新增或改名點位，實習台就跟著重新擺；點位太多時自動排成兩排，放不下的收進燈號板。
+- **中英文雙語**：介面、64 題的題目與步驟、機台狀態、過關動畫旁白、助教提示、編譯錯誤說明都有英文。沒選過語言的人跟著瀏覽器的語言；首頁的「English／中文」按鈕或「⋯」選單可以切換，選過就會記得。老師的課堂連結會帶著老師用的語言。
 - **引導助教會先試跑學生的程式**：找出第一個做錯的地方，列出輸出「應該是／現在是」，再一次給一個提示（看哪裡 → 想觀念 → 怎麼改），並帶學生跳到那條迴路或那一行，不會給完整解答。免金鑰、不連外部服務；想用自然語言提問的人可以填自己的 Gemini 或 OpenAI 金鑰。
 - **錯誤用中文說清楚**：漏分號、`=` 寫成 `:=`、全形符號、`ELSE IF`、時間沒寫 `T#` 等 30 種常見錯誤，都會說明錯在哪、怎麼改。
 - **能動手的使用說明**：六條可以按的小迴路（常開、常閉、串聯、並聯、自保持、延時），按下去就看到電怎麼走。
 - **完整雙向編輯器與工控手感**：即時 `LD ⇄ ST` 轉換、動態能流高亮、40 步 Undo/Redo、Rung 上下排序與複製、一鍵插入常用 IEC 範本（自保持 / TON / CTU）、點方塊上的名稱就能在 TON／TOF／TP 或 CTU／CTD 之間切換、比較接點可以直接改數字與比較方式、全域快捷鍵（`Ctrl+Enter` / `Ctrl+Z` / `Ctrl+Y` / `Ctrl+S` / `Esc`）、深淺色主題、使用說明、全域錯誤邊界與 `.st` / `.plcedu.json` 匯入匯出。
 - **教師課堂管理與成績冊（零後端）**：獨立的教師管理頁（`#/teacher`：關卡開放｜班級名單｜學生紀錄｜本機資訊，手機也能操作），支援多組本機課堂範本、`?cfg=` 課堂開放連結（自動帶入課程名稱、作業說明與截止日橫幅）、班級 CSV 名單匯入、多檔拖放批改學生歷程、自動標註未繳名單與 Excel UTF-8 BOM 成績總表匯出（含防公式注入）。
-- **極速載入與自動化測試閘門**：Vite Code Splitting、Python 單元測試（17/17）、Vitest 前端測試（431/431，含 64 座機台與參考解的閉迴路測試、64 份過關動畫劇本、92 個「寫錯會被指出來」的案例、沙盒實習台）、Playwright 桌面＋手機 `360px` 深淺色端對端迴歸測試與 GitHub Actions 自動部署。
+- **極速載入與自動化測試閘門**：Vite Code Splitting、Python 單元測試（25/25）、Vitest 前端測試（629/629，含 64 座機台與參考解的閉迴路測試、64 份過關動畫劇本中英文各演一遍、92 個「寫錯會被指出來」的案例、沙盒實習台、雙語字典與英文題庫的完整性）、Playwright 桌面＋手機 `360px` 深淺色、中英文端對端迴歸測試與 GitHub Actions 自動部署。
 
 ### 本機快速啟動與測試
 ```bash
@@ -43,6 +46,17 @@ npm --prefix frontend test && npm --prefix frontend run typecheck && npm --prefi
 npm --prefix frontend run dev
 ```
 `npm test` 會用打包好的 PLC 執行環境實際跑參考解，所以要先執行第一行的 `pack_core.py`，並且系統要有 `python3`。
+
+### 中英文雙語怎麼維護
+原始碼裡只寫中文，英文另外放，用中文原文當鍵；漏翻或改了中文沒有跟著改英文，測試會失敗並列出是哪幾句。
+
+| 內容 | 中文寫在 | 英文放在 | 誰把關 |
+|---|---|---|---|
+| 介面、機台、旁白、助教 | `frontend/src/**` 的 `tr('中文 {0}', 值)` | `frontend/src/i18n/en.json` | `npm test`（`i18n.test.js`）；`node frontend/scripts/i18n-keys.mjs` 會列出還沒翻的句子 |
+| 編譯錯誤、階梯圖檢查 | `py_runtime/plc_edu/*.py` 的 `tr("中文 {0}", 值)` | `py_runtime/plc_edu/messages_en.py` | `tests/test_i18n.py` |
+| 題庫（題目、步驟、點位說明、測試情境） | 引擎的 benchmark 與 `tools/exercises_extra.py` | `tools/i18n/exercises_en.json` | `build_exercises.py --verify`（另外產生 `exercises/en/`，程式碼只換註解） |
+
+語言在頁面載入時決定，切換語言會重新載入頁面，所以模組最上層的文字也能直接用 `tr()`。過關劇本的 `until` 不翻譯：它用機台狀態的中文原文比對，兩種語言走同一條路（`rigs.en.test.js` 會用英文把 64 份劇本再演一遍）。操作盒與實習台靠點位說明決定畫按鈕、開關還是馬達，所以 `utils/ioStation.ts` 與 `utils/ioDevice.ts` 同時認得中英文關鍵字，測試會逐題比對兩種語言畫出來的東西一樣。
 
 ## 核心設計決策
 

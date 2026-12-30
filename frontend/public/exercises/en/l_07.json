@@ -1,0 +1,278 @@
+{
+  "exercise_id": "L-07",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Building fire alarm with smoke exhaust and sprinkler linkage (latch + mute and reset)",
+  "tags": [
+    "Everyday application",
+    "Disaster prevention interlock",
+    "Alarm latch"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "furnace",
+  "description": "A disaster prevention training scenario for building mechanical and electrical systems (not a real certified fire control panel):\n- When either signal, smoke (`smoke_det`) or high temperature (`temp_hi`), is detected, latch the fire state `fire_latched = TRUE`, start the smoke exhaust fan immediately `exhaust_fan = TRUE` and ring the alarm bell `alarm_bell = TRUE`.\n- When the high-temperature detector `temp_hi` trips, latch the automatic sprinkler on `sprinkler = TRUE`.\n- The guard can press the mute button `silence_btn` to turn the alarm bell off for a while `alarm_bell = FALSE`, but **the smoke exhaust and the sprinkler must never stop**.\n- Only when smoke and high temperature are both cleared (both FALSE) does pressing the reset button `reset_btn` clear the fire, smoke exhaust, sprinkler and mute states.",
+  "variables": [
+    {
+      "name": "smoke_det",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Smoke detector"
+    },
+    {
+      "name": "temp_hi",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Fixed-temperature fire detector"
+    },
+    {
+      "name": "silence_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Bell mute button"
+    },
+    {
+      "name": "reset_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Fire system reset button"
+    },
+    {
+      "name": "fire_latched",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Fire latched state"
+    },
+    {
+      "name": "exhaust_fan",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Forced smoke exhaust fan"
+    },
+    {
+      "name": "sprinkler",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Automatic sprinkler solenoid valve"
+    },
+    {
+      "name": "alarm_bell",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Fire bell"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM BuildingFireInterlock\nVAR_INPUT\n  smoke_det : BOOL;\n  temp_hi : BOOL;\n  silence_btn : BOOL;\n  reset_btn : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fire_latched : BOOL;\n  exhaust_fan : BOOL;\n  sprinkler : BOOL;\n  alarm_bell : BOOL;\nEND_VAR\nVAR\n  silenced : BOOL;\nEND_VAR\n\nIF smoke_det OR temp_hi THEN\n  fire_latched := TRUE;\nEND_IF;\nIF temp_hi THEN\n  sprinkler := TRUE;\nEND_IF;\nIF fire_latched AND silence_btn THEN\n  silenced := TRUE;\nEND_IF;\nIF reset_btn AND NOT smoke_det AND NOT temp_hi THEN\n  fire_latched := FALSE;\n  sprinkler := FALSE;\n  silenced := FALSE;\nEND_IF;\n\nexhaust_fan := fire_latched;\nalarm_bell := fire_latched AND NOT silenced;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Latch the smoke exhaust and sprinkler on smoke/high temperature",
+      "concept": "Once a disaster prevention alarm is triggered it must latch. Even if the detector drops back for a moment, the smoke exhaust continues until a person confirms and resets it.",
+      "instruction_ld": "In the ST code tab, build the trigger latches for `fire_latched` and `sprinkler`, and set `exhaust_fan := fire_latched`.",
+      "instruction_st": "Write the logic so that smoke starts the smoke exhaust and high temperature also latches the sprinkler.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Smoke triggers the exhaust, no sprinkler",
+            "set": {
+              "smoke_det": true,
+              "temp_hi": false,
+              "silence_btn": false,
+              "reset_btn": false
+            },
+            "expect": {
+              "fire_latched": true,
+              "exhaust_fan": true,
+              "sprinkler": false,
+              "alarm_bell": true
+            }
+          },
+          {
+            "name": "High temperature adds the sprinkler",
+            "set": {
+              "temp_hi": true
+            },
+            "expect": {
+              "fire_latched": true,
+              "exhaust_fan": true,
+              "sprinkler": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Add the bell mute and the safe reset interlock",
+      "concept": "Mute silences only the bell. Reset must check `NOT smoke_det AND NOT temp_hi` before it is allowed to clear.",
+      "instruction_ld": "Add the `silenced` flag and the safety condition for reset.",
+      "instruction_st": "Complete the `silence_btn` mute and the `reset_btn AND NOT smoke_det AND NOT temp_hi` reset logic.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Normal state",
+            "set": {
+              "smoke_det": false,
+              "temp_hi": false,
+              "silence_btn": false,
+              "reset_btn": false
+            },
+            "expect": {
+              "fire_latched": false,
+              "exhaust_fan": false,
+              "sprinkler": false,
+              "alarm_bell": false
+            }
+          },
+          {
+            "name": "Smoke detected: exhaust and bell latched",
+            "set": {
+              "smoke_det": true
+            },
+            "expect": {
+              "fire_latched": true,
+              "exhaust_fan": true,
+              "sprinkler": false,
+              "alarm_bell": true
+            }
+          },
+          {
+            "name": "Mute pressed: only the bell is silenced",
+            "set": {
+              "silence_btn": true
+            },
+            "expect": {
+              "alarm_bell": false,
+              "exhaust_fan": true,
+              "fire_latched": true
+            }
+          },
+          {
+            "name": "High temperature detected: sprinkler latched",
+            "set": {
+              "silence_btn": false,
+              "temp_hi": true
+            },
+            "expect": {
+              "sprinkler": true,
+              "exhaust_fan": true
+            }
+          },
+          {
+            "name": "Reset has no effect while the alarm is still present",
+            "set": {
+              "reset_btn": true
+            },
+            "expect": {
+              "fire_latched": true,
+              "sprinkler": true,
+              "exhaust_fan": true
+            }
+          },
+          {
+            "name": "After the site is cleared, reset to zero",
+            "set": {
+              "smoke_det": false,
+              "temp_hi": false,
+              "reset_btn": true
+            },
+            "expect": {
+              "fire_latched": false,
+              "exhaust_fan": false,
+              "sprinkler": false,
+              "alarm_bell": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Normal state",
+        "set": {
+          "smoke_det": false,
+          "temp_hi": false,
+          "silence_btn": false,
+          "reset_btn": false
+        },
+        "expect": {
+          "fire_latched": false,
+          "exhaust_fan": false,
+          "sprinkler": false,
+          "alarm_bell": false
+        }
+      },
+      {
+        "name": "Smoke detected: exhaust and bell latched",
+        "set": {
+          "smoke_det": true
+        },
+        "expect": {
+          "fire_latched": true,
+          "exhaust_fan": true,
+          "sprinkler": false,
+          "alarm_bell": true
+        }
+      },
+      {
+        "name": "Mute pressed: only the bell is silenced",
+        "set": {
+          "silence_btn": true
+        },
+        "expect": {
+          "alarm_bell": false,
+          "exhaust_fan": true,
+          "fire_latched": true
+        }
+      },
+      {
+        "name": "High temperature detected: sprinkler latched",
+        "set": {
+          "silence_btn": false,
+          "temp_hi": true
+        },
+        "expect": {
+          "sprinkler": true,
+          "exhaust_fan": true
+        }
+      },
+      {
+        "name": "Reset has no effect while the alarm is still present",
+        "set": {
+          "reset_btn": true
+        },
+        "expect": {
+          "fire_latched": true,
+          "sprinkler": true,
+          "exhaust_fan": true
+        }
+      },
+      {
+        "name": "After the site is cleared, reset to zero",
+        "set": {
+          "smoke_det": false,
+          "temp_hi": false,
+          "reset_btn": true
+        },
+        "expect": {
+          "fire_latched": false,
+          "exhaust_fan": false,
+          "sprinkler": false,
+          "alarm_bell": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_07\nVAR_INPUT\n  smoke_det : BOOL;  (* Smoke detector *)\n  temp_hi : BOOL;  (* Fixed-temperature fire detector *)\n  silence_btn : BOOL;  (* Bell mute button *)\n  reset_btn : BOOL;  (* Fire system reset button *)\nEND_VAR\nVAR_OUTPUT\n  fire_latched : BOOL;  (* Fire latched state *)\n  exhaust_fan : BOOL;  (* Forced smoke exhaust fan *)\n  sprinkler : BOOL;  (* Automatic sprinkler solenoid valve *)\n  alarm_bell : BOOL;  (* Fire bell *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

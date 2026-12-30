@@ -1,0 +1,294 @@
+{
+  "exercise_id": "L-05",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Two pumps running alternately (even wear + standby and parallel run)",
+  "tags": [
+    "Everyday application",
+    "Taiwan industrial wiring",
+    "Alternating run",
+    "Standby"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "water_tank",
+  "description": "The classic \"one duty pump, one standby pump, alternating\" scheme for building water tanks and industrial water supply:\n- When a low water level requests pumping (`run_req = TRUE`), start the duty pump chosen by `duty_sel` (`FALSE` starts `pump1`, `TRUE` starts `pump2`).\n- Each time pumping ends (falling edge of `run_req`, `F_TRIG`), switch automatically with `duty_sel := NOT duty_sel` so that the two motors wear evenly.\n- If the duty pump has a fault (`p1_fault` / `p2_fault`), the healthy standby pump takes over immediately. A faulted pump must never run.\n- At peak high load (`hi_demand = TRUE` and `run_req = TRUE`), both healthy pumps run in parallel at the same time.",
+  "variables": [
+    {
+      "name": "run_req",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Pump demand signal"
+    },
+    {
+      "name": "hi_demand",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "High-load parallel demand"
+    },
+    {
+      "name": "p1_fault",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Pump 1 overload fault"
+    },
+    {
+      "name": "p2_fault",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Pump 2 overload fault"
+    },
+    {
+      "name": "pump1",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Pump 1 motor"
+    },
+    {
+      "name": "pump2",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Pump 2 motor"
+    },
+    {
+      "name": "duty_sel",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Duty pump alternation flag (0=P1, 1=P2)"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM DualPumpDutyStandby\nVAR_INPUT\n  run_req : BOOL;\n  hi_demand : BOOL;\n  p1_fault : BOOL;\n  p2_fault : BOOL;\nEND_VAR\nVAR_OUTPUT\n  pump1 : BOOL;\n  pump2 : BOOL;\n  duty_sel : BOOL;\nEND_VAR\nVAR\n  stop_edge : F_TRIG;\nEND_VAR\n\nstop_edge(CLK := run_req);\nIF stop_edge.Q THEN\n  duty_sel := NOT duty_sel;\nEND_IF;\n\nIF NOT run_req THEN\n  pump1 := FALSE;\n  pump2 := FALSE;\nELSIF hi_demand THEN\n  pump1 := NOT p1_fault;\n  pump2 := NOT p2_fault;\nELSIF NOT duty_sel THEN\n  IF NOT p1_fault THEN\n    pump1 := TRUE;\n    pump2 := FALSE;\n  ELSE\n    pump1 := FALSE;\n    pump2 := NOT p2_fault;\n  END_IF;\nELSE\n  IF NOT p2_fault THEN\n    pump1 := FALSE;\n    pump2 := TRUE;\n  ELSE\n    pump1 := NOT p1_fault;\n    pump2 := FALSE;\n  END_IF;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Start the duty pump and switch to the standby pump automatically on a fault",
+      "concept": "Normally `duty_sel` decides the duty pump, but fault protection has priority: when the duty pump has a fault, start the other healthy pump immediately.",
+      "instruction_ld": "Switch to the ST code tab and write the duty pump selection and the `p1_fault` / `p2_fault` fault protection.",
+      "instruction_st": "Start `pump1` when `run_req=TRUE`, and start `pump2` instead when `p1_fault=TRUE`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Pump 1 must not run with a fault",
+            "expr": "NOT (pump1 AND p1_fault)"
+          },
+          {
+            "name": "Pump 2 must not run with a fault",
+            "expr": "NOT (pump2 AND p2_fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Standby",
+            "set": {
+              "run_req": false,
+              "hi_demand": false,
+              "p1_fault": false,
+              "p2_fault": false
+            },
+            "expect": {
+              "pump1": false,
+              "pump2": false
+            }
+          },
+          {
+            "name": "First start: pump 1 as duty pump",
+            "set": {
+              "run_req": true
+            },
+            "expect": {
+              "pump1": true,
+              "pump2": false
+            }
+          },
+          {
+            "name": "Pump 1 fault: switch to standby pump 2",
+            "set": {
+              "p1_fault": true
+            },
+            "expect": {
+              "pump1": false,
+              "pump2": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Add alternation on the falling edge at stop (F_TRIG) and parallel run at high load",
+      "concept": "Use `F_TRIG` to detect the moment pumping ends and toggle `duty_sel`, so pump 2 becomes the duty pump for the next run. At peak load both pumps run together.",
+      "instruction_ld": "In the ST code tab, add `stop_edge : F_TRIG` and the `ELSIF hi_demand` parallel branch.",
+      "instruction_st": "Add `stop_edge(CLK := run_req); IF stop_edge.Q THEN duty_sel := NOT duty_sel; END_IF;` and `hi_demand`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Pump 1 must not run with a fault",
+            "expr": "NOT (pump1 AND p1_fault)"
+          },
+          {
+            "name": "Pump 2 must not run with a fault",
+            "expr": "NOT (pump2 AND p2_fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Initial standby",
+            "set": {
+              "run_req": false,
+              "hi_demand": false,
+              "p1_fault": false,
+              "p2_fault": false
+            },
+            "expect": {
+              "pump1": false,
+              "pump2": false,
+              "duty_sel": false
+            }
+          },
+          {
+            "name": "Round 1 starts pump 1",
+            "set": {
+              "run_req": true
+            },
+            "expect": {
+              "pump1": true,
+              "pump2": false
+            }
+          },
+          {
+            "name": "Stop toggles the alternation flag",
+            "set": {
+              "run_req": false
+            },
+            "expect": {
+              "pump1": false,
+              "pump2": false,
+              "duty_sel": true
+            }
+          },
+          {
+            "name": "Round 2 starts pump 2 instead",
+            "set": {
+              "run_req": true
+            },
+            "expect": {
+              "pump1": false,
+              "pump2": true
+            }
+          },
+          {
+            "name": "Pump 2 fault: automatic switch to standby pump 1",
+            "set": {
+              "p2_fault": true
+            },
+            "expect": {
+              "pump1": true,
+              "pump2": false
+            }
+          },
+          {
+            "name": "Fault cleared and high load: both pumps in parallel",
+            "set": {
+              "p2_fault": false,
+              "hi_demand": true
+            },
+            "expect": {
+              "pump1": true,
+              "pump2": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Pump 1 must not run with a fault",
+        "expr": "NOT (pump1 AND p1_fault)"
+      },
+      {
+        "name": "Pump 2 must not run with a fault",
+        "expr": "NOT (pump2 AND p2_fault)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Initial standby",
+        "set": {
+          "run_req": false,
+          "hi_demand": false,
+          "p1_fault": false,
+          "p2_fault": false
+        },
+        "expect": {
+          "pump1": false,
+          "pump2": false,
+          "duty_sel": false
+        }
+      },
+      {
+        "name": "Round 1 starts pump 1",
+        "set": {
+          "run_req": true
+        },
+        "expect": {
+          "pump1": true,
+          "pump2": false
+        }
+      },
+      {
+        "name": "Stop toggles the alternation flag",
+        "set": {
+          "run_req": false
+        },
+        "expect": {
+          "pump1": false,
+          "pump2": false,
+          "duty_sel": true
+        }
+      },
+      {
+        "name": "Round 2 starts pump 2 instead",
+        "set": {
+          "run_req": true
+        },
+        "expect": {
+          "pump1": false,
+          "pump2": true
+        }
+      },
+      {
+        "name": "Pump 2 fault: automatic switch to standby pump 1",
+        "set": {
+          "p2_fault": true
+        },
+        "expect": {
+          "pump1": true,
+          "pump2": false
+        }
+      },
+      {
+        "name": "Fault cleared and high load: both pumps in parallel",
+        "set": {
+          "p2_fault": false,
+          "hi_demand": true
+        },
+        "expect": {
+          "pump1": true,
+          "pump2": true
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_05\nVAR_INPUT\n  run_req : BOOL;  (* Pump demand signal *)\n  hi_demand : BOOL;  (* High-load parallel demand *)\n  p1_fault : BOOL;  (* Pump 1 overload fault *)\n  p2_fault : BOOL;  (* Pump 2 overload fault *)\nEND_VAR\nVAR_OUTPUT\n  pump1 : BOOL;  (* Pump 1 motor *)\n  pump2 : BOOL;  (* Pump 2 motor *)\n  duty_sel : BOOL;  (* Duty pump alternation flag (0=P1, 1=P2) *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

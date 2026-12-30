@@ -1,0 +1,212 @@
+{
+  "exercise_id": "L-04",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Railway level crossing warning and barrier (flashing lights and bell + delayed barrier lowering)",
+  "tags": [
+    "Everyday application",
+    "Sequence control",
+    "Flashing warning"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "crossing",
+  "description": "A classic traffic safety control:\n- When an approaching train is detected (`train_near = TRUE`), ring the bell immediately (`bell = TRUE`) and start the left and right red lights flashing alternately (`flash_a` / `flash_b`, switching every 0.5 seconds).\n- Lower the barrier (`gate_down = TRUE`) only after the warning has lasted **2 seconds** (to give people time to clear the crossing).\n- After the train has fully passed (`train_near = FALSE`), the barrier rises immediately (`gate_down = FALSE`), and both lights and the bell stop.",
+  "variables": [
+    {
+      "name": "train_near",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Train approach track sensor"
+    },
+    {
+      "name": "bell",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Level crossing bell"
+    },
+    {
+      "name": "flash_a",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Left red warning light"
+    },
+    {
+      "name": "flash_b",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Right red warning light"
+    },
+    {
+      "name": "gate_down",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Barrier lowering control"
+    }
+  ],
+  "starter_ld": null,
+  "reference_st": "PROGRAM RailCrossing\nVAR_INPUT\n  train_near : BOOL;\nEND_VAR\nVAR_OUTPUT\n  bell : BOOL;\n  flash_a : BOOL;\n  flash_b : BOOL;\n  gate_down : BOOL;\nEND_VAR\nVAR\n  delay_gate : TON;\n  blink_t : TON;\n  alt : BOOL;\nEND_VAR\n\ndelay_gate(IN := train_near, PT := T#2s);\nIF train_near THEN\n  bell := TRUE;\n  blink_t(IN := NOT blink_t.Q, PT := T#500ms);\n  IF blink_t.Q THEN\n    alt := NOT alt;\n    blink_t(IN := FALSE);\n  END_IF;\n  flash_a := alt;\n  flash_b := NOT alt;\n  gate_down := delay_gate.Q;\nELSE\n  bell := FALSE;\n  flash_a := FALSE;\n  flash_b := FALSE;\n  gate_down := FALSE;\n  blink_t(IN := FALSE);\n  alt := FALSE;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Ring the bell first when a train approaches, then lower the barrier after a 2-second delay",
+      "concept": "Warn first, then act (TON 2 s), so that people and vehicles have time to leave the level crossing area safely.",
+      "instruction_ld": "Switch to the ST code tab and use `delay_gate(IN := train_near, PT := T#2s);`, then set `bell := train_near` and `gate_down := delay_gate.Q`.",
+      "instruction_st": "Write `delay_gate` to time 2 seconds. Before the 2 seconds are up, `bell=TRUE` but `gate_down=FALSE`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Normal standby",
+            "set": {
+              "train_near": false
+            },
+            "expect": {
+              "bell": false,
+              "gate_down": false
+            }
+          },
+          {
+            "name": "Warning for less than 2 s",
+            "set": {
+              "train_near": true
+            },
+            "cycles": 6,
+            "expect": {
+              "bell": true,
+              "gate_down": false
+            }
+          },
+          {
+            "name": "Barrier lowers after 2 seconds",
+            "set": {
+              "train_near": true
+            },
+            "cycles": 20,
+            "expect": {
+              "bell": true,
+              "gate_down": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Add the two red lights flashing alternately every 0.5 seconds and the reset when the train leaves",
+      "concept": "Use `blink_t(IN := NOT blink_t.Q, PT := T#500ms)` to make a periodic pulse that toggles `alt`, then output the complementary `flash_a` and `flash_b`.",
+      "instruction_ld": "In the ST code tab, add the `blink_t` alternate flashing and the `ELSE` reset that turns everything off.",
+      "instruction_st": "Complete the alternate flashing of the two lights, and when `train_near = FALSE`, reset the bell, both lights and the barrier all to zero.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Normal standby",
+            "set": {
+              "train_near": false
+            },
+            "expect": {
+              "bell": false,
+              "gate_down": false,
+              "flash_a": false,
+              "flash_b": false
+            }
+          },
+          {
+            "name": "Train approaches, bell warns first (under 2 s, barrier not down)",
+            "set": {
+              "train_near": true
+            },
+            "cycles": 6,
+            "expect": {
+              "bell": true,
+              "gate_down": false
+            }
+          },
+          {
+            "name": "Barrier down after 2 seconds",
+            "set": {
+              "train_near": true
+            },
+            "cycles": 20,
+            "expect": {
+              "bell": true,
+              "gate_down": true
+            }
+          },
+          {
+            "name": "Train passed, all cleared",
+            "set": {
+              "train_near": false
+            },
+            "cycles": 1,
+            "expect": {
+              "bell": false,
+              "gate_down": false,
+              "flash_a": false,
+              "flash_b": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Normal standby",
+        "set": {
+          "train_near": false
+        },
+        "expect": {
+          "bell": false,
+          "gate_down": false,
+          "flash_a": false,
+          "flash_b": false
+        }
+      },
+      {
+        "name": "Train approaches, bell warns first (under 2 s, barrier not down)",
+        "set": {
+          "train_near": true
+        },
+        "cycles": 6,
+        "expect": {
+          "bell": true,
+          "gate_down": false
+        }
+      },
+      {
+        "name": "Barrier down after 2 seconds",
+        "set": {
+          "train_near": true
+        },
+        "cycles": 20,
+        "expect": {
+          "bell": true,
+          "gate_down": true
+        }
+      },
+      {
+        "name": "Train passed, all cleared",
+        "set": {
+          "train_near": false
+        },
+        "cycles": 1,
+        "expect": {
+          "bell": false,
+          "gate_down": false,
+          "flash_a": false,
+          "flash_b": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_04\nVAR_INPUT\n  train_near : BOOL;  (* Train approach track sensor *)\nEND_VAR\nVAR_OUTPUT\n  bell : BOOL;  (* Level crossing bell *)\n  flash_a : BOOL;  (* Left red warning light *)\n  flash_b : BOOL;  (* Right red warning light *)\n  gate_down : BOOL;  (* Barrier lowering control *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

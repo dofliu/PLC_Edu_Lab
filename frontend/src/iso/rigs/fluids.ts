@@ -2,12 +2,13 @@
 import { clamp, lighten, mix, type Vec3 } from '../engine';
 import { C, T, basin, beacon, button, gauge, panel, pipe, pump, selector, spray, stage, station, stream, tree, valve, vessel } from '../parts';
 import { blame, defineRig, rising, toward, wrap } from '../rig';
+import { tr } from '../../i18n';
 
 /* ---------- G0-02 控制閥 ---------- */
 
 export const gateValve = defineRig({
   ...T.deep,
-  aria: '安全允許條件與控制閥的 2.5D 動畫',
+  aria: tr('安全允許條件與控制閥的 2.5D 動畫'),
   smooth: ['flow', 'lvl'],
   init: () => ({ flow: 0, lvl: 0.25 }),
   move(s, h, io) {
@@ -16,13 +17,13 @@ export const gateValve = defineRig({
   },
   status(_, io) {
     const [req, stop, fault, v] = [io.on('run_req'), io.on('stop_btn'), io.on('fault'), io.on('valve')];
-    if (v && fault) return ['warn', '有故障，控制閥卻還開著'];
-    if (v && stop) return ['warn', '按下停止了，控制閥卻還開著'];
-    if (v && !req) return ['warn', '沒有啟動要求，控制閥卻開了'];
-    if (v) return ['on', '三個條件都成立，控制閥開啟'];
-    if (fault) return ['off', '故障中，控制閥關閉'];
-    if (stop) return ['off', '停止按鈕按著，控制閥關閉'];
-    return req ? ['off', '條件都成立了，控制閥還沒開'] : ['off', '等待啟動要求'];
+    if (v && fault) return ['warn', tr('有故障，控制閥卻還開著')];
+    if (v && stop) return ['warn', tr('按下停止了，控制閥卻還開著')];
+    if (v && !req) return ['warn', tr('沒有啟動要求，控制閥卻開了')];
+    if (v) return ['on', tr('三個條件都成立，控制閥開啟')];
+    if (fault) return ['off', tr('故障中，控制閥關閉')];
+    if (stop) return ['off', tr('停止按鈕按著，控制閥關閉')];
+    return req ? ['off', tr('條件都成立了，控制閥還沒開')] : ['off', tr('等待啟動要求')];
   },
   draw(s, io) {
     const g = stage(T.deep, 11.4, 6.8, 4.2);
@@ -50,7 +51,7 @@ export const gateValve = defineRig({
 
 export const boosterPump = defineRig({
   ...T.sky,
-  aria: '加壓泵浦手動與自動模式的 2.5D 動畫',
+  aria: tr('加壓泵浦手動與自動模式的 2.5D 動畫'),
   sensors: ['press_low'],
   smooth: ['a', 'p'],
   init: () => ({ a: 0, w: 0, p: 0.7, low: false, ran: 0, was: false, mode: false }),
@@ -58,7 +59,7 @@ export const boosterPump = defineRig({
   scan(s, io, dt) {
     const on = io.on('pump');
     const auto = io.on('auto_mode');
-    if (s.was && !on && auto && s.mode && !io.on('motor_fault') && s.ran < 2.75) blame(s, '自動模式運轉不到 3 秒就停了');
+    if (s.was && !on && auto && s.mode && !io.on('motor_fault') && s.ran < 2.75) blame(s, tr('自動模式運轉不到 3 秒就停了'));
     s.ran = on ? s.ran + dt : 0;
     s.was = on;
     s.mode = auto;
@@ -80,15 +81,15 @@ export const boosterPump = defineRig({
   },
   status(s, io) {
     const [on, auto] = [io.on('pump'), io.on('auto_mode')];
-    if (on && io.on('motor_fault')) return ['warn', '馬達故障，泵浦卻還在運轉'];
-    if (on && !auto && io.on('man_stop')) return ['warn', '按下 man_stop 了，泵浦卻還在運轉'];
-    if (io.on('motor_fault')) return ['off', '馬達故障，泵浦停止'];
-    if (io.on('auto_lamp') === io.on('man_lamp')) return ['off', '兩盞模式燈應該恰好亮一盞'];
+    if (on && io.on('motor_fault')) return ['warn', tr('馬達故障，泵浦卻還在運轉')];
+    if (on && !auto && io.on('man_stop')) return ['warn', tr('按下 man_stop 了，泵浦卻還在運轉')];
+    if (io.on('motor_fault')) return ['off', tr('馬達故障，泵浦停止')];
+    if (io.on('auto_lamp') === io.on('man_lamp')) return ['off', tr('兩盞模式燈應該恰好亮一盞')];
     if (auto) {
-      if (on) return ['on', io.on('press_low') ? '自動補壓中' : '壓力已恢復，至少運轉 3 秒'];
-      return io.on('press_low') ? ['off', '壓力不足，泵浦還沒啟動'] : ['off', '自動模式，壓力足夠'];
+      if (on) return ['on', io.on('press_low') ? tr('自動補壓中') : tr('壓力已恢復，至少運轉 3 秒')];
+      return io.on('press_low') ? ['off', tr('壓力不足，泵浦還沒啟動')] : ['off', tr('自動模式，壓力足夠')];
     }
-    return on ? ['on', '手動運轉中'] : ['off', '手動模式，泵浦停止'];
+    return on ? ['on', tr('手動運轉中')] : ['off', tr('手動模式，泵浦停止')];
   },
   draw(s, io) {
     const g = stage(T.sky, 12, 7.4, 4.8);
@@ -96,8 +97,8 @@ export const boosterPump = defineRig({
     // 控制箱
     g.shade(0.6, 0.6, 2.6, 0.9, 3.4, 0.15);
     g.box(0.6, 0.6, 0, 2.6, 0.9, 3.5, C.white);
-    g.text('y', 1.25, 1.52, 2.35, '自動', 0.36, C.ink);
-    g.text('y', 2.55, 1.52, 2.35, '手動', 0.36, C.ink);
+    g.text('y', 1.25, 1.52, 2.35, tr('自動'), 0.36, C.ink);
+    g.text('y', 2.55, 1.52, 2.35, tr('手動'), 0.36, C.ink);
     g.cyl('y', 1.25, 1.5, 3, 0.28, 0.14, io.on('auto_lamp') ? C.green : '#4B5A63', { n: 8 });
     g.cyl('y', 2.55, 1.5, 3, 0.28, 0.14, io.on('man_lamp') ? '#FFB02E' : '#4B5A63', { n: 8 });
     if (io.on('auto_lamp')) g.dot(1.25, 1.7, 3, 0.55, C.green, 0.3);
@@ -133,7 +134,7 @@ export const boosterPump = defineRig({
 
 export const twinPumps = defineRig({
   ...T.sage,
-  aria: '大樓水塔雙泵交替供水的 2.5D 動畫',
+  aria: tr('大樓水塔雙泵交替供水的 2.5D 動畫'),
   sensors: ['run_req', 'hi_demand'],
   smooth: ['a1', 'a2', 'lvl'],
   init: () => ({ a1: 0, a2: 0, w1: 0, w2: 0, lvl: 0.45, req: false, hi: false, cycles: 0, last: 0, same: false, picked: false, trip: false, e: {} as Record<string, boolean> }),
@@ -179,14 +180,14 @@ export const twinPumps = defineRig({
   },
   status(s, io) {
     const [a, b, f1, f2] = [io.on('pump1'), io.on('pump2'), io.on('p1_fault'), io.on('p2_fault')];
-    if ((a && f1) || (b && f2)) return ['warn', `${a && f1 ? 1 : 2} 號泵故障，卻還在運轉`];
-    if (!io.on('run_req')) return a || b ? ['warn', '沒有抽水需求，泵浦卻還在轉'] : ['off', '水位足夠，泵浦停止'];
-    if (f1 && f2) return ['off', '兩台泵浦都故障，無法抽水'];
-    if (!a && !b) return ['off', '水位過低，泵浦還沒啟動'];
-    if (io.on('hi_demand') && !f1 && !f2) return a && b ? ['on', '用水尖峰，兩台並聯抽水'] : ['off', '用水尖峰，應該兩台一起抽'];
-    if (a && b) return ['warn', '不是尖峰，兩台泵浦卻同時運轉'];
-    if (s.same) return ['off', '連續兩次都用同一台泵浦，沒有輪替'];
-    return ['on', `${a ? 1 : 2} 號泵抽水中${f1 || f2 ? '（備援接手）' : ''}`];
+    if ((a && f1) || (b && f2)) return ['warn', tr('{0} 號泵故障，卻還在運轉', a && f1 ? 1 : 2)];
+    if (!io.on('run_req')) return a || b ? ['warn', tr('沒有抽水需求，泵浦卻還在轉')] : ['off', tr('水位足夠，泵浦停止')];
+    if (f1 && f2) return ['off', tr('兩台泵浦都故障，無法抽水')];
+    if (!a && !b) return ['off', tr('水位過低，泵浦還沒啟動')];
+    if (io.on('hi_demand') && !f1 && !f2) return a && b ? ['on', tr('用水尖峰，兩台並聯抽水')] : ['off', tr('用水尖峰，應該兩台一起抽')];
+    if (a && b) return ['warn', tr('不是尖峰，兩台泵浦卻同時運轉')];
+    if (s.same) return ['off', tr('連續兩次都用同一台泵浦，沒有輪替')];
+    return ['on', f1 || f2 ? tr('{0} 號泵抽水中（備援接手）', a ? 1 : 2) : tr('{0} 號泵抽水中', a ? 1 : 2)];
   },
   draw(s, io) {
     const g = stage(T.sage, 12.4, 8, 4.8);
@@ -233,7 +234,7 @@ const FLOATS = [0.16, 0.58, 0.84];
 
 export const sumpPit = defineRig({
   ...T.slate,
-  aria: '集水井雙泵交替抽水的 2.5D 動畫',
+  aria: tr('集水井雙泵交替抽水的 2.5D 動畫'),
   sensors: ['ls_low', 'ls_high', 'ls_hh'],
   smooth: ['lvl', 'a1', 'a2'],
   init: () => ({ lvl: 0.4, a1: 0, a2: 0, storm: false }),
@@ -252,16 +253,16 @@ export const sumpPit = defineRig({
   },
   status(s, io) {
     const [low, high, hh, a, b, o1, o2] = ['ls_low', 'ls_high', 'ls_hh', 'p1', 'p2', 'ol1', 'ol2'].map(io.on);
-    if ((a && o1) || (b && o2)) return ['warn', `${a && o1 ? 1 : 2} 號泵過載，卻還在運轉`];
-    if (!low && (a || b)) return ['warn', '液位低於低點，泵浦正在乾轉'];
-    if (s.lvl > 0.985) return (a || o1) && (b || o2) ? ['off', '泵浦過載，抽水來不及，集水井滿出來了'] : ['warn', '集水井滿出來了'];
-    if (hh && !(a || o1) && !(b || o2)) return ['off', '到達高高液位，泵浦還沒啟動'];
-    if (hh && !((a || o1) && (b || o2))) return ['off', '到達高高液位，應該兩台一起抽'];
-    if (hh && !io.on('hh_alarm')) return ['off', '到達高高液位，警報還沒響'];
-    if (high && !a && !b) return o1 && o2 ? ['off', '兩台泵浦都過載，無法抽水'] : ['off', '到達高點，泵浦還沒啟動'];
-    if (a && b) return ['on', '兩台泵浦同時抽水'];
-    if (a || b) return ['on', `${a ? 1 : 2} 號泵抽水中`];
-    return ['off', s.storm ? '大雨，液位快速上升' : '液位上升中，等待高點'];
+    if ((a && o1) || (b && o2)) return ['warn', tr('{0} 號泵過載，卻還在運轉', a && o1 ? 1 : 2)];
+    if (!low && (a || b)) return ['warn', tr('液位低於低點，泵浦正在乾轉')];
+    if (s.lvl > 0.985) return (a || o1) && (b || o2) ? ['off', tr('泵浦過載，抽水來不及，集水井滿出來了')] : ['warn', tr('集水井滿出來了')];
+    if (hh && !(a || o1) && !(b || o2)) return ['off', tr('到達高高液位，泵浦還沒啟動')];
+    if (hh && !((a || o1) && (b || o2))) return ['off', tr('到達高高液位，應該兩台一起抽')];
+    if (hh && !io.on('hh_alarm')) return ['off', tr('到達高高液位，警報還沒響')];
+    if (high && !a && !b) return o1 && o2 ? ['off', tr('兩台泵浦都過載，無法抽水')] : ['off', tr('到達高點，泵浦還沒啟動')];
+    if (a && b) return ['on', tr('兩台泵浦同時抽水')];
+    if (a || b) return ['on', tr('{0} 號泵抽水中', a ? 1 : 2)];
+    return ['off', s.storm ? tr('大雨，液位快速上升') : tr('液位上升中，等待高點')];
   },
   draw(s, io) {
     const g = stage(T.slate, 11, 7.2, 5.2);
@@ -295,7 +296,7 @@ export const sumpPit = defineRig({
     beacon(g, 1.3, 1, 0, C.red, io.on('hh_alarm'), 0.38);
     if (s.storm) spray(g, 0.4, 10, 0.2, 5.4, 4.4, s.t, '#9FC7DA', 12);
     const [q1, q2] = station(g, 1, 5.4, [{ on: io.on('ol1'), c: '#FFB02E' }, { on: io.on('ol2'), c: '#FFB02E' }]);
-    panel(g, 5.6, 6.4, 0.2, 2.6, 0.9, [[`主泵 ${io.num('next_pump')} 號`, '#FFC94D']], 0.52);
+    panel(g, 5.6, 6.4, 0.2, 2.6, 0.9, [[tr('主泵 {0} 號', io.num('next_pump')), '#FFC94D']], 0.52);
     g.tag(5, 2.6, 4.3, -40, -48, 'p1', a);
     g.tag(7.2, 2.6, 4.3, 26, -54, 'p2', b);
     g.tag(1.3, 1, 0.7, -56, -34, 'hh_alarm', io.on('hh_alarm'), 'warn');
@@ -309,14 +310,14 @@ export const sumpPit = defineRig({
 
 export const dosing = defineRig({
   ...T.teal,
-  aria: '自來水定比加藥的 2.5D 動畫',
+  aria: tr('自來水定比加藥的 2.5D 動畫'),
   sensors: ['flow_pulse', 'tank_low'],
   smooth: ['a', 'lvl', 'stroke'],
   init: () => ({ a: 0, lvl: 0.8, stroke: 0, low: 0, empty: 0, tint: 0, e: {} as Record<string, boolean> }),
   sense: (s) => ({ flow_pulse: wrap(s.t, 1) > 0.65, tank_low: s.lvl < 0.2 || (s.lvl < 0.3 && wrap(s.t, 5) < 0.8) }),
   scan(s, io, dt) {
     s.low = io.on('tank_low') ? s.low + dt : 0;
-    if (io.on('low_alarm') && s.low < 1.8) blame(s, '藥槽低液位還不到 2 秒就警報了');
+    if (io.on('low_alarm') && s.low < 1.8) blame(s, tr('藥槽低液位還不到 2 秒就警報了'));
     if (rising(s.e, 'dose', io.on('dose'))) {
       s.lvl = Math.max(0.04, s.lvl - 0.045);
       s.tint = 1;
@@ -343,13 +344,13 @@ export const dosing = defineRig({
   },
   status(s, io) {
     const [dose, alarm] = [io.on('dose'), io.on('low_alarm')];
-    if (dose && !io.on('enable')) return ['warn', '加藥沒有致能，加藥泵卻動作了'];
-    if (dose && alarm) return ['warn', '藥槽低液位警報中，加藥泵卻動作了'];
-    if (io.num('strokes') * 40 > io.num('water_l')) return ['warn', '加藥次數超過流量比例'];
-    if (alarm) return ['off', '藥槽低液位，暫停加藥'];
-    if (s.low > 2.4) return ['off', '低液位已超過 2 秒，還沒有警報'];
-    if (!io.on('enable')) return ['off', '加藥未致能，只累計水量'];
-    return ['on', '依流量比例加藥中'];
+    if (dose && !io.on('enable')) return ['warn', tr('加藥沒有致能，加藥泵卻動作了')];
+    if (dose && alarm) return ['warn', tr('藥槽低液位警報中，加藥泵卻動作了')];
+    if (io.num('strokes') * 40 > io.num('water_l')) return ['warn', tr('加藥次數超過流量比例')];
+    if (alarm) return ['off', tr('藥槽低液位，暫停加藥')];
+    if (s.low > 2.4) return ['off', tr('低液位已超過 2 秒，還沒有警報')];
+    if (!io.on('enable')) return ['off', tr('加藥未致能，只累計水量')];
+    return ['on', tr('依流量比例加藥中')];
   },
   draw(s, io) {
     const g = stage(T.teal, 12.4, 7, 3.4);
@@ -376,7 +377,7 @@ export const dosing = defineRig({
     pipe(g, [[8.1, 2.6, 0.5], [8.9, 2.6, 0.5]], dose, s.t, '#37B98A', 0.18);
     pipe(g, [[9.65, 3, 0.7], [9.65, 3.6, 0.7], [7.4, 3.6, 0.7], [7.4, 3.6, 2], [7.4, y, 2], [7.4, y, 1.4]], dose, s.t * 2, '#37B98A', 0.18);
     g.cyl('z', 7.4, y, 1.3, 0.24, 0.35, C.ink, { n: 6 });
-    panel(g, 0.8, 1.3, 1, 3.6, 1.8, [[`水量 ${io.num('water_l')} L`, '#7CCDF0'], [`加藥 ${io.num('strokes')} 次`, '#2BD98F']], 0.52);
+    panel(g, 0.8, 1.3, 1, 3.6, 1.8, [[tr('水量 {0} L', io.num('water_l')), '#7CCDF0'], [tr('加藥 {0} 次', io.num('strokes')), '#2BD98F']], 0.52);
     g.box(1, 1.14, 0, 0.2, 0.16, 1, C.steel);
     g.box(4, 1.14, 0, 0.2, 0.16, 1, C.steel);
     beacon(g, 11.4, 1.4, 0, C.red, alarm, 0.34);
@@ -396,7 +397,7 @@ const PLOT = 48;
 
 export const flowLoop = defineRig({
   ...T.deep,
-  aria: '流量控制迴路與趨勢圖的 2.5D 動畫',
+  aria: tr('流量控制迴路與趨勢圖的 2.5D 動畫'),
   sensors: ['pv'],
   presets: { sp: 60, man_out: 30 },
   smooth: ['pv', 'pos'],
@@ -422,14 +423,14 @@ export const flowLoop = defineRig({
   },
   status(s, io) {
     const out = io.num('out');
-    if (out < -0.01 || out > 100.01) return ['warn', '閥開度超出 0 到 100 %'];
+    if (out < -0.01 || out > 100.01) return ['warn', tr('閥開度超出 0 到 100 %')];
     if (!io.on('auto')) {
       const want = clamp(io.num('man_out'), 0, 100);
-      return Math.abs(out - want) > 0.6 ? ['off', '手動模式，開度沒有跟著 man_out'] : ['on', '手動模式，開度跟著 man_out'];
+      return Math.abs(out - want) > 0.6 ? ['off', tr('手動模式，開度沒有跟著 man_out')] : ['on', tr('手動模式，開度跟著 man_out')];
     }
-    if (io.on('at_limit') && s.far > 3) return ['off', '輸出已到極限，流量仍達不到設定值'];
-    if (s.far > 22) return ['off', '自動模式，流量一直追不上設定值'];
-    return ['on', s.far > 0 ? '自動模式，流量正在追設定值' : '自動模式，流量穩定在設定值'];
+    if (io.on('at_limit') && s.far > 3) return ['off', tr('輸出已到極限，流量仍達不到設定值')];
+    if (s.far > 22) return ['off', tr('自動模式，流量一直追不上設定值')];
+    return ['on', s.far > 0 ? tr('自動模式，流量正在追設定值') : tr('自動模式，流量穩定在設定值')];
   },
   draw(s, io) {
     const g = stage(T.deep, 12.6, 7, 5);
@@ -446,8 +447,8 @@ export const flowLoop = defineRig({
     };
     curve(0, '#FFC94D', [6, 5]);
     curve(1, '#2BD98F');
-    g.text('y', 2.4, Y, 4.06, '設定 sp', 0.4, '#A66F00');
-    g.text('y', 5.2, Y, 4.06, '流量 pv', 0.4, '#0B7A4E');
+    g.text('y', 2.4, Y, 4.06, tr('設定 sp'), 0.4, '#A66F00');
+    g.text('y', 5.2, Y, 4.06, tr('流量 pv'), 0.4, '#0B7A4E');
     // 管線、控制閥、流量計
     const y = 4.6;
     [1.2, 5.4, 11].forEach((x) => g.box(x, y - 0.3, 0, 0.4, 0.6, 0.6, C.steel));
@@ -460,7 +461,7 @@ export const flowLoop = defineRig({
     g.cyl('x', 7.8, y, 1, 0.68, 1.3, C.white, { n: 12 });
     g.box(8, y - 0.35, 1.6, 0.9, 0.7, 0.9, C.ink);
     g.text('y', 8.45, y + 0.36, 1.85, s.pv.toFixed(0), 0.5, '#2BD98F');
-    panel(g, 8.6, 1.4, 1, 3.4, 1.7, [[auto ? '自動 AUTO' : '手動 MAN', auto ? '#2BD98F' : '#FFC94D'], [`開度 ${Math.round(io.num('out'))} %`]], 0.52);
+    panel(g, 8.6, 1.4, 1, 3.4, 1.7, [[auto ? tr('自動 AUTO') : tr('手動 MAN'), auto ? '#2BD98F' : '#FFC94D'], [tr('開度 {0} %', Math.round(io.num('out')))]], 0.52);
     g.box(8.8, 1.24, 0, 0.2, 0.16, 1, C.steel);
     g.box(11.6, 1.24, 0, 0.2, 0.16, 1, C.steel);
     const [p] = station(g, 10.6, 5.7, [{ on: auto, knob: true }]);

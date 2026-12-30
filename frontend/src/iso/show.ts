@@ -3,6 +3,7 @@
  * 劇本只負責按按鈕與旁白，機台怎麼動完全由學生的程式決定。
  */
 import type { SimState } from '../types/plc';
+import { isEnglish, sourceOf } from '../i18n';
 
 export type Operation = Record<string, number | boolean>;
 
@@ -27,7 +28,9 @@ export interface ShowStep {
 const LEAD = 0.7;
 const PRESS = 0.4;
 const PATIENCE = 60;
-const readingTime = (say: string) => Math.max(2.2, 0.9 + say.replace(/`/g, '').length * 0.09);
+// 讀一句旁白要多久：中文一個字約 0.09 秒；英文字母多，一個字母算 0.05 秒
+const [ZH_CHAR, EN_CHAR] = [0.09, 0.05];
+const readingTime = (say: string, perChar: number) => Math.max(2.2, 0.9 + say.replace(/`/g, '').length * perChar);
 
 export type Director = ReturnType<typeof direct>;
 
@@ -41,6 +44,10 @@ export function direct(steps: readonly ShowStep[]) {
   let reachedAt = -1;
   const missed: number[] = [];
   const paceOf = (step?: ShowStep) => (step?.until && reachedAt >= 0 && (step.rate ?? 1) > 1 ? 1 : step?.rate ?? 1);
+  // 劇本的節奏照中文旁白排，測試驗證的也是這一份。英文旁白比較長：讀旁白的那幾秒把機台放慢，
+  // 機台走的路就和中文版一模一樣，不會因為旁白的長短錯過要等的狀態。
+  const reads = steps.map((s) => readingTime(sourceOf(s.say), ZH_CHAR));
+  const slows = steps.map((s, i) => (isEnglish() ? Math.min(1, reads[i] / readingTime(s.say, EN_CHAR)) : 1));
 
   return {
     get index() {
@@ -52,9 +59,13 @@ export function direct(steps: readonly ShowStep[]) {
     get done() {
       return index >= steps.length;
     },
-    /** 現在的播放倍率 */
+    /** 劇本排的播放倍率：快轉或慢動作 */
     get rate() {
       return paceOf(steps[index]);
+    },
+    /** 機台實際走多快：還在讀英文旁白的時候，比劇本排的再慢一點 */
+    get speed() {
+      return paceOf(steps[index]) * (index < steps.length && felt < reads[index] ? slows[index] : 1);
     },
     /** 等不到指定狀態的步驟 */
     missed,
@@ -89,7 +100,7 @@ export function direct(steps: readonly ShowStep[]) {
       if (reachedAt < 0 && (!step.until || texts.some((x) => x.includes(step.until!)))) reachedAt = t;
       const late = reachedAt < 0 && t >= (step.max ?? PATIENCE);
       if (late) missed.push(index);
-      const settled = reachedAt >= 0 && t - reachedAt >= (step.hold ?? 0.5) && felt >= readingTime(step.say);
+      const settled = reachedAt >= 0 && t - reachedAt >= (step.hold ?? 0.5) && felt >= reads[index];
       if (pressed.length > 0 || !(late || settled)) return;
       index += 1;
       t = felt = 0;

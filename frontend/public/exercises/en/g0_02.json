@@ -1,0 +1,250 @@
+{
+  "exercise_id": "G0-02",
+  "tier": "warmup",
+  "tier_label": "Warm-up",
+  "difficulty": 1,
+  "title": "Normally closed contact and safety permit (NC / NOT)",
+  "tags": [
+    "NC (normally closed)",
+    "NOT",
+    "Permit condition"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "The equipment may open the output valve only when \"the start request run_req is TRUE\" and \"the stop button stop_btn is not pressed\" and \"there is no fault (fault)\". Practice using normally closed contacts (NC) or NOT logic.",
+  "variables": [
+    {
+      "name": "run_req",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Run command"
+    },
+    {
+      "name": "stop_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Stop button (TRUE when pressed)"
+    },
+    {
+      "name": "fault",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Fault signal (TRUE when abnormal)"
+    },
+    {
+      "name": "valve",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Control valve output"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "NcSafetyGate",
+    "variables": [
+      {
+        "name": "run_req",
+        "type": "BOOL",
+        "dir": "VAR_INPUT"
+      },
+      {
+        "name": "stop_btn",
+        "type": "BOOL",
+        "dir": "VAR_INPUT"
+      },
+      {
+        "name": "fault",
+        "type": "BOOL",
+        "dir": "VAR_INPUT"
+      },
+      {
+        "name": "valve",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Connect the permit and inhibit conditions in series",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "run_req"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "valve"
+          }
+        ]
+      }
+    ]
+  },
+  "reference_st": "PROGRAM NcSafetyGate\nVAR_INPUT\n  run_req : BOOL;\n  stop_btn : BOOL;\n  fault : BOOL;\nEND_VAR\nVAR_OUTPUT\n  valve : BOOL;\nEND_VAR\n\nvalve := run_req AND NOT stop_btn AND NOT fault;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Add a normally closed contact (NC) for stop_btn in series",
+      "concept": "An NC contact conducts when the variable is FALSE and cuts off when it is TRUE (like a gate that blocks the power flow).",
+      "instruction_ld": "Add an NC contact in series to the right of run_req and select stop_btn.",
+      "instruction_st": "Change it to `valve := run_req AND NOT stop_btn;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Valve must be closed while stop is pressed",
+            "expr": "NOT (valve AND stop_btn)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Normal start",
+            "set": {
+              "run_req": true,
+              "stop_btn": false,
+              "fault": false
+            },
+            "expect": {
+              "valve": true
+            }
+          },
+          {
+            "name": "Press stop",
+            "set": {
+              "run_req": true,
+              "stop_btn": true,
+              "fault": false
+            },
+            "expect": {
+              "valve": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Add the fault cutoff (NC fault)",
+      "concept": "Always put multiple inhibit conditions in series. As soon as any one abnormal condition occurs, the output turns off at once.",
+      "instruction_ld": "Add one more NC contact in series and select fault.",
+      "instruction_st": "Add `AND NOT fault`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Valve must be closed while stop is pressed",
+            "expr": "NOT (valve AND stop_btn)"
+          },
+          {
+            "name": "Valve must be closed during a fault",
+            "expr": "NOT (valve AND fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Normal running",
+            "set": {
+              "run_req": true,
+              "stop_btn": false,
+              "fault": false
+            },
+            "expect": {
+              "valve": true
+            }
+          },
+          {
+            "name": "Fault trip",
+            "set": {
+              "run_req": true,
+              "stop_btn": false,
+              "fault": true
+            },
+            "expect": {
+              "valve": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Valve must not open while stop is pressed",
+        "expr": "NOT (valve AND stop_btn)"
+      },
+      {
+        "name": "Valve must not open during a fault",
+        "expr": "NOT (valve AND fault)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Standby",
+        "set": {
+          "run_req": false,
+          "stop_btn": false,
+          "fault": false
+        },
+        "expect": {
+          "valve": false
+        }
+      },
+      {
+        "name": "Run",
+        "set": {
+          "run_req": true,
+          "stop_btn": false,
+          "fault": false
+        },
+        "expect": {
+          "valve": true
+        }
+      },
+      {
+        "name": "Press stop",
+        "set": {
+          "run_req": true,
+          "stop_btn": true,
+          "fault": false
+        },
+        "expect": {
+          "valve": false
+        }
+      },
+      {
+        "name": "Fault trip",
+        "set": {
+          "run_req": true,
+          "stop_btn": false,
+          "fault": true
+        },
+        "expect": {
+          "valve": false
+        }
+      },
+      {
+        "name": "Back to normal",
+        "set": {
+          "run_req": true,
+          "stop_btn": false,
+          "fault": false
+        },
+        "expect": {
+          "valve": true
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_G0_02\nVAR_INPUT\n  run_req : BOOL;  (* Run command *)\n  stop_btn : BOOL;  (* Stop button (TRUE when pressed) *)\n  fault : BOOL;  (* Fault signal (TRUE when abnormal) *)\nEND_VAR\nVAR_OUTPUT\n  valve : BOOL;  (* Control valve output *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

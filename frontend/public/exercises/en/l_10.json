@@ -1,0 +1,556 @@
+{
+  "exercise_id": "L-10",
+  "tier": "basic",
+  "tier_label": "Core basics",
+  "difficulty": 2,
+  "title": "Roller shutter (up, down, stop, and upper/lower limits)",
+  "tags": [
+    "Everyday application",
+    "Interlock",
+    "Limit switch",
+    "Seal-in"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "The electric roller shutter at a shop entrance has three buttons.\n\n- Press `up_pb` once and the shutter rolls all the way up. It stops by itself when it reaches the upper limit switch `top_ls`.\n- Press `down_pb` once and the shutter comes all the way down. It stops by itself when it reaches the lower limit switch `bottom_ls`.\n- Press `stop_pb` at any time and the shutter stops right where it is.\n- `motor_up` and `motor_down` must never act at the same time. While the shutter is moving, the button for the opposite direction has no effect. You must press stop first.",
+  "variables": [
+    {
+      "name": "up_pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Up button"
+    },
+    {
+      "name": "down_pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Down button"
+    },
+    {
+      "name": "stop_pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Stop button"
+    },
+    {
+      "name": "top_ls",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Upper limit switch (TRUE at the top)"
+    },
+    {
+      "name": "bottom_ls",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Lower limit switch (TRUE at the bottom)"
+    },
+    {
+      "name": "motor_up",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Motor rolls up"
+    },
+    {
+      "name": "motor_down",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Motor lowers"
+    }
+  ],
+  "reference_st": "PROGRAM RollingShutter\nVAR_INPUT\n  up_pb : BOOL;\n  down_pb : BOOL;\n  stop_pb : BOOL;\n  top_ls : BOOL;\n  bottom_ls : BOOL;\nEND_VAR\nVAR_OUTPUT\n  motor_up : BOOL;\n  motor_down : BOOL;\nEND_VAR\n\nmotor_up := (up_pb OR motor_up) AND NOT stop_pb AND NOT top_ls AND NOT motor_down;\nmotor_down := (down_pb OR motor_down) AND NOT stop_pb AND NOT bottom_ls AND NOT motor_up;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Stop at the upper limit",
+      "concept": "A limit switch is a sensor that the shutter itself trips. Put its normally closed contact in series in the rung, and the power is cut as soon as the shutter is in position.",
+      "instruction_ld": "Select rung 1 and click \"+ Series NC\". Set the new contact to `top_ls`.",
+      "instruction_st": "Make `motor_up` true when \"`up_pb` is pressed or the shutter is already going up\", and stop is not pressed, and `top_ls` is not reached yet.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Shutter at the bottom, press up",
+            "set": {
+              "bottom_ls": true,
+              "top_ls": false,
+              "up_pb": true
+            },
+            "expect": {
+              "motor_up": true
+            }
+          },
+          {
+            "name": "Release the button, keeps going up",
+            "set": {
+              "up_pb": false,
+              "bottom_ls": false
+            },
+            "expect": {
+              "motor_up": true
+            }
+          },
+          {
+            "name": "Reaches the upper limit, stops by itself",
+            "set": {
+              "top_ls": true
+            },
+            "expect": {
+              "motor_up": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Build the rung for going down",
+      "concept": "Going down mirrors going up: use `down_pb`, `motor_down`, and `bottom_ls` instead.",
+      "instruction_ld": "Click \"+ Add rung\" and complete `motor_down` in the same way as rung 1.",
+      "instruction_st": "Complete `motor_down` in the same way.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Shutter at the top, press down",
+            "set": {
+              "top_ls": true,
+              "bottom_ls": false,
+              "down_pb": true
+            },
+            "expect": {
+              "motor_down": true
+            }
+          },
+          {
+            "name": "Release the button, keeps going down",
+            "set": {
+              "down_pb": false,
+              "top_ls": false
+            },
+            "expect": {
+              "motor_down": true
+            }
+          },
+          {
+            "name": "Press stop, stops halfway",
+            "set": {
+              "stop_pb": true
+            },
+            "expect": {
+              "motor_down": false
+            }
+          },
+          {
+            "name": "Press down again",
+            "set": {
+              "stop_pb": false,
+              "down_pb": true
+            },
+            "expect": {
+              "motor_down": true
+            }
+          },
+          {
+            "name": "Reaches the lower limit, stops by itself",
+            "set": {
+              "down_pb": false,
+              "bottom_ls": true
+            },
+            "expect": {
+              "motor_down": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Interlock the two directions",
+      "concept": "If the up and down contactors close at the same time, there is a short circuit. Put the normally closed contact of the other output in series in each rung, and the two can never be true at the same time.",
+      "instruction_ld": "Add a normally closed `motor_down` contact in series in the up rung, and a normally closed `motor_up` contact in series in the down rung.",
+      "instruction_st": "Add \"the other output is not on\" to the condition of each output.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Shutter at the bottom, press up",
+            "set": {
+              "bottom_ls": true,
+              "top_ls": false,
+              "up_pb": true
+            },
+            "expect": {
+              "motor_up": true,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "Release the button, keeps going up",
+            "set": {
+              "up_pb": false,
+              "bottom_ls": false
+            },
+            "expect": {
+              "motor_up": true,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "Press down while going up, no response",
+            "set": {
+              "down_pb": true
+            },
+            "expect": {
+              "motor_up": true,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "down_pb": false
+            },
+            "expect": {
+              "motor_up": true,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "Reaches the upper limit, stops by itself",
+            "set": {
+              "top_ls": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "Press up again at the top, no movement",
+            "set": {
+              "up_pb": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "Press down, shutter comes down",
+            "set": {
+              "up_pb": false,
+              "down_pb": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": true
+            }
+          },
+          {
+            "name": "Leaves the upper limit, keeps going down",
+            "set": {
+              "down_pb": false,
+              "top_ls": false
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": true
+            }
+          },
+          {
+            "name": "Press up while going down, no response",
+            "set": {
+              "up_pb": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": true
+            }
+          },
+          {
+            "name": "Press stop on the way, stops halfway",
+            "set": {
+              "up_pb": false,
+              "stop_pb": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "Release stop, shutter does not move by itself",
+            "set": {
+              "stop_pb": false
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "Press down again",
+            "set": {
+              "down_pb": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": true
+            }
+          },
+          {
+            "name": "Reaches the lower limit, stops by itself",
+            "set": {
+              "down_pb": false,
+              "bottom_ls": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Shutter at the bottom, press up",
+        "set": {
+          "bottom_ls": true,
+          "top_ls": false,
+          "up_pb": true
+        },
+        "expect": {
+          "motor_up": true,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "Release the button, keeps going up",
+        "set": {
+          "up_pb": false,
+          "bottom_ls": false
+        },
+        "expect": {
+          "motor_up": true,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "Press down while going up, no response",
+        "set": {
+          "down_pb": true
+        },
+        "expect": {
+          "motor_up": true,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "down_pb": false
+        },
+        "expect": {
+          "motor_up": true,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "Reaches the upper limit, stops by itself",
+        "set": {
+          "top_ls": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "Press up again at the top, no movement",
+        "set": {
+          "up_pb": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "Press down, shutter comes down",
+        "set": {
+          "up_pb": false,
+          "down_pb": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": true
+        }
+      },
+      {
+        "name": "Leaves the upper limit, keeps going down",
+        "set": {
+          "down_pb": false,
+          "top_ls": false
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": true
+        }
+      },
+      {
+        "name": "Press up while going down, no response",
+        "set": {
+          "up_pb": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": true
+        }
+      },
+      {
+        "name": "Press stop on the way, stops halfway",
+        "set": {
+          "up_pb": false,
+          "stop_pb": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "Release stop, shutter does not move by itself",
+        "set": {
+          "stop_pb": false
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "Press down again",
+        "set": {
+          "down_pb": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": true
+        }
+      },
+      {
+        "name": "Reaches the lower limit, stops by itself",
+        "set": {
+          "down_pb": false,
+          "bottom_ls": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_L_10",
+    "variables": [
+      {
+        "name": "up_pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Up button"
+      },
+      {
+        "name": "down_pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Down button"
+      },
+      {
+        "name": "stop_pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Stop button"
+      },
+      {
+        "name": "top_ls",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Upper limit switch (TRUE at the top)"
+      },
+      {
+        "name": "bottom_ls",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Lower limit switch (TRUE at the bottom)"
+      },
+      {
+        "name": "motor_up",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Motor rolls up"
+      },
+      {
+        "name": "motor_down",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Motor lowers"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Up: has seal-in and stop, does not stop by itself yet",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "parallel",
+              "id": "p1",
+              "branches": [
+                {
+                  "kind": "contact",
+                  "id": "n1",
+                  "op": "NO",
+                  "var": "up_pb"
+                },
+                {
+                  "kind": "contact",
+                  "id": "n2",
+                  "op": "NO",
+                  "var": "motor_up"
+                }
+              ]
+            },
+            {
+              "kind": "contact",
+              "id": "n3",
+              "op": "NC",
+              "var": "stop_pb"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "motor_up"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_10\nVAR_INPUT\n  up_pb : BOOL;  (* Up button *)\n  down_pb : BOOL;  (* Down button *)\n  stop_pb : BOOL;  (* Stop button *)\n  top_ls : BOOL;  (* Upper limit switch (TRUE at the top) *)\n  bottom_ls : BOOL;  (* Lower limit switch (TRUE at the bottom) *)\nEND_VAR\nVAR_OUTPUT\n  motor_up : BOOL;  (* Motor rolls up *)\n  motor_down : BOOL;  (* Motor lowers *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

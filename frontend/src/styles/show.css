@@ -139,14 +139,15 @@
   font-size: 16px;
   font-weight: 700;
 }
+/* 標籤欄跟著最長的標籤走：中文兩個字，英文的 Designer 比較長 */
 .show-plate dl {
+  display: grid;
+  grid-template-columns: minmax(44px, max-content) minmax(0, 1fr);
+  gap: 4px 8px;
   padding-top: 10px;
 }
 .show-plate dl div {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  gap: 8px;
-  padding: 2px 0;
+  display: contents;
 }
 .show-plate dd {
   font-weight: 700;

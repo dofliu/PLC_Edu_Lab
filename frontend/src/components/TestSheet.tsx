@@ -4,6 +4,7 @@ import { formatShortDateTime } from '../utils/storageAdapter';
 import { renderInline } from '../utils/richText';
 import { checkText, explainFailure } from '../utils/testText';
 import { CloseIcon } from './Icons';
+import { tr } from '../i18n';
 
 interface Props {
   exerciseId: string;
@@ -22,7 +23,7 @@ interface Props {
 }
 
 const Mark: React.FC<{ ok: boolean }> = ({ ok }) => (
-  <svg width="18" height="18" viewBox="0 0 18 18" role="img" aria-label={ok ? '通過' : '未通過'}>
+  <svg width="18" height="18" viewBox="0 0 18 18" role="img" aria-label={ok ? tr('通過') : tr('未通過')}>
     <rect width="18" height="18" rx={ok ? 9 : 3} className={ok ? 'ok' : 'bad'} />
     <path
       d={ok ? 'M5 9.5l2.8 2.8L13 6.5' : 'M5.5 5.5l7 7M12.5 5.5l-7 7'}
@@ -53,23 +54,23 @@ export const TestSheet: React.FC<Props> = ({
 
   const ok = result.steps.filter((s) => s.passed).length;
   const total = result.steps.length;
-  const heading = result.passed ? `測試通過 ${ok} / ${total}` : total > 0 ? `還沒過關，${ok} / ${total} 個情境正確` : '還不能測試';
+  const heading = result.passed ? tr('測試通過 {0} / {1}', ok, total) : total > 0 ? tr('還沒過關，{0} / {1} 個情境正確', ok, total) : tr('還不能測試');
   const cov = result.coverage && result.coverage.total > 0 ? result.coverage : null;
 
   return (
-    <section className="ws-sheet" role="dialog" aria-label={`${exerciseId} 測試結果`}>
+    <section className="ws-sheet" role="dialog" aria-label={tr('{0} 測試結果', exerciseId)}>
       <div className="sh-head">
         <h2 ref={headRef} tabIndex={-1}>
           {heading}
         </h2>
-        <button type="button" className="sh-close" aria-label="關閉測試結果" onClick={onClose}>
+        <button type="button" className="sh-close" aria-label={tr('關閉測試結果')} onClick={onClose}>
           <CloseIcon size={18} />
         </button>
       </div>
 
-      <p className={result.passed ? '' : 'sh-why'}>{renderInline(explainFailure(result) ?? '每個情境都正確，這一題完成了。')}</p>
+      <p className={result.passed ? '' : 'sh-why'}>{renderInline(explainFailure(result) ?? tr('每個情境都正確，這一題完成了。'))}</p>
       {result.passed && hasDoubleCoil && (
-        <p className="sh-warn">同一個輸出寫了兩個線圈（LD-W01）。情境雖然通過，建議合併到同一條迴路。</p>
+        <p className="sh-warn">{tr('同一個輸出寫了兩個線圈（LD-W01）。情境雖然通過，建議合併到同一條迴路。')}</p>
       )}
 
       {result.steps.length > 0 && (
@@ -93,9 +94,11 @@ export const TestSheet: React.FC<Props> = ({
 
       {(cov || (history && history.attempts > 0)) && (
         <p className="sh-meta">
-          {cov && `CASE 狀態覆蓋 ${cov.covered} / ${cov.total}　`}
+          {cov && tr('CASE 狀態覆蓋 {0} / {1}　', cov.covered, cov.total)}
           {history &&
-            `共測試 ${history.attempts} 次，${history.bestStepsTotal ? `最佳 ${history.bestStepsPassed} / ${history.bestStepsTotal}，` : ''}上次 ${formatShortDateTime(history.lastAttemptAt || '')}`}
+            (history.bestStepsTotal
+              ? tr('共測試 {0} 次，最佳 {1} / {2}，上次 {3}', history.attempts, history.bestStepsPassed, history.bestStepsTotal, formatShortDateTime(history.lastAttemptAt || ''))
+              : tr('共測試 {0} 次，上次 {1}', history.attempts, formatShortDateTime(history.lastAttemptAt || '')))}
         </p>
       )}
 
@@ -104,12 +107,12 @@ export const TestSheet: React.FC<Props> = ({
           <>
             {onShowcase && (
               <button type="button" className="btn-ink" onClick={onShowcase}>
-                看過關動畫
+                {tr('看過關動畫')}
               </button>
             )}
             {nextTitle && (
               <button type="button" className="btn-plain" onClick={onNext}>
-                下一題：{nextTitle}
+                {tr('下一題：')}{nextTitle}
               </button>
             )}
           </>
@@ -117,16 +120,16 @@ export const TestSheet: React.FC<Props> = ({
           <>
             {total > 0 && pendingStep !== null ? (
               <button type="button" className="btn-ink" onClick={onGoStep}>
-                回到第 {pendingStep} 步
+                {tr('回到第 {0} 步', pendingStep)}
               </button>
             ) : (
               <button type="button" className="btn-ink" onClick={onClose}>
-                回去修改程式
+                {tr('回去修改程式')}
               </button>
             )}
             {total > 0 && (
               <button type="button" className="btn-plain" onClick={onHint}>
-                給我提示
+                {tr('給我提示')}
               </button>
             )}
           </>

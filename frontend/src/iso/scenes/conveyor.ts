@@ -1,6 +1,7 @@
 /** BM-06 輸送帶金屬件分揀：入口判別材質、佇列追蹤、推桿分流。 */
 import { Iso, clamp, darken, lighten, type IsoScene } from '../engine';
 import { isOn, num, substeps, type Machine, type Vars } from '../machine';
+import { tr } from '../../i18n';
 
 interface Item {
   id: number;
@@ -210,15 +211,15 @@ export const conveyorMachine: Machine<ConveyorState> = {
   status(s, vars) {
     const run = isOn(vars, 'run');
     const belt = isOn(vars, 'conveyor');
-    if (!run && belt) return { text: 'run 已關，輸送帶卻還在轉', tone: 'warn' };
-    if (!run && s.push) return { text: 'run 已關，推桿卻還在動作', tone: 'warn' };
-    if (isOn(vars, 'overflow')) return { text: '追蹤異常：工件和登錄對不上', tone: 'warn' };
+    if (!run && belt) return { text: tr('run 已關，輸送帶卻還在轉'), tone: 'warn' };
+    if (!run && s.push) return { text: tr('run 已關，推桿卻還在動作'), tone: 'warn' };
+    if (isOn(vars, 'overflow')) return { text: tr('追蹤異常：工件和登錄對不上'), tone: 'warn' };
     if (s.missT > 0 && s.miss) {
-      return { text: s.miss === 'pushed' ? '一般件被推進金屬箱了' : '金屬件沒有被推下來', tone: 'warn' };
+      return { text: s.miss === 'pushed' ? tr('一般件被推進金屬箱了') : tr('金屬件沒有被推下來'), tone: 'warn' };
     }
-    if (run && !belt) return { text: 'run 已開，輸送帶還沒動', tone: 'off' };
-    if (s.push) return { text: '推桿動作中', tone: 'on' };
-    return belt ? { text: '輸送帶運轉中', tone: 'on' } : { text: '輸送帶停止', tone: 'off' };
+    if (run && !belt) return { text: tr('run 已開，輸送帶還沒動'), tone: 'off' };
+    if (s.push) return { text: tr('推桿動作中'), tone: 'on' };
+    return belt ? { text: tr('輸送帶運轉中'), tone: 'on' } : { text: tr('輸送帶停止'), tone: 'off' };
   },
 };
 
@@ -272,7 +273,7 @@ export const conveyor: IsoScene<ConveyorState> = {
   bg: '#F4B720',
   leader: '#14191D',
   warm: 9.3,
-  aria: '輸送帶金屬件分揀站的 2.5D 動畫',
+  aria: tr('輸送帶金屬件分揀站的 2.5D 動畫'),
   init: conveyorMachine.init,
   step(s, dt) {
     conveyorMachine.advance(s, dt, demoControl(s, dt), true);
@@ -331,8 +332,8 @@ export const conveyor: IsoScene<ConveyorState> = {
     drawBin(g, 6.8, 6.3, 2.2, 2, '#2F7F95', s.binM);
     out.forEach((i) => drawItem(g, i));
     drawBin(g, 11.7, 2.3, 2.1, 2.1, '#B96B2C', s.binP);
-    g.text('y', 7.9, 8.32, 0.45, '金屬 ' + s.metal, 0.5, '#FFFFFF');
-    g.text('y', 12.75, 4.42, 0.45, '一般 ' + s.plain, 0.5, '#FFFFFF');
+    g.text('y', 7.9, 8.32, 0.45, tr('金屬 ') + s.metal, 0.5, '#FFFFFF');
+    g.text('y', 12.75, 4.42, 0.45, tr('一般 ') + s.plain, 0.5, '#FFFFFF');
     g.tag(2.4, 4.6, 2.5, -84, -22, 'pe_entry', s.pe);
     g.tag(3.06, 3.4, 3.2, 26, -62, 'metal', s.md);
     g.tag(7.9, 1.1, 2.2, 44, -62, 'pusher', s.push);

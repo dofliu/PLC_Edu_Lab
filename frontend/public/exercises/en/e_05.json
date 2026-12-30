@@ -1,0 +1,237 @@
+{
+  "exercise_id": "E-05",
+  "tier": "element",
+  "tier_label": "Element drills",
+  "difficulty": 1,
+  "title": "SET and RESET coils: remember what has happened",
+  "tags": [
+    "SET",
+    "RESET",
+    "Latch"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "Once the sensor `sensor` has been triggered even one time, the alarm lamp `alarm_lamp` must stay on. It does not go off when the sensor returns to normal. It goes off only when someone presses the confirm button `ack`.\n\nA normal coil follows its condition on every scan. A SET coil only sets the signal to TRUE, and a RESET coil only clears it to FALSE. Used together, the two can \"remember\".",
+  "variables": [
+    {
+      "name": "sensor",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Intrusion sensor"
+    },
+    {
+      "name": "ack",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Confirm button"
+    },
+    {
+      "name": "alarm_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Alarm lamp"
+    }
+  ],
+  "reference_st": "PROGRAM SetReset\nVAR_INPUT\n  sensor : BOOL;\n  ack : BOOL;\nEND_VAR\nVAR_OUTPUT\n  alarm_lamp : BOOL;\nEND_VAR\n\nIF sensor THEN\n  alarm_lamp := TRUE;\nEND_IF;\nIF ack THEN\n  alarm_lamp := FALSE;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Change the coil to SET",
+      "concept": "A SET coil sets the signal to TRUE when its condition is true and does nothing when the condition is not true, so the signal stays.",
+      "instruction_ld": "Click the `alarm_lamp` coil to switch it to SET (an S appears between the parentheses).",
+      "instruction_st": "Write `IF sensor THEN alarm_lamp := TRUE; END_IF;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Not triggered yet, lamp off",
+            "set": {
+              "sensor": false,
+              "ack": false
+            },
+            "expect": {
+              "alarm_lamp": false
+            }
+          },
+          {
+            "name": "Sensor triggered, lamp on",
+            "set": {
+              "sensor": true
+            },
+            "expect": {
+              "alarm_lamp": true
+            }
+          },
+          {
+            "name": "Sensor back to normal, lamp still on",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "alarm_lamp": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Add a RESET rung to clear it",
+      "concept": "Where there is a SET, there must be a RESET. Otherwise, once set, the lamp never goes off.",
+      "instruction_ld": "Click \"+ Add rung\". Set the contact to `ack`, set the coil to `alarm_lamp`, and switch the coil to RESET (an R appears between the parentheses).",
+      "instruction_st": "Then add `IF ack THEN alarm_lamp := FALSE; END_IF;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Not triggered yet, lamp off",
+            "set": {
+              "sensor": false,
+              "ack": false
+            },
+            "expect": {
+              "alarm_lamp": false
+            }
+          },
+          {
+            "name": "Sensor triggered, lamp on",
+            "set": {
+              "sensor": true
+            },
+            "expect": {
+              "alarm_lamp": true
+            }
+          },
+          {
+            "name": "Sensor back to normal, lamp still on",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "alarm_lamp": true
+            }
+          },
+          {
+            "name": "Press the confirm button, lamp off",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "alarm_lamp": false
+            }
+          },
+          {
+            "name": "Release the confirm button, lamp stays off",
+            "set": {
+              "ack": false
+            },
+            "expect": {
+              "alarm_lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Not triggered yet, lamp off",
+        "set": {
+          "sensor": false,
+          "ack": false
+        },
+        "expect": {
+          "alarm_lamp": false
+        }
+      },
+      {
+        "name": "Sensor triggered, lamp on",
+        "set": {
+          "sensor": true
+        },
+        "expect": {
+          "alarm_lamp": true
+        }
+      },
+      {
+        "name": "Sensor back to normal, lamp still on",
+        "set": {
+          "sensor": false
+        },
+        "expect": {
+          "alarm_lamp": true
+        }
+      },
+      {
+        "name": "Press the confirm button, lamp off",
+        "set": {
+          "ack": true
+        },
+        "expect": {
+          "alarm_lamp": false
+        }
+      },
+      {
+        "name": "Release the confirm button, lamp stays off",
+        "set": {
+          "ack": false
+        },
+        "expect": {
+          "alarm_lamp": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_05",
+    "variables": [
+      {
+        "name": "sensor",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Intrusion sensor"
+      },
+      {
+        "name": "ack",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Confirm button"
+      },
+      {
+        "name": "alarm_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Alarm lamp"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Normal coil: the lamp goes off as soon as the sensor returns to normal",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "sensor"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "alarm_lamp"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_05\nVAR_INPUT\n  sensor : BOOL;  (* Intrusion sensor *)\n  ack : BOOL;  (* Confirm button *)\nEND_VAR\nVAR_OUTPUT\n  alarm_lamp : BOOL;  (* Alarm lamp *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

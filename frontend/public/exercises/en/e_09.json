@@ -1,0 +1,234 @@
+{
+  "exercise_id": "E-09",
+  "tier": "element",
+  "tier_label": "Element drills",
+  "difficulty": 1,
+  "title": "Pulse timer (TP): one press sprays for a fixed 2 seconds",
+  "tags": [
+    "TP",
+    "Timer",
+    "One-shot"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "Press `pb` once, and the spray solenoid valve `valve` opens for a fixed **2 seconds** and then closes. However long you press, it sprays for only 2 seconds.\n\nTP is a pulse timer: as soon as IN turns on, Q becomes TRUE and stays TRUE for the preset time PT. When the time is up, Q becomes FALSE. How long IN is held makes no difference.",
+  "variables": [
+    {
+      "name": "pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Spray button"
+    },
+    {
+      "name": "valve",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Spray solenoid valve"
+    },
+    {
+      "name": "t1",
+      "type": "TP",
+      "dir": "VAR",
+      "comment": "Pulse timer"
+    }
+  ],
+  "reference_st": "PROGRAM TpDrill\nVAR_INPUT\n  pb : BOOL;\nEND_VAR\nVAR_OUTPUT\n  valve : BOOL;\nEND_VAR\nVAR\n  t1 : TP;\nEND_VAR\n\nt1(IN := pb, PT := T#2s);\nvalve := t1.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Replace TON with TP",
+      "concept": "TP outputs a pulse of fixed length. The next pulse can be triggered only after IN has turned off and this pulse has also ended.",
+      "instruction_ld": "Click `TON` on the block twice: it goes through `TOF` and becomes `TP`.",
+      "instruction_st": "Declare `t1` as `TP`, then write `t1(IN := pb, PT := T#2s);` and `valve := t1.Q;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Press once, spraying starts",
+            "set": {
+              "pb": true
+            },
+            "cycles": 2,
+            "expect": {
+              "valve": true
+            }
+          },
+          {
+            "name": "Released for 1 second, still spraying",
+            "set": {
+              "pb": false
+            },
+            "cycles": 10,
+            "expect": {
+              "valve": true
+            }
+          },
+          {
+            "name": "After a full 2 seconds, it stops by itself",
+            "set": {
+              "pb": false
+            },
+            "cycles": 12,
+            "expect": {
+              "valve": false
+            }
+          },
+          {
+            "name": "Held down for 1 second, spraying",
+            "set": {
+              "pb": true
+            },
+            "cycles": 10,
+            "expect": {
+              "valve": true
+            }
+          },
+          {
+            "name": "Held 2 more seconds, already stopped",
+            "set": {
+              "pb": true
+            },
+            "cycles": 20,
+            "expect": {
+              "valve": false
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "valve": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Press once, spraying starts",
+        "set": {
+          "pb": true
+        },
+        "cycles": 2,
+        "expect": {
+          "valve": true
+        }
+      },
+      {
+        "name": "Released for 1 second, still spraying",
+        "set": {
+          "pb": false
+        },
+        "cycles": 10,
+        "expect": {
+          "valve": true
+        }
+      },
+      {
+        "name": "After a full 2 seconds, it stops by itself",
+        "set": {
+          "pb": false
+        },
+        "cycles": 12,
+        "expect": {
+          "valve": false
+        }
+      },
+      {
+        "name": "Held down for 1 second, spraying",
+        "set": {
+          "pb": true
+        },
+        "cycles": 10,
+        "expect": {
+          "valve": true
+        }
+      },
+      {
+        "name": "Held 2 more seconds, already stopped",
+        "set": {
+          "pb": true
+        },
+        "cycles": 20,
+        "expect": {
+          "valve": false
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "valve": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_09",
+    "variables": [
+      {
+        "name": "pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Spray button"
+      },
+      {
+        "name": "valve",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Spray solenoid valve"
+      },
+      {
+        "name": "t1",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "Pulse timer"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Right now you must hold the button for 2 seconds before it sprays, and it stops as soon as you let go",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "pb"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "TON",
+            "instance": "t1",
+            "params": {
+              "PT": "T#2s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "valve"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_09\nVAR_INPUT\n  pb : BOOL;  (* Spray button *)\nEND_VAR\nVAR_OUTPUT\n  valve : BOOL;  (* Spray solenoid valve *)\nEND_VAR\nVAR\n  t1 : TP;  (* Pulse timer *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

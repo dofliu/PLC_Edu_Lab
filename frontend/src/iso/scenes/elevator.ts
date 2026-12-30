@@ -1,6 +1,7 @@
 /** BM-13 三層樓電梯：呼叫登記、順向停靠、開關門與乘客。 */
 import { Iso, clamp, darken, type IsoScene } from '../engine';
 import { isOn, substeps, type Machine, type Vars } from '../machine';
+import { tr } from '../../i18n';
 
 interface Person {
   id: number;
@@ -130,17 +131,17 @@ export const elevatorMachine: Machine<ElevatorState> = {
   },
   status(s, vars) {
     const at = FLOORS.find((f) => isOn(vars, `at${f}`)) ?? 0;
-    if (s.up && s.down) return { text: '上行、下行同時輸出，電梯不敢動', tone: 'warn' };
-    if (s.open && (s.up || s.down)) return { text: '門開著，馬達卻還在轉', tone: 'warn' };
-    if (s.up && at === 3) return { text: '已經到 3 樓，卻還在上行', tone: 'warn' };
-    if (s.down && at === 1) return { text: '已經到 1 樓，卻還在下行', tone: 'warn' };
-    if (s.open && !at) return { text: '車廂不在樓層，門卻打開了', tone: 'warn' };
-    if (s.up) return { text: '上行中', tone: 'on' };
-    if (s.down) return { text: '下行中', tone: 'on' };
-    if (s.open) return { text: `${at} 樓開門中`, tone: 'on' };
-    if (!at) return { text: '電梯停在樓層之間', tone: 'off' };
-    if (s.idle > 0.5 && s.ppl.some((p) => p.st === 'wait')) return { text: '有人在等，電梯還沒動', tone: 'off' };
-    return { text: `停在 ${at} 樓`, tone: 'off' };
+    if (s.up && s.down) return { text: tr('上行、下行同時輸出，電梯不敢動'), tone: 'warn' };
+    if (s.open && (s.up || s.down)) return { text: tr('門開著，馬達卻還在轉'), tone: 'warn' };
+    if (s.up && at === 3) return { text: tr('已經到 3 樓，卻還在上行'), tone: 'warn' };
+    if (s.down && at === 1) return { text: tr('已經到 1 樓，卻還在下行'), tone: 'warn' };
+    if (s.open && !at) return { text: tr('車廂不在樓層，門卻打開了'), tone: 'warn' };
+    if (s.up) return { text: tr('上行中'), tone: 'on' };
+    if (s.down) return { text: tr('下行中'), tone: 'on' };
+    if (s.open) return { text: tr('{0} 樓開門中', at), tone: 'on' };
+    if (!at) return { text: tr('電梯停在樓層之間'), tone: 'off' };
+    if (s.idle > 0.5 && s.ppl.some((p) => p.st === 'wait')) return { text: tr('有人在等，電梯還沒動'), tone: 'off' };
+    return { text: tr('停在 {0} 樓', at), tone: 'off' };
   },
 };
 
@@ -192,7 +193,7 @@ export const elevator: IsoScene<ElevatorState> = {
   bg: '#A8C6D8',
   leader: '#14191D',
   warm: 6.6,
-  aria: '三層樓電梯呼叫與停靠的 2.5D 動畫',
+  aria: tr('三層樓電梯呼叫與停靠的 2.5D 動畫'),
   init: elevatorMachine.init,
   step(s, dt) {
     elevatorMachine.advance(s, dt, demoControl(s, dt), true);
@@ -282,7 +283,7 @@ export const elevator: IsoScene<ElevatorState> = {
     });
     [[182, 34], [172, -6], [150, -34]].forEach(([dx, dy], f) => g.tag(7.56, 2.95, 1.42 + H * f, dx, dy, `lamp${f + 1}`, s.lamps[f]));
     const drive = [s.up && 'up', s.down && 'down', s.open && 'door_open'].filter(Boolean);
-    g.tag(x0, y1, z + 1.3, -96, -8, drive.join(' + ') || '停止', drive.length > 0, drive.length > 1 ? 'warn' : 'ok');
+    g.tag(x0, y1, z + 1.3, -96, -8, drive.join(' + ') || tr('停止'), drive.length > 0, drive.length > 1 ? 'warn' : 'ok');
     const at = floorOf(s);
     FLOORS.forEach((f) => g.lamp(4.6, Y + 0.12, (f - 1) * H + 2.9, 0.12, '#2BD98F', s.at[f - 1]));
     if (at) g.tag(4.6, Y + 0.12, (at - 1) * H + 2.9, -88, -30, `at${at}`, true);
