@@ -24,6 +24,10 @@ describe('網址路由', () => {
     expect(parseRoute('#/sandbox')).toEqual({ page: 'work', id: 'SANDBOX' });
     expect(parseRoute('')).toEqual({ page: 'home' });
     expect(parseRoute('#/x/<script>')).toEqual({ page: 'home' });
+    for (const tab of ['levels', 'roster', 'records', 'device'] as const) {
+      expect(parseRoute(routeHash({ page: 'teacher', tab }))).toEqual({ page: 'teacher', tab });
+    }
+    expect(parseRoute('#/teacher/nope')).toEqual({ page: 'teacher', tab: 'levels' });
     for (const x of catalog) expect(parseRoute(routeHash({ page: 'work', id: x.exercise_id }))).toEqual({ page: 'work', id: x.exercise_id });
   });
 });

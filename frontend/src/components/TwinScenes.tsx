@@ -12,24 +12,6 @@ export interface TwinSceneProps {
   hideBoolPills?: boolean;
 }
 
-export const SCENE_LABELS: Record<string, string> = {
-  motor_panel: '⚙ 馬達實景',
-  water_tank: '💧 儲槽液位',
-  traffic_light: '🚦 交通號誌',
-  stack_light: '🚨 三色塔燈',
-  conveyor: '📦 輸送帶／檢料',
-  pneumatic: '🔩 雙氣壓缸',
-  parking_gate: '🅿 停車場閘門',
-  auto_door: '🚪 自動門',
-  elevator: '🛗 三層電梯',
-  furnace: '🔥 加熱爐溫控',
-  car_wash: '🚿 自動洗車機',
-  stairs_light: '💡 樓梯感應燈',
-  vending: '🥤 自動販賣機',
-  crossing: '🚧 鐵路平交道',
-  io_panel: '💡 I/O 面板',
-};
-
 function readBool(state: SimState | null, pending: Record<string, boolean | number | string>, name: string): boolean {
   if (name in pending) return Boolean(pending[name]);
   return Boolean(state?.inputImage?.[name] ?? state?.vars?.[name]);

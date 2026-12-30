@@ -60,7 +60,7 @@
 - [x] **E1. 補齊 `B-06` / `L-01`~`L-04` 多步驟引導教學（Guided Steps）**：升級為 2 步漸進式引導，全題庫共 31 組分步檢核情境 100% 通過驗證。
 - [x] **E2. 新增台灣工配／生活常見題型（41 → 45 題）**：新增 `L-05` 雙抽水機交替運轉（防磨耗＋備援並聯）、`L-06` 感應式自動洗手烘手機（防抖延時＋清潔鎖定）、`L-07` 大樓火警煙霧排風與灑水連動（栓鎖＋消音復歸）、`L-08` 停車場剩餘車位 LED 顯示（加減計數＋滿位禁入），並補齊 4 題專屬即時實景視覺連動。
 - [x] **E3. 導入 Vitest 單元測試並接入 GitHub Actions CI**：新增 `plantSim.test.ts`（14 座閉迴路物理）與 `teacherAndStorage.test.ts`（codec / storageAdapter / 班級名單 CSV / 成績冊比對 / 防公式注入 / XSS），15/15 測試通過並加入 `.github/workflows/deploy.yml` 品質閘門。
-- [x] **E4. 擴充 Playwright 迴歸測試 (`tests/smoke_e2e.py`)**：納入 45 題題庫驗證、深淺色主題切換、`HelpModal` + `Esc`、學生草稿還原與手機 `360×640` / `360×740` / `390×844` 無溢出檢查。
+- [x] **E4. 擴充 Playwright 迴歸測試 (`tests/smoke_e2e.py`)**：納入 45 題題庫驗證、教師開題到收件核對的完整流程、深淺色主題切換、`HelpModal` + `Esc`、學生草稿還原與手機 `360×640` / `360×740` / `390×844` 無溢出檢查。
 
 ---
 
@@ -73,7 +73,8 @@
 - [x] **F7. 四座閉迴路工作台機台**：`BM-05` 水塔、`BM-06` 輸送帶、`BM-13` 電梯、`L-04` 平交道的實景改成 `src/iso` 2.5D 場景，由學生程式驅動，感測器由機台送回程式，也可以改成手動。新增機台的做法：在 `src/iso/scenes/` 實作 `Machine`（`sense` / `advance` / `status`），再登記題號（登記處已在 F8 移到 `src/iso/rigs/index.ts`）。
 - [x] **F8. 其餘 40 題的 2.5D 工作台機台**：45 題全部改成 `src/iso` 場景。新增機台的做法：在 `src/iso/rigs/` 用 `defineRig` 寫 `sense` / `scan` / `move` / `status` / `draw`（零件在 `src/iso/parts.ts`），到 `rigs/index.ts` 登記題號，再到 `rigs.reference.test.js` 補操作劇本、到 `rigs.wrong.test.js` 補一個寫錯的例子，最後在 `src/iso/shows.ts` 寫過關動畫的劇本；漏補會測試失敗。
 - [x] **F9. 「工控盤面」UI 改版第三階段**：過關動畫改用工作台的 2.5D 機台與同一個掃描迴圈，45 題各有操作劇本、旁白與即時時序圖。
-- [ ] **F10. 「工控盤面」UI 改版第四階段**：教師管理介面套用新版面。
+- [x] **F10. 「工控盤面」UI 改版第四階段**：教師管理從抽屜改成獨立頁面（`src/components/teacher/`，網址 `#/teacher`、`/roster`、`/records`、`/device`）。關卡開放畫成配電盤，每題一顆分路開關；名單與紀錄在手機改成逐人清單。
+- [ ] **F11. 剩下的對話框套用新版面**：學生身分卡、使用說明、助教仍是舊樣式，字級偏小。
 - [ ] **F5. Android TWA / Capacitor APK 打包範本**：依據已完成的 PWA 設定，補齊 `docs/android_apk_packaging.md` 與 Bubblewrap / Capacitor 建置腳本，方便教師產出校內發放用 `.apk`。
 
 ---
@@ -90,3 +91,4 @@
 | 2026-12-29 23:15 | （本次 PR） | F7：`BM-05` / `BM-06` / `BM-13` / `L-04` 工作台改成閉迴路 2.5D 機台；操作盒新增感測器列（機台自動／手動）。順帶修正：`bridge.py` 讀錯功能塊欄位，所有題目的計時器與計數器在畫面上一直顯示 0／FALSE | `unittest` 8/8、`vitest` 46/46、45 題參考解驗證、`typecheck` + `build` + 新增四座機台的 `smoke_e2e.py` 全綠 | F8 |
 | 2026-12-30 00:10 | （本次 PR） | F8：其餘 40 題的 2.5D 工作台機台；標籤會自動互相讓開；`BM-29` 快轉時間並以時分顯示。順帶修正：`L-02` 購買鍵被畫成旋鈕。測試新增：44 座機台都用真正的執行環境跑參考解、亂按與重新載入、故意寫錯的程式三種閉迴路測試；`smoke_e2e.py` 可分成 `workspace` 與 `machines` 兩段平行跑 | `unittest` 8/8、`vitest` 236/236、45 題參考解驗證、`typecheck` + `build` + `smoke_e2e.py` 全綠 | F9 |
 | 2026-12-30 01:40 | （本次 PR） | F9 + F1：45 題的過關動畫。劇本在 `src/iso/shows.ts`，由 `src/iso/show.ts` 的導演執行；`B-01` 也改用共用的機台架構。移除 `ShowcaseStage`、`IsometricStages*` 與獨立的 `plantSim` 物理（含其測試）。順帶修正：`L-01`、`L-05`、`BM-13`、`BM-15`、`BM-29` 在程式正確時偶爾仍顯示責怪學生的文字 | `unittest` 8/8、`vitest` 278/278、45 題參考解驗證、45 份劇本在桌面與 360px 手機瀏覽器全部演完、`typecheck` + `build` + `smoke_e2e.py` 全綠 | F10 |
+| 2026-12-30 08:55 | （本次 PR） | F10：教師管理改成獨立頁面，功能全部保留。名單可直接跳到該生的紀錄；刪除、移除、清空都要按兩下。順帶修正：套用「全題庫開放」會洗掉課程名稱、截止日與提醒；匯入學生繳交檔當設定檔會變成全部開放。移除 `TeacherAdminDrawer` 與約 520 行舊樣式 | `unittest` 8/8、`vitest` 280/280、45 題參考解驗證、`typecheck` + `build` + `smoke_e2e.py`（新增 `teacher` 段）全綠 | F11 |

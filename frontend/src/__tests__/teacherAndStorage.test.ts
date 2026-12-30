@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TEACHER_CONFIG,
   decodeTeacherConfig,
+  describeRules,
   encodeTeacherConfig,
   getDueDateBadge,
 } from '../utils/teacherConfig';
@@ -237,5 +238,19 @@ describe('portfolio CSV roster, missing-submission gradebook & security escaping
     const html = buildPrintablePortfolioHtml(p, SAMPLE_CATALOG);
     expect(html).not.toContain('<script>alert(1)</script>');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  });
+});
+
+describe('課堂規則說明', () => {
+  it('用老師看得懂的短句寫出限制', () => {
+    expect(describeRules(DEFAULT_TEACHER_CONFIG)).toEqual(['階梯圖或 ST', '可載入參考解', '可看示範']);
+    expect(describeRules({ lockedMode: 'LD', hideReferenceBtn: true, allowRefPreview: false })).toEqual(['只用階梯圖', '不給參考解']);
+    expect(describeRules({ lockedMode: 'ST', hideReferenceBtn: true, allowRefPreview: true })).toEqual(['只用 ST', '不能載入參考解', '可看示範']);
+  });
+
+  it('PIN 不會跟著課堂連結傳出去', () => {
+    const cfg = decodeTeacherConfig(encodeTeacherConfig({ ...DEFAULT_TEACHER_CONFIG, pin: '2468', courseName: 'A 班' }));
+    expect(cfg).toMatchObject({ pin: '', courseName: 'A 班' });
+    expect(atob(encodeTeacherConfig({ ...DEFAULT_TEACHER_CONFIG, pin: '2468' }).replace(/-/g, '+').replace(/_/g, '/'))).not.toContain('2468');
   });
 });

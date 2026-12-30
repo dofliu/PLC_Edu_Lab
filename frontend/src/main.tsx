@@ -12,6 +12,7 @@ import './styles/home.css';
 import './styles/workspace.css';
 import './styles/ladder.css';
 import './styles/show.css';
+import './styles/teacher.css';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {

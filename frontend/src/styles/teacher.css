@@ -1,0 +1,1216 @@
+/* ===== 教師管理：關卡開放是一座配電盤，每題一顆分路開關 ===== */
+.tc {
+  --pad: 32px;
+  --col: 1376px;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.tc-wait {
+  padding: 48px 32px;
+  font-size: 15px;
+  color: var(--fg-muted);
+}
+.tc :is(h1, h2, h3, p, ul, ol, dl, dd, pre),
+.tc-overlay :is(h3, p, dl, dd, pre) {
+  margin: 0;
+}
+.tc :is(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+.tc button {
+  cursor: pointer;
+}
+.tc button:disabled {
+  cursor: not-allowed;
+}
+.tc h2 {
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.4;
+}
+
+/* ----- 頂列與分頁 ----- */
+.tc-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #14191d;
+  color: #ffffff;
+}
+.tc-top .ws-top,
+.tc-tabs {
+  max-width: var(--col);
+  margin: 0 auto;
+}
+.tc-top .ws-top {
+  padding-left: var(--pad);
+  padding-right: calc(var(--pad) - 12px);
+}
+.tc-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 calc(var(--pad) - 14px);
+}
+.tc-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  background: transparent;
+  color: #c5d0ce;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tc-tabs button:hover {
+  color: #ffffff;
+}
+.tc-tabs button[aria-current] {
+  border-bottom-color: #f4b720;
+  color: #ffffff;
+  font-weight: 700;
+}
+.tc-tabs button:focus-visible {
+  outline-color: #f4b720;
+  outline-offset: -5px;
+}
+.tc-tabs small {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #f4b720;
+}
+.tc-body {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: var(--col);
+  margin: 0 auto;
+  padding: 28px var(--pad) 40px;
+}
+
+/* ----- 共用：標題列、按鈕、表單 ----- */
+.tc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 32px;
+  margin-bottom: 20px;
+}
+.tc-head > div:first-child {
+  flex: 1 1 340px;
+}
+.tc-head h2 {
+  font-size: 28px;
+}
+.tc-head p {
+  max-width: 44em;
+  color: var(--fg-muted);
+}
+.tc-tools,
+.tc-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tc-tools .hm-search {
+  flex: 1 1 200px;
+}
+.tc-filter {
+  margin-bottom: 14px;
+}
+.tc-filter .hm-search {
+  flex: 0 1 320px;
+}
+.tc-primary {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--ac);
+  border-radius: 6px;
+  background: var(--ac);
+  color: var(--ac-fg);
+  font-weight: 700;
+  font-size: 14px;
+}
+.tc-primary:hover {
+  background: var(--ac-hover);
+}
+.tc-quiet {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--link);
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.tc-quiet:hover {
+  background: var(--surface-3);
+}
+.tc-danger,
+.tc-danger.tc-quiet {
+  color: var(--er);
+}
+.tc-danger.armed,
+.tc-danger.armed:hover {
+  border-color: #c9331f;
+  background: #c9331f;
+  color: #ffffff;
+}
+.tc input:not([type='search']),
+.tc textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--bd-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.tc textarea {
+  display: block;
+  resize: vertical;
+}
+.tc ::placeholder {
+  color: var(--fg-muted);
+  opacity: 0.75;
+}
+.tc-inline input {
+  flex: 1 1 140px;
+  width: auto;
+  min-width: 0;
+}
+.tc-segments {
+  display: flex;
+  background: var(--surface);
+  border: 1px solid var(--bd-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.tc-segments button {
+  flex: 1 1 auto;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tc-segments button + button {
+  border-left: 1px solid var(--bd);
+}
+.tc-segments button:hover {
+  background: var(--surface-3);
+}
+.tc-segments button[aria-pressed='true'] {
+  background: var(--ac);
+  color: var(--ac-fg);
+}
+.tc-segments button:focus-visible {
+  outline-offset: -4px;
+}
+.tc-note {
+  margin-bottom: 16px !important;
+  padding: 10px 14px;
+  border-left: 4px solid var(--mark);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.tc-empty {
+  padding: 40px 28px;
+  border: 2px dashed var(--bd-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.tc-empty h3 {
+  font-size: 20px;
+  font-weight: 900;
+}
+.tc-empty p {
+  max-width: 40em;
+  margin: 6px 0 18px;
+  color: var(--fg-muted);
+}
+
+/* ----- 斷路器撥桿 ----- */
+.tc-lever {
+  flex: none;
+  position: relative;
+  width: 24px;
+  height: 42px;
+  border-radius: 4px;
+  background: #14191d;
+  box-shadow: inset 0 0 0 1px #46545a;
+}
+.tc-lever::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+}
+/* 開的時候上面看得到 I，關的時候下面看得到 O */
+.tc-lever::before {
+  bottom: 6px;
+  width: 2px;
+  height: 9px;
+  background: #8c9a9f;
+}
+.tc-lever:not(.on)::before {
+  bottom: auto;
+  top: 6px;
+  width: 9px;
+  border: 2px solid #8c9a9f;
+  border-radius: 50%;
+  background: none;
+}
+.tc-lever i {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 3px;
+  height: 18px;
+  border-radius: 3px;
+  background: #c5d0ce;
+  border-bottom: 3px solid #8c9a9f;
+  transform: translateY(18px);
+  transition: transform 0.14s cubic-bezier(0.3, 0, 0.2, 1), background-color 0.14s;
+}
+.tc-lever.on i {
+  transform: none;
+}
+.tc-lever.live i {
+  background: #2bd98f;
+  border-bottom-color: #12805a;
+}
+
+/* ----- 關卡開放 ----- */
+.tc-levels {
+  display: grid;
+  grid-template-columns: minmax(300px, 340px) minmax(0, 1fr);
+  gap: 32px 40px;
+  align-items: start;
+}
+.tc-side {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.tc-side h2 {
+  margin-bottom: 10px;
+}
+.tc-form label {
+  display: block;
+  margin-bottom: 12px;
+}
+.tc-form label > span,
+.tc-add label > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.tc-form em {
+  font-style: normal;
+  color: var(--ok);
+}
+.tc-form em.wn {
+  color: var(--wn);
+}
+.tc-form em.er {
+  color: var(--er);
+}
+.tc-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.tc-switch b {
+  font-weight: 500;
+}
+.tc-switch:hover b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tc-side .tc-segments {
+  margin-top: 8px;
+}
+.tc-side .tc-segments button {
+  padding: 0 8px;
+}
+.tc-presets {
+  margin-bottom: 10px !important;
+  border-top: 1px solid var(--bd-strong);
+}
+.tc-presets li {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--bd-strong);
+}
+.tc-presets li > button:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 9px 4px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  line-height: 1.45;
+}
+.tc-presets li > button:first-child:hover {
+  background: var(--surface-3);
+}
+.tc-presets b {
+  overflow-wrap: anywhere;
+}
+.tc-presets small {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+.tc-side .tc-inline + .tc-inline {
+  margin-top: 8px;
+}
+.tc-side .tc-inline > button {
+  flex: 1 1 auto;
+}
+.tc-side form.tc-inline > button {
+  flex: 0 0 auto;
+}
+
+.tc-more summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+}
+.tc-more summary::-webkit-details-marker {
+  display: none;
+}
+.tc-more summary::after {
+  content: '展開';
+  margin-left: auto;
+  color: var(--link);
+  font-weight: 700;
+  font-size: 14px;
+}
+.tc-more[open] summary::after {
+  content: '收起';
+}
+
+/* 一區一條母線：主開關有電，左側母線和每一排的橫線才會變綠 */
+.tc-feed {
+  --bus: var(--wire);
+  position: relative;
+  padding: 0 0 12px 8px;
+  margin-bottom: 18px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.tc-feed.live {
+  --bus: var(--pf);
+}
+.tc-feed::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 8px;
+  background: var(--bus);
+  transition: background-color 0.2s;
+}
+.tc-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 74px;
+  padding: 10px 20px 10px 16px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.tc-main:hover,
+.tc-breaker:hover {
+  background: var(--surface-3);
+}
+.tc-main:focus-visible,
+.tc-breaker:focus-visible {
+  outline-offset: -4px;
+}
+.tc-main .tc-lever {
+  scale: 1.18;
+  margin: 4px 4px;
+}
+.tc-main > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+.tc-main b {
+  font-size: 20px;
+  font-weight: 900;
+}
+.tc-main small {
+  font-size: 14px;
+  color: var(--fg-muted);
+}
+.tc-main em {
+  flex: none;
+  font-style: normal;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tc-branches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+  row-gap: 4px;
+}
+.tc-breaker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 18px 10px 8px 16px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.tc-breaker::before,
+.tc-breaker::after {
+  content: '';
+  position: absolute;
+  background: var(--bus);
+  transition: background-color 0.2s;
+}
+.tc-breaker::before {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+.tc-breaker::after {
+  top: 4px;
+  left: 26px;
+  width: 4px;
+  height: 18px;
+}
+.tc-breaker:not(.live)::after {
+  background: var(--wire);
+}
+.tc-breaker > span:last-child {
+  min-width: 0;
+  color: var(--fg-muted);
+  line-height: 1.35;
+}
+.tc-breaker b {
+  display: block;
+  font-size: 16px;
+}
+.tc-breaker.live b {
+  color: var(--fg);
+}
+.tc-breaker small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 13px;
+}
+.tc-breaker.live small {
+  color: var(--fg);
+}
+
+/* 課堂連結列：設定的結果和要交出去的東西一直在手邊 */
+.tc-link {
+  position: sticky;
+  bottom: 12px;
+  z-index: 10;
+  margin-top: 14px;
+}
+.tc-link > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 12px 12px 12px 20px;
+  border-radius: 8px;
+  background: #f4b720;
+  color: #14191d;
+  box-shadow: var(--shadow-2);
+}
+.tc-link p {
+  flex: 1 1 300px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 16px;
+}
+.tc-link p b {
+  font-size: 19px;
+  font-weight: 900;
+}
+.tc-link button {
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 6px;
+  background: #14191d;
+  color: #ffffff;
+  font-weight: 700;
+}
+.tc-link button:hover:not(:disabled) {
+  background: #2b343a;
+}
+.tc-link button:disabled {
+  background: #6b5a24;
+  color: #ffffff;
+}
+.tc-link :focus-visible {
+  outline-color: #14191d;
+}
+.tc-link input {
+  flex: 1 0 100%;
+  font-family: var(--font-code);
+}
+
+/* ----- 班級名單 ----- */
+.tc-add {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 16px 20px 18px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.tc-empty + .tc-add {
+  margin-top: 16px;
+}
+.tc-roster {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tc-roster th {
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 13px;
+  color: var(--fg-muted);
+  background: var(--surface-3);
+  white-space: nowrap;
+}
+.tc-roster td {
+  height: 56px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--bd);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.tc-roster tr.missing td:first-child {
+  box-shadow: inset 4px 0 0 #c9331f;
+}
+.tc-roster .id,
+.tc-roster .name {
+  font-weight: 700;
+}
+.tc-roster .pill {
+  font-size: 13px;
+  padding: 3px 11px;
+}
+.tc-roster .done,
+.tc-roster .when,
+.tc-roster .acts {
+  white-space: nowrap;
+}
+.tc-roster .done i {
+  display: inline-block;
+  width: 84px;
+  height: 8px;
+  margin-right: 10px;
+  border-radius: 2px;
+  background: linear-gradient(var(--pf), var(--pf)) 0 0 / var(--p) 100% no-repeat, var(--surface-3);
+}
+.tc-roster .when,
+.tc-roster .memo {
+  color: var(--fg-muted);
+  font-size: 14px;
+}
+.tc-roster .acts {
+  text-align: right;
+  padding-right: 4px;
+}
+
+/* ----- 學生紀錄 ----- */
+.tc-records {
+  position: relative;
+  /* 拖放區撐滿畫面：放歪了瀏覽器會直接打開那個檔案 */
+  min-height: calc(100dvh - 220px);
+}
+.tc-records.dragging::after {
+  content: '放開就匯入';
+  position: absolute;
+  inset: -12px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  border: 3px dashed #14191d;
+  border-radius: 10px;
+  background: rgba(244, 183, 32, 0.92);
+  color: #14191d;
+  font-size: 28px;
+  font-weight: 900;
+  pointer-events: none;
+}
+.tc-split.with-detail {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(400px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.tc-split > div {
+  min-width: 0;
+}
+.tc-matrix {
+  width: fit-content;
+  max-width: 100%;
+  max-height: calc(100dvh - 240px);
+  min-height: 200px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--surface);
+}
+.tc-matrix table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.tc-matrix :is(th, td) {
+  padding: 4px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--bd);
+}
+.tc-matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-width: 58px;
+  height: 42px;
+  font-size: 13px;
+  background: var(--surface-3);
+}
+.tc-matrix tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 176px;
+  max-width: 240px;
+  padding: 6px 16px;
+  text-align: left;
+  background: var(--surface);
+  border-right: 1px solid var(--bd-strong);
+}
+.tc-matrix thead tr > :first-child {
+  z-index: 3;
+  background: var(--surface-3);
+}
+.tc-matrix tbody th {
+  font-weight: 700;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tc-matrix tbody th small {
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tc-matrix td {
+  color: var(--fg-muted);
+}
+.tc-matrix td:nth-child(2) {
+  padding: 4px 12px;
+  color: var(--fg);
+  font-weight: 700;
+}
+.tc-cell {
+  min-width: 50px;
+  height: 44px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-weight: 700;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.tc-cell.ok {
+  background: var(--pf-fill);
+  color: var(--ok);
+}
+.tc-cell.wn {
+  background: var(--wn-bg);
+  color: var(--wn);
+}
+.tc-cell:hover {
+  border-color: currentColor;
+}
+.tc-cell[aria-pressed='true'] {
+  background: var(--ac);
+  color: var(--ac-fg);
+}
+.tc-legend {
+  margin-top: 10px !important;
+  font-size: 14px;
+  color: var(--fg-muted);
+}
+
+.tc-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 20px 20px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 15px;
+  line-height: 1.6;
+}
+aside.tc-detail {
+  max-height: calc(100dvh - 240px);
+  border-radius: 8px;
+}
+.tc-detail header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.tc-detail h3 {
+  flex: 1 1 auto;
+  padding-top: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.tc-detail h3 b {
+  font-weight: 900;
+}
+.tc-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.tc-close:hover {
+  background: var(--surface-3);
+}
+.tc-detail dl div,
+.tc-device dl div {
+  display: flex;
+  gap: 16px;
+}
+.tc-detail dt {
+  flex: 0 0 2.2em;
+  color: var(--fg-muted);
+}
+.tc-detail dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tc-detail .pill {
+  font-size: 13px;
+  padding: 2px 10px;
+}
+.tc-detail pre {
+  flex: 1 1 auto;
+  min-height: 140px;
+  overflow: auto;
+  padding: 14px 16px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 1.6;
+  tab-size: 2;
+}
+.tc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(10, 15, 25, 0.5);
+}
+.tc-overlay .tc-detail {
+  width: min(520px, 100%);
+  height: 100%;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  box-shadow: var(--shadow-2);
+}
+
+/* 手機：一位學生一列，點開才看各題 */
+.tc-people {
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.tc-people li + li {
+  border-top: 1px solid var(--bd);
+}
+.tc-people li > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  line-height: 1.5;
+}
+.tc-people li > button[aria-expanded='true'] {
+  background: var(--surface-3);
+}
+.tc-people em {
+  font-style: normal;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tc-people small {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+.tc-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+  padding: 12px 16px 16px;
+}
+.tc-chips .tc-cell {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 48px;
+  padding: 0 12px;
+}
+
+/* ----- 本機資訊 ----- */
+.tc-device {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 36px 56px;
+}
+.tc-device h2 {
+  margin-bottom: 10px;
+}
+.tc-device p {
+  margin-bottom: 14px;
+  color: var(--fg-muted);
+}
+.tc-device section:first-child {
+  grid-row: 1 / 3;
+}
+.tc-device ol {
+  border-left: 8px solid var(--pf);
+}
+.tc-device li {
+  position: relative;
+  padding: 6px 0 26px 44px;
+}
+.tc-device li:last-child {
+  padding-bottom: 6px;
+}
+.tc-device li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 18px;
+  width: 30px;
+  border-top: 4px solid var(--pf);
+}
+.tc-device li b {
+  display: block;
+  font-size: 17px;
+}
+.tc-device dl {
+  border-top: 1px solid var(--bd-strong);
+}
+.tc-device dl div {
+  justify-content: space-between;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--bd-strong);
+}
+.tc-device dt {
+  color: var(--fg-muted);
+}
+.tc-device dd {
+  text-align: right;
+  font-weight: 700;
+}
+
+/* ----- PIN ----- */
+.tc-lock {
+  max-width: 380px;
+  margin: 9vh auto;
+}
+.tc-lock h2 {
+  margin: 10px 0 12px;
+  font-size: 24px;
+}
+.tc-lock > p {
+  margin-top: 10px;
+  color: var(--fg-muted);
+}
+.tc-lock > p.wrong {
+  color: var(--er);
+  font-weight: 700;
+}
+
+/* 頂列有兩排，提示訊息改放下方，不擋分頁與課堂連結列 */
+:root:has(.tc) .toast-float {
+  top: auto;
+  bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ----- 平板 ----- */
+@media (max-width: 1179px) {
+  .tc {
+    --pad: 20px;
+  }
+  .tc-levels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tc-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px 32px;
+  }
+  .tc-more {
+    grid-column: 1 / -1;
+  }
+  .tc-add {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .tc-roster .memo,
+  .tc-roster th:nth-child(7) {
+    display: none;
+  }
+  .tc-device {
+    gap: 32px;
+  }
+}
+
+/* ----- 手機 ----- */
+@media (max-width: 719px) {
+  .tc {
+    --pad: 16px;
+  }
+  .tc-top .ws-top {
+    min-height: 52px;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .tc-tabs {
+    gap: 0;
+    padding: 0 4px;
+  }
+  .tc-tabs button {
+    flex: 1 1 0;
+    gap: 0;
+    padding: 0;
+    font-size: 15px;
+  }
+  .tc-tabs small {
+    display: none;
+  }
+  .tc-body {
+    padding-top: 20px;
+    padding-bottom: 24px;
+  }
+  .tc-head {
+    margin-bottom: 14px;
+  }
+  .tc-head > div:first-child {
+    flex-basis: 100%;
+  }
+  .tc-head h2 {
+    font-size: 24px;
+  }
+  .tc-head .tc-tools {
+    flex: 1 1 100%;
+  }
+  .tc-tools > button,
+  .tc-empty .tc-inline > button {
+    flex: 1 1 auto;
+  }
+  .tc-tools .hm-search,
+  .tc-filter .hm-search,
+  .tc-filter .tc-segments {
+    flex: 1 1 100%;
+  }
+  .tc-segments button {
+    padding: 0 8px;
+  }
+  /* 16px 以下的輸入框，iPhone 點下去會自動放大畫面 */
+  .tc input:not([type='search']),
+  .tc textarea,
+  .tc .hm-search input {
+    font-size: 16px;
+  }
+  .tc-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tc-more summary {
+    min-height: 44px;
+    align-items: center;
+  }
+  .tc-more h2 {
+    margin: 0;
+  }
+  .tc-empty {
+    padding: 24px 18px;
+  }
+  .tc-main {
+    padding-right: 14px;
+  }
+  .tc-branches {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .tc-breaker {
+    padding-left: 12px;
+    padding-right: 6px;
+  }
+  .tc-breaker::after {
+    left: 22px;
+  }
+  .tc-link {
+    bottom: 8px;
+    margin: 14px -8px 0;
+  }
+  .tc-link > div {
+    padding: 10px;
+    gap: 6px 10px;
+  }
+  .tc-link p {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    padding-left: 6px;
+    line-height: 1.4;
+  }
+  .tc-link p b {
+    font-size: 17px;
+  }
+  .tc-link p span {
+    font-size: 13px;
+  }
+  .tc-link button {
+    padding: 0 16px;
+  }
+
+  .tc-add {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 16px 16px;
+  }
+  /* 名單改成一人一塊：學號姓名、狀態，下面是進度與操作 */
+  .tc-roster,
+  .tc-roster tbody {
+    display: block;
+  }
+  .tc-roster thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .tc-roster tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'id name state' 'group group done' 'when when acts';
+    align-items: center;
+    gap: 2px 10px;
+    padding: 12px 6px 4px 16px;
+  }
+  .tc-roster tr + tr {
+    border-top: 1px solid var(--bd);
+  }
+  .tc-roster tr.missing {
+    grid-template-areas: 'id name state' 'group group acts';
+    box-shadow: inset 4px 0 0 #c9331f;
+  }
+  .tc-roster td,
+  .tc-roster tr.missing td:first-child {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .tc-roster .id { grid-area: id; }
+  .tc-roster .name { grid-area: name; }
+  .tc-roster .group { grid-area: group; color: var(--fg-muted); font-size: 14px; }
+  .tc-roster .state { grid-area: state; padding-right: 10px; justify-self: end; }
+  .tc-roster .done { grid-area: done; padding-right: 10px; justify-self: end; }
+  .tc-roster .when { grid-area: when; }
+  .tc-roster .acts { grid-area: acts; }
+  .tc-roster tr.missing :is(.done, .when),
+  .tc-roster .memo {
+    display: none;
+  }
+  .tc-roster .done i {
+    width: 60px;
+  }
+  .tc-device {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+  .tc-device section:first-child {
+    grid-row: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-lever i,
+  .tc-feed::before,
+  .tc-breaker::before,
+  .tc-breaker::after {
+    transition: none;
+  }
+}
