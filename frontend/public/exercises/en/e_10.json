@@ -1,0 +1,513 @@
+{
+  "exercise_id": "E-10",
+  "tier": "element",
+  "tier_label": "Element drills",
+  "difficulty": 1,
+  "title": "Count-up counter (CTU): count to 5",
+  "tags": [
+    "CTU",
+    "Counter"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "Each time an object passes on the conveyor, the sensor `sensor` turns on once. When the count reaches **5 objects**, the box-full lamp `full_lamp` turns on, and `count` shows the count so far. Press the reset-to-zero button `rst`, and the count goes back to 0 and the lamp goes off.\n\nCTU is a count-up counter: each time CU goes from off to on, the current value CV goes up by 1. When CV reaches the preset PV, the output Q becomes TRUE. While R is on, CV is reset to zero.",
+  "variables": [
+    {
+      "name": "sensor",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Object sensor"
+    },
+    {
+      "name": "rst",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Reset-to-zero button"
+    },
+    {
+      "name": "full_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Box-full lamp"
+    },
+    {
+      "name": "count",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "Current count"
+    },
+    {
+      "name": "c1",
+      "type": "CTU",
+      "dir": "VAR",
+      "comment": "Count-up counter"
+    }
+  ],
+  "reference_st": "PROGRAM CtuDrill\nVAR_INPUT\n  sensor : BOOL;\n  rst : BOOL;\nEND_VAR\nVAR_OUTPUT\n  full_lamp : BOOL;\n  count : INT;\nEND_VAR\nVAR\n  c1 : CTU;\nEND_VAR\n\nc1(CU := sensor, R := rst, PV := 5);\ncount := c1.CV;\nfull_lamp := c1.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Set how far to count",
+      "concept": "PV is the target value. When CV reaches PV, Q becomes TRUE.",
+      "instruction_ld": "Change the PV of the CTU block from `3` to `5`.",
+      "instruction_st": "Write `c1(CU := sensor, R := rst, PV := 5);`, then assign `c1.CV` to `count` and `c1.Q` to `full_lamp`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "1st object passes",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 1,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "Object leaves",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "2nd object passes",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 2,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "Object leaves",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "3rd object passes",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 3,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "Object leaves",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 3
+            }
+          },
+          {
+            "name": "4th object passes",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 4,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "Object leaves",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 4
+            }
+          },
+          {
+            "name": "5th object passes",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 5,
+              "full_lamp": true
+            }
+          },
+          {
+            "name": "Object leaves",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Connect the reset to zero",
+      "concept": "While R is on, CV is held at 0 and the counter does not count.",
+      "instruction_ld": "Enter `rst` in the R field of the CTU block.",
+      "instruction_st": "Make sure the call contains `R := rst`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "1st object passes",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 1,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "Object leaves",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "2nd object passes",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 2,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "Object leaves",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "3rd object passes",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 3,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "Object leaves",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 3
+            }
+          },
+          {
+            "name": "4th object passes",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 4,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "Object leaves",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 4
+            }
+          },
+          {
+            "name": "5th object passes",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 5,
+              "full_lamp": true
+            }
+          },
+          {
+            "name": "Object leaves",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 5
+            }
+          },
+          {
+            "name": "Press the reset-to-zero button, back to 0",
+            "set": {
+              "rst": true
+            },
+            "expect": {
+              "count": 0,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "Release the reset-to-zero button, one more passes",
+            "set": {
+              "rst": false,
+              "sensor": true
+            },
+            "expect": {
+              "count": 1,
+              "full_lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "1st object passes",
+        "set": {
+          "sensor": true,
+          "rst": false
+        },
+        "expect": {
+          "count": 1,
+          "full_lamp": false
+        }
+      },
+      {
+        "name": "Object leaves",
+        "set": {
+          "sensor": false
+        },
+        "expect": {
+          "count": 1
+        }
+      },
+      {
+        "name": "2nd object passes",
+        "set": {
+          "sensor": true,
+          "rst": false
+        },
+        "expect": {
+          "count": 2,
+          "full_lamp": false
+        }
+      },
+      {
+        "name": "Object leaves",
+        "set": {
+          "sensor": false
+        },
+        "expect": {
+          "count": 2
+        }
+      },
+      {
+        "name": "3rd object passes",
+        "set": {
+          "sensor": true,
+          "rst": false
+        },
+        "expect": {
+          "count": 3,
+          "full_lamp": false
+        }
+      },
+      {
+        "name": "Object leaves",
+        "set": {
+          "sensor": false
+        },
+        "expect": {
+          "count": 3
+        }
+      },
+      {
+        "name": "4th object passes",
+        "set": {
+          "sensor": true,
+          "rst": false
+        },
+        "expect": {
+          "count": 4,
+          "full_lamp": false
+        }
+      },
+      {
+        "name": "Object leaves",
+        "set": {
+          "sensor": false
+        },
+        "expect": {
+          "count": 4
+        }
+      },
+      {
+        "name": "5th object passes",
+        "set": {
+          "sensor": true,
+          "rst": false
+        },
+        "expect": {
+          "count": 5,
+          "full_lamp": true
+        }
+      },
+      {
+        "name": "Object leaves",
+        "set": {
+          "sensor": false
+        },
+        "expect": {
+          "count": 5
+        }
+      },
+      {
+        "name": "Press the reset-to-zero button, back to 0",
+        "set": {
+          "rst": true
+        },
+        "expect": {
+          "count": 0,
+          "full_lamp": false
+        }
+      },
+      {
+        "name": "Release the reset-to-zero button, one more passes",
+        "set": {
+          "rst": false,
+          "sensor": true
+        },
+        "expect": {
+          "count": 1,
+          "full_lamp": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_10",
+    "variables": [
+      {
+        "name": "sensor",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Object sensor"
+      },
+      {
+        "name": "rst",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Reset-to-zero button"
+      },
+      {
+        "name": "full_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Box-full lamp"
+      },
+      {
+        "name": "count",
+        "type": "INT",
+        "dir": "VAR_OUTPUT",
+        "comment": "Current count"
+      },
+      {
+        "name": "c1",
+        "type": "CTU",
+        "dir": "VAR",
+        "comment": "Count-up counter"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "The preset and the reset to zero are not connected yet",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "sensor"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "CTU",
+            "instance": "c1",
+            "params": {
+              "R": "",
+              "PV": "3"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "full_lamp"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "Send the counter's current value to count",
+        "logic": {
+          "kind": "true",
+          "id": "t0"
+        },
+        "outputs": [
+          {
+            "kind": "box",
+            "id": "b2",
+            "op": "MOVE",
+            "inputs": {
+              "IN": "c1.CV"
+            },
+            "output": "count"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_10\nVAR_INPUT\n  sensor : BOOL;  (* Object sensor *)\n  rst : BOOL;  (* Reset-to-zero button *)\nEND_VAR\nVAR_OUTPUT\n  full_lamp : BOOL;  (* Box-full lamp *)\n  count : INT;  (* Current count *)\nEND_VAR\nVAR\n  c1 : CTU;  (* Count-up counter *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

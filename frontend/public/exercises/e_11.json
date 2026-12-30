@@ -1,0 +1,412 @@
+{
+  "exercise_id": "E-11",
+  "tier": "element",
+  "tier_label": "元件練習",
+  "difficulty": 1,
+  "title": "下數計數器（CTD）：還剩幾個",
+  "tags": [
+    "CTD",
+    "計數器",
+    "倒數"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "料架補滿是 **5 個**。每拿走一個，取料感測器 `take` 接通一次，`remain` 減 1；拿到 0 個，缺料燈 `empty_lamp` 亮。按補料鍵 `refill` 回到 5 個。\n\nCTD 是下數計數器：LD 接通時把設定值 PV 載入 CV；CD 每次由斷變通，CV 減 1；CV 減到 0，輸出 Q 變成 TRUE。剛開機時 CV 是 0，所以要先補料。",
+  "variables": [
+    {
+      "name": "take",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "取料感測器"
+    },
+    {
+      "name": "refill",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "補料鍵"
+    },
+    {
+      "name": "empty_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "缺料警示燈"
+    },
+    {
+      "name": "remain",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "剩餘數量"
+    },
+    {
+      "name": "c1",
+      "type": "CTD",
+      "dir": "VAR",
+      "comment": "下數計數器"
+    }
+  ],
+  "reference_st": "PROGRAM CtdDrill\nVAR_INPUT\n  take : BOOL;\n  refill : BOOL;\nEND_VAR\nVAR_OUTPUT\n  empty_lamp : BOOL;\n  remain : INT;\nEND_VAR\nVAR\n  c1 : CTD;\nEND_VAR\n\nc1(CD := take, LD := refill, PV := 5);\nremain := c1.CV;\nempty_lamp := c1.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：載入滿架的數量",
+      "concept": "CTD 要先有東西才能往下數。LD 是「載入」：接通時 CV 直接變成 PV。",
+      "instruction_ld": "把 CTD 方塊的 PV 改成 `5`，在 LD 欄位填入 `refill`。",
+      "instruction_st": "寫成 `c1(CD := take, LD := refill, PV := 5);`，再把 `c1.CV` 交給 `remain`、`c1.Q` 交給 `empty_lamp`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "剛開機，架上是空的",
+            "set": {
+              "take": false,
+              "refill": false
+            },
+            "expect": {
+              "remain": 0,
+              "empty_lamp": true
+            }
+          },
+          {
+            "name": "按補料鍵，回到 5 個",
+            "set": {
+              "refill": true
+            },
+            "expect": {
+              "remain": 5,
+              "empty_lamp": false
+            }
+          },
+          {
+            "name": "放開補料鍵",
+            "set": {
+              "refill": false
+            },
+            "expect": {
+              "remain": 5,
+              "empty_lamp": false
+            }
+          },
+          {
+            "name": "拿走一個，剩 4 個",
+            "set": {
+              "take": true
+            },
+            "expect": {
+              "remain": 4,
+              "empty_lamp": false
+            }
+          },
+          {
+            "name": "手離開",
+            "set": {
+              "take": false
+            },
+            "expect": {
+              "remain": 4
+            }
+          },
+          {
+            "name": "拿走一個，剩 3 個",
+            "set": {
+              "take": true
+            },
+            "expect": {
+              "remain": 3,
+              "empty_lamp": false
+            }
+          },
+          {
+            "name": "手離開",
+            "set": {
+              "take": false
+            },
+            "expect": {
+              "remain": 3
+            }
+          },
+          {
+            "name": "拿走一個，剩 2 個",
+            "set": {
+              "take": true
+            },
+            "expect": {
+              "remain": 2,
+              "empty_lamp": false
+            }
+          },
+          {
+            "name": "手離開",
+            "set": {
+              "take": false
+            },
+            "expect": {
+              "remain": 2
+            }
+          },
+          {
+            "name": "拿走一個，剩 1 個",
+            "set": {
+              "take": true
+            },
+            "expect": {
+              "remain": 1,
+              "empty_lamp": false
+            }
+          },
+          {
+            "name": "手離開",
+            "set": {
+              "take": false
+            },
+            "expect": {
+              "remain": 1
+            }
+          },
+          {
+            "name": "拿走一個，剩 0 個",
+            "set": {
+              "take": true
+            },
+            "expect": {
+              "remain": 0,
+              "empty_lamp": true
+            }
+          },
+          {
+            "name": "手離開",
+            "set": {
+              "take": false
+            },
+            "expect": {
+              "remain": 0
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "剛開機，架上是空的",
+        "set": {
+          "take": false,
+          "refill": false
+        },
+        "expect": {
+          "remain": 0,
+          "empty_lamp": true
+        }
+      },
+      {
+        "name": "按補料鍵，回到 5 個",
+        "set": {
+          "refill": true
+        },
+        "expect": {
+          "remain": 5,
+          "empty_lamp": false
+        }
+      },
+      {
+        "name": "放開補料鍵",
+        "set": {
+          "refill": false
+        },
+        "expect": {
+          "remain": 5,
+          "empty_lamp": false
+        }
+      },
+      {
+        "name": "拿走一個，剩 4 個",
+        "set": {
+          "take": true
+        },
+        "expect": {
+          "remain": 4,
+          "empty_lamp": false
+        }
+      },
+      {
+        "name": "手離開",
+        "set": {
+          "take": false
+        },
+        "expect": {
+          "remain": 4
+        }
+      },
+      {
+        "name": "拿走一個，剩 3 個",
+        "set": {
+          "take": true
+        },
+        "expect": {
+          "remain": 3,
+          "empty_lamp": false
+        }
+      },
+      {
+        "name": "手離開",
+        "set": {
+          "take": false
+        },
+        "expect": {
+          "remain": 3
+        }
+      },
+      {
+        "name": "拿走一個，剩 2 個",
+        "set": {
+          "take": true
+        },
+        "expect": {
+          "remain": 2,
+          "empty_lamp": false
+        }
+      },
+      {
+        "name": "手離開",
+        "set": {
+          "take": false
+        },
+        "expect": {
+          "remain": 2
+        }
+      },
+      {
+        "name": "拿走一個，剩 1 個",
+        "set": {
+          "take": true
+        },
+        "expect": {
+          "remain": 1,
+          "empty_lamp": false
+        }
+      },
+      {
+        "name": "手離開",
+        "set": {
+          "take": false
+        },
+        "expect": {
+          "remain": 1
+        }
+      },
+      {
+        "name": "拿走一個，剩 0 個",
+        "set": {
+          "take": true
+        },
+        "expect": {
+          "remain": 0,
+          "empty_lamp": true
+        }
+      },
+      {
+        "name": "手離開",
+        "set": {
+          "take": false
+        },
+        "expect": {
+          "remain": 0
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_11",
+    "variables": [
+      {
+        "name": "take",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "取料感測器"
+      },
+      {
+        "name": "refill",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "補料鍵"
+      },
+      {
+        "name": "empty_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "缺料警示燈"
+      },
+      {
+        "name": "remain",
+        "type": "INT",
+        "dir": "VAR_OUTPUT",
+        "comment": "剩餘數量"
+      },
+      {
+        "name": "c1",
+        "type": "CTD",
+        "dir": "VAR",
+        "comment": "下數計數器"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "還沒有載入數量，設定值也不對",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "take"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "CTD",
+            "instance": "c1",
+            "params": {
+              "LD": "",
+              "PV": "3"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "empty_lamp"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "把計數器的目前值送到 remain",
+        "logic": {
+          "kind": "true",
+          "id": "t0"
+        },
+        "outputs": [
+          {
+            "kind": "box",
+            "id": "b2",
+            "op": "MOVE",
+            "inputs": {
+              "IN": "c1.CV"
+            },
+            "output": "remain"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_11\nVAR_INPUT\n  take : BOOL;  (* 取料感測器 *)\n  refill : BOOL;  (* 補料鍵 *)\nEND_VAR\nVAR_OUTPUT\n  empty_lamp : BOOL;  (* 缺料警示燈 *)\n  remain : INT;  (* 剩餘數量 *)\nEND_VAR\nVAR\n  c1 : CTD;  (* 下數計數器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

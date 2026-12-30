@@ -1,0 +1,414 @@
+{
+  "exercise_id": "BM-22",
+  "source_task": "BM-22",
+  "tier": "advanced",
+  "tier_label": "Real-world challenges",
+  "difficulty": 4,
+  "title": "Weight grading (settling delay + three-grade sorting + grade counts)",
+  "tags": [
+    "TON",
+    "TP",
+    "Analog compare",
+    "Boundary value",
+    "Counting",
+    "CONSTANT"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "conveyor",
+  "description": "Weight grading of products on a conveyor line (PROGRAM), scanned every 100 ms.\n\n- When a product reaches the scale, the photo-eye `at_scale` is TRUE, and `weight` is the weight reading (g). Products are weighed only while the line is running (`run` = TRUE).\n- **Settling delay**: the weight bounces when a product first lands on the scale. Judge the product once, using the `weight` **at that moment**, only after `at_scale` has stayed TRUE for a full 300 ms;\n  the same product is judged only once no matter how long it stays on the scale, and the next product can be judged only after `at_scale` becomes FALSE. A product that leaves before 300 ms is not judged and not counted.\n- **Grading** (the lower and upper limits count as OK): `weight` < `lo_limit` (480) is underweight, `weight` > `hi_limit` (520) is overweight, and everything else is OK.\n  - OK: `n_ok` goes up by 1, `last_class` = 1, and the OK diverter gate `gate_ok` acts for 500 ms.\n  - Underweight: `n_under` goes up by 1, `last_class` = 2; overweight: `n_over` goes up by 1, `last_class` = 3; in both cases the reject gate `gate_reject` acts for 500 ms.\n- When `reset_cnt` is TRUE, the three counts and `last_class` are reset to zero.\n- Safety: the two diverter gates must not act at the same time. `gate_ok` may act only when the latest judgment is OK, and `gate_reject` may act only when the latest judgment is not OK.",
+  "variables": [
+    {
+      "name": "at_scale",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Product at scale photo-eye"
+    },
+    {
+      "name": "weight",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Weight reading g"
+    },
+    {
+      "name": "run",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Line running"
+    },
+    {
+      "name": "reset_cnt",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Reset count to zero"
+    },
+    {
+      "name": "gate_ok",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "OK diverter gate"
+    },
+    {
+      "name": "gate_reject",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Reject diverter gate"
+    },
+    {
+      "name": "n_ok",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "OK count"
+    },
+    {
+      "name": "n_under",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Underweight count"
+    },
+    {
+      "name": "n_over",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Overweight count"
+    },
+    {
+      "name": "last_class",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Latest judgment 0 none/1 OK/2 underweight/3 overweight"
+    },
+    {
+      "name": "lo_limit",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "480",
+      "comment": "Lower OK limit g"
+    },
+    {
+      "name": "hi_limit",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "520",
+      "comment": "Upper OK limit g"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_22\nVAR_INPUT\n  at_scale : BOOL;  (* Product at scale photo-eye *)\n  weight : INT;  (* Weight reading g *)\n  run : BOOL;  (* Line running *)\n  reset_cnt : BOOL;  (* Reset count to zero *)\nEND_VAR\nVAR_OUTPUT\n  gate_ok : BOOL;  (* OK diverter gate *)\n  gate_reject : BOOL;  (* Reject diverter gate *)\n  n_ok : INT;  (* OK count *)\n  n_under : INT;  (* Underweight count *)\n  n_over : INT;  (* Overweight count *)\n  last_class : INT;  (* Latest judgment 0 none/1 OK/2 underweight/3 overweight *)\nEND_VAR\nVAR CONSTANT\n  lo_limit : INT := 480;  (* Lower OK limit g *)\n  hi_limit : INT := 520;  (* Upper OK limit g *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM WeightGrading\nVAR_INPUT\n  at_scale : BOOL;\n  weight : INT;\n  run : BOOL;\n  reset_cnt : BOOL;\nEND_VAR\nVAR_OUTPUT\n  gate_ok : BOOL;\n  gate_reject : BOOL;\n  n_ok : INT;\n  n_under : INT;\n  n_over : INT;\n  last_class : INT;\nEND_VAR\nVAR CONSTANT\n  lo_limit : INT := 480;\n  hi_limit : INT := 520;\nEND_VAR\nVAR\n  settle : TON;      (* Settling delay *)\n  judged : BOOL;     (* This product has been judged *)\n  ok_trig : BOOL;\n  rej_trig : BOOL;\n  ok_pulse : TP;\n  rej_pulse : TP;\nEND_VAR\n\nsettle(IN := at_scale AND run AND NOT judged, PT := T#300ms);\nok_trig := FALSE;\nrej_trig := FALSE;\nIF settle.Q THEN\n  judged := TRUE;\n  IF weight < lo_limit THEN\n    n_under := n_under + 1;\n    last_class := 2;\n    rej_trig := TRUE;\n  ELSIF weight > hi_limit THEN\n    n_over := n_over + 1;\n    last_class := 3;\n    rej_trig := TRUE;\n  ELSE\n    n_ok := n_ok + 1;\n    last_class := 1;\n    ok_trig := TRUE;\n  END_IF;\nEND_IF;\nIF NOT at_scale THEN\n  judged := FALSE;\nEND_IF;\n\nIF reset_cnt THEN\n  n_ok := 0;\n  n_under := 0;\n  n_over := 0;\n  last_class := 0;\nEND_IF;\n\nok_pulse(IN := ok_trig, PT := T#500ms);\nrej_pulse(IN := rej_trig, PT := T#500ms);\ngate_ok := ok_pulse.Q AND last_class = 1;\ngate_reject := rej_pulse.Q AND last_class >= 2;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Diverter gates never act together",
+        "expr": "NOT (gate_ok AND gate_reject)"
+      },
+      {
+        "name": "OK gate only for OK products",
+        "expr": "NOT gate_ok OR last_class = 1"
+      },
+      {
+        "name": "Reject gate only for products that are not OK",
+        "expr": "NOT gate_reject OR last_class >= 2"
+      },
+      {
+        "name": "Counts are not negative",
+        "expr": "n_ok >= 0 AND n_under >= 0 AND n_over >= 0"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Products are not judged while the line is stopped",
+        "set": {
+          "at_scale": true,
+          "weight": 500
+        },
+        "cycles": 6,
+        "expect": {
+          "n_ok": 0,
+          "gate_ok": false,
+          "last_class": 0
+        }
+      },
+      {
+        "name": "Product leaves, line runs",
+        "set": {
+          "at_scale": false,
+          "run": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Product 1: lands on the scale, impact 900 g",
+        "set": {
+          "at_scale": true,
+          "weight": 900
+        },
+        "cycles": 2,
+        "expect": {
+          "gate_ok": false,
+          "gate_reject": false
+        }
+      },
+      {
+        "name": "Product 1: settles at 500 g → judged",
+        "set": {
+          "weight": 500
+        },
+        "cycles": 3,
+        "expect": {
+          "n_ok": 1,
+          "gate_ok": true,
+          "gate_reject": false,
+          "last_class": 1
+        }
+      },
+      {
+        "name": "Product 1: leaves, gate action ends",
+        "set": {
+          "at_scale": false
+        },
+        "ms": 600,
+        "expect": {
+          "gate_ok": false,
+          "gate_reject": false
+        }
+      },
+      {
+        "name": "Leaves after staying less than 300 ms",
+        "set": {
+          "at_scale": true,
+          "weight": 470
+        },
+        "cycles": 2,
+        "expect": {
+          "n_under": 0
+        }
+      },
+      {
+        "name": "Already gone: not judged, not counted",
+        "set": {
+          "at_scale": false
+        },
+        "cycles": 4,
+        "expect": {
+          "n_under": 0,
+          "n_ok": 1,
+          "gate_reject": false
+        }
+      },
+      {
+        "name": "Lower limit 480: settles at 480 g → judged",
+        "set": {
+          "at_scale": true,
+          "weight": 480
+        },
+        "cycles": 5,
+        "expect": {
+          "n_ok": 2,
+          "gate_ok": true,
+          "last_class": 1
+        }
+      },
+      {
+        "name": "Lower limit 480: leaves, gate action ends",
+        "set": {
+          "at_scale": false
+        },
+        "ms": 600,
+        "expect": {
+          "gate_ok": false,
+          "gate_reject": false
+        }
+      },
+      {
+        "name": "479: settles at 479 g → judged",
+        "set": {
+          "at_scale": true,
+          "weight": 479
+        },
+        "cycles": 5,
+        "expect": {
+          "n_under": 1,
+          "gate_reject": true,
+          "gate_ok": false,
+          "last_class": 2
+        }
+      },
+      {
+        "name": "479: leaves, gate action ends",
+        "set": {
+          "at_scale": false
+        },
+        "ms": 600,
+        "expect": {
+          "gate_ok": false,
+          "gate_reject": false
+        }
+      },
+      {
+        "name": "Upper limit 520: settles at 520 g → judged",
+        "set": {
+          "at_scale": true,
+          "weight": 520
+        },
+        "cycles": 5,
+        "expect": {
+          "n_ok": 3,
+          "gate_ok": true,
+          "last_class": 1
+        }
+      },
+      {
+        "name": "Upper limit 520: leaves, gate action ends",
+        "set": {
+          "at_scale": false
+        },
+        "ms": 600,
+        "expect": {
+          "gate_ok": false,
+          "gate_reject": false
+        }
+      },
+      {
+        "name": "521: settles at 521 g → judged",
+        "set": {
+          "at_scale": true,
+          "weight": 521
+        },
+        "cycles": 5,
+        "expect": {
+          "n_over": 1,
+          "gate_reject": true,
+          "last_class": 3
+        }
+      },
+      {
+        "name": "521: leaves, gate action ends",
+        "set": {
+          "at_scale": false
+        },
+        "ms": 600,
+        "expect": {
+          "gate_ok": false,
+          "gate_reject": false
+        }
+      },
+      {
+        "name": "Overweight product reads light on impact: lands on the scale, impact 200 g",
+        "set": {
+          "at_scale": true,
+          "weight": 200
+        },
+        "cycles": 2,
+        "expect": {
+          "gate_ok": false,
+          "gate_reject": false
+        }
+      },
+      {
+        "name": "Overweight product reads light on impact: settles at 600 g → judged",
+        "set": {
+          "weight": 600
+        },
+        "cycles": 3,
+        "expect": {
+          "n_over": 2,
+          "n_under": 1,
+          "gate_reject": true,
+          "last_class": 3
+        }
+      },
+      {
+        "name": "Overweight product reads light on impact: leaves, gate action ends",
+        "set": {
+          "at_scale": false
+        },
+        "ms": 600,
+        "expect": {
+          "gate_ok": false,
+          "gate_reject": false
+        }
+      },
+      {
+        "name": "Product stays on the scale for 2 seconds, judged only once",
+        "set": {
+          "at_scale": true,
+          "weight": 505
+        },
+        "ms": 2000,
+        "expect": {
+          "n_ok": 4
+        },
+        "observe": {
+          "gate_ok": [
+            true,
+            false
+          ]
+        }
+      },
+      {
+        "name": "Leaves",
+        "set": {
+          "at_scale": false
+        },
+        "cycles": 2,
+        "expect": {
+          "n_ok": 4
+        }
+      },
+      {
+        "name": "Reset count to zero",
+        "set": {
+          "reset_cnt": true
+        },
+        "expect": {
+          "n_ok": 0,
+          "n_under": 0,
+          "n_over": 0,
+          "last_class": 0
+        }
+      },
+      {
+        "name": "After reset to zero is released, the next product is judged as usual",
+        "set": {
+          "reset_cnt": false,
+          "at_scale": true,
+          "weight": 490
+        },
+        "cycles": 5,
+        "expect": {
+          "n_ok": 1,
+          "gate_ok": true
+        }
+      }
+    ]
+  }
+}

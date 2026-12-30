@@ -1,0 +1,128 @@
+{
+  "exercise_id": "E-01",
+  "tier": "element",
+  "tier_label": "Element drills",
+  "difficulty": 1,
+  "title": "Normally open contact (NO): on only while pressed",
+  "tags": [
+    "Normally open contact",
+    "Coil",
+    "First rung"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "Draw your first rung: while the button `pb` is pressed, the indicator lamp `lamp` is on; it goes off as soon as you let go.\n\nA normally open contact (NO) is open in its normal state. It closes only when the signal it watches becomes TRUE. The coil is drawn at the far right. It turns on when the path on its left conducts.",
+  "variables": [
+    {
+      "name": "pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Button"
+    },
+    {
+      "name": "lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Indicator lamp"
+    }
+  ],
+  "reference_st": "PROGRAM NoContact\nVAR_INPUT\n  pb : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;\nEND_VAR\n\nlamp := pb;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Draw a rung: contact on the left, coil on the right",
+      "concept": "Read a rung from left to right: the contact on the left is the condition, and the coil on the right is the result. A normally open contact lets power through only when the signal it watches is TRUE.",
+      "instruction_ld": "Click \"+ Add rung\". The editor places a normally open contact and a coil for you. Make sure the contact is `pb` and the coil is `lamp`. Click \"Run\", then hold down `pb` on the control box and see what happens.",
+      "instruction_st": "Write `lamp := pb;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Not pressed yet, lamp is off",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "Hold the button, lamp on",
+            "set": {
+              "pb": true
+            },
+            "expect": {
+              "lamp": true
+            }
+          },
+          {
+            "name": "Release the button, lamp off",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Not pressed yet, lamp is off",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "Hold the button, lamp on",
+        "set": {
+          "pb": true
+        },
+        "expect": {
+          "lamp": true
+        }
+      },
+      {
+        "name": "Release the button, lamp off",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_01",
+    "variables": [
+      {
+        "name": "pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Button"
+      },
+      {
+        "name": "lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Indicator lamp"
+      }
+    ],
+    "rungs": []
+  },
+  "starter_st": "PROGRAM P_E_01\nVAR_INPUT\n  pb : BOOL;  (* Button *)\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;  (* Indicator lamp *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

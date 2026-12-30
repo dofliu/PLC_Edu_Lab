@@ -1,0 +1,273 @@
+{
+  "exercise_id": "G0-01",
+  "tier": "warmup",
+  "tier_label": "Warm-up",
+  "difficulty": 1,
+  "title": "Series and parallel lamp control (AND / OR power flow intuition)",
+  "tags": [
+    "Contact",
+    "Series",
+    "Parallel",
+    "Power flow"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "Build the most basic ladder diagram and Boolean logic: use two switches (sw1, sw2) and one emergency manual button (override) to control the indicator lamp (lamp). The lamp turns on when \"sw1 and sw2 are both ON\" or \"override is ON\".",
+  "variables": [
+    {
+      "name": "sw1",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Switch 1 (NO)"
+    },
+    {
+      "name": "sw2",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Switch 2 (NO)"
+    },
+    {
+      "name": "override",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Lamp force-on button (NO)"
+    },
+    {
+      "name": "lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Indicator lamp"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "AndOrLamp",
+    "variables": [
+      {
+        "name": "sw1",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Switch 1"
+      },
+      {
+        "name": "sw2",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Switch 2"
+      },
+      {
+        "name": "override",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Lamp force-on button"
+      },
+      {
+        "name": "lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Indicator lamp"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Try to complete the AND / OR conditions",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "sw1"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "lamp"
+          }
+        ]
+      }
+    ]
+  },
+  "reference_st": "PROGRAM AndOrLamp\nVAR_INPUT\n  sw1 : BOOL;\n  sw2 : BOOL;\n  override : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;\nEND_VAR\n\nlamp := (sw1 AND sw2) OR override;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Complete the series (AND) condition",
+      "concept": "Two contacts in series on the same line mean that both must be TRUE at the same time for power flow to pass.",
+      "instruction_ld": "Click \"+ Series NO\" on the toolbar below the ladder diagram and set the new contact to `sw2`.",
+      "instruction_st": "Write `lamp := sw1 AND sw2;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Only sw1 on, lamp off",
+            "set": {
+              "sw1": true,
+              "sw2": false,
+              "override": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "Only sw2 on, lamp off",
+            "set": {
+              "sw1": false,
+              "sw2": true,
+              "override": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "sw1 and sw2 both on, lamp on",
+            "set": {
+              "sw1": true,
+              "sw2": true,
+              "override": false
+            },
+            "expect": {
+              "lamp": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Add a parallel (OR) branch to force the lamp on",
+      "concept": "A parallel branch gives power another path. When any one branch conducts, the coil on the right is energized.",
+      "instruction_ld": "First make sure the target is \"whole rung\". Click \"+ Parallel branch (OR)\" on the toolbar below the ladder diagram, then set the new contact that appears to `override` (NO).",
+      "instruction_st": "Change it to `lamp := (sw1 AND sw2) OR override;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "All off, lamp off",
+            "set": {
+              "sw1": false,
+              "sw2": false,
+              "override": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "Only override pressed, lamp on",
+            "set": {
+              "sw1": false,
+              "sw2": false,
+              "override": true
+            },
+            "expect": {
+              "lamp": true
+            }
+          },
+          {
+            "name": "sw1+sw2, lamp on",
+            "set": {
+              "sw1": true,
+              "sw2": true,
+              "override": false
+            },
+            "expect": {
+              "lamp": true
+            }
+          },
+          {
+            "name": "Only sw1, lamp off",
+            "set": {
+              "sw1": true,
+              "sw2": false,
+              "override": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "All off",
+        "set": {
+          "sw1": false,
+          "sw2": false,
+          "override": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "sw1 only",
+        "set": {
+          "sw1": true,
+          "sw2": false,
+          "override": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "sw2 only",
+        "set": {
+          "sw1": false,
+          "sw2": true,
+          "override": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "sw1 AND sw2",
+        "set": {
+          "sw1": true,
+          "sw2": true,
+          "override": false
+        },
+        "expect": {
+          "lamp": true
+        }
+      },
+      {
+        "name": "override only",
+        "set": {
+          "sw1": false,
+          "sw2": false,
+          "override": true
+        },
+        "expect": {
+          "lamp": true
+        }
+      },
+      {
+        "name": "All on",
+        "set": {
+          "sw1": true,
+          "sw2": true,
+          "override": true
+        },
+        "expect": {
+          "lamp": true
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_G0_01\nVAR_INPUT\n  sw1 : BOOL;  (* Switch 1 (NO) *)\n  sw2 : BOOL;  (* Switch 2 (NO) *)\n  override : BOOL;  (* Lamp force-on button (NO) *)\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;  (* Indicator lamp *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

@@ -1,0 +1,191 @@
+{
+  "exercise_id": "E-06",
+  "tier": "element",
+  "tier_label": "Element drills",
+  "difficulty": 1,
+  "title": "Rising edge contact (P): one press counts only once",
+  "tags": [
+    "Rising edge",
+    "R_TRIG",
+    "Scan"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "Each press of `pb` adds 1 to `count`. Holding the button down must not keep adding.\n\nA PLC scans many times per second. With a normally open contact, every scan while the button is held adds 1. A rising edge contact (P) conducts only in the one scan where the signal changes from FALSE to TRUE.",
+  "variables": [
+    {
+      "name": "pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Count button"
+    },
+    {
+      "name": "count",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "Number of presses"
+    }
+  ],
+  "reference_st": "PROGRAM EdgeCount\nVAR_INPUT\n  pb : BOOL;\nEND_VAR\nVAR_OUTPUT\n  count : INT;\nEND_VAR\nVAR\n  edge : R_TRIG;\nEND_VAR\n\nedge(CLK := pb);\nIF edge.Q THEN\n  count := count + 1;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Replace the normally open contact with a rising edge contact",
+      "concept": "A rising edge is \"the moment the button is first pressed\". A contact with a P in the middle lets power through only in the one scan where the signal goes from off to on.",
+      "instruction_ld": "First run the program, hold down `pb`, and watch `count` shoot up. Then select the `pb` contact and click it a few more times to switch it to rising edge (a P appears in the middle).",
+      "instruction_st": "Declare an `R_TRIG`, for example `edge`. First call `edge(CLK := pb);`, then use `edge.Q` as the condition for adding 1.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Hold down (5 scans), adds only 1",
+            "set": {
+              "pb": true
+            },
+            "cycles": 5,
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "Press again, becomes 2",
+            "set": {
+              "pb": true
+            },
+            "cycles": 3,
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "Third press",
+            "set": {
+              "pb": true
+            },
+            "expect": {
+              "count": 3
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Hold down (5 scans), adds only 1",
+        "set": {
+          "pb": true
+        },
+        "cycles": 5,
+        "expect": {
+          "count": 1
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "count": 1
+        }
+      },
+      {
+        "name": "Press again, becomes 2",
+        "set": {
+          "pb": true
+        },
+        "cycles": 3,
+        "expect": {
+          "count": 2
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "count": 2
+        }
+      },
+      {
+        "name": "Third press",
+        "set": {
+          "pb": true
+        },
+        "expect": {
+          "count": 3
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_06",
+    "variables": [
+      {
+        "name": "pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Count button"
+      },
+      {
+        "name": "count",
+        "type": "INT",
+        "dir": "VAR_OUTPUT",
+        "comment": "Number of presses"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Normally open contact: adds 1 on every scan while the button is held",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "pb"
+        },
+        "outputs": [
+          {
+            "kind": "box",
+            "id": "b1",
+            "op": "ADD",
+            "inputs": {
+              "IN1": "count",
+              "IN2": "1"
+            },
+            "output": "count"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_06\nVAR_INPUT\n  pb : BOOL;  (* Count button *)\nEND_VAR\nVAR_OUTPUT\n  count : INT;  (* Number of presses *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

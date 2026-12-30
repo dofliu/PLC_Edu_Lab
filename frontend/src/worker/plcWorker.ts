@@ -12,6 +12,8 @@ interface WorkerReq {
 let pyodide: any = null;
 let initPromise: Promise<any> | null = null;
 let cachedRuntimeUrl = '';
+// 這個檔案在 Worker 裡執行，拿不到主畫面的字典；語言由 init 帶進來
+let lang = 'zh';
 
 async function ensurePyodide(runtimeUrl: string) {
   if (pyodide) return pyodide;
@@ -26,7 +28,7 @@ async function ensurePyodide(runtimeUrl: string) {
     self.postMessage({ event: 'status', phase: 'loading_runtime', message: '正在掛載 plc-st-auto 與 LD⇄ST 引擎...' });
     const resp = await fetch(runtimeUrl);
     if (!resp.ok) {
-      throw new Error(`無法載入模擬核心檔案 (${resp.status}): ${runtimeUrl}`);
+      throw new Error(`${lang === 'en' ? 'Could not load the simulation runtime' : '無法載入模擬核心檔案'} (${resp.status}): ${runtimeUrl}`);
     }
     const buf = new Uint8Array(await resp.arrayBuffer());
     py.FS.writeFile('/plc_edu_runtime.zip', buf);
@@ -51,6 +53,7 @@ self.onmessage = async (ev: MessageEvent<WorkerReq>) => {
   try {
     if (type === 'init' && typeof params?.runtimeUrl === 'string') {
       cachedRuntimeUrl = params.runtimeUrl;
+      if (params.lang === 'en') lang = 'en';
     }
     const runtimeUrl = cachedRuntimeUrl || new URL('./py_runtime/plc_edu_runtime.zip', self.location.href).href;
 

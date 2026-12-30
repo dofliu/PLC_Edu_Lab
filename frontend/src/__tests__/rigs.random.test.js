@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blend } from '../iso/machine';
 import { RIGS } from '../iso/rigs';
-import { closedLoop, startPlc } from './closedLoop';
+import { BLAME, closedLoop, startPlc } from './closedLoop';
 
 /** 這些是參考解本身會報出的警報，不是機台判定程式寫錯 */
 const ALARMS = {
@@ -14,7 +14,7 @@ const ALARMS = {
   'BM-16': ['步驟逾時：到位開關沒有動作'],
   'BM-28': ['動作逾時故障，按 reset 解除'],
 };
-const LEVELS = { sp: { 'BM-14': [300, 500, 800], 'BM-15': [10, 40, 60, 95] }, man_out: { 'BM-15': [0, 30, 100] }, svc_interval: { 'BM-30': [10, 20] } };
+const LEVELS = { sp: { 'BM-14': [300, 500, 800], 'BM-15': [10, 40, 60, 95] }, man_out: { 'BM-15': [0, 30, 100] }, svc_interval: { 'BM-30': [10, 20] }, temp: { 'E-12': [20, 30, 31, 40] } };
 
 const rng = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -37,8 +37,10 @@ describe('參考解不管怎麼按都不會被判成異常', () => {
     const log = [];
     let t = 0;
     const found = [];
+    const blamed = new Set();
     loop.onScan = (_, text) => {
       if (loop.warnings.size > found.length) found.push(`${text}（操作：${log.slice(-6).join('、')}）`);
+      if (process.env.RIG_STRICT && BLAME.test(text) && !blamed.has(text)) blamed.add(text) && console.log(`${id} ${text}（操作：${log.slice(-6).join('、')}）`);
     };
     while (t < Number(process.env.RIG_SECONDS ?? 40)) {
       const v = operated[Math.floor(rand() * operated.length)];

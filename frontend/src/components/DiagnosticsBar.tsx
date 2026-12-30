@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import type { Diagnostic } from '../types/plc';
 import { renderInline } from '../utils/richText';
 import { WarnIcon } from './Icons';
+import { tr } from '../i18n';
 
 interface Props {
   diagnostics: Diagnostic[];
   onJump: (d: Diagnostic) => void;
 }
 
-const where = (d: Diagnostic) => [d.line ? `第 ${d.line} 行` : '', d.code || ''].filter(Boolean).join('　');
+const where = (d: Diagnostic) => [d.line ? tr('第 {0} 行', d.line) : '', d.code || ''].filter(Boolean).join(tr('　'));
 
 /** 編輯器上方的診斷列：先說最重要的一個，其餘收起來 */
 export const DiagnosticsBar: React.FC<Props> = ({ diagnostics, onJump }) => {
@@ -27,7 +28,7 @@ export const DiagnosticsBar: React.FC<Props> = ({ diagnostics, onJump }) => {
             <WarnIcon size={18} />
             <div>
               <strong>
-                {d.severity === 'error' ? '錯誤' : '提醒'}：{renderInline(d.zh_msg || d.msg)}
+                {d.severity === 'error' ? tr('錯誤') : tr('提醒')}{tr('：')}{renderInline(d.zh_msg || d.msg)}
               </strong>
               {(d.zh_hint || where(d)) && (
                 <span>
@@ -38,7 +39,7 @@ export const DiagnosticsBar: React.FC<Props> = ({ diagnostics, onJump }) => {
             </div>
             {(d.rung_id || d.line) && (
               <button type="button" onClick={() => onJump(d)}>
-                看位置
+                {tr('看位置')}
               </button>
             )}
           </li>
@@ -46,7 +47,7 @@ export const DiagnosticsBar: React.FC<Props> = ({ diagnostics, onJump }) => {
       </ul>
       {sorted.length > 1 && (
         <button type="button" className="ws-diag-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          {open ? '收合' : `另外還有 ${sorted.length - 1} 則`}
+          {open ? tr('收合') : tr('另外還有 {0} 則', sorted.length - 1)}
         </button>
       )}
     </div>

@@ -24,6 +24,7 @@ import { StepsPanel } from './StepsPanel';
 import { TestSheet } from './TestSheet';
 import type { TutorAsk } from './TutorPanel';
 import { WavePanel } from './WavePanel';
+import { tr } from '../i18n';
 
 const TutorPanel = lazy(() => import('./TutorPanel'));
 
@@ -118,7 +119,7 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
   }, [sim.state]);
 
   const locked = Boolean(p.config.lockedMode) || !p.config.allowModeSwitch;
-  const lockText = authorMode === 'LD' ? '老師限定用階梯圖作答' : '老師限定用 ST 作答';
+  const lockText = authorMode === 'LD' ? tr('老師限定用階梯圖作答') : tr('老師限定用 ST 作答');
 
   const goTab = (t: WorkTab, v: ViewMode) => (wide ? p.onView(v) : p.onTab(t));
   const jump = (d: { rung_id?: string; line?: number }) => {
@@ -143,25 +144,25 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
     jump({ rung_id: t.rungId, line: t.line });
   };
 
-  const stepsTab = steps.length ? `步驟 ${doneCount}/${steps.length}` : exercise ? '題目' : '點位';
+  const stepsTab = steps.length ? tr('步驟 {0}/{1}', doneCount, steps.length) : exercise ? tr('題目') : tr('點位');
   const tabs: { key: string; name: string; on: boolean; pick: () => void }[] = wide
     ? (
         [
-          ['LD', '階梯圖'],
-          ['SPLIT', '雙視圖'],
-          ['ST', 'ST 程式'],
+          ['LD', tr('階梯圖')],
+          ['SPLIT', tr('雙視圖')],
+          ['ST', tr('ST 程式')],
         ] as const
       ).map(([key, name]) => ({ key, name, on: p.view === key, pick: () => p.onView(key) }))
     : (
         [
-          ['ld', '階梯圖'],
+          ['ld', tr('階梯圖')],
           ['steps', stepsTab],
           ['st', 'ST'],
-          ...(phone ? ([['wave', '波形']] as const) : []),
+          ...(phone ? ([['wave', tr('波形')]] as const) : []),
         ] as [WorkTab, string][]
       ).map(([key, name]) => ({ key, name, on: tab === key, pick: () => p.onTab(key) }));
 
-  const title = exercise ? exercise.title : '自由沙盒';
+  const title = exercise ? exercise.title : tr('自由沙盒');
 
   const stepsPanel = (
     <StepsPanel
@@ -186,34 +187,34 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
   return (
     <div className="ws" data-running={sim.running} {...(p.covered ? { inert: '' } : {})}>
       <header className="ws-top">
-        <a className="ws-back" href="#/" aria-label="回題庫">
+        <a className="ws-back" href="#/" aria-label={tr('回題庫')}>
           <BackIcon />
-          {!phone && '題庫'}
+          {!phone && tr('題庫')}
         </a>
         <h1 title={title}>
           {exercise && <b>{exercise.exercise_id}</b>}
-          {p.loading ? '載入題目中…' : title}
+          {p.loading ? tr('載入題目中…') : title}
         </h1>
         {!phone && (
           <span className={`ws-engine-dot ${p.engine.phase}`} title={p.engine.version || p.engine.msg}>
             <i aria-hidden="true" />
-            {engineReady ? '引擎就緒' : p.engine.phase === 'error' ? '引擎停止' : '引擎載入中'}
+            {engineReady ? tr('引擎就緒') : p.engine.phase === 'error' ? tr('引擎停止') : tr('引擎載入中')}
           </span>
         )}
-        <button type="button" className="ws-tutor" onClick={() => (p.tutorOpen ? p.onCloseTutor() : p.onOpenTutor())} aria-label="引導助教" aria-expanded={p.tutorOpen}>
+        <button type="button" className="ws-tutor" onClick={() => (p.tutorOpen ? p.onCloseTutor() : p.onOpenTutor())} aria-label={tr('引導助教')} aria-expanded={p.tutorOpen}>
           <TutorIcon />
-          {!phone && '引導助教'}
+          {!phone && tr('引導助教')}
         </button>
         {exercise && (
           <button type="button" className="ws-test" onClick={p.onRunTest} disabled={p.testing || !engineReady}>
-            {p.testing ? '測試中…' : phone ? '測試' : '執行測試'}
+            {p.testing ? tr('測試中…') : phone ? tr('測試') : tr('執行測試')}
           </button>
         )}
         <MoreMenu groups={p.menu} />
       </header>
 
       <main className="ws-main" aria-busy={p.loading}>
-        <section className="ws-edit" aria-label="程式與步驟">
+        <section className="ws-edit" aria-label={tr('程式與步驟')}>
           {p.tutorAsk.n > 0 && (
             <Suspense fallback={null}>
               <TutorPanel
@@ -236,7 +237,7 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
           {wide && stepsPanel}
           <div className="ws-program">
             <div className="ws-bar">
-              <div className="ws-tabs" role="group" aria-label="切換檢視">
+              <div className="ws-tabs" role="group" aria-label={tr('切換檢視')}>
                 {tabs.map((t) => (
                   <button key={t.key} type="button" aria-pressed={t.on} onClick={t.pick}>
                     {t.name}
@@ -246,15 +247,15 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
               {!phone && showLd && (
                 <span className="ws-legend">
                   <i aria-hidden="true" />
-                  通電中
+                  {tr('通電中')}
                 </span>
               )}
               {authorMode === 'LD' && (showLd || phone) && (
-                <div className="ws-undo" role="group" aria-label="復原與重做">
-                  <button type="button" onClick={p.onUndo} disabled={!showLd || !p.canUndo} aria-label="復原" title="復原（Ctrl+Z）">
+                <div className="ws-undo" role="group" aria-label={tr('復原與重做')}>
+                  <button type="button" onClick={p.onUndo} disabled={!showLd || !p.canUndo} aria-label={tr('復原')} title={tr('復原（Ctrl+Z）')}>
                     <UndoIcon />
                   </button>
-                  <button type="button" onClick={p.onRedo} disabled={!showLd || !p.canRedo} aria-label="重做" title="重做（Ctrl+Y）">
+                  <button type="button" onClick={p.onRedo} disabled={!showLd || !p.canRedo} aria-label={tr('重做')} title={tr('重做（Ctrl+Y）')}>
                     <RedoIcon />
                   </button>
                 </div>
@@ -271,10 +272,10 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
                       <div className="ws-strip">
                         <span>
                           {p.stParseStale
-                            ? 'ST 還有語法錯誤，階梯圖停在上一版'
+                            ? tr('ST 還有語法錯誤，階梯圖停在上一版')
                             : p.ldConvMode === 'hybrid'
-                              ? '由 ST 自動產生，部分語法保留成 ST 方塊'
-                              : '由 ST 自動產生'}
+                              ? tr('由 ST 自動產生，部分語法保留成 ST 方塊')
+                              : tr('由 ST 自動產生')}
                         </span>
                         {locked ? (
                           <em>
@@ -283,7 +284,7 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
                           </em>
                         ) : (
                           <button type="button" onClick={p.onToLd} disabled={p.stParseStale}>
-                            改用階梯圖編輯
+                            {tr('改用階梯圖編輯')}
                           </button>
                         )}
                       </div>
@@ -303,7 +304,7 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
                   <div className="ws-pane st">
                     {authorMode === 'LD' && (
                       <div className="ws-strip">
-                        <span>由階梯圖自動產生</span>
+                        <span>{tr('由階梯圖自動產生')}</span>
                         {locked ? (
                           <em>
                             <LockIcon size={16} />
@@ -311,7 +312,7 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
                           </em>
                         ) : (
                           <button type="button" onClick={p.onToSt}>
-                            改用 ST 編輯
+                            {tr('改用 ST 編輯')}
                           </button>
                         )}
                       </div>
@@ -327,7 +328,7 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
                       onCursorLine={p.onCursorLine}
                     />
                     {authorMode === 'ST' && !wide && (
-                      <div className="st-snippets" role="group" aria-label="快速插入 ST 語法">
+                      <div className="st-snippets" role="group" aria-label={tr('快速插入 ST 語法')}>
                         {ST_SNIPPETS.map((sn) => (
                           <button key={sn} type="button" onClick={() => stRef.current?.insertSnippet(sn)}>
                             {sn.trim()}
@@ -362,8 +363,8 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
 
       <footer className="ws-safety">
         {phone
-          ? '非安全等級教學模擬，勿用於真實急停與安全控制'
-          : '非安全等級教學模擬工具。真實急停與安全防護，必須使用認證的安全繼電器或安全 PLC（ISO 13849 / IEC 61508）。'}
+          ? tr('非安全等級教學模擬，勿用於真實急停與安全控制')
+          : tr('非安全等級教學模擬工具。真實急停與安全防護，必須使用認證的安全繼電器或安全 PLC（ISO 13849 / IEC 61508）。')}
       </footer>
 
       {p.sheet && exercise && (

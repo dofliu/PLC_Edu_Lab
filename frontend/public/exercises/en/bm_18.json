@@ -1,0 +1,290 @@
+{
+  "exercise_id": "BM-18",
+  "source_task": "BM-18",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Automatic door (hold-open timer + anti-pinch reversal + night lock)",
+  "tags": [
+    "State machine",
+    "TON",
+    "Anti-pinch",
+    "Safety first",
+    "Limit switch"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "auto_door",
+  "description": "Automatic sliding door of a shop (PROGRAM), scanned every 100 ms.\n\n- Inputs: presence sensor `sensor`, fully open limit `open_lim`, fully closed limit `closed_lim`, night lock `lock`.\n- Outputs: door opening motor `open_motor`, door closing motor `close_motor` (each must stop in the same scan cycle in which its limit is reached).\n- A person is detected while the door is closed → open the door fully. Hold it fully open, and close it only after the person has been gone (`sensor` FALSE) for 3 seconds. If a person is detected again during the hold, restart the timing.\n- A person is detected while the door is closing → **stop closing immediately and open again** (anti-pinch; this has priority in every case, including when locked).\n- If the door is not fully closed at power-up → close the door.\n- When `lock` is TRUE: a closed door no longer opens for the sensor; if the door is open, close it **immediately** after the person leaves (do not wait 3 seconds).\n- Safety: the opening and closing motors must not run together; do not close while a person is detected; do not open further when fully open, and do not close further when fully closed.",
+  "variables": [
+    {
+      "name": "sensor",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Presence sensor"
+    },
+    {
+      "name": "open_lim",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Fully open limit"
+    },
+    {
+      "name": "closed_lim",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Fully closed limit"
+    },
+    {
+      "name": "lock",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Night lock"
+    },
+    {
+      "name": "open_motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Door opening motor"
+    },
+    {
+      "name": "close_motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Door closing motor"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_18\nVAR_INPUT\n  sensor : BOOL;  (* Presence sensor *)\n  open_lim : BOOL;  (* Fully open limit *)\n  closed_lim : BOOL;  (* Fully closed limit *)\n  lock : BOOL;  (* Night lock *)\nEND_VAR\nVAR_OUTPUT\n  open_motor : BOOL;  (* Door opening motor *)\n  close_motor : BOOL;  (* Door closing motor *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM AutoDoor\nVAR_INPUT\n  sensor : BOOL;\n  open_lim : BOOL;\n  closed_lim : BOOL;\n  lock : BOOL;\nEND_VAR\nVAR_OUTPUT\n  open_motor : BOOL;\n  close_motor : BOOL;\nEND_VAR\nVAR\n  state : INT;    (* 0 closed, 1 opening, 2 held fully open, 3 closing *)\n  hold_t : TON;\nEND_VAR\n\nhold_t(IN := state = 2 AND NOT sensor, PT := T#3s);\n\nCASE state OF\n  0:\n    IF sensor AND NOT lock THEN\n      state := 1;\n    ELSIF NOT closed_lim THEN\n      state := 3;\n    END_IF;\n  1:\n    IF open_lim THEN\n      state := 2;\n    END_IF;\n  2:\n    IF hold_t.Q OR (lock AND NOT sensor) THEN\n      state := 3;\n    END_IF;\n  3:\n    IF sensor THEN\n      state := 1;\n    ELSIF closed_lim THEN\n      state := 0;\n    END_IF;\nEND_CASE;\n\nopen_motor := state = 1 AND NOT open_lim;\nclose_motor := state = 3 AND NOT closed_lim AND NOT sensor;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Opening and closing not together",
+        "expr": "NOT (open_motor AND close_motor)"
+      },
+      {
+        "name": "No closing while a person is present",
+        "expr": "NOT (close_motor AND sensor)"
+      },
+      {
+        "name": "No opening when fully open",
+        "expr": "NOT (open_motor AND open_lim)"
+      },
+      {
+        "name": "No closing when fully closed",
+        "expr": "NOT (close_motor AND closed_lim)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Power-up, door closed",
+        "set": {
+          "closed_lim": true
+        },
+        "cycles": 2,
+        "expect": {
+          "open_motor": false,
+          "close_motor": false
+        }
+      },
+      {
+        "name": "Person detected → door opens",
+        "set": {
+          "sensor": true
+        },
+        "expect": {
+          "open_motor": true,
+          "close_motor": false
+        }
+      },
+      {
+        "name": "Opening",
+        "set": {
+          "closed_lim": false
+        },
+        "cycles": 5,
+        "expect": {
+          "open_motor": true
+        }
+      },
+      {
+        "name": "Fully open, stops",
+        "set": {
+          "open_lim": true
+        },
+        "expect": {
+          "open_motor": false,
+          "close_motor": false
+        }
+      },
+      {
+        "name": "Person gone for 2 seconds, still held open",
+        "set": {
+          "sensor": false
+        },
+        "ms": 2000,
+        "expect": {
+          "close_motor": false
+        }
+      },
+      {
+        "name": "Person appears again",
+        "set": {
+          "sensor": true
+        },
+        "cycles": 2,
+        "expect": {
+          "close_motor": false
+        }
+      },
+      {
+        "name": "Person gone, timing restarted, still held open at 2.5 seconds",
+        "set": {
+          "sensor": false
+        },
+        "ms": 2500,
+        "expect": {
+          "close_motor": false
+        }
+      },
+      {
+        "name": "Closes after 3 seconds",
+        "ms": 1000,
+        "expect": {
+          "close_motor": true,
+          "open_motor": false
+        }
+      },
+      {
+        "name": "Closing",
+        "set": {
+          "open_lim": false
+        },
+        "cycles": 5,
+        "expect": {
+          "close_motor": true
+        }
+      },
+      {
+        "name": "Person detected while closing → reverses to open",
+        "set": {
+          "sensor": true
+        },
+        "expect": {
+          "close_motor": false,
+          "open_motor": true
+        }
+      },
+      {
+        "name": "Fully open again",
+        "set": {
+          "open_lim": true
+        },
+        "expect": {
+          "open_motor": false
+        }
+      },
+      {
+        "name": "Closes 3 seconds after the person leaves",
+        "set": {
+          "sensor": false
+        },
+        "ms": 3500,
+        "expect": {
+          "close_motor": true
+        }
+      },
+      {
+        "name": "Closing",
+        "set": {
+          "open_lim": false
+        },
+        "cycles": 3,
+        "expect": {
+          "close_motor": true
+        }
+      },
+      {
+        "name": "Fully closed, stops",
+        "set": {
+          "closed_lim": true
+        },
+        "expect": {
+          "close_motor": false,
+          "open_motor": false
+        }
+      },
+      {
+        "name": "Locked: person detected, door does not open",
+        "set": {
+          "lock": true,
+          "sensor": true
+        },
+        "cycles": 3,
+        "expect": {
+          "open_motor": false,
+          "close_motor": false
+        }
+      },
+      {
+        "name": "Door pushed open while locked → closes automatically",
+        "set": {
+          "sensor": false,
+          "closed_lim": false
+        },
+        "cycles": 2,
+        "expect": {
+          "close_motor": true
+        }
+      },
+      {
+        "name": "Person detected while closing when locked → must still reverse to open",
+        "set": {
+          "sensor": true
+        },
+        "expect": {
+          "close_motor": false,
+          "open_motor": true
+        }
+      },
+      {
+        "name": "Fully open",
+        "set": {
+          "open_lim": true
+        },
+        "expect": {
+          "open_motor": false
+        }
+      },
+      {
+        "name": "Locked: closes immediately when the person leaves",
+        "set": {
+          "sensor": false
+        },
+        "cycles": 2,
+        "expect": {
+          "close_motor": true
+        }
+      }
+    ]
+  }
+}

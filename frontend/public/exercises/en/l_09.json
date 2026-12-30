@@ -1,0 +1,456 @@
+{
+  "exercise_id": "L-09",
+  "tier": "basic",
+  "tier_label": "Core basics",
+  "difficulty": 2,
+  "title": "Quiz buzzer (first press wins + host reset)",
+  "tags": [
+    "Everyday application",
+    "Seal-in",
+    "Interlock"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "Three players each have a button, `p1`, `p2`, `p3`, and a lamp. The lamp of the first player to press turns on and stays on. After that, presses by the others have no effect. When the host presses `host_reset`, all three lamps turn off, and only then can the players buzz in for the next question.\n\n- The lamps must seal in: a lamp stays on after the hand is released.\n- The three lamps are interlocked: once one lamp is on, the other two cannot turn on.\n- Reset has priority: while `host_reset` is held, no lamp turns on, whoever presses.\n- If two players press in the same scan, the lower number wins.",
+  "variables": [
+    {
+      "name": "p1",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Player 1 answer button"
+    },
+    {
+      "name": "p2",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Player 2 answer button"
+    },
+    {
+      "name": "p3",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Player 3 answer button"
+    },
+    {
+      "name": "host_reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Host reset button"
+    },
+    {
+      "name": "lamp1",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Player 1 lamp"
+    },
+    {
+      "name": "lamp2",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Player 2 lamp"
+    },
+    {
+      "name": "lamp3",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Player 3 lamp"
+    }
+  ],
+  "reference_st": "PROGRAM QuizBuzzer\nVAR_INPUT\n  p1 : BOOL;\n  p2 : BOOL;\n  p3 : BOOL;\n  host_reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp1 : BOOL;\n  lamp2 : BOOL;\n  lamp3 : BOOL;\nEND_VAR\n\nlamp1 := ((p1 AND NOT lamp2 AND NOT lamp3) OR lamp1) AND NOT host_reset;\nlamp2 := ((p2 AND NOT lamp1 AND NOT lamp3) OR lamp2) AND NOT host_reset;\nlamp3 := ((p3 AND NOT lamp1 AND NOT lamp2) OR lamp3) AND NOT host_reset;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Add the interlock for player 1",
+      "concept": "An interlock puts the normally closed contacts of the other outputs in series with your own start condition: once another lamp is on, your button cannot pass power. The interlock blocks only the button. It must not block the seal-in path, or your own lamp would be cut off after it turns on.",
+      "instruction_ld": "Select the `p1` contact and click \"+ Series NC\" twice. Set the new contacts to `lamp2` and `lamp3`. They must be in the same branch as `p1`.",
+      "instruction_st": "Make `lamp1` true when \"`p1` is pressed and `lamp2` and `lamp3` are both off\" or \"`lamp1` is already on\". Then block it with `host_reset` at the end.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Player 1 presses, lamp on",
+            "set": {
+              "p1": true
+            },
+            "expect": {
+              "lamp1": true
+            }
+          },
+          {
+            "name": "Release, lamp stays on",
+            "set": {
+              "p1": false
+            },
+            "expect": {
+              "lamp1": true
+            }
+          },
+          {
+            "name": "Host reset, lamp off",
+            "set": {
+              "host_reset": true
+            },
+            "expect": {
+              "lamp1": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Build players 2 and 3 the same way",
+      "concept": "The three rungs look the same, only the names change. The PLC scans from top to bottom. When two players press at the same moment, the rung written higher is evaluated first, so the lower number wins.",
+      "instruction_ld": "Click \"+ Add rung\" twice, and complete `lamp2` and `lamp3` in the same way as rung 1.",
+      "instruction_st": "Complete `lamp2` and `lamp3` in the same way as `lamp1`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Nobody presses, all off",
+            "set": {
+              "p1": false,
+              "p2": false,
+              "p3": false,
+              "host_reset": false
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "Player 2 presses first, lamp 2 on",
+            "set": {
+              "p2": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "Player 2 releases, lamp stays on",
+            "set": {
+              "p2": false
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "Player 1 is a step late, no effect",
+            "set": {
+              "p1": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "Player 3 presses too, no effect",
+            "set": {
+              "p1": false,
+              "p3": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "Host reset, all off",
+            "set": {
+              "p3": false,
+              "host_reset": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "Reset button still held, presses do not count",
+            "set": {
+              "p1": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "Release reset, player 3 wins",
+            "set": {
+              "host_reset": false,
+              "p1": false,
+              "p3": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": true
+            }
+          },
+          {
+            "name": "Reset once more",
+            "set": {
+              "p3": false,
+              "host_reset": true
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "Players 1 and 2 press together, player 1 wins",
+            "set": {
+              "host_reset": false,
+              "p1": true,
+              "p2": true
+            },
+            "expect": {
+              "lamp1": true,
+              "lamp2": false,
+              "lamp3": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Nobody presses, all off",
+        "set": {
+          "p1": false,
+          "p2": false,
+          "p3": false,
+          "host_reset": false
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "Player 2 presses first, lamp 2 on",
+        "set": {
+          "p2": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": true,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "Player 2 releases, lamp stays on",
+        "set": {
+          "p2": false
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": true,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "Player 1 is a step late, no effect",
+        "set": {
+          "p1": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": true,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "Player 3 presses too, no effect",
+        "set": {
+          "p1": false,
+          "p3": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": true,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "Host reset, all off",
+        "set": {
+          "p3": false,
+          "host_reset": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "Reset button still held, presses do not count",
+        "set": {
+          "p1": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "Release reset, player 3 wins",
+        "set": {
+          "host_reset": false,
+          "p1": false,
+          "p3": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": true
+        }
+      },
+      {
+        "name": "Reset once more",
+        "set": {
+          "p3": false,
+          "host_reset": true
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false
+        }
+      },
+      {
+        "name": "Players 1 and 2 press together, player 1 wins",
+        "set": {
+          "host_reset": false,
+          "p1": true,
+          "p2": true
+        },
+        "expect": {
+          "lamp1": true,
+          "lamp2": false,
+          "lamp3": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_L_09",
+    "variables": [
+      {
+        "name": "p1",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Player 1 answer button"
+      },
+      {
+        "name": "p2",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Player 2 answer button"
+      },
+      {
+        "name": "p3",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Player 3 answer button"
+      },
+      {
+        "name": "host_reset",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Host reset button"
+      },
+      {
+        "name": "lamp1",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Player 1 lamp"
+      },
+      {
+        "name": "lamp2",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Player 2 lamp"
+      },
+      {
+        "name": "lamp3",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Player 3 lamp"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Player 1: has seal-in, no interlock yet",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "parallel",
+              "id": "p1",
+              "branches": [
+                {
+                  "kind": "contact",
+                  "id": "n1",
+                  "op": "NO",
+                  "var": "p1"
+                },
+                {
+                  "kind": "contact",
+                  "id": "n2",
+                  "op": "NO",
+                  "var": "lamp1"
+                }
+              ]
+            },
+            {
+              "kind": "contact",
+              "id": "n3",
+              "op": "NC",
+              "var": "host_reset"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "lamp1"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_09\nVAR_INPUT\n  p1 : BOOL;  (* Player 1 answer button *)\n  p2 : BOOL;  (* Player 2 answer button *)\n  p3 : BOOL;  (* Player 3 answer button *)\n  host_reset : BOOL;  (* Host reset button *)\nEND_VAR\nVAR_OUTPUT\n  lamp1 : BOOL;  (* Player 1 lamp *)\n  lamp2 : BOOL;  (* Player 2 lamp *)\n  lamp3 : BOOL;  (* Player 3 lamp *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

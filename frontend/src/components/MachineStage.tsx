@@ -4,6 +4,7 @@ import type { PlcSim } from '../hooks/usePlcSim';
 import { rigFor } from '../iso/rigs';
 import type { StageStatus } from '../iso/machine';
 import { IsoStage } from './IsoStage';
+import { tr } from '../i18n';
 
 interface Props {
   exercise: ExercisePack | null;
@@ -23,14 +24,14 @@ export const MachineStage: React.FC<Props> = ({ exercise, sim, loading = false, 
 
   let status: StageStatus | null = null;
   if (sim.error) {
-    status = { text: sim.loaded ? '程式有錯誤，機台仍執行上一版' : '程式還不能執行，請查看診斷', tone: 'warn' };
+    status = { text: sim.loaded ? tr('程式有錯誤，機台仍執行上一版') : tr('程式還不能執行，請查看診斷'), tone: 'warn' };
   } else if (sim.state) {
     if (frame) status = rig.machine.status(frame.next, sim.state.vars);
-    if (!sim.running) status = { text: status ? `已暫停：${status.text}` : '已暫停', tone: status?.tone ?? 'off' };
+    if (!sim.running) status = { text: status ? tr('已暫停：{0}', status.text) : tr('已暫停'), tone: status?.tone ?? 'off' };
   }
 
   return (
-    <section className="ws-stage" aria-label="機台實景">
+    <section className="ws-stage" aria-label={tr('機台實景')}>
       {!covered && !loading && <IsoStage key={exercise?.exercise_id ?? 'sandbox'} rig={rig} frame={frame} />}
 
       <p className={`ws-status ${status?.tone ?? 'off'}`} role="status" hidden={!status}>
@@ -40,11 +41,11 @@ export const MachineStage: React.FC<Props> = ({ exercise, sim, loading = false, 
 
       {enginePhase !== 'ready' && (
         <div className={`ws-engine ${enginePhase === 'error' ? 'error' : ''}`} role={enginePhase === 'error' ? 'alert' : 'status'}>
-          <strong>{enginePhase === 'error' ? '模擬引擎停下來了' : '模擬引擎準備中'}</strong>
+          <strong>{enginePhase === 'error' ? tr('模擬引擎停下來了') : tr('模擬引擎準備中')}</strong>
           <span>{engineMsg}</span>
           {enginePhase === 'error' && (
             <button type="button" onClick={onRestartEngine}>
-              重新啟動引擎
+              {tr('重新啟動引擎')}
             </button>
           )}
         </div>

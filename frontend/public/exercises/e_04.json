@@ -1,0 +1,200 @@
+{
+  "exercise_id": "E-04",
+  "tier": "element",
+  "tier_label": "元件練習",
+  "difficulty": 1,
+  "title": "並聯（OR）：任何一個成立就動",
+  "tags": [
+    "並聯",
+    "OR"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "前門和後門各有一個按鈕 `pb_front`、`pb_back`，按哪一個，門鈴 `bell` 都要響。\n\n兩個接點上下並排，就是「或者」（OR）：電有兩條路可以走，通一條就夠了。",
+  "variables": [
+    {
+      "name": "pb_front",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "前門按鈕"
+    },
+    {
+      "name": "pb_back",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "後門按鈕"
+    },
+    {
+      "name": "bell",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "門鈴"
+    }
+  ],
+  "reference_st": "PROGRAM ParallelOr\nVAR_INPUT\n  pb_front : BOOL;\n  pb_back : BOOL;\nEND_VAR\nVAR_OUTPUT\n  bell : BOOL;\nEND_VAR\n\nbell := pb_front OR pb_back;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：並聯第二個接點",
+      "concept": "並聯是多開一條路。任何一條路通了，右邊的線圈就動作。",
+      "instruction_ld": "按工具列的「＋並聯整條 (OR)」，把新出現的接點選成 `pb_back`。",
+      "instruction_st": "寫成 `bell := pb_front OR pb_back;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "都沒按，不響",
+            "set": {
+              "pb_front": false,
+              "pb_back": false
+            },
+            "expect": {
+              "bell": false
+            }
+          },
+          {
+            "name": "按前門，門鈴響",
+            "set": {
+              "pb_front": true
+            },
+            "expect": {
+              "bell": true
+            }
+          },
+          {
+            "name": "改按後門，一樣會響",
+            "set": {
+              "pb_front": false,
+              "pb_back": true
+            },
+            "expect": {
+              "bell": true
+            }
+          },
+          {
+            "name": "兩個一起按，還是響",
+            "set": {
+              "pb_front": true
+            },
+            "expect": {
+              "bell": true
+            }
+          },
+          {
+            "name": "都放開，停止",
+            "set": {
+              "pb_front": false,
+              "pb_back": false
+            },
+            "expect": {
+              "bell": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "都沒按，不響",
+        "set": {
+          "pb_front": false,
+          "pb_back": false
+        },
+        "expect": {
+          "bell": false
+        }
+      },
+      {
+        "name": "按前門，門鈴響",
+        "set": {
+          "pb_front": true
+        },
+        "expect": {
+          "bell": true
+        }
+      },
+      {
+        "name": "改按後門，一樣會響",
+        "set": {
+          "pb_front": false,
+          "pb_back": true
+        },
+        "expect": {
+          "bell": true
+        }
+      },
+      {
+        "name": "兩個一起按，還是響",
+        "set": {
+          "pb_front": true
+        },
+        "expect": {
+          "bell": true
+        }
+      },
+      {
+        "name": "都放開，停止",
+        "set": {
+          "pb_front": false,
+          "pb_back": false
+        },
+        "expect": {
+          "bell": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_04",
+    "variables": [
+      {
+        "name": "pb_front",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "前門按鈕"
+      },
+      {
+        "name": "pb_back",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "後門按鈕"
+      },
+      {
+        "name": "bell",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "門鈴"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "後門的按鈕還沒有接上",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "pb_front"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "bell"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_04\nVAR_INPUT\n  pb_front : BOOL;  (* 前門按鈕 *)\n  pb_back : BOOL;  (* 後門按鈕 *)\nEND_VAR\nVAR_OUTPUT\n  bell : BOOL;  (* 門鈴 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

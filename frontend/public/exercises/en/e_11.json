@@ -1,0 +1,412 @@
+{
+  "exercise_id": "E-11",
+  "tier": "element",
+  "tier_label": "Element drills",
+  "difficulty": 1,
+  "title": "Count-down counter (CTD): how many are left",
+  "tags": [
+    "CTD",
+    "Counter",
+    "Countdown"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "A full rack holds **5 parts**. Each time one is taken, the pickup sensor `take` turns on once and `remain` goes down by 1. When 0 are left, the empty-rack lamp `empty_lamp` turns on. Press the refill button `refill` to go back to 5.\n\nCTD is a count-down counter: when LD is on, the preset PV is loaded into CV. Each time CD goes from off to on, CV goes down by 1. When CV reaches 0, the output Q becomes TRUE. Right after power-on CV is 0, so you must refill first.",
+  "variables": [
+    {
+      "name": "take",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Pickup sensor"
+    },
+    {
+      "name": "refill",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Refill button"
+    },
+    {
+      "name": "empty_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Empty-rack warning lamp"
+    },
+    {
+      "name": "remain",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "Remaining count"
+    },
+    {
+      "name": "c1",
+      "type": "CTD",
+      "dir": "VAR",
+      "comment": "Count-down counter"
+    }
+  ],
+  "reference_st": "PROGRAM CtdDrill\nVAR_INPUT\n  take : BOOL;\n  refill : BOOL;\nEND_VAR\nVAR_OUTPUT\n  empty_lamp : BOOL;\n  remain : INT;\nEND_VAR\nVAR\n  c1 : CTD;\nEND_VAR\n\nc1(CD := take, LD := refill, PV := 5);\nremain := c1.CV;\nempty_lamp := c1.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Load the full-rack count",
+      "concept": "CTD needs something to count down from. LD means \"load\": when it is on, CV becomes PV directly.",
+      "instruction_ld": "Change the PV of the CTD block to `5`, and enter `refill` in the LD field.",
+      "instruction_st": "Write `c1(CD := take, LD := refill, PV := 5);`, then assign `c1.CV` to `remain` and `c1.Q` to `empty_lamp`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Just powered on, the rack is empty",
+            "set": {
+              "take": false,
+              "refill": false
+            },
+            "expect": {
+              "remain": 0,
+              "empty_lamp": true
+            }
+          },
+          {
+            "name": "Press the refill button, back to 5",
+            "set": {
+              "refill": true
+            },
+            "expect": {
+              "remain": 5,
+              "empty_lamp": false
+            }
+          },
+          {
+            "name": "Release the refill button",
+            "set": {
+              "refill": false
+            },
+            "expect": {
+              "remain": 5,
+              "empty_lamp": false
+            }
+          },
+          {
+            "name": "Take one, 4 left",
+            "set": {
+              "take": true
+            },
+            "expect": {
+              "remain": 4,
+              "empty_lamp": false
+            }
+          },
+          {
+            "name": "Hand moves away",
+            "set": {
+              "take": false
+            },
+            "expect": {
+              "remain": 4
+            }
+          },
+          {
+            "name": "Take one, 3 left",
+            "set": {
+              "take": true
+            },
+            "expect": {
+              "remain": 3,
+              "empty_lamp": false
+            }
+          },
+          {
+            "name": "Hand moves away",
+            "set": {
+              "take": false
+            },
+            "expect": {
+              "remain": 3
+            }
+          },
+          {
+            "name": "Take one, 2 left",
+            "set": {
+              "take": true
+            },
+            "expect": {
+              "remain": 2,
+              "empty_lamp": false
+            }
+          },
+          {
+            "name": "Hand moves away",
+            "set": {
+              "take": false
+            },
+            "expect": {
+              "remain": 2
+            }
+          },
+          {
+            "name": "Take one, 1 left",
+            "set": {
+              "take": true
+            },
+            "expect": {
+              "remain": 1,
+              "empty_lamp": false
+            }
+          },
+          {
+            "name": "Hand moves away",
+            "set": {
+              "take": false
+            },
+            "expect": {
+              "remain": 1
+            }
+          },
+          {
+            "name": "Take one, 0 left",
+            "set": {
+              "take": true
+            },
+            "expect": {
+              "remain": 0,
+              "empty_lamp": true
+            }
+          },
+          {
+            "name": "Hand moves away",
+            "set": {
+              "take": false
+            },
+            "expect": {
+              "remain": 0
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Just powered on, the rack is empty",
+        "set": {
+          "take": false,
+          "refill": false
+        },
+        "expect": {
+          "remain": 0,
+          "empty_lamp": true
+        }
+      },
+      {
+        "name": "Press the refill button, back to 5",
+        "set": {
+          "refill": true
+        },
+        "expect": {
+          "remain": 5,
+          "empty_lamp": false
+        }
+      },
+      {
+        "name": "Release the refill button",
+        "set": {
+          "refill": false
+        },
+        "expect": {
+          "remain": 5,
+          "empty_lamp": false
+        }
+      },
+      {
+        "name": "Take one, 4 left",
+        "set": {
+          "take": true
+        },
+        "expect": {
+          "remain": 4,
+          "empty_lamp": false
+        }
+      },
+      {
+        "name": "Hand moves away",
+        "set": {
+          "take": false
+        },
+        "expect": {
+          "remain": 4
+        }
+      },
+      {
+        "name": "Take one, 3 left",
+        "set": {
+          "take": true
+        },
+        "expect": {
+          "remain": 3,
+          "empty_lamp": false
+        }
+      },
+      {
+        "name": "Hand moves away",
+        "set": {
+          "take": false
+        },
+        "expect": {
+          "remain": 3
+        }
+      },
+      {
+        "name": "Take one, 2 left",
+        "set": {
+          "take": true
+        },
+        "expect": {
+          "remain": 2,
+          "empty_lamp": false
+        }
+      },
+      {
+        "name": "Hand moves away",
+        "set": {
+          "take": false
+        },
+        "expect": {
+          "remain": 2
+        }
+      },
+      {
+        "name": "Take one, 1 left",
+        "set": {
+          "take": true
+        },
+        "expect": {
+          "remain": 1,
+          "empty_lamp": false
+        }
+      },
+      {
+        "name": "Hand moves away",
+        "set": {
+          "take": false
+        },
+        "expect": {
+          "remain": 1
+        }
+      },
+      {
+        "name": "Take one, 0 left",
+        "set": {
+          "take": true
+        },
+        "expect": {
+          "remain": 0,
+          "empty_lamp": true
+        }
+      },
+      {
+        "name": "Hand moves away",
+        "set": {
+          "take": false
+        },
+        "expect": {
+          "remain": 0
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_11",
+    "variables": [
+      {
+        "name": "take",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Pickup sensor"
+      },
+      {
+        "name": "refill",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Refill button"
+      },
+      {
+        "name": "empty_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Empty-rack warning lamp"
+      },
+      {
+        "name": "remain",
+        "type": "INT",
+        "dir": "VAR_OUTPUT",
+        "comment": "Remaining count"
+      },
+      {
+        "name": "c1",
+        "type": "CTD",
+        "dir": "VAR",
+        "comment": "Count-down counter"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "The count is not loaded yet, and the preset is not right either",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "take"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "CTD",
+            "instance": "c1",
+            "params": {
+              "LD": "",
+              "PV": "3"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "empty_lamp"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "Send the counter's current value to remain",
+        "logic": {
+          "kind": "true",
+          "id": "t0"
+        },
+        "outputs": [
+          {
+            "kind": "box",
+            "id": "b2",
+            "op": "MOVE",
+            "inputs": {
+              "IN": "c1.CV"
+            },
+            "output": "remain"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_11\nVAR_INPUT\n  take : BOOL;  (* Pickup sensor *)\n  refill : BOOL;  (* Refill button *)\nEND_VAR\nVAR_OUTPUT\n  empty_lamp : BOOL;  (* Empty-rack warning lamp *)\n  remain : INT;  (* Remaining count *)\nEND_VAR\nVAR\n  c1 : CTD;  (* Count-down counter *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

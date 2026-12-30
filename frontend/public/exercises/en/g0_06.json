@@ -1,0 +1,255 @@
+{
+  "exercise_id": "G0-06",
+  "tier": "warmup",
+  "tier_label": "Warm-up",
+  "difficulty": 1,
+  "title": "Intro to pulse counters (rising edge P / CTU)",
+  "tags": [
+    "CTU",
+    "Counter",
+    "Rising edge"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "Each time the sensor button `pulse_in` is pressed (the moment it changes from FALSE to TRUE), the count value goes up by 1. After **3 presses** in total, the done lamp `done_lamp` turns on. Press `rst` to reset to zero and count again.",
+  "variables": [
+    {
+      "name": "pulse_in",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Count pulse input"
+    },
+    {
+      "name": "rst",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Count reset-to-zero button"
+    },
+    {
+      "name": "done_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Done lamp (target reached)"
+    },
+    {
+      "name": "cnt",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "Current count value"
+    },
+    {
+      "name": "c1",
+      "type": "CTU",
+      "dir": "VAR",
+      "comment": "Count-up counter"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "CtuIntro",
+    "variables": [
+      {
+        "name": "pulse_in",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Pulse input"
+      },
+      {
+        "name": "rst",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Reset to zero"
+      },
+      {
+        "name": "done_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Done lamp"
+      },
+      {
+        "name": "cnt",
+        "type": "INT",
+        "dir": "VAR_OUTPUT",
+        "comment": "Count value"
+      },
+      {
+        "name": "c1",
+        "type": "CTU",
+        "dir": "VAR",
+        "comment": "Counter"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "You can use \"Edit in ST\" first to practice the CTU(CU, R, PV) call",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "P",
+          "var": "pulse_in"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c_out",
+            "op": "NORMAL",
+            "var": "done_lamp"
+          }
+        ]
+      }
+    ]
+  },
+  "reference_st": "PROGRAM CtuIntro\nVAR_INPUT\n  pulse_in : BOOL;\n  rst : BOOL;\nEND_VAR\nVAR_OUTPUT\n  done_lamp : BOOL;\n  cnt : INT;\nEND_VAR\nVAR\n  c1 : CTU;\nEND_VAR\n\nc1(CU := pulse_in, R := rst, PV := 3);\ncnt := c1.CV;\ndone_lamp := c1.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Call the CTU count-up counter",
+      "concept": "CTU has built-in rising edge detection. Holding CU on adds only 1. You must release and press again to add 1 more.",
+      "instruction_ld": "Switch to \"ST code\" and call `c1(CU := pulse_in, R := rst, PV := 3);` in the standard form.",
+      "instruction_st": "Add `cnt := c1.CV;` and `done_lamp := c1.Q;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "1st press",
+            "set": {
+              "pulse_in": true,
+              "rst": false
+            },
+            "cycles": 2,
+            "expect": {
+              "cnt": 1,
+              "done_lamp": false
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "pulse_in": false
+            },
+            "expect": {
+              "cnt": 1,
+              "done_lamp": false
+            }
+          },
+          {
+            "name": "2nd press",
+            "set": {
+              "pulse_in": true
+            },
+            "expect": {
+              "cnt": 2,
+              "done_lamp": false
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "pulse_in": false
+            },
+            "expect": {
+              "cnt": 2,
+              "done_lamp": false
+            }
+          },
+          {
+            "name": "3rd press, target reached, lamp on",
+            "set": {
+              "pulse_in": true
+            },
+            "expect": {
+              "cnt": 3,
+              "done_lamp": true
+            }
+          },
+          {
+            "name": "Press rst to reset to zero",
+            "set": {
+              "pulse_in": false,
+              "rst": true
+            },
+            "expect": {
+              "cnt": 0,
+              "done_lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "1st press",
+        "set": {
+          "pulse_in": true,
+          "rst": false
+        },
+        "cycles": 2,
+        "expect": {
+          "cnt": 1,
+          "done_lamp": false
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "pulse_in": false
+        },
+        "expect": {
+          "cnt": 1,
+          "done_lamp": false
+        }
+      },
+      {
+        "name": "2nd press",
+        "set": {
+          "pulse_in": true
+        },
+        "expect": {
+          "cnt": 2,
+          "done_lamp": false
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "pulse_in": false
+        },
+        "expect": {
+          "cnt": 2,
+          "done_lamp": false
+        }
+      },
+      {
+        "name": "3rd press, target reached, lamp on",
+        "set": {
+          "pulse_in": true
+        },
+        "expect": {
+          "cnt": 3,
+          "done_lamp": true
+        }
+      },
+      {
+        "name": "Press rst to reset to zero",
+        "set": {
+          "pulse_in": false,
+          "rst": true
+        },
+        "expect": {
+          "cnt": 0,
+          "done_lamp": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_G0_06\nVAR_INPUT\n  pulse_in : BOOL;  (* Count pulse input *)\n  rst : BOOL;  (* Count reset-to-zero button *)\nEND_VAR\nVAR_OUTPUT\n  done_lamp : BOOL;  (* Done lamp (target reached) *)\n  cnt : INT;  (* Current count value *)\nEND_VAR\nVAR\n  c1 : CTU;  (* Count-up counter *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

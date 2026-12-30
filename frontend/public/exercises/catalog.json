@@ -1,5 +1,207 @@
 [
   {
+    "exercise_id": "E-01",
+    "file": "e_01.json",
+    "tier": "element",
+    "tier_label": "元件練習",
+    "difficulty": 1,
+    "title": "常開接點（NO）：按著才亮",
+    "tags": [
+      "常開接點",
+      "線圈",
+      "第一條階梯"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-02",
+    "file": "e_02.json",
+    "tier": "element",
+    "tier_label": "元件練習",
+    "difficulty": 1,
+    "title": "常閉接點（NC）：門一開燈就亮",
+    "tags": [
+      "常閉接點",
+      "NOT",
+      "反相"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-03",
+    "file": "e_03.json",
+    "tier": "element",
+    "tier_label": "元件練習",
+    "difficulty": 1,
+    "title": "串聯（AND）：兩個條件都成立才動",
+    "tags": [
+      "串聯",
+      "AND",
+      "安全條件"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-04",
+    "file": "e_04.json",
+    "tier": "element",
+    "tier_label": "元件練習",
+    "difficulty": 1,
+    "title": "並聯（OR）：任何一個成立就動",
+    "tags": [
+      "並聯",
+      "OR"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-05",
+    "file": "e_05.json",
+    "tier": "element",
+    "tier_label": "元件練習",
+    "difficulty": 1,
+    "title": "SET 與 RESET 線圈：記住發生過的事",
+    "tags": [
+      "SET",
+      "RESET",
+      "栓鎖"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-06",
+    "file": "e_06.json",
+    "tier": "element",
+    "tier_label": "元件練習",
+    "difficulty": 1,
+    "title": "正緣接點（P）：按一下只算一次",
+    "tags": [
+      "正緣",
+      "R_TRIG",
+      "掃描"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-07",
+    "file": "e_07.json",
+    "tier": "element",
+    "tier_label": "元件練習",
+    "difficulty": 1,
+    "title": "通電延遲（TON）：按住滿 3 秒才亮",
+    "tags": [
+      "TON",
+      "計時器",
+      "通電延遲"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-08",
+    "file": "e_08.json",
+    "tier": "element",
+    "tier_label": "元件練習",
+    "difficulty": 1,
+    "title": "斷電延遲（TOF）：關掉後多轉 3 秒",
+    "tags": [
+      "TOF",
+      "計時器",
+      "斷電延遲"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-09",
+    "file": "e_09.json",
+    "tier": "element",
+    "tier_label": "元件練習",
+    "difficulty": 1,
+    "title": "脈波計時器（TP）：按一下固定噴 2 秒",
+    "tags": [
+      "TP",
+      "計時器",
+      "單擊"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-10",
+    "file": "e_10.json",
+    "tier": "element",
+    "tier_label": "元件練習",
+    "difficulty": 1,
+    "title": "上數計數器（CTU）：數到 5 個",
+    "tags": [
+      "CTU",
+      "計數器"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-11",
+    "file": "e_11.json",
+    "tier": "element",
+    "tier_label": "元件練習",
+    "difficulty": 1,
+    "title": "下數計數器（CTD）：還剩幾個",
+    "tags": [
+      "CTD",
+      "計數器",
+      "倒數"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-12",
+    "file": "e_12.json",
+    "tier": "element",
+    "tier_label": "元件練習",
+    "difficulty": 1,
+    "title": "比較接點：超過 30 度就開風扇",
+    "tags": [
+      "比較",
+      "大於",
+      "邊界值"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
     "exercise_id": "G0-01",
     "file": "g0_01.json",
     "tier": "warmup",
@@ -96,6 +298,23 @@
       "CTU",
       "計數器",
       "正緣"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "G0-07",
+    "file": "g0_07.json",
+    "tier": "warmup",
+    "tier_label": "入門暖身",
+    "difficulty": 1,
+    "title": "閃爍警示燈（兩個計時器輪流計時）",
+    "tags": [
+      "閃爍",
+      "TON",
+      "振盪電路"
     ],
     "default_mode": "LD",
     "guided_count": 1,
@@ -207,6 +426,23 @@
     "source_task": "BM-07"
   },
   {
+    "exercise_id": "B-07",
+    "file": "b_07.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 2,
+    "title": "交替開關（按一下開、再按一下關）",
+    "tags": [
+      "上升緣",
+      "交替",
+      "單鍵啟停"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
     "exercise_id": "BM-20",
     "file": "bm_20.json",
     "tier": "basic",
@@ -310,6 +546,41 @@
     "default_mode": "ST",
     "guided_count": 2,
     "widget": "parking_gate",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-09",
+    "file": "l_09.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 2,
+    "title": "搶答器（先按先贏＋主持人復歸）",
+    "tags": [
+      "生活應用",
+      "自保持",
+      "互鎖"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-10",
+    "file": "l_10.json",
+    "tier": "basic",
+    "tier_label": "基礎核心",
+    "difficulty": 2,
+    "title": "鐵捲門（上升、下降、停止與上下限）",
+    "tags": [
+      "生活應用",
+      "互鎖",
+      "極限開關",
+      "自保持"
+    ],
+    "default_mode": "LD",
+    "guided_count": 3,
+    "widget": "io_panel",
     "source_task": null
   },
   {
@@ -530,6 +801,44 @@
     "default_mode": "ST",
     "guided_count": 2,
     "widget": "furnace",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-11",
+    "file": "l_11.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "三段輸送帶（順序啟動、逆序停止）",
+    "tags": [
+      "生活應用",
+      "順序控制",
+      "TON",
+      "TOF",
+      "過載保護"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-12",
+    "file": "l_12.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "行人穿越號誌（按鈕請求＋最短綠燈時間）",
+    "tags": [
+      "生活應用",
+      "狀態機",
+      "CASE",
+      "TON",
+      "閃爍"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "io_panel",
     "source_task": null
   },
   {
@@ -821,5 +1130,25 @@
     "guided_count": 0,
     "widget": "io_panel",
     "source_task": "BM-30"
+  },
+  {
+    "exercise_id": "L-13",
+    "file": "l_13.json",
+    "tier": "advanced",
+    "tier_label": "實戰挑戰",
+    "difficulty": 4,
+    "title": "洗衣機行程（進水、正逆轉洗滌、排水、脫水）",
+    "tags": [
+      "生活應用",
+      "順序控制",
+      "CASE",
+      "TON",
+      "安全連鎖",
+      "迴圈計數"
+    ],
+    "default_mode": "ST",
+    "guided_count": 3,
+    "widget": "io_panel",
+    "source_task": null
   }
 ]

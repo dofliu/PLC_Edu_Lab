@@ -97,7 +97,7 @@ describe('輸出點位接的是哪一種設備', () => {
 });
 
 describe('實習台', () => {
-  it('沙盒和沒有專屬機台的題號都用實習台，45 題仍用自己的機台', () => {
+  it('沙盒和沒有專屬機台的題號都用實習台，題庫裡的題目仍用自己的機台', () => {
     expect(rigFor('SANDBOX')).toBe(rig);
     expect(rigFor('X-99')).toBe(rig);
     expect(Object.values(RIGS)).not.toContain(rig);

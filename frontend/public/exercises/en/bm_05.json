@@ -1,0 +1,292 @@
+{
+  "exercise_id": "BM-05",
+  "source_task": "BM-05",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Water tank level control with hysteresis + high/low alarms and sensor fault",
+  "tags": [
+    "Analog compare",
+    "Hysteresis",
+    "Alarm",
+    "Fault protection"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "water_tank",
+  "description": "Control of the supply pump for a water tank (PROGRAM). The level transmitter `level` is an INT in units of 0.1% (0 = empty, 1000 = full).\n\n- Automatic control while `auto_on` is TRUE: start the pump `pump` when the level is below 300 (30.0%) and stop it when the level is above 800 (80.0%);\n  between 300 and 800 keep the previous state (hysteresis). When `auto_on` is FALSE the pump stops.\n- High-level alarm `alarm_high`: TRUE when the level is ≥ 950, and cleared only when the level is below 900 (hysteresis).\n- Low-level alarm `alarm_low`: TRUE when the level is ≤ 100, and cleared only when the level is above 150.\n- Sensor fault `sensor_fault`: TRUE when the reading is < 0 or > 1000 (cleared as soon as the reading is normal again); during a fault the pump must stop,\n  and the high/low level alarms keep the state they had before the fault (an abnormal reading must not trigger them by mistake).\n- The pump must stop while the high-level alarm is active.",
+  "variables": [
+    {
+      "name": "level",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Level in 0.1% (0-1000)"
+    },
+    {
+      "name": "auto_on",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Automatic operation"
+    },
+    {
+      "name": "pump",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Water supply pump"
+    },
+    {
+      "name": "alarm_high",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "High-level alarm"
+    },
+    {
+      "name": "alarm_low",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Low-level alarm"
+    },
+    {
+      "name": "sensor_fault",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Level gauge fault"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_05\nVAR_INPUT\n  level : INT;  (* Level in 0.1% (0-1000) *)\n  auto_on : BOOL;  (* Automatic operation *)\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;  (* Water supply pump *)\n  alarm_high : BOOL;  (* High-level alarm *)\n  alarm_low : BOOL;  (* Low-level alarm *)\n  sensor_fault : BOOL;  (* Level gauge fault *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM WaterTank\nVAR_INPUT\n  level : INT;      (* 0.1 % *)\n  auto_on : BOOL;\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;\n  alarm_high : BOOL;\n  alarm_low : BOOL;\n  sensor_fault : BOOL;\nEND_VAR\n\nsensor_fault := level < 0 OR level > 1000;\n\nIF NOT sensor_fault THEN\n  IF level >= 950 THEN\n    alarm_high := TRUE;\n  ELSIF level < 900 THEN\n    alarm_high := FALSE;\n  END_IF;\n  IF level <= 100 THEN\n    alarm_low := TRUE;\n  ELSIF level > 150 THEN\n    alarm_low := FALSE;\n  END_IF;\nEND_IF;\n\nIF NOT auto_on OR sensor_fault OR alarm_high THEN\n  pump := FALSE;\nELSIF level < 300 THEN\n  pump := TRUE;\nELSIF level > 800 THEN\n  pump := FALSE;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "No pumping when level > 80%",
+        "expr": "NOT (pump AND level > 800)"
+      },
+      {
+        "name": "Pump stops on sensor fault",
+        "expr": "NOT (pump AND sensor_fault)"
+      },
+      {
+        "name": "Pump stops on high-level alarm",
+        "expr": "NOT (pump AND alarm_high)"
+      },
+      {
+        "name": "Pump stops when not in auto",
+        "expr": "auto_on OR NOT pump"
+      },
+      {
+        "name": "Fault flag matches the reading",
+        "expr": "sensor_fault = (level < 0 OR level > 1000)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Manual (auto off): no pumping at low level",
+        "set": {
+          "level": 200
+        },
+        "cycles": 2,
+        "expect": {
+          "pump": false,
+          "alarm_low": false
+        }
+      },
+      {
+        "name": "Auto on, starts at low level",
+        "set": {
+          "auto_on": true
+        },
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "Level rises to 500, keeps pumping",
+        "set": {
+          "level": 500
+        },
+        "cycles": 3,
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "Still pumping at 800 (not above)",
+        "set": {
+          "level": 800
+        },
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "Stops at 801",
+        "set": {
+          "level": 801
+        },
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "Drops to 500, no start (hysteresis)",
+        "set": {
+          "level": 500
+        },
+        "cycles": 3,
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "No start at 300",
+        "set": {
+          "level": 300
+        },
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "Starts at 299",
+        "set": {
+          "level": 299
+        },
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "Low-level alarm at 100",
+        "set": {
+          "level": 100
+        },
+        "expect": {
+          "alarm_low": true,
+          "pump": true
+        }
+      },
+      {
+        "name": "Back up to 150, alarm stays",
+        "set": {
+          "level": 150
+        },
+        "expect": {
+          "alarm_low": true
+        }
+      },
+      {
+        "name": "Cleared at 151",
+        "set": {
+          "level": 151
+        },
+        "expect": {
+          "alarm_low": false
+        }
+      },
+      {
+        "name": "Sensor fault (negative value)",
+        "set": {
+          "level": -5
+        },
+        "expect": {
+          "sensor_fault": true,
+          "pump": false,
+          "alarm_low": false,
+          "alarm_high": false
+        }
+      },
+      {
+        "name": "Sensor fault (over range)",
+        "set": {
+          "level": 1200
+        },
+        "cycles": 2,
+        "expect": {
+          "sensor_fault": true,
+          "alarm_high": false,
+          "pump": false
+        }
+      },
+      {
+        "name": "Back to 250, restarts automatically",
+        "set": {
+          "level": 250
+        },
+        "expect": {
+          "sensor_fault": false,
+          "pump": true
+        }
+      },
+      {
+        "name": "High level 950: alarm and pump stops",
+        "set": {
+          "level": 950
+        },
+        "expect": {
+          "alarm_high": true,
+          "pump": false
+        }
+      },
+      {
+        "name": "Alarm stays during the fault",
+        "set": {
+          "level": 1500
+        },
+        "expect": {
+          "sensor_fault": true,
+          "alarm_high": true
+        }
+      },
+      {
+        "name": "Drops to 900, alarm stays",
+        "set": {
+          "level": 900
+        },
+        "expect": {
+          "alarm_high": true,
+          "sensor_fault": false
+        }
+      },
+      {
+        "name": "Cleared at 899",
+        "set": {
+          "level": 899
+        },
+        "expect": {
+          "alarm_high": false,
+          "pump": false
+        }
+      },
+      {
+        "name": "Auto off",
+        "set": {
+          "auto_on": false,
+          "level": 100
+        },
+        "cycles": 2,
+        "expect": {
+          "pump": false
+        }
+      }
+    ]
+  }
+}

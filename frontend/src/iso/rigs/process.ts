@@ -2,6 +2,7 @@
 import { clamp, mix, type Vec3 } from '../engine';
 import { C, T, agitator, beacon, bin, fan, gauge, panel, pipe, pump, smoke, spray, stage, station, stream, valve, vessel } from '../parts';
 import { blame, defineRig, rising, toward, wrap } from '../rig';
+import { tr } from '../../i18n';
 
 /* ---------- BM-11 秤重配料 ---------- */
 
@@ -10,13 +11,13 @@ const BLUE_MIX = '#4C9BD6';
 
 export const batchDosing = defineRig({
   ...T.sage,
-  aria: '秤重配料槽的 2.5D 動畫',
+  aria: tr('秤重配料槽的 2.5D 動畫'),
   sensors: ['weight'],
   smooth: ['w', 'wa', 'a', 'cart'],
   init: () => ({ w: 0, wa: 0, a: 0, cart: 0 }),
   sense: (s) => ({ weight: Math.round(s.w) }),
   scan(s, io) {
-    if (io.on('stop') && ['valve_a', 'valve_b', 'mixer', 'discharge'].some(io.on)) blame(s, '按下 stop 了，設備卻還在動作');
+    if (io.on('stop') && ['valve_a', 'valve_b', 'mixer', 'discharge'].some(io.on)) blame(s, tr('按下 stop 了，設備卻還在動作'));
   },
   move(s, h, io) {
     const [a, b, m, d] = ['valve_a', 'valve_b', 'mixer', 'discharge'].map(io.on);
@@ -42,16 +43,16 @@ export const batchDosing = defineRig({
   },
   status(s, io) {
     const [a, b, m, d] = ['valve_a', 'valve_b', 'mixer', 'discharge'].map(io.on);
-    if (a && b) return ['warn', 'A、B 兩個進料閥同時開啟'];
-    if (d && (a || b)) return ['warn', '正在排料，進料閥卻開著'];
-    if (a && io.num('weight') > 330) return ['warn', 'A 料已超過 30 kg，進料閥還沒關'];
-    if (b && io.num('weight') > 530) return ['warn', '總重已超過 50 kg，進料閥還沒關'];
-    if (a) return ['on', '加 A 料，到 30 kg 關閉'];
-    if (b) return ['on', '加 B 料，到總重 50 kg 關閉'];
-    if (m) return ['on', '攪拌中，共 5 秒'];
-    if (d) return ['on', '排料中'];
-    if (io.on('done_lamp')) return ['on', '這一批完成'];
-    return ['off', s.w > 5 ? '槽內還有料，不能重新啟動' : '待機，按 start 開始配料'];
+    if (a && b) return ['warn', tr('A、B 兩個進料閥同時開啟')];
+    if (d && (a || b)) return ['warn', tr('正在排料，進料閥卻開著')];
+    if (a && io.num('weight') > 330) return ['warn', tr('A 料已超過 30 kg，進料閥還沒關')];
+    if (b && io.num('weight') > 530) return ['warn', tr('總重已超過 50 kg，進料閥還沒關')];
+    if (a) return ['on', tr('加 A 料，到 30 kg 關閉')];
+    if (b) return ['on', tr('加 B 料，到總重 50 kg 關閉')];
+    if (m) return ['on', tr('攪拌中，共 5 秒')];
+    if (d) return ['on', tr('排料中')];
+    if (io.on('done_lamp')) return ['on', tr('這一批完成')];
+    return ['off', s.w > 5 ? tr('槽內還有料，不能重新啟動') : tr('待機，按 start 開始配料')];
   },
   draw(s, io) {
     const g = stage(T.sage, 10.4, 7, 7);
@@ -104,13 +105,13 @@ export const batchDosing = defineRig({
 
 export const mixingTank = defineRig({
   ...T.coral,
-  aria: '加熱攪拌槽的 2.5D 動畫',
+  aria: tr('加熱攪拌槽的 2.5D 動畫'),
   sensors: ['ls_low', 'ls_high', 'temp'],
   smooth: ['lvl', 'temp', 'a'],
   init: () => ({ lvl: 0, temp: 250, a: 0 }),
   sense: (s) => ({ ls_low: s.lvl > 0.14, ls_high: s.lvl > 0.86, temp: Math.round(s.temp) }),
   scan(s, io) {
-    if (io.on('stop') && ['inlet', 'agitator', 'heater', 'drain'].some(io.on)) blame(s, '按下 stop 了，設備卻還在動作');
+    if (io.on('stop') && ['inlet', 'agitator', 'heater', 'drain'].some(io.on)) blame(s, tr('按下 stop 了，設備卻還在動作'));
   },
   move(s, h, io) {
     const [i, a, q, d] = ['inlet', 'agitator', 'heater', 'drain'].map(io.on);
@@ -130,15 +131,15 @@ export const mixingTank = defineRig({
   },
   status(s, io) {
     const [i, a, q, d] = ['inlet', 'agitator', 'heater', 'drain'].map(io.on);
-    if (q && !io.on('ls_low')) return ['warn', '液面低於低液位還在加熱，會乾燒'];
-    if (q && !a) return ['warn', '加熱時攪拌機沒有運轉'];
-    if (i && d) return ['warn', '進液閥和排液閥同時開啟'];
-    if (i && s.lvl > 0.97) return ['warn', '已到高液位，進液閥還沒關'];
-    if (q && io.num('temp') > 640) return ['warn', '溫度已超過 60 °C，加熱器還沒關'];
-    if (i) return ['on', '進液中'];
-    if (a) return ['on', q ? '加熱攪拌中' : '溫度到達，繼續攪拌'];
-    if (d) return ['on', '排液中'];
-    return io.on('busy') ? ['on', '批次進行中'] : ['off', '待機，按 start 開始'];
+    if (q && !io.on('ls_low')) return ['warn', tr('液面低於低液位還在加熱，會乾燒')];
+    if (q && !a) return ['warn', tr('加熱時攪拌機沒有運轉')];
+    if (i && d) return ['warn', tr('進液閥和排液閥同時開啟')];
+    if (i && s.lvl > 0.97) return ['warn', tr('已到高液位，進液閥還沒關')];
+    if (q && io.num('temp') > 640) return ['warn', tr('溫度已超過 60 °C，加熱器還沒關')];
+    if (i) return ['on', tr('進液中')];
+    if (a) return ['on', q ? tr('加熱攪拌中') : tr('溫度到達，繼續攪拌')];
+    if (d) return ['on', tr('排液中')];
+    return io.on('busy') ? ['on', tr('批次進行中')] : ['off', tr('待機，按 start 開始')];
   },
   draw(s, io) {
     const g = stage(T.coral, 10.6, 7, 5.2);
@@ -168,7 +169,7 @@ export const mixingTank = defineRig({
     };
     probe(Z + H * 0.14, io.on('ls_low'));
     probe(Z + H * 0.86, io.on('ls_high'));
-    panel(g, 7.6, 2.3, 1.7, 2.7, 1.7, [[`${(s.temp / 10).toFixed(1)} °C`, hot > 0.9 ? '#FF8A75' : '#FFC94D'], [`完成 ${io.num('batch_count')} 批`]], 0.58);
+    panel(g, 7.6, 2.3, 1.7, 2.7, 1.7, [[`${(s.temp / 10).toFixed(1)} °C`, hot > 0.9 ? '#FF8A75' : '#FFC94D'], [tr('完成 {0} 批', io.num('batch_count'))]], 0.58);
     g.box(8.8, 2.14, 0, 0.24, 0.16, 1.7, C.steel);
     beacon(g, 9.8, 0.9, 0, C.green, busy, 0.3);
     const [p1, p2] = station(g, 1, 4.9, [{ on: io.on('start') }, { on: io.on('stop'), c: C.red }]);
@@ -188,12 +189,13 @@ export const mixingTank = defineRig({
 
 /* ---------- BM-27 CIP 清洗 ---------- */
 
-const PHASES = ['待機', '預沖洗中', '鹼洗中', '中間沖洗中', '酸洗中', '最終沖洗中', '清洗完成'];
+// 寫成函式：狀態文字要在用到的時候才算，過關劇本才能拿到中文原文比對
+const PHASES = () => [tr('待機'), tr('預沖洗中'), tr('鹼洗中'), tr('中間沖洗中'), tr('酸洗中'), tr('最終沖洗中'), tr('清洗完成')];
 const LIQUIDS = { v_water: '#4FB7E6', v_caustic: '#B58AE0', v_acid: '#E8C33C' } as const;
 
 export const cipSkid = defineRig({
   ...T.teal,
-  aria: 'CIP 原位清洗設備的 2.5D 動畫',
+  aria: tr('CIP 原位清洗設備的 2.5D 動畫'),
   sensors: ['temp'],
   smooth: ['temp', 'a', 'pool'],
   init: () => ({ temp: 45, a: 0, pool: 0, tint: '#4FB7E6' as string }),
@@ -210,23 +212,23 @@ export const cipSkid = defineRig({
   },
   status(_, io) {
     const [w, c, a, d, p, q] = ['v_water', 'v_caustic', 'v_acid', 'v_drain', 'pump', 'heater'].map(io.on);
-    if (c && a) return ['warn', '鹼液閥和酸液閥同時開啟'];
-    if (w && (c || a)) return ['warn', '清水閥和藥液閥同時開啟'];
-    if ((c || a) && !p) return ['warn', '藥液閥開著，循環泵卻沒有運轉'];
-    if (d && p) return ['warn', '正在排液，循環泵卻還在運轉'];
-    if (q && !c) return ['warn', '不在鹼洗階段，加熱器卻開著'];
+    if (c && a) return ['warn', tr('鹼液閥和酸液閥同時開啟')];
+    if (w && (c || a)) return ['warn', tr('清水閥和藥液閥同時開啟')];
+    if ((c || a) && !p) return ['warn', tr('藥液閥開著，循環泵卻沒有運轉')];
+    if (d && p) return ['warn', tr('正在排液，循環泵卻還在運轉')];
+    if (q && !c) return ['warn', tr('不在鹼洗階段，加熱器卻開著')];
     const phase = io.num('phase');
-    if (phase === 9 || d) return ['on', '中止排液中'];
-    if (phase === 2 && io.num('temp') < 70) return ['on', '鹼洗溫度不足，暫停計時'];
-    if (phase === 6) return ['on', '清洗完成'];
-    return [phase >= 1 && phase <= 5 ? 'on' : 'off', phase >= 1 && phase <= 5 ? PHASES[phase] : '待機，按 start 開始清洗'];
+    if (phase === 9 || d) return ['on', tr('中止排液中')];
+    if (phase === 2 && io.num('temp') < 70) return ['on', tr('鹼洗溫度不足，暫停計時')];
+    if (phase === 6) return ['on', tr('清洗完成')];
+    return [phase >= 1 && phase <= 5 ? 'on' : 'off', phase >= 1 && phase <= 5 ? PHASES()[phase] : tr('待機，按 start 開始清洗')];
   },
   draw(s, io) {
     const g = stage(T.teal, 14.2, 7.6, 4);
     const [w, c, a, d, p, q, done] = ['v_water', 'v_caustic', 'v_acid', 'v_drain', 'pump', 'heater', 'done'].map(io.on);
     const header = 4.4;
     g.shade(0.6, 0.6, 7.8, 2.4, 3, 0.14);
-    const list: [number, string, string, boolean, keyof typeof LIQUIDS][] = [[1.8, '清水', '#4FB7E6', w, 'v_water'], [4.4, '鹼液', '#B58AE0', c, 'v_caustic'], [7, '酸液', '#E8C33C', a, 'v_acid']];
+    const list: [number, string, string, boolean, keyof typeof LIQUIDS][] = [[1.8, tr('清水'), '#4FB7E6', w, 'v_water'], [4.4, tr('鹼液'), '#B58AE0', c, 'v_caustic'], [7, tr('酸液'), '#E8C33C', a, 'v_acid']];
     list.forEach(([x, name, col]) => {
       g.cyl('z', x, 1.8, 0, 1.12, 0.5, C.steel, { n: 12 });
       g.cyl('z', x, 1.8, 0.5, 1.12, 2.4, col, { n: 14 });
@@ -251,7 +253,7 @@ export const cipSkid = defineRig({
     g.dot(X, Y, 4.35, 0.2, C.ink);
     pipe(g, [[X, Y + 1, 1], [X, 5.6, 1], [X, 5.6, 0.2]], d, s.t, C.silver, 0.26, s.tint);
     valve(g, X, 4.6, 1, d, 0.95);
-    panel(g, 7.4, 6.8, 0.3, 3.4, 1.5, [[done ? '清洗完成' : `phase ${io.num('phase')}`, done ? '#2BD98F' : '#FFC94D'], [`回流 ${Math.round(s.temp)} °C`, s.temp < 70 ? '#FF8A75' : '#2BD98F']], 0.5);
+    panel(g, 7.4, 6.8, 0.3, 3.4, 1.5, [[done ? tr('清洗完成') : `phase ${io.num('phase')}`, done ? '#2BD98F' : '#FFC94D'], [tr('回流 {0} °C', Math.round(s.temp)), s.temp < 70 ? '#FF8A75' : '#2BD98F']], 0.5);
     const [p1, p2] = station(g, 1.6, 5.8, [{ on: io.on('start') }, { on: io.on('abort'), c: C.red }]);
     g.tag(...p1, -66, -22, 'start', io.on('start'));
     g.tag(...p2, -34, 44, 'abort', io.on('abort'));
@@ -270,7 +272,7 @@ export const cipSkid = defineRig({
 
 export const furnace = defineRig({
   ...T.slate,
-  aria: '加熱爐溫度控制的 2.5D 動畫',
+  aria: tr('加熱爐溫度控制的 2.5D 動畫'),
   sensors: ['temp'],
   presets: { sp: 800 },
   smooth: ['temp', 'q'],
@@ -284,14 +286,14 @@ export const furnace = defineRig({
   status(_, io) {
     const [heat, over, ready] = [io.on('heater'), io.on('over_temp'), io.on('ready')];
     const [t, sp] = [io.num('temp'), io.num('sp')];
-    if (heat && over) return ['warn', '超溫警報中，加熱器卻還開著'];
-    if (heat && !io.on('enable')) return ['warn', '沒有致能，加熱器卻開著'];
-    if (io.on('enable') && t >= sp + 50 && !over) return ['warn', '已經超溫，保護卻沒有動作'];
-    if (over) return ['off', t < sp ? '超溫栓鎖中，可以按 reset 解除' : '超溫栓鎖中，等溫度低於設定值'];
-    if (!io.on('enable')) return ['off', '控制未致能，加熱器關閉'];
-    if (ready) return ['on', '溫度到達設定值附近'];
-    if (heat) return ['on', '加熱中'];
-    return t <= sp - 12 ? ['off', '溫度偏低，加熱器還沒開'] : ['on', '加熱器關閉，降溫中'];
+    if (heat && over) return ['warn', tr('超溫警報中，加熱器卻還開著')];
+    if (heat && !io.on('enable')) return ['warn', tr('沒有致能，加熱器卻開著')];
+    if (io.on('enable') && t >= sp + 50 && !over) return ['warn', tr('已經超溫，保護卻沒有動作')];
+    if (over) return ['off', t < sp ? tr('超溫栓鎖中，可以按 reset 解除') : tr('超溫栓鎖中，等溫度低於設定值')];
+    if (!io.on('enable')) return ['off', tr('控制未致能，加熱器關閉')];
+    if (ready) return ['on', tr('溫度到達設定值附近')];
+    if (heat) return ['on', tr('加熱中')];
+    return t <= sp - 12 ? ['off', tr('溫度偏低，加熱器還沒開')] : ['on', tr('加熱器關閉，降溫中')];
   },
   draw(s, io) {
     const g = stage(T.slate, 10.8, 7, 5.6);
@@ -326,7 +328,7 @@ export const furnace = defineRig({
     g.poly([[bx + 0.25, f + 0.01, 0.4], [bx + 0.65, f + 0.01, 0.4], [bx + 0.65, f + 0.01, zAt(s.temp)], [bx + 0.25, f + 0.01, zAt(s.temp)]], over ? C.red : '#FF9A3C');
     const sp = zAt(io.num('sp'));
     g.line([[bx + 0.05, f + 0.02, sp], [bx + 0.85, f + 0.02, sp]], C.yellow, 0.1);
-    panel(g, 7.2, 4.9, 1.1, 3.1, 1.7, [[`${(s.temp / 10).toFixed(1)} °C`, over ? '#FF8A75' : '#FFC94D'], [`設定 ${(io.num('sp') / 10).toFixed(1)}`]], 0.6);
+    panel(g, 7.2, 4.9, 1.1, 3.1, 1.7, [[`${(s.temp / 10).toFixed(1)} °C`, over ? '#FF8A75' : '#FFC94D'], [tr('設定 {0}', (io.num('sp') / 10).toFixed(1))]], 0.6);
     g.box(8.6, 4.74, 0, 0.24, 0.16, 1.1, C.steel);
     beacon(g, 9.7, 1.6, 0, C.red, over, 0.36);
     g.lamp(6.2, Y + 0.1, 3.1, 0.15, C.green, ready);
@@ -345,7 +347,7 @@ export const furnace = defineRig({
 
 export const compressors = defineRig({
   ...T.yellow,
-  aria: '雙空壓機主備輪替的 2.5D 動畫',
+  aria: tr('雙空壓機主備輪替的 2.5D 動畫'),
   sensors: ['pressure'],
   smooth: ['p', 'a1', 'a2'],
   init: () => ({ p: 640, a1: 0, a2: 0, w1: 0, w2: 0, heavy: false }),
@@ -364,14 +366,14 @@ export const compressors = defineRig({
   status(_, io) {
     const [a, b, f1, f2] = [io.on('c1'), io.on('c2'), io.on('fault1'), io.on('fault2')];
     const p = io.num('pressure');
-    if ((a && f1) || (b && f2)) return ['warn', `${a && f1 ? 1 : 2} 號機故障，卻還在運轉`];
-    if ((a || b) && !io.on('enable')) return ['warn', '沒有致能，空壓機卻在運轉'];
-    if ((a || b) && p >= 700) return ['warn', '壓力已到上限，空壓機卻還在運轉'];
-    if (f1 && f2) return ['off', '兩台都故障，無法供氣'];
-    if (!io.on('enable')) return ['off', '系統未致能，空壓機停止'];
-    if (a && b) return ['on', '主機和副機同時運轉'];
-    if (a || b) return p <= 545 && !f1 && !f2 ? ['off', '壓力持續偏低，副機還沒加入'] : ['on', `${a ? 1 : 2} 號機打氣中`];
-    return p <= 595 ? ['off', '壓力過低，空壓機還沒啟動'] : ['on', '壓力足夠，空壓機待命'];
+    if ((a && f1) || (b && f2)) return ['warn', tr('{0} 號機故障，卻還在運轉', a && f1 ? 1 : 2)];
+    if ((a || b) && !io.on('enable')) return ['warn', tr('沒有致能，空壓機卻在運轉')];
+    if ((a || b) && p >= 700) return ['warn', tr('壓力已到上限，空壓機卻還在運轉')];
+    if (f1 && f2) return ['off', tr('兩台都故障，無法供氣')];
+    if (!io.on('enable')) return ['off', tr('系統未致能，空壓機停止')];
+    if (a && b) return ['on', tr('主機和副機同時運轉')];
+    if (a || b) return p <= 545 && !f1 && !f2 ? ['off', tr('壓力持續偏低，副機還沒加入')] : ['on', tr('{0} 號機打氣中', a ? 1 : 2)];
+    return p <= 595 ? ['off', tr('壓力過低，空壓機還沒啟動')] : ['on', tr('壓力足夠，空壓機待命')];
   },
   draw(s, io) {
     const g = stage(T.yellow, 12.4, 7.8, 3.4);
@@ -400,7 +402,7 @@ export const compressors = defineRig({
     pipe(g, [[5.8, 4.2, 0.6], [7.4, 4.2, 0.6], [7.4, 0.7, 0.6]], b, s.t, C.silver, 0.24);
     unit(3.4, 3.5, s.a2, b, f2, 2);
     beacon(g, 11.6, 0.9, 0, C.red, alarm, 0.34);
-    panel(g, 8.8, 6.6, 0.3, 3, 1.4, [[`${Math.round(s.p)} kPa`, '#2BD98F'], [`主機 ${lead} 號`, '#FFC94D']], 0.5);
+    panel(g, 8.8, 6.6, 0.3, 3, 1.4, [[`${Math.round(s.p)} kPa`, '#2BD98F'], [tr('主機 {0} 號', lead), '#FFC94D']], 0.5);
     const [p1, p2, p3] = station(g, 0.7, 5.8, [{ on: io.on('enable'), knob: true }, { on: f1, c: '#FFB02E' }, { on: f2, c: '#FFB02E' }]);
     g.tag(...p1, -56, -40, 'enable', io.on('enable'));
     g.tag(...p2, 34, 70, 'fault1', f1, 'warn');

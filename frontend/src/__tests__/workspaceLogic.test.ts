@@ -34,7 +34,7 @@ describe('網址路由', () => {
 
 describe('首頁進度', () => {
   it('第一次來：從第一題開始', () => {
-    expect(pickResume(catalog, none)).toMatchObject({ item: { exercise_id: 'G0-01' }, status: 'todo' });
+    expect(pickResume(catalog, none)).toMatchObject({ item: { exercise_id: 'E-01' }, status: 'todo' });
   });
 
   it('接續最近動過、還沒通過的題目', () => {
@@ -50,9 +50,9 @@ describe('首頁進度', () => {
   });
 
   it('老師沒開放的題目不會被推薦', () => {
-    const cfg = { ...DEFAULT_TEACHER_CONFIG, enabledTiers: { ...DEFAULT_TEACHER_CONFIG.enabledTiers, warmup: false }, disabledIds: ['B-01'] };
+    const cfg = { ...DEFAULT_TEACHER_CONFIG, enabledTiers: { ...DEFAULT_TEACHER_CONFIG.enabledTiers, element: false, warmup: false }, disabledIds: ['B-01'] };
     const open = openExercises(catalog, cfg);
-    expect(open.some((x) => x.tier === 'warmup' || x.exercise_id === 'B-01')).toBe(false);
+    expect(open.some((x) => x.tier === 'element' || x.tier === 'warmup' || x.exercise_id === 'B-01')).toBe(false);
     expect(pickResume(open, none)?.item.exercise_id).toBe('B-06');
     expect(pickResume([], none)).toBeNull();
   });
@@ -168,8 +168,9 @@ describe('題目描述排版', () => {
     ]);
   });
 
-  it('45 題的描述都能排版，內容一字不漏', () => {
-    expect(packs).toHaveLength(45);
+  it('每一題的描述都能排版，內容一字不漏', () => {
+    expect(packs).toHaveLength(catalog.length);
+    expect(packs.length).toBeGreaterThanOrEqual(64);
     const squash = (s: string) => s.replace(/^\s*\d+[.)]\s/gm, '').replace(/[\s|-]/g, '');
     const flat = (blocks: ReturnType<typeof parseBlocks>): string =>
       blocks.map((b) => (b.kind === 'p' ? b.text : b.kind === 'table' ? [b.head, ...b.rows].flat().join('') : b.items.map((it) => it.text + (it.sub ? flat([it.sub]) : '')).join(''))).join('');

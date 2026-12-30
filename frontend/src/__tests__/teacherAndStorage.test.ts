@@ -65,7 +65,7 @@ describe('teacherConfig URL codec & due-date badge', () => {
   it('round-trips full TeacherConfig including Chinese courseName, assignmentNote and dueDate without leaking PIN', () => {
     const encoded = encodeTeacherConfig({
       ...DEFAULT_TEACHER_CONFIG,
-      enabledTiers: { warmup: true, basic: true, intermediate: false, advanced: false },
+      enabledTiers: { element: false, warmup: true, basic: true, intermediate: false, advanced: false },
       disabledIds: ['BM-10'],
       allowRefPreview: false,
       hideReferenceBtn: true,
@@ -80,6 +80,7 @@ describe('teacherConfig URL codec & due-date badge', () => {
     const decoded = decodeTeacherConfig(encoded);
     expect(decoded).not.toBeNull();
     expect(decoded?.enabledTiers).toEqual({
+      element: false,
       warmup: true,
       basic: true,
       intermediate: false,
@@ -93,6 +94,12 @@ describe('teacherConfig URL codec & due-date badge', () => {
     expect(decoded?.courseName).toBe('機電整合實習 A 班');
     expect(decoded?.assignmentNote).toBe('請完成 B-01 與 L-02 後繳交歷程包');
     expect(decoded?.dueDate).toBe('2027-01-15');
+  });
+
+  it('舊的分享連結沒有「元件練習」：跟著入門暖身一起開或關', () => {
+    const link = (t: string[]) => btoa(JSON.stringify({ t, d: [] })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    expect(decodeTeacherConfig(link(['warmup', 'basic']))?.enabledTiers).toMatchObject({ element: true, warmup: true, basic: true, advanced: false });
+    expect(decodeTeacherConfig(link(['advanced']))?.enabledTiers).toMatchObject({ element: false, warmup: false, advanced: true });
   });
 
   it('returns null on corrupted encoded payload', () => {

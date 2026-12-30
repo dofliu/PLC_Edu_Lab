@@ -1,0 +1,293 @@
+{
+  "exercise_id": "BM-19",
+  "source_task": "BM-19",
+  "tier": "advanced",
+  "tier_label": "Real-world challenges",
+  "difficulty": 4,
+  "title": "Two air compressors, lead/standby alternation (Lead/Lag + fault switchover)",
+  "tags": [
+    "Alternation",
+    "Hysteresis",
+    "Fault switchover",
+    "Analog compare"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "motor_panel",
+  "description": "Lead/Lag control of two air compressors (PROGRAM).\n\n- `pressure` is the air tank pressure (kPa). `lead` outputs the number of the current lead compressor (1 or 2, 1 at power-on). `c1`/`c2` are the run outputs of the two compressors.\n- When `enable` is FALSE, both compressors stop.\n- Lead compressor: starts at `pressure` ≤ 600 and stops at ≥ 700 (keeps its state in between).\n- Lag compressor: starts when the lead compressor is running and `pressure` ≤ 550. It stops at ≥ 650 or when the lead compressor stops.\n- **Alternation**: each time the lead compressor stops (pressure reached or enable turned off), the lead number changes to the other compressor, so that both get equal running hours.\n  There is no alternation while the other compressor has a fault.\n- Faults `fault1`/`fault2`: a compressor with a fault stops at once. If the lead compressor has a fault, the healthy one becomes the lead at once and takes over.\n  When both have a fault, `alarm` is TRUE.\n- Safety: a compressor with a fault must not run. Neither compressor may run when the system is not enabled or the pressure is ≥ 700.",
+  "variables": [
+    {
+      "name": "enable",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "System enable"
+    },
+    {
+      "name": "pressure",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Air tank pressure kPa"
+    },
+    {
+      "name": "fault1",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Compressor 1 fault"
+    },
+    {
+      "name": "fault2",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Compressor 2 fault"
+    },
+    {
+      "name": "c1",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Compressor 1 running"
+    },
+    {
+      "name": "c2",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Compressor 2 running"
+    },
+    {
+      "name": "lead",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": "1",
+      "comment": "Current lead compressor number"
+    },
+    {
+      "name": "alarm",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Both compressors fault alarm"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_19\nVAR_INPUT\n  enable : BOOL;  (* System enable *)\n  pressure : INT;  (* Air tank pressure kPa *)\n  fault1 : BOOL;  (* Compressor 1 fault *)\n  fault2 : BOOL;  (* Compressor 2 fault *)\nEND_VAR\nVAR_OUTPUT\n  c1 : BOOL;  (* Compressor 1 running *)\n  c2 : BOOL;  (* Compressor 2 running *)\n  lead : INT := 1;  (* Current lead compressor number *)\n  alarm : BOOL;  (* Both compressors fault alarm *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM CompressorLeadLag\nVAR_INPUT\n  enable : BOOL;\n  pressure : INT;\n  fault1 : BOOL;\n  fault2 : BOOL;\nEND_VAR\nVAR_OUTPUT\n  c1 : BOOL;\n  c2 : BOOL;\n  lead : INT := 1;\n  alarm : BOOL;\nEND_VAR\nVAR\n  lead_run : BOOL;\n  lag_run : BOOL;\nEND_VAR\n\n(* When the lead compressor has a fault, the healthy one takes over *)\nIF lead = 1 AND fault1 AND NOT fault2 THEN\n  lead := 2;\nELSIF lead = 2 AND fault2 AND NOT fault1 THEN\n  lead := 1;\nEND_IF;\n\nIF NOT enable OR pressure >= 700 THEN\n  IF lead_run THEN\n    lead_run := FALSE;\n    IF lead = 1 AND NOT fault2 THEN\n      lead := 2;\n    ELSIF lead = 2 AND NOT fault1 THEN\n      lead := 1;\n    END_IF;\n  END_IF;\nELSIF pressure <= 600 THEN\n  lead_run := TRUE;\nEND_IF;\n\nIF NOT enable OR NOT lead_run OR pressure >= 650 THEN\n  lag_run := FALSE;\nELSIF pressure <= 550 THEN\n  lag_run := TRUE;\nEND_IF;\n\nc1 := ((lead = 1 AND lead_run) OR (lead = 2 AND lag_run)) AND NOT fault1;\nc2 := ((lead = 2 AND lead_run) OR (lead = 1 AND lag_run)) AND NOT fault2;\nalarm := fault1 AND fault2;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Compressor 1 does not run with a fault",
+        "expr": "NOT (c1 AND fault1)"
+      },
+      {
+        "name": "Compressor 2 does not run with a fault",
+        "expr": "NOT (c2 AND fault2)"
+      },
+      {
+        "name": "All stopped when not enabled",
+        "expr": "NOT ((c1 OR c2) AND NOT enable)"
+      },
+      {
+        "name": "All stopped at high pressure",
+        "expr": "NOT ((c1 OR c2) AND pressure >= 700)"
+      },
+      {
+        "name": "Lead compressor number",
+        "expr": "lead = 1 OR lead = 2"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Power-up, not enabled",
+        "set": {
+          "pressure": 580
+        },
+        "cycles": 2,
+        "expect": {
+          "c1": false,
+          "c2": false,
+          "lead": 1
+        }
+      },
+      {
+        "name": "Enable → lead compressor 1 starts",
+        "set": {
+          "enable": true
+        },
+        "expect": {
+          "c1": true,
+          "c2": false
+        }
+      },
+      {
+        "name": "Pressure keeps falling → lag compressor starts",
+        "set": {
+          "pressure": 550
+        },
+        "expect": {
+          "c1": true,
+          "c2": true
+        }
+      },
+      {
+        "name": "Pressure back up to 620, lag compressor keeps running",
+        "set": {
+          "pressure": 620
+        },
+        "cycles": 2,
+        "expect": {
+          "c1": true,
+          "c2": true
+        }
+      },
+      {
+        "name": "Pressure 650, lag compressor stops",
+        "set": {
+          "pressure": 650
+        },
+        "expect": {
+          "c1": true,
+          "c2": false
+        }
+      },
+      {
+        "name": "Pressure 690, lead compressor keeps running",
+        "set": {
+          "pressure": 690
+        },
+        "cycles": 2,
+        "expect": {
+          "c1": true
+        }
+      },
+      {
+        "name": "Pressure 700 → all stop and alternate",
+        "set": {
+          "pressure": 700
+        },
+        "expect": {
+          "c1": false,
+          "c2": false,
+          "lead": 2
+        }
+      },
+      {
+        "name": "No start inside the hysteresis band",
+        "set": {
+          "pressure": 640
+        },
+        "cycles": 3,
+        "expect": {
+          "c1": false,
+          "c2": false
+        }
+      },
+      {
+        "name": "Pressure 600 → new lead compressor 2 starts",
+        "set": {
+          "pressure": 600
+        },
+        "expect": {
+          "c2": true,
+          "c1": false,
+          "lead": 2
+        }
+      },
+      {
+        "name": "Pressure 540 → lag compressor 1 starts",
+        "set": {
+          "pressure": 540
+        },
+        "expect": {
+          "c1": true,
+          "c2": true
+        }
+      },
+      {
+        "name": "Lead compressor 2 fault → compressor 1 takes over",
+        "set": {
+          "fault2": true
+        },
+        "expect": {
+          "c2": false,
+          "c1": true,
+          "lead": 1,
+          "alarm": false
+        }
+      },
+      {
+        "name": "Pressure reached, no alternation because compressor 2 has a fault",
+        "set": {
+          "pressure": 720
+        },
+        "expect": {
+          "c1": false,
+          "c2": false,
+          "lead": 1
+        }
+      },
+      {
+        "name": "Pressure falls, compressor 1 starts",
+        "set": {
+          "pressure": 590
+        },
+        "expect": {
+          "c1": true,
+          "c2": false
+        }
+      },
+      {
+        "name": "Both compressors have a fault",
+        "set": {
+          "fault1": true
+        },
+        "expect": {
+          "c1": false,
+          "c2": false,
+          "alarm": true
+        }
+      },
+      {
+        "name": "Faults cleared",
+        "set": {
+          "fault1": false,
+          "fault2": false
+        },
+        "cycles": 2,
+        "expect": {
+          "alarm": false,
+          "lead": 1,
+          "c1": true
+        }
+      },
+      {
+        "name": "Enable turned off → all stop and alternate",
+        "set": {
+          "enable": false
+        },
+        "expect": {
+          "c1": false,
+          "c2": false,
+          "lead": 2
+        }
+      }
+    ]
+  }
+}

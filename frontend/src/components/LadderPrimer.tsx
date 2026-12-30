@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { LdIr, LogicNode, OutputNode, SimState } from '../types/plc';
 import { rungPower } from '../utils/powerFlow';
 import { LadderEditor } from './LadderEditor';
+import { tr } from '../i18n';
 
 const contact = (v: string, op: 'NO' | 'NC' = 'NO'): LogicNode => ({ kind: 'contact', id: `c-${v}`, op, var: v });
 const lamp: OutputNode = { kind: 'coil', id: 'q', op: 'NORMAL', var: 'lamp' };
@@ -23,25 +24,25 @@ interface Lesson {
 export const LESSONS: Lesson[] = [
   {
     key: 'no',
-    name: '常開',
-    text: '常開接點平常是斷開的。按鈕按下去，接點才接通，電走到右邊的線圈，燈就亮。',
-    todo: '按住 a，放開看看。',
+    name: tr('常開'),
+    text: tr('常開接點平常是斷開的。按鈕按下去，接點才接通，電走到右邊的線圈，燈就亮。'),
+    todo: tr('按住 a，放開看看。'),
     keys: [{ name: 'a', tone: 'go' }],
     logic: contact('a'),
   },
   {
     key: 'nc',
-    name: '常閉',
-    text: '多一條斜線的是常閉接點，剛好相反：平常就接通，按下去才斷開。停止和保護條件都用它。',
-    todo: '現在燈就亮著。按住 stop，燈會熄。',
+    name: tr('常閉'),
+    text: tr('多一條斜線的是常閉接點，剛好相反：平常就接通，按下去才斷開。停止和保護條件都用它。'),
+    todo: tr('現在燈就亮著。按住 stop，燈會熄。'),
     keys: [{ name: 'stop', tone: 'stop' }],
     logic: contact('stop', 'NC'),
   },
   {
     key: 'and',
-    name: '串聯',
-    text: '前後接在一起是「而且」：兩個接點都接通，電才過得去。寫成 ST 是 `a AND b`。',
-    todo: '點一下可以讓按鈕停在按下的位置。兩顆都按下才會亮。',
+    name: tr('串聯'),
+    text: tr('前後接在一起是「而且」：兩個接點都接通，電才過得去。寫成 ST 是 `a AND b`。'),
+    todo: tr('點一下可以讓按鈕停在按下的位置。兩顆都按下才會亮。'),
     keys: [
       { name: 'a', tone: 'go' },
       { name: 'b', tone: 'go' },
@@ -50,9 +51,9 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'or',
-    name: '並聯',
-    text: '上下分成兩條路是「或者」：任何一條通，電就過得去。寫成 ST 是 `a OR b`。',
-    todo: '按 a 或 b，按哪一顆都會亮。',
+    name: tr('並聯'),
+    text: tr('上下分成兩條路是「或者」：任何一條通，電就過得去。寫成 ST 是 `a OR b`。'),
+    todo: tr('按 a 或 b，按哪一顆都會亮。'),
     keys: [
       { name: 'a', tone: 'go' },
       { name: 'b', tone: 'go' },
@@ -61,9 +62,9 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'latch',
-    name: '自保持',
-    text: '把線圈自己的接點並聯在按鈕旁邊。燈亮之後，電改走下面那條路，手放開也不會熄；要熄就按 stop。',
-    todo: '按一下 start 再放開，燈會一直亮。再按 stop。',
+    name: tr('自保持'),
+    text: tr('把線圈自己的接點並聯在按鈕旁邊。燈亮之後，電改走下面那條路，手放開也不會熄；要熄就按 stop。'),
+    todo: tr('按一下 start 再放開，燈會一直亮。再按 stop。'),
     keys: [
       { name: 'start', tone: 'go' },
       { name: 'stop', tone: 'stop' },
@@ -72,9 +73,9 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'ton',
-    name: '延時',
-    text: 'TON 計時器：輸入要一直接通，滿 2 秒才有輸出；中途斷開就歸零重算。',
-    todo: '按住 a 兩秒。提早放開，再試一次。',
+    name: tr('延時'),
+    text: tr('TON 計時器：輸入要一直接通，滿 2 秒才有輸出；中途斷開就歸零重算。'),
+    todo: tr('按住 a 兩秒。提早放開，再試一次。'),
     keys: [{ name: 'a', tone: 'go' }],
     logic: contact('a'),
     output: { kind: 'fb', id: 'f', fb_type: 'TON', instance: 't1', params: { IN: 'a', PT: 'T#2s' }, eno_outputs: [lamp] },
@@ -84,28 +85,28 @@ export const LESSONS: Lesson[] = [
 /** 六條迴路沒有示範到、題目裡會用的符號 */
 const SYMBOLS: [name: string, icon: React.ReactNode, text: string][] = [
   [
-    '正緣接點',
+    tr('正緣接點'),
     <>
       <path d="M0 15h22M42 15h22M22 5v20M42 5v20" />
       <text x="32" y="20">P</text>
     </>,
-    '正緣接點：只在剛按下的那一次掃描接通，用來計數。',
+    tr('正緣接點：只在剛按下的那一次掃描接通，用來計數。'),
   ],
   [
-    '置位線圈',
+    tr('置位線圈'),
     <>
       <path d="M0 15h20M44 15h20M24 5q-9 10 0 20M40 5q9 10 0 20" />
       <text x="32" y="20">S</text>
     </>,
-    '置位（SET）：通電一次就一直是 TRUE，斷電也不變。',
+    tr('置位（SET）：通電一次就一直是 TRUE，斷電也不變。'),
   ],
   [
-    '復位線圈',
+    tr('復位線圈'),
     <>
       <path d="M0 15h20M44 15h20M24 5q-9 10 0 20M40 5q9 10 0 20" />
       <text x="32" y="20">R</text>
     </>,
-    '復位（RESET）：通電就清成 FALSE，和 SET 成對使用。',
+    tr('復位（RESET）：通電就清成 FALSE，和 SET 成對使用。'),
   ],
 ];
 
@@ -175,7 +176,7 @@ export const LadderPrimer: React.FC<{ render: (text: string) => React.ReactNode 
 
   return (
     <div className="lp">
-      <div className="lp-tabs" role="group" aria-label="選一種迴路">
+      <div className="lp-tabs" role="group" aria-label={tr('選一種迴路')}>
         {LESSONS.map((l, i) => (
           <button key={l.key} type="button" aria-pressed={i === at} onClick={() => pick(i)}>
             {l.name}
@@ -220,7 +221,7 @@ export const LadderPrimer: React.FC<{ render: (text: string) => React.ReactNode 
           ))}
           <span className={`lp-lamp ${lit ? 'on' : ''}`} role="status">
             <i aria-hidden="true" />
-            燈{lit ? '亮' : '熄'}
+            {lit ? tr('燈亮') : tr('燈熄')}
           </span>
         </div>
       </div>

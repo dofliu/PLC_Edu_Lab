@@ -16,6 +16,7 @@ import { getDueDateBadge } from '../utils/teacherConfig';
 import { ArrowIcon, BrandMark, PersonIcon, SearchIcon } from './Icons';
 import { IsoStage } from './IsoStage';
 import { MoreMenu, type MenuItem } from './MoreMenu';
+import { gap, otherLang, switchLang, tr } from '../i18n';
 
 interface Props {
   catalog: ExerciseCatalogItem[];
@@ -36,11 +37,11 @@ interface Props {
 type Filter = 'all' | 'todo' | 'passed';
 
 const HERO: { scene: SceneId; id: string; name: string; tone: 'light' | 'dark' }[] = [
-  { scene: 'conveyor', id: 'BM-06', name: '輸送帶分揀', tone: 'light' },
-  { scene: 'elevator', id: 'BM-13', name: '三層樓電梯', tone: 'light' },
-  { scene: 'tank', id: 'BM-05', name: '水塔液位', tone: 'dark' },
-  { scene: 'crossing', id: 'L-04', name: '鐵路平交道', tone: 'dark' },
-  { scene: 'motor', id: 'B-01', name: '馬達啟停', tone: 'dark' },
+  { scene: 'conveyor', id: 'BM-06', name: tr('輸送帶分揀'), tone: 'light' },
+  { scene: 'elevator', id: 'BM-13', name: tr('三層樓電梯'), tone: 'light' },
+  { scene: 'tank', id: 'BM-05', name: tr('水塔液位'), tone: 'dark' },
+  { scene: 'crossing', id: 'L-04', name: tr('鐵路平交道'), tone: 'dark' },
+  { scene: 'motor', id: 'B-01', name: tr('馬達啟停'), tone: 'dark' },
 ];
 
 const COLUMNS = [
@@ -50,8 +51,8 @@ const COLUMNS = [
 ] as const;
 const NARROW = [['(max-width: 719px)', true]] as const;
 
-const STATUS_TEXT = { passed: '已通過', doing: '進行中', todo: '尚未開始' } as const;
-const CTA_TEXT = { passed: '再練一次', doing: '繼續練習', todo: '開始練習' } as const;
+const STATUS_TEXT = { passed: tr('已通過'), doing: tr('進行中'), todo: tr('尚未開始') } as const;
+const CTA_TEXT = { passed: tr('再練一次'), doing: tr('繼續練習'), todo: tr('開始練習') } as const;
 
 /** 練習階梯上的一個接點：左側有電才輪得到這題，通過就把電往右送 */
 const Rung: React.FC<{ powered: boolean; passed: boolean; current: boolean }> = ({ powered, passed, current }) => (
@@ -121,7 +122,7 @@ export const HomePage: React.FC<Props> = ({
   const selectedItem = open.find((x) => x.exercise_id === selectedId && matches(x));
 
   useEffect(() => {
-    document.title = 'PLC Edu Lab — IEC 61131-3 ST + Ladder 互動訓練空間';
+    document.title = tr('PLC Edu Lab — IEC 61131-3 ST + Ladder 互動訓練空間');
   }, []);
 
   return (
@@ -132,9 +133,9 @@ export const HomePage: React.FC<Props> = ({
             <BrandMark />
             PLC Edu Lab
           </a>
-          <nav aria-label="主選單">
+          <nav aria-label={tr('主選單')}>
             <a href="#/" aria-current="page">
-              題庫
+              {tr('題庫')}
             </a>
             <a
               href="#/sandbox"
@@ -143,12 +144,15 @@ export const HomePage: React.FC<Props> = ({
                 onOpenSandbox();
               }}
             >
-              自由沙盒
+              {tr('自由沙盒')}
             </a>
+            <button type="button" className="hm-lang" lang={otherLang().lang === 'en' ? 'en' : 'zh-Hant'} title={otherLang().hint} onClick={() => switchLang(otherLang().lang)}>
+              {otherLang().label}
+            </button>
           </nav>
-          <button type="button" className="hm-profile" onClick={onOpenProfile} aria-label="學生身分卡">
+          <button type="button" className="hm-profile" onClick={onOpenProfile} aria-label={tr('學生身分卡')}>
             <PersonIcon size={18} />
-            <span>{hasProfile ? formatStudentLabel(profile) : '學生身分'}</span>
+            <span>{hasProfile ? formatStudentLabel(profile) : tr('學生身分')}</span>
           </button>
           <MoreMenu groups={menu} />
         </header>
@@ -156,24 +160,24 @@ export const HomePage: React.FC<Props> = ({
         <div className="hm-lead-in">
           <div className="hm-copy">
             <h1>
-              寫一條階梯，
+              {tr('寫一條階梯，')}
               <br />
-              讓機台動起來。
+              {tr('讓機台動起來。')}
             </h1>
             <p>
-              {catalog.length || 45} 道 IEC 61131-3 練習，Ladder 與 ST 即時互轉。打開瀏覽器就能編譯、測試，機台由你寫的程式驅動。
+              {catalog.length || 45} {tr('道 IEC 61131-3 練習，Ladder 與 ST 即時互轉。打開瀏覽器就能編譯、測試，機台由你寫的程式驅動。')}
             </p>
             <div className="hm-actions">
               {resume && (
                 <button type="button" className="hm-primary" onClick={() => onOpenExercise(resume.item.exercise_id)}>
-                  {resume.status === 'passed' ? '複習' : resume.status === 'doing' ? '繼續' : '開始'} {resume.item.exercise_id}{' '}
+                  {resume.status === 'passed' ? tr('複習') : resume.status === 'doing' ? tr('繼續') : tr('開始')} {resume.item.exercise_id}{' '}
                   {shortTitle(resume.item.title)}
                   <ArrowIcon size={18} />
                 </button>
               )}
               {heroOpen && hero.id !== resume?.item.exercise_id && (
                 <button type="button" className="hm-secondary" onClick={() => onOpenExercise(hero.id)}>
-                  練習這座機台
+                  {tr('練習這座機台')}
                 </button>
               )}
             </div>
@@ -183,7 +187,7 @@ export const HomePage: React.FC<Props> = ({
           </div>
         </div>
 
-        <div className="hm-scenes" role="group" aria-label="切換展示的機台">
+        <div className="hm-scenes" role="group" aria-label={tr('切換展示的機台')}>
           {HERO.map((h) => (
             <button key={h.id} type="button" aria-pressed={h.id === hero.id} onClick={() => setHeroId(h.id)}>
               <b>{h.id}</b>
@@ -195,9 +199,9 @@ export const HomePage: React.FC<Props> = ({
 
       <main className="hm-main">
         {hasClass && (
-          <section className="hm-class" aria-label="課堂作業通知">
+          <section className="hm-class" aria-label={tr('課堂作業通知')}>
             <div>
-              <h2>{config.courseName || '老師指定的課堂任務'}</h2>
+              <h2>{config.courseName || tr('老師指定的課堂任務')}</h2>
               {config.assignmentNote && <p>{config.assignmentNote}</p>}
             </div>
             {due && <span className={`pill ${due.tone}`}>{due.text}</span>}
@@ -206,29 +210,29 @@ export const HomePage: React.FC<Props> = ({
 
         <div className="hm-list-head">
           <div>
-            <h2>練習階梯</h2>
+            <h2>{tr('練習階梯')}</h2>
             <p>
-              每一題是一個接點，通過就通電。綠線走到哪裡，你就學到哪裡。
-              {open.length > 0 && open.length < catalog.length && `老師目前開放 ${open.length} 題。`}
+              {tr('每一題是一個接點，通過就通電。綠線走到哪裡，你就學到哪裡。')}
+              {open.length > 0 && open.length < catalog.length && gap() + tr('老師目前開放 {0} 題。', open.length)}
             </p>
           </div>
           <div className="hm-tools">
             <label className="hm-search">
               <SearchIcon size={18} />
-              <span className="sr-only">搜尋題目</span>
+              <span className="sr-only">{tr('搜尋題目')}</span>
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="題號、標題或標籤，例如 TON"
+                placeholder={tr('題號、標題或標籤，例如 TON')}
               />
             </label>
-            <div className="hm-filter" role="group" aria-label="依進度篩選">
+            <div className="hm-filter" role="group" aria-label={tr('依進度篩選')}>
               {(
                 [
-                  ['all', '全部', open.length],
-                  ['todo', '未完成', open.length - passedCount],
-                  ['passed', '已通過', passedCount],
+                  ['all', tr('全部'), open.length],
+                  ['todo', tr('未完成'), open.length - passedCount],
+                  ['passed', tr('已通過'), passedCount],
                 ] as const
               ).map(([key, name, n]) => (
                 <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
@@ -239,20 +243,20 @@ export const HomePage: React.FC<Props> = ({
           </div>
         </div>
 
-        {catalogState === 'loading' && <p className="hm-note">載入題庫中…</p>}
+        {catalogState === 'loading' && <p className="hm-note">{tr('載入題庫中…')}</p>}
         {catalogState === 'error' && (
           <div className="hm-note" role="alert">
-            <p>題庫沒有載入成功，請檢查網路後再試一次。</p>
+            <p>{tr('題庫沒有載入成功，請檢查網路後再試一次。')}</p>
             <button type="button" className="hm-plain" onClick={onRetry}>
-              重新載入題庫
+              {tr('重新載入題庫')}
             </button>
           </div>
         )}
         {catalogState === 'ready' && visibleTiers.length === 0 && (
           <p className="hm-note">
             {open.length === 0
-              ? '老師目前沒有開放題目。'
-              : `找不到符合的題目。換個關鍵字，或按「全部」重新列出 ${open.length} 題。`}
+              ? tr('老師目前沒有開放題目。')
+              : tr('找不到符合的題目。換個關鍵字，或按「全部」重新列出 {0} 題。', open.length)}
           </p>
         )}
 
@@ -269,7 +273,7 @@ export const HomePage: React.FC<Props> = ({
                 <h3>{t.name}</h3>
                 <span className="note">{t.note}</span>
                 <span className="count">
-                  {done} / {t.all.length} 通過
+                  {done} / {t.all.length} {tr('通過')}
                 </span>
                 <svg className={`hm-coil ${full ? 'on' : ''}`} width="66" height="30" viewBox="0 0 66 30" aria-hidden="true">
                   <path d="M0 15h18M48 15h18" />
@@ -283,7 +287,7 @@ export const HomePage: React.FC<Props> = ({
                     aria-expanded={expanded}
                     onClick={() => setOpenTiers((p) => ({ ...p, [t.key]: !expanded }))}
                   >
-                    {expanded ? '收合' : '展開'}
+                    {expanded ? tr('收合') : tr('展開')}
                   </button>
                 )}
               </div>
@@ -298,7 +302,7 @@ export const HomePage: React.FC<Props> = ({
                         type="button"
                         className={`hm-cell ${st}`}
                         aria-pressed={x.exercise_id === selectedId}
-                        aria-label={`${x.exercise_id} ${x.title}，${STATUS_TEXT[st]}`}
+                        aria-label={tr('{0} {1}，{2}', x.exercise_id, x.title, STATUS_TEXT[st])}
                         onClick={() => setSelected(x.exercise_id)}
                         onDoubleClick={() => onOpenExercise(x.exercise_id)}
                       >
@@ -317,20 +321,20 @@ export const HomePage: React.FC<Props> = ({
                 <div className="hm-detail">
                   <div>
                     <strong>
-                      {detail.exercise_id}　{detail.title}
+                      {detail.exercise_id}{tr('　')}{detail.title}
                     </strong>
                     <span>
                       {[
                         STATUS_TEXT[detailStatus],
-                        `難度 ${detail.difficulty} / 4`,
-                        detail.guided_count ? `導引 ${detail.guided_count} 步` : '挑戰題，沒有分步導引',
+                        tr('難度 {0} / 4', detail.difficulty),
+                        detail.guided_count ? tr('導引 {0} 步', detail.guided_count) : tr('挑戰題，沒有分步導引'),
                         hist && hist.attempts > 0
-                          ? `測試 ${hist.attempts} 次，最佳 ${hist.bestStepsPassed}/${hist.bestStepsTotal || '-'}`
+                          ? tr('測試 {0} 次，最佳 {1}/{2}', hist.attempts, hist.bestStepsPassed, hist.bestStepsTotal || '-')
                           : null,
-                        detail.tags.slice(0, 3).join('、'),
+                        detail.tags.slice(0, 3).join(tr('、')),
                       ]
                         .filter(Boolean)
-                        .join('　·　')}
+                        .join(tr('　·　'))}
                     </span>
                   </div>
                   <button type="button" onClick={() => onOpenExercise(detail.exercise_id)}>
@@ -343,30 +347,31 @@ export const HomePage: React.FC<Props> = ({
         })}
 
         {catalogState === 'ready' && (
-          <section className="hm-record" aria-label="學習紀錄">
+          <section className="hm-record" aria-label={tr('學習紀錄')}>
             <div>
-              <h2>學習紀錄</h2>
+              <h2>{tr('學習紀錄')}</h2>
               <p>
-                已通過 {passedCount} 題，進行中 {doingCount} 題，共測試 {attempts} 次。
+                {tr('已通過 {0} 題，進行中 {1} 題，共測試 {2} 次。', passedCount, doingCount, attempts)}
+                {gap()}
                 {hasProfile
-                  ? `匯出時會附上「${formatStudentLabel(profile)}」。`
-                  : '繳交前先填好學生身分，匯出的檔案才認得出是誰。'}
+                  ? tr('匯出時會附上「{0}」。', formatStudentLabel(profile))
+                  : tr('繳交前先填好學生身分，匯出的檔案才認得出是誰。')}
               </p>
             </div>
             <div className="hm-record-actions">
               {!hasProfile && (
                 <button type="button" className="hm-plain" onClick={onOpenProfile}>
-                  填寫學生身分
+                  {tr('填寫學生身分')}
                 </button>
               )}
               <button type="button" className="hm-plain" onClick={onExportJson}>
-                匯出歷程檔
+                {tr('匯出歷程檔')}
               </button>
               <button type="button" className="hm-plain" onClick={onExportCsv}>
-                CSV 成績單
+                {tr('CSV 成績單')}
               </button>
               <button type="button" className="hm-plain" onClick={onPrintReport}>
-                列印摘要
+                {tr('列印摘要')}
               </button>
             </div>
           </section>
@@ -374,8 +379,9 @@ export const HomePage: React.FC<Props> = ({
 
         <div className="hm-safety">
           <p>
-            <strong>非安全等級教學模擬工具。</strong>
-            真實現場的急停與高風險防護，必須使用通過認證的安全繼電器或安全 PLC（ISO 13849 / IEC 61508）。
+            <strong>{tr('非安全等級教學模擬工具。')}</strong>
+            {gap()}
+            {tr('真實現場的急停與高風險防護，必須使用通過認證的安全繼電器或安全 PLC（ISO 13849 / IEC 61508）。')}
           </p>
         </div>
       </main>

@@ -12,6 +12,7 @@ import {
 import { Dialog } from '../Dialog';
 import { CloseIcon, SearchIcon } from '../Icons';
 import { ConfirmButton, FileButton, Segments, dateStamp, downloadText } from './parts';
+import { gap, tr } from '../../i18n';
 
 interface Props {
   submissions: ImportedStudentRecord[];
@@ -28,7 +29,7 @@ interface Pick {
   exercise: string;
 }
 
-const nameOf = (s: ImportedStudentRecord) => [s.studentId, s.name].filter(Boolean).join(' ') || s.sourceFiles[0] || '沒有姓名';
+const nameOf = (s: ImportedStudentRecord) => [s.studentId, s.name].filter(Boolean).join(' ') || s.sourceFiles[0] || tr('沒有姓名');
 
 /** 沒通過時寫出做到哪裡，比一個符號有用 */
 const progressOf = (s: ImportedExerciseSubmission) =>
@@ -46,9 +47,9 @@ const Detail: React.FC<{
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code);
-      onToast(`已複製 ${sub.exerciseId} 的 ST 程式`);
+      onToast(tr('已複製 {0} 的 ST 程式', sub.exerciseId));
     } catch {
-      onToast('瀏覽器不允許複製，請直接選取程式碼');
+      onToast(tr('瀏覽器不允許複製，請直接選取程式碼'));
     }
   };
   return (
@@ -58,37 +59,37 @@ const Detail: React.FC<{
           <h3>
             <b>{sub.exerciseId}</b> {title}
           </h3>
-          <button type="button" className="tc-close" aria-label="關閉" onClick={onClose}>
+          <button type="button" className="tc-close" aria-label={tr('關閉')} onClick={onClose}>
             <CloseIcon size={18} />
           </button>
         </header>
       )}
       <dl>
         <div>
-          <dt>學生</dt>
-          <dd>{[nameOf(student), student.className].filter(Boolean).join('，')}</dd>
+          <dt>{tr('學生')}</dt>
+          <dd>{[nameOf(student), student.className].filter(Boolean).join(tr('，'))}</dd>
         </div>
         <div>
-          <dt>結果</dt>
+          <dt>{tr('結果')}</dt>
           <dd>
-            <span className={`pill ${sub.passed ? 'ok' : 'wn'}`}>{sub.passed ? '已通過' : '進行中'}</span>
-            {sub.bestStepsTotal > 0 && ` 最佳 ${sub.bestStepsPassed} / ${sub.bestStepsTotal} 個情境`}
-            {sub.attempts > 0 && `，測試 ${sub.attempts} 次`}
+            <span className={`pill ${sub.passed ? 'ok' : 'wn'}`}>{sub.passed ? tr('已通過') : tr('進行中')}</span>
+            {sub.bestStepsTotal > 0 && tr(' 最佳 {0} / {1} 個情境', sub.bestStepsPassed, sub.bestStepsTotal)}
+            {sub.attempts > 0 && tr('，測試 {0} 次', sub.attempts)}
           </dd>
         </div>
         <div>
-          <dt>作答</dt>
+          <dt>{tr('作答')}</dt>
           <dd>
-            {sub.authorMode === 'LD' ? '階梯圖' : 'ST'}
-            {sub.bestCoveragePercent !== null && `，程式覆蓋 ${sub.bestCoveragePercent}%`}
+            {sub.authorMode === 'LD' ? tr('階梯圖') : 'ST'}
+            {sub.bestCoveragePercent !== null && tr('，程式覆蓋 {0}%', sub.bestCoveragePercent)}
           </dd>
         </div>
         <div>
-          <dt>時間</dt>
+          <dt>{tr('時間')}</dt>
           <dd>{formatReportTimestamp(sub.submittedAt)}</dd>
         </div>
         <div>
-          <dt>檔案</dt>
+          <dt>{tr('檔案')}</dt>
           <dd>{sub.sourceFile}</dd>
         </div>
       </dl>
@@ -96,7 +97,7 @@ const Detail: React.FC<{
         <>
           <div className="tc-inline">
             <button type="button" className="btn-plain" onClick={copy}>
-              複製 ST
+              {tr('複製 ST')}
             </button>
             <button
               type="button"
@@ -104,18 +105,18 @@ const Detail: React.FC<{
               onClick={() => {
                 const file = `${sanitizeFileSlug(student.studentId || student.name, 'student')}-${sub.exerciseId.toLowerCase()}.st`;
                 downloadText(file, code, 'text/plain');
-                onToast(`已下載 ${file}`);
+                onToast(tr('已下載 {0}', file));
               }}
             >
-              下載 .st
+              {tr('下載 .st')}
             </button>
           </div>
-          <pre tabIndex={0} aria-label="ST 程式">
+          <pre tabIndex={0} aria-label={tr('ST 程式')}>
             {code}
           </pre>
         </>
       ) : (
-        <p className="hm-note">{sub.ldIr ? '這個檔案只有階梯圖資料，沒有 ST 程式。' : '這個檔案裡沒有程式。'}</p>
+        <p className="hm-note">{sub.ldIr ? tr('這個檔案只有階梯圖資料，沒有 ST 程式。') : tr('這個檔案裡沒有程式。')}</p>
       )}
     </>
   );
@@ -152,19 +153,19 @@ export const RecordsPanel: React.FC<Props> = ({ submissions, catalog, openCatalo
         if (res.ok) incoming.push(res.record);
         else errors.push(res.error);
       } catch {
-        errors.push(`${file.name}：讀取失敗`);
+        errors.push(tr('{0}：讀取失敗', file.name));
       }
     }
-    const skipped = errors.length > 0 ? `略過 ${errors.length} 個檔案：${errors.join('；')}` : '';
+    const skipped = errors.length > 0 ? tr('略過 {0} 個檔案：{1}', errors.length, errors.join(tr('；'))) : '';
     if (incoming.length === 0) {
       setNote(skipped);
-      onToast('沒有匯入任何檔案，請選 .plcedu.json 或 .plcedu-portfolio.json');
+      onToast(tr('沒有匯入任何檔案，請選 .plcedu.json 或 .plcedu-portfolio.json'));
       return;
     }
     const merged = mergeImportedSubmissions(submissions, incoming);
     onSubmissions(merged);
-    setNote([`匯入 ${incoming.length} 個檔案，目前共 ${merged.length} 位學生。`, skipped].filter(Boolean).join(''));
-    onToast(`已匯入 ${incoming.length} 個檔案`);
+    setNote([tr('匯入 {0} 個檔案，目前共 {1} 位學生。', incoming.length, merged.length), skipped].filter(Boolean).join(gap()));
+    onToast(tr('已匯入 {0} 個檔案', incoming.length));
     const first = Object.keys(incoming[0].exercises)[0];
     if (view === 'wide' && !pickedSub && first) setPicked({ student: incoming[0].studentKey, exercise: first });
   };
@@ -177,7 +178,7 @@ export const RecordsPanel: React.FC<Props> = ({ submissions, catalog, openCatalo
         type="button"
         className={`tc-cell ${sub.passed ? 'ok' : 'wn'}`}
         aria-pressed={picked?.student === s.studentKey && picked.exercise === id}
-        aria-label={`${nameOf(s)}，${id}，${sub.passed ? '已通過' : `進行中 ${progressOf(sub)}`}`}
+        aria-label={tr('{0}，{1}，{2}', nameOf(s), id, sub.passed ? tr('已通過') : tr('進行中 {0}', progressOf(sub)))}
         onClick={() => setPicked({ student: s.studentKey, exercise: id })}
       >
         {view === 'phone' && <b>{id}</b>}
@@ -188,7 +189,7 @@ export const RecordsPanel: React.FC<Props> = ({ submissions, catalog, openCatalo
 
   const importButton = (
     <FileButton accept=".json" multiple className="tc-primary" onFiles={(f) => void importFiles(f)}>
-      匯入繳交檔
+      {tr('匯入繳交檔')}
     </FileButton>
   );
   const detail = pickedStudent && pickedSub && (
@@ -220,11 +221,11 @@ export const RecordsPanel: React.FC<Props> = ({ submissions, catalog, openCatalo
     >
       <div className="tc-head">
         <div>
-          <h2 id="tc-records">學生紀錄</h2>
+          <h2 id="tc-records">{tr('學生紀錄')}</h2>
           <p>
             {submissions.length === 0
-              ? '把學生交來的檔案一次匯入，就能看到每個人每一題的結果和程式。'
-              : `${matrix.stats.studentCount} 位學生，${matrix.stats.fileCount} 個檔案。平均每人通過 ${matrix.stats.avgPassedPerStudent} 題，表中題目通過 ${matrix.stats.completionPercent}%。`}
+              ? tr('把學生交來的檔案一次匯入，就能看到每個人每一題的結果和程式。')
+              : tr('{0} 位學生，{1} 個檔案。平均每人通過 {2} 題，表中題目通過 {3}%。', matrix.stats.studentCount, matrix.stats.fileCount, matrix.stats.avgPassedPerStudent, matrix.stats.completionPercent)}
           </p>
         </div>
         {submissions.length > 0 && (
@@ -235,21 +236,21 @@ export const RecordsPanel: React.FC<Props> = ({ submissions, catalog, openCatalo
               className="btn-plain"
               onClick={() => {
                 downloadText(`plcedu-submissions-${dateStamp()}.csv`, buildTeacherMatrixCsv(students, ids), 'text/csv');
-                onToast(q ? `已下載目前列出的 ${students.length} 位學生` : '已下載紀錄表');
+                onToast(q ? tr('已下載目前列出的 {0} 位學生', students.length) : tr('已下載紀錄表'));
               }}
             >
-              下載紀錄表
+              {tr('下載紀錄表')}
             </button>
             <ConfirmButton
-              confirm={`確定清除 ${submissions.length} 位`}
+              confirm={tr('確定清除 {0} 位', submissions.length)}
               onConfirm={() => {
                 onSubmissions([]);
                 setPicked(null);
                 setNote('');
-                onToast('已清除學生紀錄');
+                onToast(tr('已清除學生紀錄'));
               }}
             >
-              清除紀錄
+              {tr('清除紀錄')}
             </ConfirmButton>
           </div>
         )}
@@ -263,10 +264,11 @@ export const RecordsPanel: React.FC<Props> = ({ submissions, catalog, openCatalo
 
       {submissions.length === 0 ? (
         <div className="tc-empty">
-          <h3>還沒有學生紀錄</h3>
+          <h3>{tr('還沒有學生紀錄')}</h3>
           <p>
-            請學生在題庫首頁最下方的「學習紀錄」按「匯出歷程檔」，或在題目的「⋯」選單按「下載備份檔」，把檔案交給你。
-            {view === 'phone' ? '可以一次選很多個。' : '可以一次選很多個，也可以直接拖進這個畫面。'}
+            {tr('請學生在題庫首頁最下方的「學習紀錄」按「匯出歷程檔」，或在題目的「⋯」選單按「下載備份檔」，把檔案交給你。')}
+            {gap()}
+            {view === 'phone' ? tr('可以一次選很多個。') : tr('可以一次選很多個，也可以直接拖進這個畫面。')}
           </p>
           <div className="tc-inline">{importButton}</div>
         </div>
@@ -274,23 +276,23 @@ export const RecordsPanel: React.FC<Props> = ({ submissions, catalog, openCatalo
         <>
           <div className="tc-tools tc-filter">
             <Segments
-              label="顯示哪些題目"
+              label={tr('顯示哪些題目')}
               value={scope}
               options={[
-                ['submitted', '有人交的題目'],
-                ['open', '目前開放的題目'],
+                ['submitted', tr('有人交的題目')],
+                ['open', tr('目前開放的題目')],
               ]}
               onChange={setScope}
             />
             <label className="hm-search">
               <SearchIcon size={18} />
-              <span className="sr-only">搜尋學生</span>
-              <input type="search" value={query} placeholder="學號、姓名或班級" onChange={(e) => onQuery(e.target.value)} />
+              <span className="sr-only">{tr('搜尋學生')}</span>
+              <input type="search" value={query} placeholder={tr('學號、姓名或班級')} onChange={(e) => onQuery(e.target.value)} />
             </label>
           </div>
 
           {students.length === 0 ? (
-            <p className="hm-note">沒有符合的學生。</p>
+            <p className="hm-note">{tr('沒有符合的學生。')}</p>
           ) : view === 'phone' ? (
             <ul className="tc-people">
               {students.map((s) => {
@@ -305,10 +307,10 @@ export const RecordsPanel: React.FC<Props> = ({ submissions, catalog, openCatalo
                     >
                       <b>{nameOf(s)}</b>
                       <em>
-                        通過 {done} / {ids.length}
+                        {tr('通過')} {done} / {ids.length}
                       </em>
                       <small>
-                        {s.className || '沒有班級'}，{s.sourceFiles.length} 個檔案
+                        {s.className || tr('沒有班級')}{tr('，')}{s.sourceFiles.length} {tr('個檔案')}
                       </small>
                     </button>
                     {open && (
@@ -325,12 +327,12 @@ export const RecordsPanel: React.FC<Props> = ({ submissions, catalog, openCatalo
           ) : (
             <div className={`tc-split ${view === 'wide' && detail ? 'with-detail' : ''}`}>
               <div>
-                <div className="tc-matrix" tabIndex={0} role="region" aria-label="學生與題目對照表，可左右捲動">
+                <div className="tc-matrix" tabIndex={0} role="region" aria-label={tr('學生與題目對照表，可左右捲動')}>
                   <table>
                     <thead>
                       <tr>
-                        <th scope="col">學生</th>
-                        <th scope="col">通過</th>
+                        <th scope="col">{tr('學生')}</th>
+                        <th scope="col">{tr('通過')}</th>
                         {ids.map((id) => (
                           <th key={id} scope="col" title={titles.get(id)}>
                             {id}
@@ -344,7 +346,7 @@ export const RecordsPanel: React.FC<Props> = ({ submissions, catalog, openCatalo
                           <th scope="row">
                             {nameOf(s)}
                             <small>
-                              {s.className || '沒有班級'}，{s.sourceFiles.length} 個檔案
+                              {s.className || tr('沒有班級')}{tr('，')}{s.sourceFiles.length} {tr('個檔案')}
                             </small>
                           </th>
                           <td>
@@ -358,9 +360,9 @@ export const RecordsPanel: React.FC<Props> = ({ submissions, catalog, openCatalo
                     </tbody>
                   </table>
                 </div>
-                <p className="tc-legend">✓ 已通過。數字是還沒通過時，做到第幾個情境。點一格看程式。</p>
+                <p className="tc-legend">{tr('✓ 已通過。數字是還沒通過時，做到第幾個情境。點一格看程式。')}</p>
               </div>
-              {view === 'wide' && detail && <aside className="tc-detail" aria-label="繳交內容">{detail}</aside>}
+              {view === 'wide' && detail && <aside className="tc-detail" aria-label={tr('繳交內容')}>{detail}</aside>}
             </div>
           )}
           {view !== 'wide' && detail && (

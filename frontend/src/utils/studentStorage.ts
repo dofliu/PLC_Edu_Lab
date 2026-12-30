@@ -4,6 +4,7 @@ import {
   STORAGE_KEYS,
   storageAdapter,
 } from './storageAdapter';
+import { tr } from '../i18n';
 
 export const STUDENT_PROFILE_KEY = STORAGE_KEYS.profile;
 export const EXERCISE_DRAFTS_KEY = STORAGE_KEYS.drafts;
@@ -17,7 +18,7 @@ export function formatStudentLabel(profile: StudentProfile): string {
   const name = profile.name.trim();
   const id = profile.studentId.trim();
   if (name && id) return `${id} ${name}`;
-  return name || id || profile.className.trim() || '學生身分';
+  return name || id || profile.className.trim() || tr('學生身分');
 }
 
 export function loadStudentProfile(): StudentProfile {

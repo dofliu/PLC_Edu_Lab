@@ -1,0 +1,147 @@
+{
+  "exercise_id": "E-02",
+  "tier": "element",
+  "tier_label": "Element drills",
+  "difficulty": 1,
+  "title": "Normally closed contact (NC): lamp on when the door opens",
+  "tags": [
+    "Normally closed contact",
+    "NOT",
+    "Negation"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "The fridge door has a sensor switch `door_closed`: it is TRUE while the door is closed. As soon as the door opens, the fridge lamp `lamp` must turn on; when the door closes, it goes off.\n\nA normally closed contact (NC) is the opposite of a normally open one: it conducts in its normal state, and it opens when the signal it watches becomes TRUE.",
+  "variables": [
+    {
+      "name": "door_closed",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Door-closed sensor switch (TRUE when closed)"
+    },
+    {
+      "name": "lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Fridge lamp"
+    }
+  ],
+  "reference_st": "PROGRAM NcContact\nVAR_INPUT\n  door_closed : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;\nEND_VAR\n\nlamp := NOT door_closed;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Change the normally open contact to normally closed",
+      "concept": "A normally closed contact conducts when the signal is FALSE. `door_closed` is FALSE when the door is open, and that is when the lamp must be on, so use a normally closed contact.",
+      "instruction_ld": "Select the `door_closed` contact, then click \"Change to NC\" on the toolbar. A slash appears in the middle of the contact.",
+      "instruction_st": "Write `lamp := NOT door_closed;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Door is closed, lamp off",
+            "set": {
+              "door_closed": true
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "Door opens, lamp on",
+            "set": {
+              "door_closed": false
+            },
+            "expect": {
+              "lamp": true
+            }
+          },
+          {
+            "name": "Door closes, lamp off",
+            "set": {
+              "door_closed": true
+            },
+            "expect": {
+              "lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Door is closed, lamp off",
+        "set": {
+          "door_closed": true
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "Door opens, lamp on",
+        "set": {
+          "door_closed": false
+        },
+        "expect": {
+          "lamp": true
+        }
+      },
+      {
+        "name": "Door closes, lamp off",
+        "set": {
+          "door_closed": true
+        },
+        "expect": {
+          "lamp": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_02",
+    "variables": [
+      {
+        "name": "door_closed",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Door-closed sensor switch (TRUE when closed)"
+      },
+      {
+        "name": "lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Fridge lamp"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "The contact type is the wrong way around: now the lamp is on only when the door is closed",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "door_closed"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "lamp"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_02\nVAR_INPUT\n  door_closed : BOOL;  (* Door-closed sensor switch (TRUE when closed) *)\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;  (* Fridge lamp *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

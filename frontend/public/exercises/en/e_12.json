@@ -1,0 +1,166 @@
+{
+  "exercise_id": "E-12",
+  "tier": "element",
+  "tier_label": "Element drills",
+  "difficulty": 1,
+  "title": "Compare contact: fan on above 30 degrees",
+  "tags": [
+    "Compare",
+    "Greater than",
+    "Boundary value"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "When the cabinet temperature `temp` is **above 30 degrees**, the cooling fan `fan` runs. At 30 degrees or below (30 included), it stops.\n\nA compare contact compares two numbers and conducts only when the result is true. Common ones are greater than `>`, greater than or equal to `>=`, less than `<` and equal to `=`.",
+  "variables": [
+    {
+      "name": "temp",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "comment": "Cabinet temperature (°C)"
+    },
+    {
+      "name": "fan",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Cooling fan"
+    }
+  ],
+  "reference_st": "PROGRAM CompareDrill\nVAR_INPUT\n  temp : INT;\nEND_VAR\nVAR_OUTPUT\n  fan : BOOL;\nEND_VAR\n\nfan := temp > 30;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Change the number in the comparison to 30",
+      "concept": "\"Above 30\" does not include 30, so use greater than `>`. Use greater than or equal to `>=` only when 30 is included. Boundary values are the easiest place to make a mistake.",
+      "instruction_ld": "Change the number on the right side of the compare block to `30`. Run the program, then enter different temperatures on the control box to try it out.",
+      "instruction_st": "Write `fan := temp > 30;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "25 degrees, fan off",
+            "set": {
+              "temp": 25
+            },
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "Exactly 30 degrees, still not running",
+            "set": {
+              "temp": 30
+            },
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "31 degrees, fan runs",
+            "set": {
+              "temp": 31
+            },
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "Down to 28 degrees, fan stops",
+            "set": {
+              "temp": 28
+            },
+            "expect": {
+              "fan": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "25 degrees, fan off",
+        "set": {
+          "temp": 25
+        },
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "Exactly 30 degrees, still not running",
+        "set": {
+          "temp": 30
+        },
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "31 degrees, fan runs",
+        "set": {
+          "temp": 31
+        },
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "Down to 28 degrees, fan stops",
+        "set": {
+          "temp": 28
+        },
+        "expect": {
+          "fan": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_12",
+    "variables": [
+      {
+        "name": "temp",
+        "type": "INT",
+        "dir": "VAR_INPUT",
+        "comment": "Cabinet temperature (°C)"
+      },
+      {
+        "name": "fan",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Cooling fan"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "The number in the comparison is not right yet",
+        "logic": {
+          "kind": "compare",
+          "id": "cmp1",
+          "op": "GT",
+          "left": "temp",
+          "right": "0"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "fan"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_12\nVAR_INPUT\n  temp : INT;  (* Cabinet temperature (°C) *)\nEND_VAR\nVAR_OUTPUT\n  fan : BOOL;  (* Cooling fan *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

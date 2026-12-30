@@ -10,6 +10,7 @@ from typing import Any
 from .error_hints_zh import translate_issue
 from .ld_to_st import compile_ld_to_st
 from .st_to_ld import st_to_ld_ir
+from .i18n import set_lang, tr
 
 # Single-slot live simulation session inside the worker
 _SESSION: dict[str, Any] = {
@@ -105,11 +106,13 @@ def _read_plc_state(plc: Any, pf_ids: list[str]) -> dict[str, Any]:
     }
 
 
-def _handle_init(_params: dict[str, Any]) -> dict[str, Any]:
+def _handle_init(params: dict[str, Any]) -> dict[str, Any]:
     import plc_st
 
     return {
+        "ok": True,
         "ready": True,
+        "lang": set_lang(str(params.get("lang") or "zh")),
         "plcStVersion": getattr(plc_st, "__version__", "unknown"),
         "pythonVersion": sys.version.split()[0],
     }
@@ -172,7 +175,7 @@ def _handle_sim_load(params: dict[str, Any]) -> dict[str, Any]:
 
     issues = [_issue_to_dict(i, source) for i in check_st(source, profile="iec")]
     if any(i["severity"] == "error" for i in issues):
-        return {"ok": False, "issues": issues, "error": "程式尚有編譯錯誤，請修正後再啟動模擬。"}
+        return {"ok": False, "issues": issues, "error": tr("程式尚有編譯錯誤，請修正後再啟動模擬。")}
 
     plc = VirtualPLC(source, scan_ms=scan_ms)
     _SESSION["plc"] = plc
@@ -200,7 +203,7 @@ def _handle_sim_load(params: dict[str, Any]) -> dict[str, Any]:
 def _handle_sim_step(params: dict[str, Any]) -> dict[str, Any]:
     plc = _SESSION.get("plc")
     if plc is None:
-        return {"ok": False, "error": "尚未載入模擬程式。"}
+        return {"ok": False, "error": tr("尚未載入模擬程式。")}
     cycles = max(0, min(10000, int(params.get("cycles", 1))))
     set_inputs = params.get("setInputs") or {}
     for k, v in set_inputs.items():
@@ -217,7 +220,7 @@ def _handle_sim_step(params: dict[str, Any]) -> dict[str, Any]:
 def _handle_sim_reset(params: dict[str, Any]) -> dict[str, Any]:
     plc = _SESSION.get("plc")
     if plc is None:
-        return {"ok": False, "error": "尚未載入模擬程式。"}
+        return {"ok": False, "error": tr("尚未載入模擬程式。")}
     warm = str(params.get("restart", "cold")).lower() == "warm"
     plc.restart(warm=warm)
     state = _read_plc_state(plc, _SESSION.get("pf_ids") or [])
@@ -235,7 +238,7 @@ def _handle_run_test(params: dict[str, Any]) -> dict[str, Any]:
 
     issues = [_issue_to_dict(i, source) for i in check_st(source, profile="iec")]
     if any(i["severity"] == "error" for i in issues):
-        return {"ok": False, "passed": False, "issues": issues, "steps": [], "error": "編譯錯誤，無法執行情境測試。"}
+        return {"ok": False, "passed": False, "issues": issues, "steps": [], "error": tr("編譯錯誤，無法執行情境測試。")}
 
     try:
         res = run_scenario_full(source, scenario, profile="iec", fast=fast, budget_s=budget_s)

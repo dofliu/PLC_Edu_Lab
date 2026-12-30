@@ -1,0 +1,232 @@
+{
+  "exercise_id": "E-07",
+  "tier": "element",
+  "tier_label": "Element drills",
+  "difficulty": 1,
+  "title": "On-delay (TON): lamp on only after a full 3-second hold",
+  "tags": [
+    "TON",
+    "Timer",
+    "On-delay"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "The indicator lamp `lamp` turns on only after `pb` has been held for a full **3 seconds**. If you let go partway, the timing starts over, and the lamp also goes off at once when you let go.\n\nTON is an on-delay timer: while the input IN stays on, the elapsed time ET keeps adding up, and the output Q becomes TRUE only when ET reaches the preset time PT. As soon as IN turns off, ET resets to zero.",
+  "variables": [
+    {
+      "name": "pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Start button (hold it down)"
+    },
+    {
+      "name": "lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Run indicator lamp"
+    },
+    {
+      "name": "t1",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "Delay timer"
+    }
+  ],
+  "reference_st": "PROGRAM TonDrill\nVAR_INPUT\n  pb : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;\nEND_VAR\nVAR\n  t1 : TON;\nEND_VAR\n\nt1(IN := pb, PT := T#3s);\nlamp := t1.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Change the preset time to 3 seconds",
+      "concept": "A time is written as `T#` followed by a number and a unit, for example `T#3s` or `T#500ms`. While the program runs, the block shows the current ET.",
+      "instruction_ld": "In the PT field of the TON block, change `T#1s` to `T#3s`. Run the program, hold down `pb`, and watch ET count up to 3000 ms.",
+      "instruction_st": "Write `t1(IN := pb, PT := T#3s);` and `lamp := t1.Q;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Hold for 2 seconds, not on yet",
+            "set": {
+              "pb": true
+            },
+            "cycles": 20,
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "Hold 1.5 seconds more, lamp on",
+            "set": {
+              "pb": true
+            },
+            "cycles": 15,
+            "expect": {
+              "lamp": true
+            }
+          },
+          {
+            "name": "Release, off at once",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "Hold for only 1 second",
+            "set": {
+              "pb": true
+            },
+            "cycles": 10,
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "Hold again for 2.5 seconds, time reset to zero, still off",
+            "set": {
+              "pb": true
+            },
+            "cycles": 25,
+            "expect": {
+              "lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Hold for 2 seconds, not on yet",
+        "set": {
+          "pb": true
+        },
+        "cycles": 20,
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "Hold 1.5 seconds more, lamp on",
+        "set": {
+          "pb": true
+        },
+        "cycles": 15,
+        "expect": {
+          "lamp": true
+        }
+      },
+      {
+        "name": "Release, off at once",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "Hold for only 1 second",
+        "set": {
+          "pb": true
+        },
+        "cycles": 10,
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "Hold again for 2.5 seconds, time reset to zero, still off",
+        "set": {
+          "pb": true
+        },
+        "cycles": 25,
+        "expect": {
+          "lamp": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_07",
+    "variables": [
+      {
+        "name": "pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Start button (hold it down)"
+      },
+      {
+        "name": "lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Run indicator lamp"
+      },
+      {
+        "name": "t1",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "Delay timer"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "The timer's preset time PT is not right yet",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "pb"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "TON",
+            "instance": "t1",
+            "params": {
+              "PT": "T#1s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "lamp"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_07\nVAR_INPUT\n  pb : BOOL;  (* Start button (hold it down) *)\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;  (* Run indicator lamp *)\nEND_VAR\nVAR\n  t1 : TON;  (* Delay timer *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

@@ -1,0 +1,232 @@
+{
+  "exercise_id": "E-07",
+  "tier": "element",
+  "tier_label": "元件練習",
+  "difficulty": 1,
+  "title": "通電延遲（TON）：按住滿 3 秒才亮",
+  "tags": [
+    "TON",
+    "計時器",
+    "通電延遲"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "按住 `pb` 滿 **3 秒**，指示燈 `lamp` 才亮；中途放開就重新計算，放開的時候燈也馬上熄。\n\nTON 是通電延遲：輸入 IN 持續接通，經過的時間 ET 一路累加，到達設定時間 PT，輸出 Q 才變成 TRUE。IN 一斷，ET 立刻歸零。",
+  "variables": [
+    {
+      "name": "pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "啟動按鈕（要按住）"
+    },
+    {
+      "name": "lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "運轉指示燈"
+    },
+    {
+      "name": "t1",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "延遲計時器"
+    }
+  ],
+  "reference_st": "PROGRAM TonDrill\nVAR_INPUT\n  pb : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;\nEND_VAR\nVAR\n  t1 : TON;\nEND_VAR\n\nt1(IN := pb, PT := T#3s);\nlamp := t1.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：把設定時間改成 3 秒",
+      "concept": "時間的寫法是 `T#` 加上數字和單位，例如 `T#3s`、`T#500ms`。執行時方塊上會顯示目前的 ET。",
+      "instruction_ld": "在 TON 方塊的 PT 欄位把 `T#1s` 改成 `T#3s`。執行後按住 `pb`，看 ET 一路加到 3000 ms。",
+      "instruction_st": "寫成 `t1(IN := pb, PT := T#3s);` 和 `lamp := t1.Q;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "按住 2 秒，還沒亮",
+            "set": {
+              "pb": true
+            },
+            "cycles": 20,
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "再按 1.5 秒，燈亮",
+            "set": {
+              "pb": true
+            },
+            "cycles": 15,
+            "expect": {
+              "lamp": true
+            }
+          },
+          {
+            "name": "放開，馬上熄",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "只按 1 秒",
+            "set": {
+              "pb": true
+            },
+            "cycles": 10,
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "pb": false
+            },
+            "expect": {
+              "lamp": false
+            }
+          },
+          {
+            "name": "重新按 2.5 秒，時間有歸零，還是沒亮",
+            "set": {
+              "pb": true
+            },
+            "cycles": 25,
+            "expect": {
+              "lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "按住 2 秒，還沒亮",
+        "set": {
+          "pb": true
+        },
+        "cycles": 20,
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "再按 1.5 秒，燈亮",
+        "set": {
+          "pb": true
+        },
+        "cycles": 15,
+        "expect": {
+          "lamp": true
+        }
+      },
+      {
+        "name": "放開，馬上熄",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "只按 1 秒",
+        "set": {
+          "pb": true
+        },
+        "cycles": 10,
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "pb": false
+        },
+        "expect": {
+          "lamp": false
+        }
+      },
+      {
+        "name": "重新按 2.5 秒，時間有歸零，還是沒亮",
+        "set": {
+          "pb": true
+        },
+        "cycles": 25,
+        "expect": {
+          "lamp": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_07",
+    "variables": [
+      {
+        "name": "pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "啟動按鈕（要按住）"
+      },
+      {
+        "name": "lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "運轉指示燈"
+      },
+      {
+        "name": "t1",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "延遲計時器"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "計時器的設定時間 PT 還不對",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "pb"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "TON",
+            "instance": "t1",
+            "params": {
+              "PT": "T#1s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "lamp"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_07\nVAR_INPUT\n  pb : BOOL;  (* 啟動按鈕（要按住） *)\nEND_VAR\nVAR_OUTPUT\n  lamp : BOOL;  (* 運轉指示燈 *)\nEND_VAR\nVAR\n  t1 : TON;  (* 延遲計時器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

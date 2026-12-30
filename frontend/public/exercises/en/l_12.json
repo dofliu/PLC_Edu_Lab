@@ -1,0 +1,440 @@
+{
+  "exercise_id": "L-12",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Pedestrian crossing signal (button request + minimum green time)",
+  "tags": [
+    "Everyday application",
+    "State machine",
+    "CASE",
+    "TON",
+    "Flashing"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "A pedestrian crossing in the middle of a road section. Normally the vehicle light is green and the pedestrian light is red. The lights change only after someone presses the button.\n\n1. When `ped_btn` is pressed, `wait_lamp` turns on to show that the request was received.\n2. The vehicle green light must stay on for at least **5 seconds**, counted from when it turned green, before the lights may change.\n3. Vehicle yellow light for **2 seconds**, then vehicle red light.\n4. After **1 second** of all red, the pedestrian green light is on for **5 seconds**, and `wait_lamp` turns off at the same time.\n5. The pedestrian green light then flashes for **3 seconds** (0.5 seconds on, 0.5 seconds off) to tell people to hurry. The pedestrian red light is off during flashing.\n6. Pedestrian red light. After **1 second** of all red, the vehicle light goes back to green.\n\nA button press during the 5 seconds when the pedestrian green light is on does not count. A press made after flashing has started must be remembered for the next round. Only one of the three vehicle lights is on at any time, and the vehicle light is always red while the pedestrian green light is on.",
+  "variables": [
+    {
+      "name": "ped_btn",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Pedestrian button"
+    },
+    {
+      "name": "car_green",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Vehicle green light"
+    },
+    {
+      "name": "car_yellow",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Vehicle yellow light"
+    },
+    {
+      "name": "car_red",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Vehicle red light"
+    },
+    {
+      "name": "walk_green",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Pedestrian green light"
+    },
+    {
+      "name": "walk_red",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Pedestrian red light"
+    },
+    {
+      "name": "wait_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "\"Please wait\" indicator lamp"
+    }
+  ],
+  "reference_st": "PROGRAM PedCrossing\nVAR_INPUT\n  ped_btn : BOOL;\nEND_VAR\nVAR_OUTPUT\n  car_green : BOOL;\n  car_yellow : BOOL;\n  car_red : BOOL;\n  walk_green : BOOL;\n  walk_red : BOOL;\n  wait_lamp : BOOL;\nEND_VAR\nVAR\n  step : INT;\n  req : BOOL;\n  step_t : TON;\n  dur : TIME;\n  blink_t : TON;\n  blink : BOOL;\nEND_VAR\n\nIF ped_btn AND step <> 3 THEN\n  req := TRUE;\nEND_IF;\n\nCASE step OF\n  0, 3: dur := T#5s;\n  1: dur := T#2s;\n  4: dur := T#3s;\nELSE\n  dur := T#1s;\nEND_CASE;\n\nstep_t(IN := TRUE, PT := dur);\nIF step_t.Q AND (step <> 0 OR req) THEN\n  step := step + 1;\n  IF step > 5 THEN\n    step := 0;\n  END_IF;\n  IF step = 3 THEN\n    req := FALSE;\n  END_IF;\n  step_t(IN := FALSE);\nEND_IF;\n\nIF step = 4 THEN\n  blink_t(IN := TRUE, PT := T#500ms);\n  IF blink_t.Q THEN\n    blink := NOT blink;\n    blink_t(IN := FALSE);\n  END_IF;\nELSE\n  blink := TRUE;\n  blink_t(IN := FALSE);\nEND_IF;\n\ncar_green := step = 0;\ncar_yellow := step = 1;\ncar_red := step >= 2;\nwalk_green := step = 3 OR (step = 4 AND blink);\nwalk_red := step <= 2 OR step = 5;\nwait_lamp := req;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Remember the request and change the lights in order",
+      "concept": "Split one round into six steps. Use an integer to remember which step you are in, and a timer to count the time of each step. Step 0 (vehicle green light) is special: when its time is up, it moves on only if someone has pressed the button.",
+      "instruction_ld": "This exercise has quite a few steps. Switching to ST to write it is recommended.",
+      "instruction_st": "Use `step` to remember the step and `req` to remember whether someone has pressed the button. Each time the time of a step is up, add 1. When it goes back to 0, start timing again. To decide in which steps each light is on, compare `step` directly.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "While the pedestrian green light is on, the vehicle light must be red",
+            "expr": "NOT walk_green OR car_red"
+          },
+          {
+            "name": "Only one vehicle light is on",
+            "expr": "(car_green AND NOT car_yellow AND NOT car_red) OR (NOT car_green AND car_yellow AND NOT car_red) OR (NOT car_green AND NOT car_yellow AND car_red)"
+          },
+          {
+            "name": "Pedestrian red and green lights are not on together",
+            "expr": "NOT (walk_green AND walk_red)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Nobody presses, the vehicle light stays green",
+            "set": {
+              "ped_btn": false
+            },
+            "cycles": 80,
+            "invariants": [
+              {
+                "name": "No request, no light change",
+                "expr": "car_green"
+              }
+            ],
+            "expect": {
+              "car_green": true,
+              "car_yellow": false,
+              "car_red": false,
+              "walk_green": false,
+              "walk_red": true,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "Someone presses the button: the please-wait lamp turns on, green has already been on for more than 5 seconds, so yellow comes on right away",
+            "set": {
+              "ped_btn": true
+            },
+            "cycles": 2,
+            "expect": {
+              "car_green": false,
+              "car_yellow": true,
+              "car_red": false,
+              "walk_green": false,
+              "walk_red": true,
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "After 2 seconds of yellow and 1 second of all red, the pedestrian green light turns on and the please-wait lamp turns off",
+            "set": {
+              "ped_btn": false
+            },
+            "ms": 4000,
+            "expect": {
+              "car_green": false,
+              "car_yellow": false,
+              "car_red": true,
+              "walk_green": true,
+              "walk_red": false,
+              "wait_lamp": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Flash the pedestrian green light, then go back to vehicle green",
+      "concept": "For flashing, use another timer of 0.5 seconds. Each time it finishes, invert a flag. Before entering the flashing step, set the flag to TRUE first, so that the flashing starts from \"on\".",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare one more timer of 0.5 seconds and a `blink` flag. `walk_green` is steadily on in step 3 and follows `blink` in step 4.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "While the pedestrian green light is on, the vehicle light must be red",
+            "expr": "NOT walk_green OR car_red"
+          },
+          {
+            "name": "Only one vehicle light is on",
+            "expr": "(car_green AND NOT car_yellow AND NOT car_red) OR (NOT car_green AND car_yellow AND NOT car_red) OR (NOT car_green AND NOT car_yellow AND car_red)"
+          },
+          {
+            "name": "Pedestrian red and green lights are not on together",
+            "expr": "NOT (walk_green AND walk_red)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Nobody presses, the vehicle light stays green",
+            "set": {
+              "ped_btn": false
+            },
+            "cycles": 80,
+            "invariants": [
+              {
+                "name": "No request, no light change",
+                "expr": "car_green"
+              }
+            ],
+            "expect": {
+              "car_green": true,
+              "car_yellow": false,
+              "car_red": false,
+              "walk_green": false,
+              "walk_red": true,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "Someone presses the button: the please-wait lamp turns on, green has already been on for more than 5 seconds, so yellow comes on right away",
+            "set": {
+              "ped_btn": true
+            },
+            "cycles": 2,
+            "expect": {
+              "car_green": false,
+              "car_yellow": true,
+              "car_red": false,
+              "walk_green": false,
+              "walk_red": true,
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "After 2 seconds of yellow and 1 second of all red, the pedestrian green light turns on and the please-wait lamp turns off",
+            "set": {
+              "ped_btn": false
+            },
+            "ms": 4000,
+            "expect": {
+              "car_green": false,
+              "car_yellow": false,
+              "car_red": true,
+              "walk_green": true,
+              "walk_red": false,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "Pedestrian green light in its 4th second, still on",
+            "set": {},
+            "ms": 3000,
+            "invariants": [
+              {
+                "name": "The pedestrian green light stays on during this time",
+                "expr": "walk_green"
+              }
+            ],
+            "expect": {
+              "car_green": false,
+              "car_yellow": false,
+              "car_red": true,
+              "walk_green": true,
+              "walk_red": false,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "Flashing starts, the pedestrian red light is off",
+            "set": {},
+            "ms": 2500,
+            "observe": {
+              "walk_green": [
+                true,
+                false
+              ]
+            },
+            "expect": {
+              "car_red": true,
+              "walk_red": false
+            }
+          },
+          {
+            "name": "Someone presses again during flashing",
+            "set": {
+              "ped_btn": true
+            },
+            "cycles": 2,
+            "expect": {
+              "car_red": true,
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "Flashing ends, pedestrian red light; after 1 second of all red the vehicle light is green again, and the request is still remembered",
+            "set": {
+              "ped_btn": false
+            },
+            "ms": 4000,
+            "expect": {
+              "car_green": true,
+              "car_yellow": false,
+              "car_red": false,
+              "walk_green": false,
+              "walk_red": true,
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "Green has been on for 5 seconds, another round starts",
+            "set": {},
+            "ms": 4500,
+            "expect": {
+              "car_green": false,
+              "car_yellow": true,
+              "car_red": false,
+              "walk_green": false,
+              "walk_red": true,
+              "wait_lamp": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "While the pedestrian green light is on, the vehicle light must be red",
+        "expr": "NOT walk_green OR car_red"
+      },
+      {
+        "name": "Only one vehicle light is on",
+        "expr": "(car_green AND NOT car_yellow AND NOT car_red) OR (NOT car_green AND car_yellow AND NOT car_red) OR (NOT car_green AND NOT car_yellow AND car_red)"
+      },
+      {
+        "name": "Pedestrian red and green lights are not on together",
+        "expr": "NOT (walk_green AND walk_red)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Nobody presses, the vehicle light stays green",
+        "set": {
+          "ped_btn": false
+        },
+        "cycles": 80,
+        "invariants": [
+          {
+            "name": "No request, no light change",
+            "expr": "car_green"
+          }
+        ],
+        "expect": {
+          "car_green": true,
+          "car_yellow": false,
+          "car_red": false,
+          "walk_green": false,
+          "walk_red": true,
+          "wait_lamp": false
+        }
+      },
+      {
+        "name": "Someone presses the button: the please-wait lamp turns on, green has already been on for more than 5 seconds, so yellow comes on right away",
+        "set": {
+          "ped_btn": true
+        },
+        "cycles": 2,
+        "expect": {
+          "car_green": false,
+          "car_yellow": true,
+          "car_red": false,
+          "walk_green": false,
+          "walk_red": true,
+          "wait_lamp": true
+        }
+      },
+      {
+        "name": "After 2 seconds of yellow and 1 second of all red, the pedestrian green light turns on and the please-wait lamp turns off",
+        "set": {
+          "ped_btn": false
+        },
+        "ms": 4000,
+        "expect": {
+          "car_green": false,
+          "car_yellow": false,
+          "car_red": true,
+          "walk_green": true,
+          "walk_red": false,
+          "wait_lamp": false
+        }
+      },
+      {
+        "name": "Pedestrian green light in its 4th second, still on",
+        "set": {},
+        "ms": 3000,
+        "invariants": [
+          {
+            "name": "The pedestrian green light stays on during this time",
+            "expr": "walk_green"
+          }
+        ],
+        "expect": {
+          "car_green": false,
+          "car_yellow": false,
+          "car_red": true,
+          "walk_green": true,
+          "walk_red": false,
+          "wait_lamp": false
+        }
+      },
+      {
+        "name": "Flashing starts, the pedestrian red light is off",
+        "set": {},
+        "ms": 2500,
+        "observe": {
+          "walk_green": [
+            true,
+            false
+          ]
+        },
+        "expect": {
+          "car_red": true,
+          "walk_red": false
+        }
+      },
+      {
+        "name": "Someone presses again during flashing",
+        "set": {
+          "ped_btn": true
+        },
+        "cycles": 2,
+        "expect": {
+          "car_red": true,
+          "wait_lamp": true
+        }
+      },
+      {
+        "name": "Flashing ends, pedestrian red light; after 1 second of all red the vehicle light is green again, and the request is still remembered",
+        "set": {
+          "ped_btn": false
+        },
+        "ms": 4000,
+        "expect": {
+          "car_green": true,
+          "car_yellow": false,
+          "car_red": false,
+          "walk_green": false,
+          "walk_red": true,
+          "wait_lamp": true
+        }
+      },
+      {
+        "name": "Green has been on for 5 seconds, another round starts",
+        "set": {},
+        "ms": 4500,
+        "expect": {
+          "car_green": false,
+          "car_yellow": true,
+          "car_red": false,
+          "walk_green": false,
+          "walk_red": true,
+          "wait_lamp": true
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_12\nVAR_INPUT\n  ped_btn : BOOL;  (* Pedestrian button *)\nEND_VAR\nVAR_OUTPUT\n  car_green : BOOL;  (* Vehicle green light *)\n  car_yellow : BOOL;  (* Vehicle yellow light *)\n  car_red : BOOL;  (* Vehicle red light *)\n  walk_green : BOOL;  (* Pedestrian green light *)\n  walk_red : BOOL;  (* Pedestrian red light *)\n  wait_lamp : BOOL;  (* \"Please wait\" indicator lamp *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

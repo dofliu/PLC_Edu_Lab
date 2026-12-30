@@ -1,0 +1,662 @@
+{
+  "exercise_id": "BM-26",
+  "source_task": "BM-26",
+  "tier": "advanced",
+  "tier_label": "Real-world challenges",
+  "difficulty": 4,
+  "title": "Ratio dosing (flow pulse ratio + delayed low level protection for the chemical tank)",
+  "tags": [
+    "R_TRIG",
+    "TP",
+    "TON",
+    "Ratio counting",
+    "DINT",
+    "CONSTANT"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "water_tank",
+  "description": "Ratio dosing control for a tap water pipeline (PROGRAM), scanned once every 100 ms.\n\n- The main pipe flow meter sends one pulse `flow_pulse` for every 10 L (`litre_per_pulse`) that flows through (each pulse stays high for about 300 ms, and it may only be counted on the **rising edge**).\n  Each pulse adds 10 to `water_l` (total water volume, DINT), whether dosing is active or not.\n- When dosing is enabled by `enable` and the chemical tank is not at low level: for every `ratio` (4) flow pulses counted, the dosing pump `dose` gives one 200 ms stroke, and `strokes` (total stroke count, DINT) goes up by 1.\n- Flow pulses that come while dosing is not enabled or during the chemical tank low level alarm are **not** counted toward the dosing ratio, and the ratio count is reset to zero (after recovery, count 4 pulses again).\n- The chemical tank low level `tank_low` must last **continuously** for 2 seconds before `low_alarm` turns on (this avoids a false action when the liquid surface sloshes); when `tank_low` becomes FALSE, `low_alarm` clears at once.\n  While `tank_low` has lasted less than 2 seconds, dosing continues as usual.\n- Safety: the dosing pump must not act when dosing is not enabled or during the low level alarm; the total stroke count × 40 must not be more than the total water volume (no overdosing).",
+  "variables": [
+    {
+      "name": "enable",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Dosing enable"
+    },
+    {
+      "name": "flow_pulse",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Main pipe flow meter pulse (10 L per pulse)"
+    },
+    {
+      "name": "tank_low",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Chemical tank low level switch"
+    },
+    {
+      "name": "dose",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Dosing pump stroke"
+    },
+    {
+      "name": "water_l",
+      "type": "DINT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Total water volume in L"
+    },
+    {
+      "name": "strokes",
+      "type": "DINT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Total dosing stroke count"
+    },
+    {
+      "name": "low_alarm",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Chemical tank low level alarm"
+    },
+    {
+      "name": "ratio",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "4",
+      "comment": "Flow pulse count for one dose"
+    },
+    {
+      "name": "litre_per_pulse",
+      "type": "DINT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "10",
+      "comment": "Water volume per pulse in L"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_26\nVAR_INPUT\n  enable : BOOL;  (* Dosing enable *)\n  flow_pulse : BOOL;  (* Main pipe flow meter pulse (10 L per pulse) *)\n  tank_low : BOOL;  (* Chemical tank low level switch *)\nEND_VAR\nVAR_OUTPUT\n  dose : BOOL;  (* Dosing pump stroke *)\n  water_l : DINT;  (* Total water volume in L *)\n  strokes : DINT;  (* Total dosing stroke count *)\n  low_alarm : BOOL;  (* Chemical tank low level alarm *)\nEND_VAR\nVAR CONSTANT\n  ratio : INT := 4;  (* Flow pulse count for one dose *)\n  litre_per_pulse : DINT := 10;  (* Water volume per pulse in L *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM RatioDosing\nVAR_INPUT\n  enable : BOOL;\n  flow_pulse : BOOL;\n  tank_low : BOOL;\nEND_VAR\nVAR_OUTPUT\n  dose : BOOL;\n  water_l : DINT;\n  strokes : DINT;\n  low_alarm : BOOL;\nEND_VAR\nVAR CONSTANT\n  ratio : INT := 4;\n  litre_per_pulse : DINT := 10;\nEND_VAR\nVAR\n  pulse_trig : R_TRIG;\n  low_t : TON;       (* Low level for 2 s *)\n  stroke_t : TP;     (* Stroke 200 ms *)\n  pulses : INT;      (* Ratio counting *)\n  fire : BOOL;\nEND_VAR\n\npulse_trig(CLK := flow_pulse);\nlow_t(IN := tank_low, PT := T#2s);\nlow_alarm := low_t.Q;\n\nfire := FALSE;\nIF pulse_trig.Q THEN\n  water_l := water_l + litre_per_pulse;\n  IF enable AND NOT low_alarm THEN\n    pulses := pulses + 1;\n    IF pulses >= ratio THEN\n      pulses := 0;\n      strokes := strokes + 1;\n      fire := TRUE;\n    END_IF;\n  END_IF;\nEND_IF;\nIF NOT enable OR low_alarm THEN\n  pulses := 0;\nEND_IF;\n\nstroke_t(IN := fire, PT := T#200ms);\ndose := stroke_t.Q AND enable AND NOT low_alarm;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "No dosing when not enabled",
+        "expr": "NOT (dose AND NOT enable)"
+      },
+      {
+        "name": "No dosing at low level",
+        "expr": "NOT (dose AND low_alarm)"
+      },
+      {
+        "name": "No overdosing",
+        "expr": "strokes * 40 <= water_l"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Power-up",
+        "cycles": 2,
+        "expect": {
+          "water_l": 0,
+          "strokes": 0,
+          "dose": false,
+          "low_alarm": false
+        }
+      },
+      {
+        "name": "Enable dosing",
+        "set": {
+          "enable": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Pulse 1",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "water_l": 10,
+          "strokes": 0,
+          "dose": false
+        }
+      },
+      {
+        "name": "Pulse 1 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Pulse 2",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "water_l": 20
+        }
+      },
+      {
+        "name": "Pulse 2 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Pulse 3",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "water_l": 30,
+          "strokes": 0
+        }
+      },
+      {
+        "name": "Pulse 3 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Rising edge of pulse 4 → stroke",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 1,
+        "expect": {
+          "water_l": 40,
+          "strokes": 1,
+          "dose": true
+        }
+      },
+      {
+        "name": "Stroke ends after 200 ms",
+        "cycles": 2,
+        "expect": {
+          "dose": false,
+          "strokes": 1
+        }
+      },
+      {
+        "name": "Pulse 4 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Pulse 5",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "water_l": 50
+        }
+      },
+      {
+        "name": "Pulse 5 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Pulse 6",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "water_l": 60,
+          "strokes": 1
+        }
+      },
+      {
+        "name": "Pulse 6 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Disable (ratio count reset to zero)",
+        "set": {
+          "enable": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Not enabled: pulse 1",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "water_l": 70,
+          "strokes": 1
+        }
+      },
+      {
+        "name": "Not enabled: pulse 1 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Not enabled: pulse 2",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "water_l": 80,
+          "strokes": 1
+        }
+      },
+      {
+        "name": "Not enabled: pulse 2 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Not enabled: pulse 3",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "water_l": 90,
+          "strokes": 1,
+          "dose": false
+        }
+      },
+      {
+        "name": "Not enabled: pulse 3 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Enable again",
+        "set": {
+          "enable": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "After enabling again: pulse 1",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "water_l": 100,
+          "strokes": 1
+        }
+      },
+      {
+        "name": "After enabling again: pulse 1 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "After enabling again: pulse 2",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "strokes": 1
+        }
+      },
+      {
+        "name": "After enabling again: pulse 2 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "After enabling again: pulse 3",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "strokes": 1,
+          "dose": false
+        }
+      },
+      {
+        "name": "After enabling again: pulse 3 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "After enabling again: pulse 4 → stroke",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "water_l": 130,
+          "strokes": 2
+        }
+      },
+      {
+        "name": "After enabling again: pulse 4 → stroke, pulse ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Chemical tank level sloshes for 1 second (less than 2 seconds)",
+        "set": {
+          "tank_low": true
+        },
+        "ms": 1000,
+        "expect": {
+          "low_alarm": false
+        }
+      },
+      {
+        "name": "During sloshing: pulse 1",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "low_alarm": false
+        }
+      },
+      {
+        "name": "During sloshing: pulse 1 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Level recovers",
+        "set": {
+          "tank_low": false
+        },
+        "cycles": 2,
+        "expect": {
+          "low_alarm": false
+        }
+      },
+      {
+        "name": "Pulse 2",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Pulse 2 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Pulse 3",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Pulse 3 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Pulse 4 → stroke (counting went on as usual during sloshing)",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "strokes": 3,
+          "water_l": 170
+        }
+      },
+      {
+        "name": "Pulse 4 → stroke (counting went on as usual during sloshing), pulse ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Chemical tank low level lasts 2 seconds → alarm",
+        "set": {
+          "tank_low": true
+        },
+        "ms": 2500,
+        "expect": {
+          "low_alarm": true,
+          "dose": false
+        }
+      },
+      {
+        "name": "During low level: pulse 1",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "strokes": 3,
+          "low_alarm": true
+        }
+      },
+      {
+        "name": "During low level: pulse 1 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "During low level: pulse 2",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "strokes": 3,
+          "low_alarm": true
+        }
+      },
+      {
+        "name": "During low level: pulse 2 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "During low level: pulse 3",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "strokes": 3,
+          "low_alarm": true
+        }
+      },
+      {
+        "name": "During low level: pulse 3 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "During low level: pulse 4",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "strokes": 3,
+          "low_alarm": true
+        }
+      },
+      {
+        "name": "During low level: pulse 4 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "During low level: pulse 5",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "strokes": 3,
+          "low_alarm": true
+        }
+      },
+      {
+        "name": "During low level: pulse 5 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Tank refilled → alarm clears at once",
+        "set": {
+          "tank_low": false
+        },
+        "expect": {
+          "low_alarm": false,
+          "water_l": 220,
+          "strokes": 3
+        }
+      },
+      {
+        "name": "After refill: pulse 1",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3
+      },
+      {
+        "name": "After refill: pulse 1 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "After refill: pulse 2",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3
+      },
+      {
+        "name": "After refill: pulse 2 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "After refill: pulse 3",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "strokes": 3
+        }
+      },
+      {
+        "name": "After refill: pulse 3 ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "After refill: pulse 4 → stroke",
+        "set": {
+          "flow_pulse": true
+        },
+        "cycles": 3,
+        "expect": {
+          "strokes": 4,
+          "water_l": 260
+        }
+      },
+      {
+        "name": "After refill: pulse 4 → stroke, pulse ends",
+        "set": {
+          "flow_pulse": false
+        },
+        "cycles": 3
+      },
+      {
+        "name": "Flow meter held high for a long time counts only once",
+        "set": {
+          "flow_pulse": true
+        },
+        "ms": 2000,
+        "expect": {
+          "water_l": 270
+        }
+      }
+    ]
+  }
+}

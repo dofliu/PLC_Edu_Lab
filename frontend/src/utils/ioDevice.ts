@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 /**
  * 沙盒的輸出點位沒有固定名稱，依變數名稱與說明猜它接的是哪一種設備。
  * 猜不出來就當成繼電器，不會有輸出沒有東西可以看。
@@ -28,7 +29,7 @@ export interface Device {
 /** 由上往下比對。「風扇馬達」要擺風扇、「馬達運轉燈」要擺燈，所以馬達排在最後 */
 const RULES: [DeviceKind, RegExp, string][] = [
   ['horn', /蜂鳴|警鈴|電鈴|喇叭/, 'buzzer buzz horn bell siren'],
-  ['lamp', /燈|照明|指示/, 'lamp light led'],
+  ['lamp', /燈|照明|指示/, 'lamp light lighting led'],
   ['beacon', /警報|警示|故障|異常/, 'alarm alm warn warning fault error'],
   ['conveyor', /輸送帶|皮帶/, 'conveyor conv belt'],
   ['pump', /泵|幫浦|抽水/, 'pump'],
@@ -42,10 +43,10 @@ const RULES: [DeviceKind, RegExp, string][] = [
 ];
 
 const COLORS: [string, RegExp, string][] = [
-  ['#E5432D', /紅|停止/, 'red stop'],
+  ['#E5432D', /紅(?!外線)|停止/, 'red stop'],
   ['#F2B21B', /黃|橘|琥珀/, 'yellow amber orange'],
   ['#2E8FE0', /藍/, 'blue'],
-  ['#F4F1E4', /白|照明/, 'white'],
+  ['#F4F1E4', /白|照明/, 'white lighting'],
 ];
 const GREEN = '#19C37D';
 const RED = '#E5432D';
@@ -59,11 +60,12 @@ const wordsOf = (name: string) =>
     .filter(Boolean);
 
 export function describeDevice(name: string, type: string, comment = ''): Device {
-  const words = new Set(wordsOf(name));
+  // 英文的字在名稱和說明裡都找：英文版題庫的說明是英文，要和中文版判斷成同一種設備
+  const words = new Set([...wordsOf(name), ...wordsOf(comment)]);
   const text = `${name} ${comment}`;
   const hit = ([, zh, en]: [string, RegExp, string]) => zh.test(text) || en.split(' ').some((w) => words.has(w));
 
-  const dir = /逆轉|反轉|後退/.test(text) || ['rev', 'reverse', 'bwd', 'backward', 'ccw'].some((w) => words.has(w)) ? -1 : 1;
+  const dir = /逆轉|反轉|後退/.test(text) || ['rev', 'reverse', 'bwd', 'backward', 'ccw', 'counterclockwise'].some((w) => words.has(w)) ? -1 : 1;
   if (type.toUpperCase() !== 'BOOL') return { kind: 'number', color: '#FFC94D', dir };
 
   let kind = RULES.find(hit)?.[0] ?? 'relay';
@@ -75,17 +77,17 @@ export function describeDevice(name: string, type: string, comment = ''): Device
 
 /** 狀態列用的動詞：馬達是運轉，燈是亮 */
 export const DEVICE_VERB: Record<Exclude<DeviceKind, 'number'>, string> = {
-  motor: '運轉',
-  fan: '運轉',
-  pump: '運轉',
-  conveyor: '運轉',
-  valve: '打開',
-  heater: '加熱',
-  cylinder: '伸出',
-  door: '打開',
-  gate: '升起',
-  horn: '響',
-  beacon: '亮',
-  lamp: '亮',
-  relay: '吸合',
+  motor: tr('運轉'),
+  fan: tr('運轉'),
+  pump: tr('運轉'),
+  conveyor: tr('運轉'),
+  valve: tr('打開'),
+  heater: tr('加熱'),
+  cylinder: tr('伸出'),
+  door: tr('打開'),
+  gate: tr('升起'),
+  horn: tr('響'),
+  beacon: tr('亮'),
+  lamp: tr('亮'),
+  relay: tr('吸合'),
 };

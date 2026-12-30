@@ -1,31 +1,6 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import App from './App';
-import { ErrorBoundary } from './components/ErrorBoundary';
-import '@fontsource/barlow/latin-500.css';
-import '@fontsource/barlow/latin-600.css';
-import '@fontsource/barlow/latin-700.css';
-import '@fontsource/jetbrains-mono/latin-500.css';
-import '@fontsource/jetbrains-mono/latin-700.css';
-import './styles.css';
-import './styles/home.css';
-import './styles/workspace.css';
-import './styles/ladder.css';
-import './styles/dialog.css';
-import './styles/tutor.css';
-import './styles/show.css';
-import './styles/teacher.css';
+import { detectLang, useLang } from './i18n';
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  });
-}
-
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </React.StrictMode>
-);
+// 先決定語言、載入英文字典，再載入整個程式：模組最上層的文字只會算一次。
+useLang(detectLang())
+  .catch(() => undefined)
+  .then(() => import('./boot'));

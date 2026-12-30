@@ -1,0 +1,490 @@
+{
+  "exercise_id": "BM-20",
+  "source_task": "BM-20",
+  "tier": "basic",
+  "tier_label": "Core basics",
+  "difficulty": 2,
+  "title": "Packing box count (push out full box + total boxes retained on power loss)",
+  "tags": [
+    "R_TRIG",
+    "F_TRIG",
+    "TP",
+    "RETAIN",
+    "CONSTANT",
+    "Counting"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "conveyor",
+  "description": "Count products packed into boxes (PROGRAM), scanned every 100 ms.\n\n- Each time the photo-eye `product` detects a product (**rising edge**; a long block of the beam counts as one item), `count` goes up by 1. Each box holds `per_box` (6) items.\n- Conveyor `conveyor`: runs when an empty box is in position (`box_ready`), the box is not full, and the pusher is not pushing.\n- In the **same scan cycle** that item 6 enters the box, the conveyor stops and the pusher `pusher` acts for 1 second to push the box out. Products that pass during the push are not counted.\n- When the pusher finishes, `count` resets to zero and the total number of boxes `boxes` goes up by 1. The conveyor runs again only after the next empty box is in position.\n- `boxes` is retained on power loss (RETAIN). On `reset`, both `count` and `boxes` reset to zero. If `reset` is pressed during a push: the pusher finishes this push as usual, but this box **must not** be added to `boxes` when the pulse ends (whether or not `reset` has been released). Products that pass during the push are still not counted.\n- Safety: the conveyor and the pusher must not act at the same time. The conveyor must not run without an empty box. `count` must not go above 6.",
+  "variables": [
+    {
+      "name": "product",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Product photo-eye"
+    },
+    {
+      "name": "box_ready",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Empty box in position"
+    },
+    {
+      "name": "reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Reset count to zero"
+    },
+    {
+      "name": "conveyor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Conveyor"
+    },
+    {
+      "name": "pusher",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Box pusher"
+    },
+    {
+      "name": "count",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Items in this box"
+    },
+    {
+      "name": "per_box",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "6",
+      "comment": "Items per box"
+    },
+    {
+      "name": "boxes",
+      "type": "INT",
+      "dir": "VAR",
+      "retain": true,
+      "init": "0",
+      "comment": "Total boxes (retained on power loss)"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_20\nVAR_INPUT\n  product : BOOL;  (* Product photo-eye *)\n  box_ready : BOOL;  (* Empty box in position *)\n  reset : BOOL;  (* Reset count to zero *)\nEND_VAR\nVAR_OUTPUT\n  conveyor : BOOL;  (* Conveyor *)\n  pusher : BOOL;  (* Box pusher *)\n  count : INT;  (* Items in this box *)\nEND_VAR\nVAR RETAIN\n  boxes : INT := 0;  (* Total boxes (retained on power loss) *)\nEND_VAR\nVAR CONSTANT\n  per_box : INT := 6;  (* Items per box *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM PackingCounter\nVAR_INPUT\n  product : BOOL;\n  box_ready : BOOL;\n  reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  conveyor : BOOL;\n  pusher : BOOL;\n  count : INT;\nEND_VAR\nVAR CONSTANT\n  per_box : INT := 6;\nEND_VAR\nVAR RETAIN\n  boxes : INT := 0;\nEND_VAR\nVAR\n  p_edge : R_TRIG;\n  push_t : TP;\n  push_end : F_TRIG;\n  box_pending : BOOL;   (* This push is not yet added to the total boxes; reset cancels it *)\nEND_VAR\n\np_edge(CLK := product);\nIF reset THEN\n  count := 0;\n  boxes := 0;\n  box_pending := FALSE;\nELSIF p_edge.Q AND count < per_box AND NOT pusher THEN\n  count := count + 1;\n  IF count >= per_box THEN\n    box_pending := TRUE;\n  END_IF;\nEND_IF;\n\npush_t(IN := count >= per_box, PT := T#1s);\npush_end(CLK := push_t.Q);\nIF push_end.Q THEN\n  (* reset was pressed during the push: the pusher finishes as usual, but this box is no longer added to the cleared total boxes *)\n  IF box_pending THEN\n    boxes := boxes + 1;\n  END_IF;\n  box_pending := FALSE;\n  count := 0;\nEND_IF;\n\npusher := push_t.Q;\nconveyor := box_ready AND count < per_box AND NOT pusher;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Conveyor and pusher not on together",
+        "expr": "NOT (conveyor AND pusher)"
+      },
+      {
+        "name": "Item count range",
+        "expr": "count >= 0 AND count <= 6"
+      },
+      {
+        "name": "No conveying when the box is full",
+        "expr": "NOT (conveyor AND count >= 6)"
+      },
+      {
+        "name": "No conveying without an empty box",
+        "expr": "NOT (conveyor AND NOT box_ready)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Power-up, no empty box",
+        "cycles": 2,
+        "expect": {
+          "conveyor": false,
+          "count": 0,
+          "boxes": 0
+        }
+      },
+      {
+        "name": "Empty box in position → conveyor runs",
+        "set": {
+          "box_ready": true
+        },
+        "expect": {
+          "conveyor": true
+        }
+      },
+      {
+        "name": "Item 1 passes",
+        "set": {
+          "product": true
+        },
+        "expect": {
+          "count": 1,
+          "conveyor": true
+        }
+      },
+      {
+        "name": "Item 1 leaves",
+        "set": {
+          "product": false
+        },
+        "cycles": 1,
+        "expect": {
+          "count": 1
+        }
+      },
+      {
+        "name": "Item 2 passes",
+        "set": {
+          "product": true
+        },
+        "expect": {
+          "count": 2,
+          "conveyor": true
+        }
+      },
+      {
+        "name": "Item 2 leaves",
+        "set": {
+          "product": false
+        },
+        "cycles": 1,
+        "expect": {
+          "count": 2
+        }
+      },
+      {
+        "name": "Item 3 passes",
+        "set": {
+          "product": true
+        },
+        "expect": {
+          "count": 3,
+          "conveyor": true
+        }
+      },
+      {
+        "name": "Item 3 leaves",
+        "set": {
+          "product": false
+        },
+        "cycles": 1,
+        "expect": {
+          "count": 3
+        }
+      },
+      {
+        "name": "Item 4 passes",
+        "set": {
+          "product": true
+        },
+        "expect": {
+          "count": 4,
+          "conveyor": true
+        }
+      },
+      {
+        "name": "Item 4 leaves",
+        "set": {
+          "product": false
+        },
+        "cycles": 1,
+        "expect": {
+          "count": 4
+        }
+      },
+      {
+        "name": "Item 5 passes",
+        "set": {
+          "product": true
+        },
+        "expect": {
+          "count": 5,
+          "conveyor": true
+        }
+      },
+      {
+        "name": "Item 5 leaves",
+        "set": {
+          "product": false
+        },
+        "cycles": 1,
+        "expect": {
+          "count": 5
+        }
+      },
+      {
+        "name": "Item 6 → box full, conveyor stops, push",
+        "set": {
+          "product": true
+        },
+        "expect": {
+          "count": 6,
+          "conveyor": false,
+          "pusher": true
+        }
+      },
+      {
+        "name": "Pushing",
+        "set": {
+          "product": false
+        },
+        "ms": 500,
+        "expect": {
+          "pusher": true,
+          "conveyor": false,
+          "count": 6
+        }
+      },
+      {
+        "name": "Extra item during the push is not counted",
+        "set": {
+          "product": true
+        },
+        "cycles": 1,
+        "expect": {
+          "count": 6
+        }
+      },
+      {
+        "name": "Push done, box leaves",
+        "set": {
+          "product": false,
+          "box_ready": false
+        },
+        "ms": 700,
+        "expect": {
+          "pusher": false,
+          "count": 0,
+          "boxes": 1,
+          "conveyor": false
+        }
+      },
+      {
+        "name": "New empty box in position",
+        "set": {
+          "box_ready": true
+        },
+        "expect": {
+          "conveyor": true
+        }
+      },
+      {
+        "name": "Product stays at the photo-eye for 1 second, counts as 1 item",
+        "set": {
+          "product": true
+        },
+        "ms": 1000,
+        "expect": {
+          "count": 1
+        }
+      },
+      {
+        "name": "Leaves",
+        "set": {
+          "product": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Item 2",
+        "set": {
+          "product": true
+        },
+        "expect": {
+          "count": 2
+        }
+      },
+      {
+        "name": "Power off and on again (warm), total boxes retained",
+        "restart": "warm",
+        "set": {
+          "product": false,
+          "box_ready": true
+        },
+        "cycles": 2,
+        "expect": {
+          "boxes": 1,
+          "conveyor": true
+        }
+      },
+      {
+        "name": "Reset to zero",
+        "set": {
+          "reset": true
+        },
+        "expect": {
+          "count": 0,
+          "boxes": 0
+        }
+      },
+      {
+        "name": "Release reset",
+        "set": {
+          "reset": false
+        },
+        "cycles": 1,
+        "expect": {
+          "conveyor": true
+        }
+      },
+      {
+        "name": "Next box: item 1",
+        "set": {
+          "product": true
+        },
+        "expect": {
+          "count": 1
+        }
+      },
+      {
+        "name": "Next box: item 1 leaves",
+        "set": {
+          "product": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Next box: item 2",
+        "set": {
+          "product": true
+        },
+        "expect": {
+          "count": 2
+        }
+      },
+      {
+        "name": "Next box: item 2 leaves",
+        "set": {
+          "product": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Next box: item 3",
+        "set": {
+          "product": true
+        },
+        "expect": {
+          "count": 3
+        }
+      },
+      {
+        "name": "Next box: item 3 leaves",
+        "set": {
+          "product": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Next box: item 4",
+        "set": {
+          "product": true
+        },
+        "expect": {
+          "count": 4
+        }
+      },
+      {
+        "name": "Next box: item 4 leaves",
+        "set": {
+          "product": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Next box: item 5",
+        "set": {
+          "product": true
+        },
+        "expect": {
+          "count": 5
+        }
+      },
+      {
+        "name": "Next box: item 5 leaves",
+        "set": {
+          "product": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Next box: item 6",
+        "set": {
+          "product": true
+        },
+        "expect": {
+          "count": 6,
+          "pusher": true,
+          "conveyor": false
+        }
+      },
+      {
+        "name": "Next box: item 6 leaves",
+        "set": {
+          "product": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Press reset during the push (short press, 1 scan cycle)",
+        "set": {
+          "reset": true
+        },
+        "cycles": 1,
+        "expect": {
+          "count": 0,
+          "boxes": 0,
+          "pusher": true
+        }
+      },
+      {
+        "name": "Release reset, product passing during the push is not counted",
+        "set": {
+          "reset": false,
+          "product": true
+        },
+        "cycles": 1,
+        "expect": {
+          "count": 0,
+          "pusher": true
+        }
+      },
+      {
+        "name": "Total boxes still 0 after the pusher pulse ends",
+        "set": {
+          "product": false
+        },
+        "ms": 1500,
+        "expect": {
+          "boxes": 0,
+          "count": 0,
+          "pusher": false
+        },
+        "invariants": [
+          {
+            "name": "Not added after reset",
+            "expr": "boxes = 0"
+          }
+        ]
+      }
+    ]
+  }
+}

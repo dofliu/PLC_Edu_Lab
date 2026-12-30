@@ -3,6 +3,7 @@ import type { PlcSim } from '../hooks/usePlcSim';
 import type { PlcVariable } from '../types/plc';
 import { commentsOf } from '../utils/points';
 import { clockMs, clockText, describeControl, isClock, type StationControl } from '../utils/ioStation';
+import { tr } from '../i18n';
 
 interface Props {
   sim: PlcSim;
@@ -74,8 +75,8 @@ const ClockInput: React.FC<{ ms: number; disabled: boolean; onSet: (ms: number) 
 
 /** 機台感測器的目前讀值。預設由機台送出；改成手動後，感測器會變成可以切換的開關 */
 const SensorBar: React.FC<{ sim: PlcSim; sensors: { name: string; type: string }[]; comments: Map<string, string> }> = ({ sim, sensors, comments }) => (
-  <div className="cs-sensors" role="group" aria-label="機台感測器">
-    <p>{sim.autoSense ? '感測器由機台送出' : '感測器由你切換'}</p>
+  <div className="cs-sensors" role="group" aria-label={tr('機台感測器')}>
+    <p>{sim.autoSense ? tr('感測器由機台送出') : tr('感測器由你切換')}</p>
     {sim.autoSense && (
       <ul>
         {sensors.map(({ name, type }) => {
@@ -91,7 +92,7 @@ const SensorBar: React.FC<{ sim: PlcSim; sensors: { name: string; type: string }
       </ul>
     )}
     <button type="button" disabled={!sim.loaded} onClick={() => sim.setAutoSense(!sim.autoSense)}>
-      {sim.autoSense ? '改成手動' : '交還機台'}
+      {sim.autoSense ? tr('改成手動') : tr('交還機台')}
     </button>
   </div>
 );
@@ -118,14 +119,14 @@ export const ControlStation: React.FC<Props> = ({ sim, variables, latch }) => {
 
   if (inputs.length === 0) {
     return (
-      <section className="ws-dock empty" aria-label="操作盒">
-        <p>{sim.state ? '這支程式沒有輸入點位。' : '程式可以執行之後，按鈕會出現在這裡。'}</p>
+      <section className="ws-dock empty" aria-label={tr('操作盒')}>
+        <p>{sim.state ? tr('這支程式沒有輸入點位。') : tr('程式可以執行之後，按鈕會出現在這裡。')}</p>
       </section>
     );
   }
 
   return (
-    <section className="ws-dock" aria-label="操作盒">
+    <section className="ws-dock" aria-label={tr('操作盒')}>
       {sensors.length > 0 && <SensorBar sim={sim} sensors={sensors} comments={comments} />}
       {operated.length > 0 && (
         <div

@@ -1,0 +1,183 @@
+{
+  "exercise_id": "E-03",
+  "tier": "element",
+  "tier_label": "Element drills",
+  "difficulty": 1,
+  "title": "Series (AND): runs only when both conditions are true",
+  "tags": [
+    "Series",
+    "AND",
+    "Safety condition"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "The machine has a safety guard. The motor `motor` may run only when the run switch `run_sw` is on and the guard is closed (`guard_ok` is TRUE); if either one is missing, it stops.\n\nTwo contacts in series on the same line mean \"and\" (AND): power gets through only when both conduct.",
+  "variables": [
+    {
+      "name": "run_sw",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Run switch"
+    },
+    {
+      "name": "guard_ok",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Guard-closed sensor switch"
+    },
+    {
+      "name": "motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Motor"
+    }
+  ],
+  "reference_st": "PROGRAM SeriesAnd\nVAR_INPUT\n  run_sw : BOOL;\n  guard_ok : BOOL;\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;\nEND_VAR\n\nmotor := run_sw AND guard_ok;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Add a second contact in series",
+      "concept": "Contacts in series sit one after another on the same line. If one of them is open, there is no power after it.",
+      "instruction_ld": "Click \"+ Series NO\" on the toolbar and set the new contact to `guard_ok`.",
+      "instruction_st": "Write `motor := run_sw AND guard_ok;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Only the run switch is on, motor does not run",
+            "set": {
+              "run_sw": true,
+              "guard_ok": false
+            },
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "Only the guard is closed, motor does not run",
+            "set": {
+              "run_sw": false,
+              "guard_ok": true
+            },
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "Both conditions true, motor runs",
+            "set": {
+              "run_sw": true,
+              "guard_ok": true
+            },
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Guard opens, motor stops at once",
+            "set": {
+              "guard_ok": false
+            },
+            "expect": {
+              "motor": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Only the run switch is on, motor does not run",
+        "set": {
+          "run_sw": true,
+          "guard_ok": false
+        },
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Only the guard is closed, motor does not run",
+        "set": {
+          "run_sw": false,
+          "guard_ok": true
+        },
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Both conditions true, motor runs",
+        "set": {
+          "run_sw": true,
+          "guard_ok": true
+        },
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "Guard opens, motor stops at once",
+        "set": {
+          "guard_ok": false
+        },
+        "expect": {
+          "motor": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_03",
+    "variables": [
+      {
+        "name": "run_sw",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Run switch"
+      },
+      {
+        "name": "guard_ok",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Guard-closed sensor switch"
+      },
+      {
+        "name": "motor",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Motor"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Only checks the run switch: the motor runs even when the guard is not closed",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "run_sw"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "motor"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_03\nVAR_INPUT\n  run_sw : BOOL;  (* Run switch *)\n  guard_ok : BOOL;  (* Guard-closed sensor switch *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;  (* Motor *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

@@ -1,0 +1,643 @@
+{
+  "exercise_id": "B-05",
+  "source_task": "BM-07",
+  "tier": "basic",
+  "tier_label": "Core basics",
+  "difficulty": 2,
+  "title": "Parking lot space count + retained on power loss",
+  "tags": [
+    "R_TRIG",
+    "RETAIN",
+    "CONSTANT",
+    "Upper and lower limits"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "parking_gate",
+  "description": "Space counting and entry barrier control for a small parking lot (8 spaces in total) (PROGRAM).\n\n- Declare the number of spaces as the constant `capacity` (= 8).\n- Each rising edge of the entry vehicle sensor `car_in` means one car came in. Each rising edge of the exit sensor `car_out` means one car left.\n  A signal that stays on counts only once. If both rise in the same scan cycle, the count does not change.\n- The number of cars in the lot, `occupied`, must not go below 0 or above `capacity` (limit it even when a sensor triggers by mistake).\n- `free_spaces` = `capacity` - `occupied`. `full_lamp` is on when the lot is full.\n- When a car at the entry asks to come in (`entry_request`) and the lot is not full, the entry barrier `gate_open` opens. It must not open when the lot is full.\n- `occupied` must be retained on power loss (RETAIN). After power-up it returns to the value from before the power loss.\n- `reset_count` resets `occupied` to zero (for the manager's recount).",
+  "variables": [
+    {
+      "name": "car_in",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Entry vehicle sensor"
+    },
+    {
+      "name": "car_out",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Exit vehicle sensor"
+    },
+    {
+      "name": "entry_request",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Entry ticket request"
+    },
+    {
+      "name": "reset_count",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Reset count to zero"
+    },
+    {
+      "name": "gate_open",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Entry barrier open"
+    },
+    {
+      "name": "full_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Lot full lamp"
+    },
+    {
+      "name": "free_spaces",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Free spaces"
+    },
+    {
+      "name": "capacity",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "8",
+      "comment": "Total number of spaces"
+    },
+    {
+      "name": "occupied",
+      "type": "INT",
+      "dir": "VAR",
+      "retain": true,
+      "init": "0",
+      "comment": "Cars in the lot (retained on power loss)"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_B_05\nVAR_INPUT\n  car_in : BOOL;  (* Entry vehicle sensor *)\n  car_out : BOOL;  (* Exit vehicle sensor *)\n  entry_request : BOOL;  (* Entry ticket request *)\n  reset_count : BOOL;  (* Reset count to zero *)\nEND_VAR\nVAR_OUTPUT\n  gate_open : BOOL;  (* Entry barrier open *)\n  full_lamp : BOOL;  (* Lot full lamp *)\n  free_spaces : INT;  (* Free spaces *)\nEND_VAR\nVAR RETAIN\n  occupied : INT := 0;  (* Cars in the lot (retained on power loss) *)\nEND_VAR\nVAR CONSTANT\n  capacity : INT := 8;  (* Total number of spaces *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM ParkingCounter\nVAR_INPUT\n  car_in : BOOL;\n  car_out : BOOL;\n  entry_request : BOOL;\n  reset_count : BOOL;\nEND_VAR\nVAR_OUTPUT\n  gate_open : BOOL;\n  full_lamp : BOOL;\n  free_spaces : INT;\nEND_VAR\nVAR CONSTANT\n  capacity : INT := 8;\nEND_VAR\nVAR RETAIN\n  occupied : INT := 0;\nEND_VAR\nVAR\n  in_edge : R_TRIG;\n  out_edge : R_TRIG;\nEND_VAR\n\nin_edge(CLK := car_in);\nout_edge(CLK := car_out);\n\nIF reset_count THEN\n  occupied := 0;\nELSE\n  IF in_edge.Q AND NOT out_edge.Q AND occupied < capacity THEN\n    occupied := occupied + 1;\n  ELSIF out_edge.Q AND NOT in_edge.Q AND occupied > 0 THEN\n    occupied := occupied - 1;\n  END_IF;\nEND_IF;\n\nfree_spaces := capacity - occupied;\nfull_lamp := occupied >= capacity;\ngate_open := entry_request AND NOT full_lamp;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Cars in the lot within 0..capacity",
+        "expr": "occupied >= 0 AND occupied <= 8"
+      },
+      {
+        "name": "Barrier must not open when full",
+        "expr": "NOT (gate_open AND occupied >= 8)"
+      },
+      {
+        "name": "Free spaces are consistent",
+        "expr": "free_spaces = 8 - occupied"
+      },
+      {
+        "name": "Lot full lamp is consistent",
+        "expr": "full_lamp = (occupied >= 8)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Power-up",
+        "cycles": 2,
+        "expect": {
+          "occupied": 0,
+          "free_spaces": 8,
+          "full_lamp": false
+        }
+      },
+      {
+        "name": "Entry sensor held on counts only once",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 5,
+        "expect": {
+          "occupied": 1
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 1,
+          "free_spaces": 7
+        }
+      },
+      {
+        "name": "car_in: car 1",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in: car 2",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in: car 3",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in: car 4",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 5,
+          "free_spaces": 3
+        }
+      },
+      {
+        "name": "car_out: car 1",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out: car 2",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 3
+        }
+      },
+      {
+        "name": "In and out together, count unchanged",
+        "set": {
+          "car_in": true,
+          "car_out": true
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 3
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "car_in": false,
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Entry request, not full, barrier opens",
+        "set": {
+          "entry_request": true
+        },
+        "cycles": 1,
+        "expect": {
+          "gate_open": true
+        }
+      },
+      {
+        "name": "Release request",
+        "set": {
+          "entry_request": false
+        },
+        "cycles": 1,
+        "expect": {
+          "gate_open": false
+        }
+      },
+      {
+        "name": "car_in: car 1",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in: car 2",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in: car 3",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in: car 4",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in: car 5",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 8,
+          "free_spaces": 0,
+          "full_lamp": true
+        }
+      },
+      {
+        "name": "Entry request when full, barrier stays closed",
+        "set": {
+          "entry_request": true
+        },
+        "cycles": 2,
+        "expect": {
+          "gate_open": false
+        }
+      },
+      {
+        "name": "car_in: car 1",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in: car 2",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in: car 3",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 8
+        }
+      },
+      {
+        "name": "Power off and on again (warm), count is retained",
+        "restart": "warm",
+        "set": {
+          "entry_request": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 8,
+          "full_lamp": true
+        }
+      },
+      {
+        "name": "car_out: car 1",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 7,
+          "full_lamp": false,
+          "free_spaces": 1
+        }
+      },
+      {
+        "name": "Entry request, space free, barrier opens",
+        "set": {
+          "entry_request": true
+        },
+        "cycles": 1,
+        "expect": {
+          "gate_open": true
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "entry_request": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out: car 1",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out: car 2",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out: car 3",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out: car 4",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out: car 5",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out: car 6",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out: car 7",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out: car 8",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_out: car 9",
+        "set": {
+          "car_out": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_out": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 0,
+          "free_spaces": 8
+        }
+      },
+      {
+        "name": "car_in: car 1",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "car_in: car 2",
+        "set": {
+          "car_in": true
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Leaves the sensor zone",
+        "set": {
+          "car_in": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 2
+        }
+      },
+      {
+        "name": "Recount, reset to zero",
+        "set": {
+          "reset_count": true
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 0,
+          "free_spaces": 8
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "reset_count": false
+        },
+        "cycles": 1,
+        "expect": {
+          "occupied": 0
+        }
+      }
+    ]
+  }
+}

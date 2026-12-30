@@ -1,0 +1,513 @@
+{
+  "exercise_id": "E-10",
+  "tier": "element",
+  "tier_label": "元件練習",
+  "difficulty": 1,
+  "title": "上數計數器（CTU）：數到 5 個",
+  "tags": [
+    "CTU",
+    "計數器"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "輸送帶上每經過一個物件，感測器 `sensor` 就接通一次。數到 **5 個**時滿箱燈 `full_lamp` 亮，`count` 顯示目前數到幾。按歸零鍵 `rst`，數量回到 0、燈熄。\n\nCTU 是上數計數器：CU 每次由斷變通，目前值 CV 加 1；CV 到達設定值 PV，輸出 Q 變成 TRUE。R 接通時 CV 歸零。",
+  "variables": [
+    {
+      "name": "sensor",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "物件感測器"
+    },
+    {
+      "name": "rst",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "歸零鍵"
+    },
+    {
+      "name": "full_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "滿箱燈"
+    },
+    {
+      "name": "count",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "目前數量"
+    },
+    {
+      "name": "c1",
+      "type": "CTU",
+      "dir": "VAR",
+      "comment": "上數計數器"
+    }
+  ],
+  "reference_st": "PROGRAM CtuDrill\nVAR_INPUT\n  sensor : BOOL;\n  rst : BOOL;\nEND_VAR\nVAR_OUTPUT\n  full_lamp : BOOL;\n  count : INT;\nEND_VAR\nVAR\n  c1 : CTU;\nEND_VAR\n\nc1(CU := sensor, R := rst, PV := 5);\ncount := c1.CV;\nfull_lamp := c1.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：設定要數到幾",
+      "concept": "PV 是目標值。CV 數到 PV 的時候 Q 變成 TRUE。",
+      "instruction_ld": "把 CTU 方塊的 PV 從 `3` 改成 `5`。",
+      "instruction_st": "寫成 `c1(CU := sensor, R := rst, PV := 5);`，再把 `c1.CV` 交給 `count`、`c1.Q` 交給 `full_lamp`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "第 1 個經過",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 1,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "物件離開",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "第 2 個經過",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 2,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "物件離開",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "第 3 個經過",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 3,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "物件離開",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 3
+            }
+          },
+          {
+            "name": "第 4 個經過",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 4,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "物件離開",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 4
+            }
+          },
+          {
+            "name": "第 5 個經過",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 5,
+              "full_lamp": true
+            }
+          },
+          {
+            "name": "物件離開",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：接上歸零",
+      "concept": "R 接通的那段時間，CV 會被壓在 0，也不會計數。",
+      "instruction_ld": "在 CTU 方塊的 R 欄位填入 `rst`。",
+      "instruction_st": "確認呼叫裡有 `R := rst`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "第 1 個經過",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 1,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "物件離開",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "第 2 個經過",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 2,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "物件離開",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "第 3 個經過",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 3,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "物件離開",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 3
+            }
+          },
+          {
+            "name": "第 4 個經過",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 4,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "物件離開",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 4
+            }
+          },
+          {
+            "name": "第 5 個經過",
+            "set": {
+              "sensor": true,
+              "rst": false
+            },
+            "expect": {
+              "count": 5,
+              "full_lamp": true
+            }
+          },
+          {
+            "name": "物件離開",
+            "set": {
+              "sensor": false
+            },
+            "expect": {
+              "count": 5
+            }
+          },
+          {
+            "name": "按歸零鍵，回到 0",
+            "set": {
+              "rst": true
+            },
+            "expect": {
+              "count": 0,
+              "full_lamp": false
+            }
+          },
+          {
+            "name": "放開歸零鍵，再來一個",
+            "set": {
+              "rst": false,
+              "sensor": true
+            },
+            "expect": {
+              "count": 1,
+              "full_lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "第 1 個經過",
+        "set": {
+          "sensor": true,
+          "rst": false
+        },
+        "expect": {
+          "count": 1,
+          "full_lamp": false
+        }
+      },
+      {
+        "name": "物件離開",
+        "set": {
+          "sensor": false
+        },
+        "expect": {
+          "count": 1
+        }
+      },
+      {
+        "name": "第 2 個經過",
+        "set": {
+          "sensor": true,
+          "rst": false
+        },
+        "expect": {
+          "count": 2,
+          "full_lamp": false
+        }
+      },
+      {
+        "name": "物件離開",
+        "set": {
+          "sensor": false
+        },
+        "expect": {
+          "count": 2
+        }
+      },
+      {
+        "name": "第 3 個經過",
+        "set": {
+          "sensor": true,
+          "rst": false
+        },
+        "expect": {
+          "count": 3,
+          "full_lamp": false
+        }
+      },
+      {
+        "name": "物件離開",
+        "set": {
+          "sensor": false
+        },
+        "expect": {
+          "count": 3
+        }
+      },
+      {
+        "name": "第 4 個經過",
+        "set": {
+          "sensor": true,
+          "rst": false
+        },
+        "expect": {
+          "count": 4,
+          "full_lamp": false
+        }
+      },
+      {
+        "name": "物件離開",
+        "set": {
+          "sensor": false
+        },
+        "expect": {
+          "count": 4
+        }
+      },
+      {
+        "name": "第 5 個經過",
+        "set": {
+          "sensor": true,
+          "rst": false
+        },
+        "expect": {
+          "count": 5,
+          "full_lamp": true
+        }
+      },
+      {
+        "name": "物件離開",
+        "set": {
+          "sensor": false
+        },
+        "expect": {
+          "count": 5
+        }
+      },
+      {
+        "name": "按歸零鍵，回到 0",
+        "set": {
+          "rst": true
+        },
+        "expect": {
+          "count": 0,
+          "full_lamp": false
+        }
+      },
+      {
+        "name": "放開歸零鍵，再來一個",
+        "set": {
+          "rst": false,
+          "sensor": true
+        },
+        "expect": {
+          "count": 1,
+          "full_lamp": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_10",
+    "variables": [
+      {
+        "name": "sensor",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "物件感測器"
+      },
+      {
+        "name": "rst",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "歸零鍵"
+      },
+      {
+        "name": "full_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "滿箱燈"
+      },
+      {
+        "name": "count",
+        "type": "INT",
+        "dir": "VAR_OUTPUT",
+        "comment": "目前數量"
+      },
+      {
+        "name": "c1",
+        "type": "CTU",
+        "dir": "VAR",
+        "comment": "上數計數器"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "設定值和歸零都還沒接好",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "sensor"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "CTU",
+            "instance": "c1",
+            "params": {
+              "R": "",
+              "PV": "3"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c1",
+                "op": "NORMAL",
+                "var": "full_lamp"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "把計數器的目前值送到 count",
+        "logic": {
+          "kind": "true",
+          "id": "t0"
+        },
+        "outputs": [
+          {
+            "kind": "box",
+            "id": "b2",
+            "op": "MOVE",
+            "inputs": {
+              "IN": "c1.CV"
+            },
+            "output": "count"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_10\nVAR_INPUT\n  sensor : BOOL;  (* 物件感測器 *)\n  rst : BOOL;  (* 歸零鍵 *)\nEND_VAR\nVAR_OUTPUT\n  full_lamp : BOOL;  (* 滿箱燈 *)\n  count : INT;  (* 目前數量 *)\nEND_VAR\nVAR\n  c1 : CTU;  (* 上數計數器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

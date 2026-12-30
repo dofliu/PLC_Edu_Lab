@@ -1,0 +1,344 @@
+{
+  "exercise_id": "BM-11",
+  "source_task": "BM-11",
+  "tier": "advanced",
+  "tier_label": "Real-world challenges",
+  "difficulty": 4,
+  "title": "Two-material batch dosing (by weight)",
+  "tags": [
+    "Sequence control",
+    "CASE",
+    "R_TRIG",
+    "TON",
+    "Overfeed prevention"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "water_tank",
+  "description": "Two-material batch dosing by weight (PROGRAM), scanned every 100 ms.\n\n- Weight signal `weight` (unit 0.1 kg). The state is output on `seq_step`: 0 standby, 1 add material A, 2 add material B, 3 mix, 4 discharge, 5 done.\n- In standby (0) or done (5), a batch starts only when `start` is pressed (**rising edge**) and the tank is empty (`weight` ≤ `empty_level`). It must not start while there is material in the tank.\n- 1 Add material A: open `valve_a`. When `weight` ≥ `target_a`, close it in the **same scan cycle** and go to 2.\n- 2 Add material B: open `valve_b`. When `weight` ≥ `target_b`, close it in the same cycle and go to 3.\n- 3 Mix: `mixer` runs for 5 seconds, then go to 4.\n- 4 Discharge: open `discharge`. When `weight` ≤ `empty_level`, go to 5. In 5 (done), `done_lamp` is on until the next start.\n- `stop` has priority: when it is pressed, go back to 0 at once and turn all outputs off. After it is released, the program **must not** start by itself because `start` is still held.\n- Valves A and B must not be open at the same time. No material may be added while discharging.\n- At any time, a valve must not open when `weight` has already reached its target, even if the weight jumps past the target between two scans (for example, the weight goes straight past `target_b` while material A is being added: `valve_b` must not open on entering 2, and the next cycle goes straight to mixing).",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Start button"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Stop button"
+    },
+    {
+      "name": "weight",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Weight 0.1 kg"
+    },
+    {
+      "name": "valve_a",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Material A feed valve"
+    },
+    {
+      "name": "valve_b",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Material B feed valve"
+    },
+    {
+      "name": "mixer",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Mixer"
+    },
+    {
+      "name": "discharge",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Discharge valve"
+    },
+    {
+      "name": "done_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Done lamp"
+    },
+    {
+      "name": "seq_step",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Current step"
+    },
+    {
+      "name": "target_a",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "300",
+      "comment": "Material A target cumulative weight"
+    },
+    {
+      "name": "target_b",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "500",
+      "comment": "Material B target cumulative weight"
+    },
+    {
+      "name": "empty_level",
+      "type": "INT",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "5",
+      "comment": "Weight that counts as empty"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_11\nVAR_INPUT\n  start : BOOL;  (* Start button *)\n  stop : BOOL;  (* Stop button *)\n  weight : INT;  (* Weight 0.1 kg *)\nEND_VAR\nVAR_OUTPUT\n  valve_a : BOOL;  (* Material A feed valve *)\n  valve_b : BOOL;  (* Material B feed valve *)\n  mixer : BOOL;  (* Mixer *)\n  discharge : BOOL;  (* Discharge valve *)\n  done_lamp : BOOL;  (* Done lamp *)\n  seq_step : INT;  (* Current step *)\nEND_VAR\nVAR CONSTANT\n  target_a : INT := 300;  (* Material A target cumulative weight *)\n  target_b : INT := 500;  (* Material B target cumulative weight *)\n  empty_level : INT := 5;  (* Weight that counts as empty *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM BatchDosing\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\n  weight : INT;\nEND_VAR\nVAR_OUTPUT\n  valve_a : BOOL;\n  valve_b : BOOL;\n  mixer : BOOL;\n  discharge : BOOL;\n  done_lamp : BOOL;\n  seq_step : INT;\nEND_VAR\nVAR CONSTANT\n  target_a : INT := 300;\n  target_b : INT := 500;\n  empty_level : INT := 5;\nEND_VAR\nVAR\n  start_edge : R_TRIG;\n  mix_timer : TON;\nEND_VAR\n\nstart_edge(CLK := start);\nmix_timer(IN := seq_step = 3, PT := T#5s);\n\nIF stop THEN\n  seq_step := 0;\nELSE\n  CASE seq_step OF\n    0, 5:\n      IF start_edge.Q AND weight <= empty_level THEN\n        seq_step := 1;\n      END_IF;\n    1:\n      IF weight >= target_a THEN\n        seq_step := 2;\n      END_IF;\n    2:\n      IF weight >= target_b THEN\n        seq_step := 3;\n      END_IF;\n    3:\n      IF mix_timer.Q THEN\n        seq_step := 4;\n      END_IF;\n    4:\n      IF weight <= empty_level THEN\n        seq_step := 5;\n      END_IF;\n  END_CASE;\nEND_IF;\n\n(* The valve outputs are also guarded by weight: when the weight jumps past a target between two scans (for example, material A comes in so fast that the weight goes straight past the B target), no valve stays open for one extra cycle *)\nvalve_a := seq_step = 1 AND weight < target_a;\nvalve_b := seq_step = 2 AND weight < target_b;\nmixer := seq_step = 3;\ndischarge := seq_step = 4;\ndone_lamp := seq_step = 5;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Valves A and B are never open together",
+        "expr": "NOT (valve_a AND valve_b)"
+      },
+      {
+        "name": "No feeding while discharging",
+        "expr": "NOT (discharge AND (valve_a OR valve_b))"
+      },
+      {
+        "name": "Everything is off on stop",
+        "expr": "NOT (stop AND (valve_a OR valve_b OR mixer OR discharge))"
+      },
+      {
+        "name": "Material A is not overfed",
+        "expr": "NOT (valve_a AND weight >= 300)"
+      },
+      {
+        "name": "Material B is not overfed",
+        "expr": "NOT (valve_b AND weight >= 500)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Power-on standby",
+        "cycles": 2,
+        "expect": {
+          "seq_step": 0,
+          "valve_a": false,
+          "done_lamp": false
+        }
+      },
+      {
+        "name": "Must not start with material in the tank",
+        "set": {
+          "weight": 50,
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "seq_step": 0,
+          "valve_a": false
+        }
+      },
+      {
+        "name": "Release and empty the tank",
+        "set": {
+          "start": false,
+          "weight": 0
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Start",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "seq_step": 1,
+          "valve_a": true
+        }
+      },
+      {
+        "name": "Adding material A",
+        "set": {
+          "start": false,
+          "weight": 200
+        },
+        "cycles": 3,
+        "expect": {
+          "valve_a": true,
+          "valve_b": false
+        }
+      },
+      {
+        "name": "Material A reaches its target",
+        "set": {
+          "weight": 300
+        },
+        "expect": {
+          "seq_step": 2,
+          "valve_a": false,
+          "valve_b": true
+        }
+      },
+      {
+        "name": "Adding material B",
+        "set": {
+          "weight": 450
+        },
+        "cycles": 3,
+        "expect": {
+          "valve_b": true
+        }
+      },
+      {
+        "name": "Material B reaches its target",
+        "set": {
+          "weight": 500
+        },
+        "expect": {
+          "seq_step": 3,
+          "valve_b": false,
+          "mixer": true
+        }
+      },
+      {
+        "name": "Mixing",
+        "ms": 4000,
+        "expect": {
+          "mixer": true,
+          "discharge": false
+        }
+      },
+      {
+        "name": "Discharge after 5 seconds of mixing",
+        "ms": 1500,
+        "expect": {
+          "seq_step": 4,
+          "mixer": false,
+          "discharge": true
+        }
+      },
+      {
+        "name": "Discharging",
+        "set": {
+          "weight": 200
+        },
+        "cycles": 2,
+        "expect": {
+          "discharge": true
+        }
+      },
+      {
+        "name": "Empty → done",
+        "set": {
+          "weight": 3
+        },
+        "expect": {
+          "seq_step": 5,
+          "discharge": false,
+          "done_lamp": true
+        }
+      },
+      {
+        "name": "Start again after done",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "seq_step": 1,
+          "valve_a": true,
+          "done_lamp": false
+        }
+      },
+      {
+        "name": "Weight jumps past the B target while adding material A: valve B must not open",
+        "set": {
+          "weight": 520
+        },
+        "expect": {
+          "valve_a": false,
+          "valve_b": false
+        },
+        "invariants": [
+          {
+            "name": "Valve B is not open",
+            "expr": "NOT valve_b"
+          }
+        ]
+      },
+      {
+        "name": "Goes straight to mixing",
+        "cycles": 1,
+        "expect": {
+          "seq_step": 3,
+          "mixer": true,
+          "valve_b": false
+        }
+      },
+      {
+        "name": "Stop partway through",
+        "set": {
+          "start": false,
+          "stop": true,
+          "weight": 100
+        },
+        "expect": {
+          "seq_step": 0,
+          "valve_a": false
+        }
+      },
+      {
+        "name": "Start has no effect while stop is held",
+        "set": {
+          "start": true,
+          "weight": 0
+        },
+        "cycles": 2,
+        "expect": {
+          "seq_step": 0,
+          "valve_a": false
+        }
+      },
+      {
+        "name": "Stop released with start still held: must not start by itself",
+        "set": {
+          "stop": false
+        },
+        "cycles": 3,
+        "expect": {
+          "seq_step": 0,
+          "valve_a": false
+        }
+      }
+    ]
+  }
+}

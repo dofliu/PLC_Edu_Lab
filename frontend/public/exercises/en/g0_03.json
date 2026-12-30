@@ -1,0 +1,193 @@
+{
+  "exercise_id": "G0-03",
+  "tier": "warmup",
+  "tier_label": "Warm-up",
+  "difficulty": 1,
+  "title": "Debugging practice: fix the \"double coil overwrite\" bug",
+  "tags": [
+    "Double coil",
+    "Debugging",
+    "LD-W01"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "motor_panel",
+  "description": "This sample program contains, on purpose, the mistake beginners make most often, the \"double coil error\": Rung 1 controls motor with btn_a, and Rung 2 controls motor again with btn_b. First run the tests and see why btn_a does not work, then fix it (pressing either button makes motor run, with no double coil warning).",
+  "variables": [
+    {
+      "name": "btn_a",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Local button A"
+    },
+    {
+      "name": "btn_b",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Remote button B"
+    },
+    {
+      "name": "motor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Motor output"
+    }
+  ],
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "DoubleCoilFix",
+    "variables": [
+      {
+        "name": "btn_a",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Local button A"
+      },
+      {
+        "name": "btn_b",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Remote button B"
+      },
+      {
+        "name": "motor",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Motor output"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Local button controls the motor (will be overwritten by Rung 2)",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "btn_a"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "motor"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "Remote button controls the motor (double coil conflict)",
+        "logic": {
+          "kind": "contact",
+          "id": "n2",
+          "op": "NO",
+          "var": "btn_b"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c2",
+            "op": "NORMAL",
+            "var": "motor"
+          }
+        ]
+      }
+    ]
+  },
+  "reference_st": "PROGRAM DoubleCoilFix\nVAR_INPUT\n  btn_a : BOOL;\n  btn_b : BOOL;\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;\nEND_VAR\n\nmotor := btn_a OR btn_b;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Merge the double coil into a parallel branch",
+      "concept": "One output variable should be driven by only one normal coil. Put multiple trigger conditions in parallel in the same rung.",
+      "instruction_ld": "Delete Rung 2. Go back to Rung 1, click `btn_a`, then click \"+ Parallel with \"btn_a\"\" (or click \"+ Parallel branch (OR)\" directly), and set the new contact to `btn_b` (NO).",
+      "instruction_st": "Merge them into `motor := btn_a OR btn_b;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "All off",
+            "set": {
+              "btn_a": false,
+              "btn_b": false
+            },
+            "expect": {
+              "motor": false
+            }
+          },
+          {
+            "name": "Press only btn_a",
+            "set": {
+              "btn_a": true,
+              "btn_b": false
+            },
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Press only btn_b",
+            "set": {
+              "btn_a": false,
+              "btn_b": true
+            },
+            "expect": {
+              "motor": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "All released",
+        "set": {
+          "btn_a": false,
+          "btn_b": false
+        },
+        "expect": {
+          "motor": false
+        }
+      },
+      {
+        "name": "Press only local A",
+        "set": {
+          "btn_a": true,
+          "btn_b": false
+        },
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "Press only remote B",
+        "set": {
+          "btn_a": false,
+          "btn_b": true
+        },
+        "expect": {
+          "motor": true
+        }
+      },
+      {
+        "name": "Press A and B together",
+        "set": {
+          "btn_a": true,
+          "btn_b": true
+        },
+        "expect": {
+          "motor": true
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_G0_03\nVAR_INPUT\n  btn_a : BOOL;  (* Local button A *)\n  btn_b : BOOL;  (* Remote button B *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;  (* Motor output *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

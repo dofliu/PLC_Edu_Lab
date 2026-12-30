@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MoreIcon } from './Icons';
+import { tr } from '../i18n';
 
 export interface MenuItem {
   label: string;
@@ -9,6 +10,8 @@ export interface MenuItem {
   onFile?: (file: File) => void;
   accept?: string;
   disabled?: boolean;
+  /** 這一項不是用介面的語言寫的（切換語言的那一項） */
+  lang?: string;
 }
 
 interface Props {
@@ -17,7 +20,7 @@ interface Props {
   label?: string;
 }
 
-export const MoreMenu: React.FC<Props> = ({ groups, label = '更多功能' }) => {
+export const MoreMenu: React.FC<Props> = ({ groups, label = tr('更多功能') }) => {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -95,7 +98,7 @@ export const MoreMenu: React.FC<Props> = ({ groups, label = '更多功能' }) =>
             .map((group, i) => (
               <div key={i} className="more-group" role="group">
                 {group.map((item) => (
-                  <button key={item.label} type="button" role="menuitem" disabled={item.disabled} onClick={() => select(item)}>
+                  <button key={item.label} type="button" role="menuitem" lang={item.lang} disabled={item.disabled} onClick={() => select(item)}>
                     <span>{item.label}</span>
                     {item.hint && <small>{item.hint}</small>}
                   </button>

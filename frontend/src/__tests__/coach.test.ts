@@ -22,7 +22,7 @@ const checkedVars = (p: ExercisePack) => {
 };
 
 describe('每一題的提示內容', () => {
-  it('45 題都有，而且會被檢查的輸出全都有自己的提示', () => {
+  it('每一題都有，而且會被檢查的輸出全都有自己的提示', () => {
     expect(Object.keys(COACH_HINTS).sort()).toEqual(packs.map((p) => p.exercise_id).sort());
     const missing = packs.flatMap((p) => checkedVars(p).filter((v) => !hintFor(p.exercise_id, v)).map((v) => `${p.exercise_id} ${v}`));
     expect(missing).toEqual([]);

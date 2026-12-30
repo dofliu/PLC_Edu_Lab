@@ -3,6 +3,7 @@ import type { ExercisePack, PlcVariable, VarDir } from '../types/plc';
 import { RichText, renderInline } from '../utils/richText';
 import { stepTitle } from '../utils/testText';
 import { CheckIcon } from './Icons';
+import { tr } from '../i18n';
 
 interface Props {
   exercise: ExercisePack | null;
@@ -23,11 +24,11 @@ interface Props {
 }
 
 const DIR_TEXT: Record<VarDir, string> = {
-  VAR_INPUT: '輸入',
-  VAR_OUTPUT: '輸出',
-  VAR_IN_OUT: '雙向',
-  VAR: '內部',
-  VAR_CONSTANT: '常數',
+  VAR_INPUT: tr('輸入'),
+  VAR_OUTPUT: tr('輸出'),
+  VAR_IN_OUT: tr('雙向'),
+  VAR: tr('內部'),
+  VAR_CONSTANT: tr('常數'),
 };
 
 const NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -43,11 +44,11 @@ const AddVariable: React.FC<{ variables: PlcVariable[]; onAdd: (v: PlcVariable) 
     e.preventDefault();
     const nm = name.trim();
     if (!NAME_PATTERN.test(nm)) {
-      setError('名稱要以英文字母或底線開頭，只能用英文、數字和底線。');
+      setError(tr('名稱要以英文字母或底線開頭，只能用英文、數字和底線。'));
       return;
     }
     if (variables.some((v) => v.name.toLowerCase() === nm.toLowerCase())) {
-      setError(`已經有「${nm}」了，換一個名稱。`);
+      setError(tr('已經有「{0}」了，換一個名稱。', nm));
       return;
     }
     const isFb = type === 'TON' || type === 'CTU';
@@ -59,13 +60,13 @@ const AddVariable: React.FC<{ variables: PlcVariable[]; onAdd: (v: PlcVariable) 
 
   return (
     <form className="st-addvar" onSubmit={submit}>
-      <h3>新增點位</h3>
+      <h3>{tr('新增點位')}</h3>
       <label>
-        名稱
+        {tr('名稱')}
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="例如 sensor1"
+          placeholder={tr('例如 sensor1')}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
@@ -73,7 +74,7 @@ const AddVariable: React.FC<{ variables: PlcVariable[]; onAdd: (v: PlcVariable) 
         />
       </label>
       <label>
-        型別
+        {tr('型別')}
         <select value={type} onChange={(e) => setType(e.target.value)}>
           {['BOOL', 'INT', 'REAL', 'TON', 'CTU'].map((t) => (
             <option key={t}>{t}</option>
@@ -81,25 +82,25 @@ const AddVariable: React.FC<{ variables: PlcVariable[]; onAdd: (v: PlcVariable) 
         </select>
       </label>
       <label>
-        用途
+        {tr('用途')}
         <select value={dir} onChange={(e) => setDir(e.target.value as VarDir)} disabled={type === 'TON' || type === 'CTU'}>
-          <option value="VAR_INPUT">輸入</option>
-          <option value="VAR_OUTPUT">輸出</option>
-          <option value="VAR">內部</option>
+          <option value="VAR_INPUT">{tr('輸入')}</option>
+          <option value="VAR_OUTPUT">{tr('輸出')}</option>
+          <option value="VAR">{tr('內部')}</option>
         </select>
       </label>
       <label className="wide">
-        說明（可以不填）
-        <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="例如 抽水泵浦" maxLength={30} />
+        {tr('說明（可以不填）')}
+        <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder={tr('例如 抽水泵浦')} maxLength={30} />
       </label>
-      <p className="st-note">機台會照輸出的名稱或說明擺設備：motor 馬達、pump 泵浦、fan 風扇、valve 閥、lamp 燈、alarm 警報，認不出來的擺成繼電器。</p>
+      <p className="st-note">{tr('機台會照輸出的名稱或說明擺設備：motor 馬達、pump 泵浦、fan 風扇、valve 閥、lamp 燈、alarm 警報，認不出來的擺成繼電器。')}</p>
       {error && (
         <p className="st-fail" role="alert">
           {error}
         </p>
       )}
       <button type="submit" className="btn-plain">
-        加入點位
+        {tr('加入點位')}
       </button>
     </form>
   );
@@ -145,23 +146,23 @@ export const StepsPanel: React.FC<Props> = ({
   const openId = opened ?? steps[nowIndex]?.id ?? null;
 
   return (
-    <aside className="ws-steps" aria-label="步驟與題目">
+    <aside className="ws-steps" aria-label={tr('步驟與題目')}>
       {exercise ? (
         <details className="st-spec" open={steps.length === 0} key={exercise.exercise_id}>
-          <summary>題目要求</summary>
+          <summary>{tr('題目要求')}</summary>
           <div className="st-spec-body">
             <RichText source={exercise.description} />
           </div>
         </details>
       ) : (
         <div className="st-intro">
-          <h2>自由沙盒</h2>
-          <p>沒有題目，也不會評分。加入點位，用階梯圖或 ST 寫任何邏輯，實習台會照點位表擺出按鈕和設備，跟著你的程式動。</p>
+          <h2>{tr('自由沙盒')}</h2>
+          <p>{tr('沒有題目，也不會評分。加入點位，用階梯圖或 ST 寫任何邏輯，實習台會照點位表擺出按鈕和設備，跟著你的程式動。')}</p>
         </div>
       )}
 
       {exercise && steps.length === 0 && (
-        <p className="st-note">這題沒有分步導引。先讀題目要求，再直接動手寫；卡住時打開引導助教。</p>
+        <p className="st-note">{tr('這題沒有分步導引。先讀題目要求，再直接動手寫；卡住時打開引導助教。')}</p>
       )}
 
       {steps.length > 0 && (
@@ -187,7 +188,7 @@ export const StepsPanel: React.FC<Props> = ({
                   >
                     {stepTitle(s.title)}
                     <span className="sr-only">
-                      ，第 {i + 1} 步{done ? '，已通過' : ''}
+                      {done ? tr('，第 {0} 步，已通過', i + 1) : tr('，第 {0} 步', i + 1)}
                     </span>
                   </button>
                   {open && (
@@ -200,7 +201,7 @@ export const StepsPanel: React.FC<Props> = ({
                         disabled={busy || !engineReady}
                         onClick={() => onCheckStep(s.id, s.check_scenario)}
                       >
-                        {busy ? '驗證中…' : done ? '重新驗證' : '驗證此步驟'}
+                        {busy ? tr('驗證中…') : done ? tr('重新驗證') : tr('驗證此步驟')}
                       </button>
                       {failed && !busy && (
                         <p className="st-fail" role="alert">
@@ -218,22 +219,22 @@ export const StepsPanel: React.FC<Props> = ({
 
       {allDone && (
         <div className="st-finish">
-          <p>{steps.length} 個步驟都完成了。執行完整測試，把每個情境都跑過一遍。</p>
+          <p>{tr('{0} 個步驟都完成了。執行完整測試，把每個情境都跑過一遍。', steps.length)}</p>
           <button type="button" className="btn-ink" disabled={testing || !engineReady} onClick={onRunTest}>
-            {testing ? '測試中…' : '執行完整測試'}
+            {testing ? tr('測試中…') : tr('執行完整測試')}
           </button>
         </div>
       )}
 
       <details className="st-spec" open={!exercise}>
-        <summary>點位表</summary>
+        <summary>{tr('點位表')}</summary>
         <div className="st-vars">
           <table>
             <thead>
               <tr>
-                <th>名稱</th>
-                <th>型別</th>
-                <th>說明</th>
+                <th>{tr('名稱')}</th>
+                <th>{tr('型別')}</th>
+                <th>{tr('說明')}</th>
               </tr>
             </thead>
             <tbody>
@@ -241,7 +242,7 @@ export const StepsPanel: React.FC<Props> = ({
                 <tr key={v.name}>
                   <td>
                     <b>{v.name}</b>
-                    <small>{DIR_TEXT[v.dir]}{v.retain ? '，斷電保持' : ''}</small>
+                    <small>{v.retain ? tr('{0}，斷電保持', DIR_TEXT[v.dir]) : DIR_TEXT[v.dir]}</small>
                   </td>
                   <td>{v.type}</td>
                   <td>{v.comment}</td>
@@ -255,19 +256,19 @@ export const StepsPanel: React.FC<Props> = ({
       {!exercise && authorMode === 'LD' && <AddVariable variables={variables} onAdd={onAddVariable} />}
       {!exercise && authorMode === 'ST' && (
         <p className="st-note">
-          用 ST 作答時，點位直接寫在程式開頭的 VAR 區塊。宣告後面的註解就是說明，例如 <code className="inline-code">p1 : BOOL; (* 抽水泵浦 *)</code>，實習台會照它擺設備。
+          {tr('用 ST 作答時，點位直接寫在程式開頭的 VAR 區塊。宣告後面的註解就是說明，例如')} <code className="inline-code">{tr('p1 : BOOL; (* 抽水泵浦 *)')}</code>{tr('，實習台會照它擺設備。')}
         </p>
       )}
 
       <div className="st-foot">
-        {draftSavedAt && <p className="st-saved">已自動存檔 {draftSavedAt}</p>}
+        {draftSavedAt && <p className="st-saved">{tr('已自動存檔')} {draftSavedAt}</p>}
         <div>
           {exercise &&
             (hideReference ? (
-              <p className="st-note">老師目前關閉了參考解。</p>
+              <p className="st-note">{tr('老師目前關閉了參考解。')}</p>
             ) : (
               <button type="button" className="btn-plain" onClick={onLoadReference}>
-                載入參考解
+                {tr('載入參考解')}
               </button>
             ))}
           {confirmReset ? (
@@ -279,11 +280,11 @@ export const StepsPanel: React.FC<Props> = ({
                 onResetTemplate();
               }}
             >
-              確認還原，清掉目前的程式
+              {tr('確認還原，清掉目前的程式')}
             </button>
           ) : (
             <button type="button" className="btn-plain" onClick={() => setConfirmReset(true)}>
-              還原預設範本
+              {tr('還原預設範本')}
             </button>
           )}
         </div>

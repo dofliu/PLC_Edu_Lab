@@ -8,6 +8,7 @@ import { shortTitle } from '../utils/progress';
 import { CloseIcon } from './Icons';
 import { IsoStage } from './IsoStage';
 import { ShowTrace } from './ShowTrace';
+import { tr } from '../i18n';
 
 interface Props {
   exercise: ExercisePack;
@@ -30,7 +31,7 @@ const Say: React.FC<{ text: string }> = ({ text }) => (
 
 const passedOn = (history: ExerciseHistorySummary | null): string => {
   const at = new Date(history?.recent.find((a) => a.passed)?.timestamp ?? '');
-  return Number.isNaN(at.getTime()) ? '' : `${at.getFullYear()} 年 ${at.getMonth() + 1} 月 ${at.getDate()} 日`;
+  return Number.isNaN(at.getTime()) ? '' : tr('{0} 年 {1} 月 {2} 日', at.getFullYear(), at.getMonth() + 1, at.getDate());
 };
 
 export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, programText, designer, history, nextTitle, onNext, onExit }) => {
@@ -56,29 +57,29 @@ export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, programText, d
   const ended = show.phase === 'end';
   const status = show.phase === 'enter' || !sim.frame || !sim.state ? null : rig.machine.status(sim.frame.next, sim.state.vars);
   const title = shortTitle(exercise.title);
-  const passed = history?.bestStepsTotal ? `${history.bestStepsPassed} / ${history.bestStepsTotal} 通過` : '';
+  const passed = history?.bestStepsTotal ? tr('{0} / {1} 通過', history.bestStepsPassed, history.bestStepsTotal) : '';
   const plate = [
-    ['設計', designer],
-    ['程式', programText],
-    ['測試', passed],
-    ['過關', passedOn(history)],
+    [tr('設計'), designer],
+    [tr('程式'), programText],
+    [tr('測試'), passed],
+    [tr('過關'), passedOn(history)],
   ].filter(([, v]) => v);
 
   return (
-    <div className="show" role="dialog" aria-modal="true" aria-label={mine ? `${id} 過關動畫` : `${id} 參考解示範`}>
+    <div className="show" role="dialog" aria-modal="true" aria-label={mine ? tr('{0} 過關動畫', id) : tr('{0} 參考解示範', id)}>
       <header className="ws-top show-top">
         <h1 ref={headRef} tabIndex={-1} title={exercise.title}>
           <b>{id}</b>
           {title}
         </h1>
-        <span className="show-kind">{mine ? '由你的程式驅動' : '參考解示範'}</span>
-        <button type="button" className="show-exit" onClick={onExit} aria-label="回工作台">
+        <span className="show-kind">{mine ? tr('由你的程式驅動') : tr('參考解示範')}</span>
+        <button type="button" className="show-exit" onClick={onExit} aria-label={tr('回工作台')}>
           <CloseIcon size={18} />
-          <span>回工作台</span>
+          <span>{tr('回工作台')}</span>
         </button>
       </header>
 
-      <section className={`show-stage ${ended && mine ? 'done' : ''}`} aria-label="機台動畫" style={{ background: rig.view.bg, color: rig.view.leader }}>
+      <section className={`show-stage ${ended && mine ? 'done' : ''}`} aria-label={tr('機台動畫')} style={{ background: rig.view.bg, color: rig.view.leader }}>
         <IsoStage rig={rig} frame={sim.frame} buildAt={show.buildAt} labels={!(ended && mine)} />
         {show.phase === 'enter' && (
           <p className="show-title" aria-hidden="true">
@@ -92,7 +93,7 @@ export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, programText, d
             {status.text}
           </p>
         )}
-        {show.phase === 'play' && show.rate !== 1 && <p className="show-rate">{show.rate > 1 ? `快轉 ${show.rate} 倍` : '慢動作'}</p>}
+        {show.phase === 'play' && show.rate !== 1 && <p className="show-rate">{show.rate > 1 ? tr('快轉 {0} 倍', show.rate) : tr('慢動作')}</p>}
         {ended && mine && (
           <div className="nameplate show-plate">
             <strong>
@@ -111,25 +112,25 @@ export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, programText, d
         )}
       </section>
 
-      <section className="show-desk" aria-label="旁白與控制">
-        <div className="show-steps" role="img" aria-label={ended ? '全部步驟已演完' : `第 ${show.index + 1} 步，共 ${steps.length} 步`}>
+      <section className="show-desk" aria-label={tr('旁白與控制')}>
+        <div className="show-steps" role="img" aria-label={ended ? tr('全部步驟已演完') : tr('第 {0} 步，共 {1} 步', show.index + 1, steps.length)}>
           {steps.map((s, i) => (
             <i key={i} className={ended || i < show.index ? 'done' : i === show.index && show.phase === 'play' ? 'now' : ''} />
           ))}
         </div>
         <p className="show-say" role="status">
           {sim.error ? (
-            '程式執行時發生錯誤，動畫停在這裡。回工作台查看診斷。'
+            tr('程式執行時發生錯誤，動畫停在這裡。回工作台查看診斷。')
           ) : ended ? (
             mine ? (
               <>
-                跑完一輪：掃描 {show.trace.scans.toLocaleString('en-US')} 次，輸出動作 {show.trace.actions} 次。
+                {tr('跑完一輪：掃描 {0} 次，輸出動作 {1} 次。', show.trace.scans.toLocaleString('en-US'), show.trace.actions)}
               </>
             ) : (
-              '示範結束。你的程式沒有被改動。'
+              tr('示範結束。你的程式沒有被改動。')
             )
           ) : show.phase === 'enter' ? (
-            mine ? '現在讓機台照你的程式跑一輪。' : '接下來用參考解跑一輪，你的程式不會被改動。'
+            mine ? tr('現在讓機台照你的程式跑一輪。') : tr('接下來用參考解跑一輪，你的程式不會被改動。')
           ) : (
             <Say text={steps[show.index]?.say ?? ''} />
           )}
@@ -139,23 +140,23 @@ export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, programText, d
             <>
               {mine && nextTitle && (
                 <button ref={actionRef} type="button" className="main" onClick={onNext}>
-                  下一題：{nextTitle}
+                  {tr('下一題：{0}', nextTitle)}
                 </button>
               )}
               <button ref={mine && nextTitle ? undefined : actionRef} type="button" className={mine && nextTitle ? '' : 'main'} onClick={show.replay}>
-                再看一次
+                {tr('再看一次')}
               </button>
             </>
           ) : (
             <>
               <button type="button" className="main" onClick={() => show.setPlaying(!show.playing)} disabled={show.phase !== 'play' || Boolean(sim.error)}>
-                {show.playing ? '暫停' : '繼續'}
+                {show.playing ? tr('暫停') : tr('繼續')}
               </button>
               <button type="button" aria-pressed={show.speed === 2} onClick={() => show.setSpeed(show.speed === 1 ? 2 : 1)}>
-                2 倍速
+                {tr('2 倍速')}
               </button>
               <button type="button" onClick={show.replay}>
-                從頭播放
+                {tr('從頭播放')}
               </button>
             </>
           )}
@@ -164,7 +165,7 @@ export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, programText, d
 
       <ShowTrace trace={show.trace} comments={comments} whole={ended} />
 
-      <footer className="ws-safety">非安全等級教學模擬，勿用於真實急停與安全控制</footer>
+      <footer className="ws-safety">{tr('非安全等級教學模擬，勿用於真實急停與安全控制')}</footer>
     </div>
   );
 };

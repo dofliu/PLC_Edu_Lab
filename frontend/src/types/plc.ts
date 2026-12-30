@@ -170,10 +170,13 @@ export interface GuidedStep {
   check_scenario: Record<string, unknown>;
 }
 
+/** 題組，由淺到深。element 是一次只練一個元件的練習 */
+export type Tier = 'element' | 'warmup' | 'basic' | 'intermediate' | 'advanced';
+
 export interface ExerciseCatalogItem {
   exercise_id: string;
   file: string;
-  tier: 'warmup' | 'basic' | 'intermediate' | 'advanced';
+  tier: Tier;
   tier_label: string;
   difficulty: number;
   title: string;
@@ -187,7 +190,7 @@ export interface ExerciseCatalogItem {
 export interface ExercisePack {
   exercise_id: string;
   source_task?: string | null;
-  tier: 'warmup' | 'basic' | 'intermediate' | 'advanced';
+  tier: Tier;
   tier_label: string;
   difficulty: number;
   title: string;
@@ -218,7 +221,7 @@ export interface WaveSample {
 }
 
 export interface TeacherConfig {
-  enabledTiers: Record<'warmup' | 'basic' | 'intermediate' | 'advanced', boolean>;
+  enabledTiers: Record<Tier, boolean>;
   disabledIds: string[];
   allowRefPreview: boolean;
   hideReferenceBtn: boolean;
@@ -288,7 +291,7 @@ export interface RosterStudent {
 export interface PortfolioExerciseRecord {
   exercise_id: string;
   title?: string;
-  tier?: 'warmup' | 'basic' | 'intermediate' | 'advanced';
+  tier?: Tier;
   passed: boolean;
   attempts: number;
   passedCount: number;

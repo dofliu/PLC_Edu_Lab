@@ -1,0 +1,353 @@
+{
+  "exercise_id": "BM-30",
+  "source_task": "BM-30",
+  "tier": "advanced",
+  "tier_label": "Real-world challenges",
+  "difficulty": 4,
+  "title": "Equipment running hours total (no lost time under 1 second + maintenance reminder + retained on power loss)",
+  "tags": [
+    "RETAIN",
+    "TIME arithmetic",
+    "TON",
+    "R_TRIG",
+    "WHILE",
+    "Maintenance"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "Equipment running hours meter and maintenance reminder (PROGRAM), scanned once every 100 ms.\n\n- `running` is the equipment running feedback. While the equipment runs, add up the time in seconds: `total_s` (total running seconds) and `svc_s` (running seconds since the last maintenance) each go up by 1.\n- **Running time under 1 second must not be lost**: when the equipment runs for a short time and then stops, keep the part under 1 second and continue adding to it the next time the equipment runs\n  (for example, run 0.6 seconds, stop, run 0.6 seconds again → 1.2 seconds in total, so the seconds go up by 1). Only the accuracy of sampling once per scan cycle is required; at power-off, the part under 1 second may be lost.\n  When the equipment runs continuously for a very long time (several hours or more), the total must still keep adding up correctly (watch out for the PT upper limit of the timer).\n- `starts`: the number of starts goes up by 1 (rising edge of `running`).\n- `total_s`, `svc_s` and `starts` are retained on power loss (RETAIN).\n- `run_h` = `total_s` converted to whole hours (always rounded down).\n- Maintenance: when `svc_interval` (seconds, set on the HMI) is greater than 0 and `svc_s` ≥ `svc_interval`, `svc_due` = TRUE;\n  `svc_left` = the seconds left until maintenance (not less than 0). When `svc_ack` is pressed (rising edge), `svc_s` is reset to zero and `total_s` does not change.\n- Safety/consistency: `svc_s` must not be greater than `total_s`; `svc_due` must agree with `svc_s` and `svc_interval`.",
+  "variables": [
+    {
+      "name": "running",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Equipment running feedback"
+    },
+    {
+      "name": "svc_ack",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Confirm maintenance done"
+    },
+    {
+      "name": "svc_interval",
+      "type": "DINT",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Maintenance interval in seconds (set on HMI)"
+    },
+    {
+      "name": "run_h",
+      "type": "DINT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Total running hours (rounded down)"
+    },
+    {
+      "name": "svc_due",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Maintenance due"
+    },
+    {
+      "name": "svc_left",
+      "type": "DINT",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Seconds left until maintenance"
+    },
+    {
+      "name": "total_s",
+      "type": "DINT",
+      "dir": "VAR",
+      "retain": true,
+      "init": "0",
+      "comment": "Total running seconds (retained on power loss)"
+    },
+    {
+      "name": "svc_s",
+      "type": "DINT",
+      "dir": "VAR",
+      "retain": true,
+      "init": "0",
+      "comment": "Running seconds since maintenance (retained on power loss)"
+    },
+    {
+      "name": "starts",
+      "type": "DINT",
+      "dir": "VAR",
+      "retain": true,
+      "init": "0",
+      "comment": "Start count (retained on power loss)"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_30\nVAR_INPUT\n  running : BOOL;  (* Equipment running feedback *)\n  svc_ack : BOOL;  (* Confirm maintenance done *)\n  svc_interval : DINT;  (* Maintenance interval in seconds (set on HMI) *)\nEND_VAR\nVAR_OUTPUT\n  run_h : DINT;  (* Total running hours (rounded down) *)\n  svc_due : BOOL;  (* Maintenance due *)\n  svc_left : DINT;  (* Seconds left until maintenance *)\nEND_VAR\nVAR RETAIN\n  total_s : DINT := 0;  (* Total running seconds (retained on power loss) *)\n  svc_s : DINT := 0;  (* Running seconds since maintenance (retained on power loss) *)\n  starts : DINT := 0;  (* Start count (retained on power loss) *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM RuntimeMeter\nVAR_INPUT\n  running : BOOL;\n  svc_ack : BOOL;\n  svc_interval : DINT;\nEND_VAR\nVAR_OUTPUT\n  run_h : DINT;\n  svc_due : BOOL;\n  svc_left : DINT;\nEND_VAR\nVAR RETAIN\n  total_s : DINT := 0;\n  svc_s : DINT := 0;\n  starts : DINT := 0;\nEND_VAR\nVAR\n  run_t : TON;        (* Use only ET to measure the running time *)\n  last_et : TIME;     (* ET of the previous scan cycle *)\n  frac : TIME;        (* Accumulated time under 1 second *)\n  run_edge : R_TRIG;\n  ack_edge : R_TRIG;\nEND_VAR\n\nrun_edge(CLK := running);\nIF run_edge.Q THEN\n  starts := starts + 1;\nEND_IF;\n\nrun_t(IN := running, PT := T#1m);\nIF running THEN\n  frac := frac + (run_t.ET - last_et);\n  last_et := run_t.ET;\n  IF run_t.Q THEN\n    (* ET stops when it reaches PT: restart in the same scan cycle so that a long run is not undercounted *)\n    run_t(IN := FALSE);\n    run_t(IN := TRUE, PT := T#1m);\n    last_et := T#0s;\n  END_IF;\nELSE\n  last_et := T#0s;   (* frac is kept and continues at the next run *)\nEND_IF;\nWHILE frac >= T#1s DO\n  frac := frac - T#1s;\n  total_s := total_s + 1;\n  svc_s := svc_s + 1;\nEND_WHILE;\n\nack_edge(CLK := svc_ack);\nIF ack_edge.Q THEN\n  svc_s := 0;\nEND_IF;\n\nrun_h := total_s / 3600;\nsvc_due := svc_interval > 0 AND svc_s >= svc_interval;\nsvc_left := MAX(svc_interval - svc_s, 0);\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Maintenance seconds not above total seconds",
+        "expr": "svc_s <= total_s"
+      },
+      {
+        "name": "Maintenance due is consistent",
+        "expr": "svc_due = (svc_interval > 0 AND svc_s >= svc_interval)"
+      },
+      {
+        "name": "Seconds left not negative",
+        "expr": "svc_left >= 0"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Power-up",
+        "set": {
+          "svc_interval": 20
+        },
+        "cycles": 2,
+        "expect": {
+          "total_s": 0,
+          "starts": 0,
+          "svc_due": false,
+          "svc_left": 20,
+          "run_h": 0
+        }
+      },
+      {
+        "name": "Run for 5.2 seconds",
+        "set": {
+          "running": true
+        },
+        "cycles": 52,
+        "expect": {
+          "total_s": 5,
+          "svc_s": 5,
+          "starts": 1,
+          "svc_left": 15
+        }
+      },
+      {
+        "name": "Stopped for 3 seconds",
+        "set": {
+          "running": false
+        },
+        "ms": 3000,
+        "expect": {
+          "total_s": 5
+        }
+      },
+      {
+        "name": "Short run 1 (1.5 seconds)",
+        "set": {
+          "running": true
+        },
+        "cycles": 15
+      },
+      {
+        "name": "Short run 1 stops",
+        "set": {
+          "running": false
+        },
+        "cycles": 10
+      },
+      {
+        "name": "Short run 2 (1.5 seconds)",
+        "set": {
+          "running": true
+        },
+        "cycles": 15
+      },
+      {
+        "name": "Short run 2 stops",
+        "set": {
+          "running": false
+        },
+        "cycles": 10
+      },
+      {
+        "name": "Short run 3 (1.5 seconds)",
+        "set": {
+          "running": true
+        },
+        "cycles": 15
+      },
+      {
+        "name": "Short run 3 stops",
+        "set": {
+          "running": false
+        },
+        "cycles": 10
+      },
+      {
+        "name": "Short run 4 (1.5 seconds)",
+        "set": {
+          "running": true
+        },
+        "cycles": 15
+      },
+      {
+        "name": "Short run 4 stops",
+        "set": {
+          "running": false
+        },
+        "cycles": 10
+      },
+      {
+        "name": "Short run 5 (1.5 seconds)",
+        "set": {
+          "running": true
+        },
+        "cycles": 15
+      },
+      {
+        "name": "Short run 5 stops",
+        "set": {
+          "running": false
+        },
+        "cycles": 10,
+        "expect": {
+          "total_s": 12,
+          "svc_s": 12,
+          "starts": 6
+        }
+      },
+      {
+        "name": "Run until the maintenance interval",
+        "set": {
+          "running": true
+        },
+        "cycles": 90,
+        "expect": {
+          "total_s": 21,
+          "svc_due": true,
+          "svc_left": 0,
+          "starts": 7
+        }
+      },
+      {
+        "name": "Stopped",
+        "set": {
+          "running": false
+        },
+        "cycles": 2,
+        "expect": {
+          "svc_due": true
+        }
+      },
+      {
+        "name": "Maintenance confirmed",
+        "set": {
+          "svc_ack": true
+        },
+        "expect": {
+          "svc_s": 0,
+          "total_s": 21,
+          "svc_due": false,
+          "svc_left": 20
+        }
+      },
+      {
+        "name": "Release acknowledge",
+        "set": {
+          "svc_ack": false
+        },
+        "cycles": 2,
+        "expect": {
+          "svc_s": 0
+        }
+      },
+      {
+        "name": "Power off and on again (warm): totals retained",
+        "restart": "warm",
+        "set": {
+          "svc_interval": 20
+        },
+        "cycles": 2,
+        "expect": {
+          "total_s": 21,
+          "starts": 7,
+          "svc_s": 0,
+          "svc_left": 20
+        }
+      },
+      {
+        "name": "History preset to 1 hour 59 minutes 55 seconds",
+        "set": {
+          "total_s": 7195
+        },
+        "expect": {
+          "run_h": 1
+        }
+      },
+      {
+        "name": "Run 5.5 more seconds → 2 hours",
+        "set": {
+          "running": true
+        },
+        "cycles": 55,
+        "expect": {
+          "total_s": 7200,
+          "run_h": 2,
+          "starts": 8,
+          "svc_s": 5
+        }
+      },
+      {
+        "name": "Run continuously for 70 seconds (longer than the timer PT)",
+        "cycles": 700,
+        "expect": {
+          "total_s": 7270,
+          "svc_s": 75
+        },
+        "invariants": [
+          {
+            "name": "Long run keeps adding up",
+            "expr": "total_s >= 7200"
+          }
+        ]
+      },
+      {
+        "name": "Maintenance interval 0 → no reminder",
+        "set": {
+          "svc_interval": 0,
+          "running": false
+        },
+        "cycles": 2,
+        "expect": {
+          "svc_due": false,
+          "svc_left": 0
+        }
+      },
+      {
+        "name": "Cold start: everything reset to zero",
+        "restart": "cold",
+        "set": {
+          "svc_interval": 20
+        },
+        "cycles": 1,
+        "expect": {
+          "total_s": 0,
+          "svc_s": 0,
+          "starts": 0
+        }
+      }
+    ]
+  }
+}

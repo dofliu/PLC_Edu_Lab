@@ -9,18 +9,21 @@ import type {
   RosterStudent,
   StudentPortfolioExport,
   StudentProfile,
+  Tier,
 } from '../types/plc';
+import { isEnglish, tr } from '../i18n';
 
 /**
  * UTF-8 Byte Order Mark ensures Microsoft Excel opens Traditional Chinese CSVs without mojibake.
  */
 export const UTF8_BOM = '\uFEFF';
 
-const TIER_LABELS: Record<'warmup' | 'basic' | 'intermediate' | 'advanced', string> = {
-  warmup: '入門暖身',
-  basic: '基礎核心',
-  intermediate: '進階控制',
-  advanced: '實戰挑戰',
+const TIER_LABELS: Record<Tier, string> = {
+  element: tr('元件練習'),
+  warmup: tr('入門暖身'),
+  basic: tr('基礎核心'),
+  intermediate: tr('進階控制'),
+  advanced: tr('實戰挑戰'),
 };
 
 export function escapeHtml(raw: string): string {
@@ -187,19 +190,19 @@ export function buildStudentCsv(
   for (const r of portfolio.exercises) recMap.set(r.exercise_id, r);
 
   const header = [
-    '學號',
-    '姓名',
-    '班級',
-    '題號',
-    '題目名稱',
-    '難度分區',
-    '狀態',
-    '測試次數',
-    '通過次數',
-    '最佳步驟',
-    '覆蓋率(%)',
-    '作答模式',
-    '最後更新時間',
+    tr('學號'),
+    tr('姓名'),
+    tr('班級'),
+    tr('題號'),
+    tr('題目名稱'),
+    tr('難度分區'),
+    tr('狀態'),
+    tr('測試次數'),
+    tr('通過次數'),
+    tr('最佳步驟'),
+    tr('覆蓋率(%)'),
+    tr('作答模式'),
+    tr('最後更新時間'),
   ];
 
   const rows: string[] = [header.map(escapeCsvCell).join(',')];
@@ -218,14 +221,14 @@ export function buildStudentCsv(
       allItems.push({
         id: r.exercise_id,
         title: r.title || r.exercise_id,
-        tierLabel: r.tier ? TIER_LABELS[r.tier] : '其他',
+        tierLabel: r.tier ? TIER_LABELS[r.tier] : tr('其他'),
       });
     }
   }
 
   for (const item of allItems) {
     const r = recMap.get(item.id);
-    const status = r ? (r.passed ? '已通過' : '進行中') : '未開始';
+    const status = r ? (r.passed ? tr('已通過') : tr('進行中')) : tr('未開始');
     const bestSteps = r && r.bestStepsTotal > 0 ? `${r.bestStepsPassed}/${r.bestStepsTotal}` : '';
     const cov = r && r.bestCoveragePercent !== null ? String(r.bestCoveragePercent) : '';
     rows.push(
@@ -260,24 +263,24 @@ export function buildPrintablePortfolioHtml(
   for (const it of catalog) catalogById.set(it.exercise_id, it);
 
   const studentLabel = portfolio.student_profile
-    ? [portfolio.student_profile.studentId, portfolio.student_profile.name].filter(Boolean).join(' ') || '未具名學生'
-    : '未填寫學生身分';
-  const classLabel = portfolio.student_profile?.className || '未填班級';
+    ? [portfolio.student_profile.studentId, portfolio.student_profile.name].filter(Boolean).join(' ') || tr('未具名學生')
+    : tr('未填寫學生身分');
+  const classLabel = portfolio.student_profile?.className || tr('未填班級');
   const exportedLabel = formatReportTimestamp(portfolio.exported_at);
   const { totalCatalog, passedCount, attemptedCount, totalAttempts, completionPercent } = portfolio.summary;
   const pct = Math.max(0, Math.min(100, completionPercent));
 
   const rowsHtml =
     portfolio.exercises.length === 0
-      ? `<tr><td colspan="7" class="empty">目前尚無練習或測試紀錄。請在 PLC Edu Lab 完成測試後再匯出報告。</td></tr>`
+      ? `<tr><td colspan="7" class="empty">${tr('目前尚無練習或測試紀錄。請在 PLC Edu Lab 完成測試後再匯出報告。')}</td></tr>`
       : portfolio.exercises
           .map((rec) => {
             const meta = catalogById.get(rec.exercise_id);
             const title = meta?.title || rec.title || rec.exercise_id;
             const tierLabel = meta?.tier_label || (rec.tier ? TIER_LABELS[rec.tier] : '—');
             const badge = rec.passed
-              ? '<span class="badge ok">已通過</span>'
-              : '<span class="badge wn">進行中</span>';
+              ? `<span class="badge ok">${tr('已通過')}</span>`
+              : `<span class="badge wn">${tr('進行中')}</span>`;
             const bestSteps =
               rec.bestStepsTotal > 0 ? `${rec.bestStepsPassed}/${rec.bestStepsTotal}` : '—';
             const cov = rec.bestCoveragePercent !== null ? `${rec.bestCoveragePercent}%` : '—';
@@ -298,7 +301,7 @@ export function buildPrintablePortfolioHtml(
     .map((rec) => {
       const meta = catalogById.get(rec.exercise_id);
       const title = meta?.title || rec.title || '';
-      const statusText = rec.passed ? '已通過' : '草稿';
+      const statusText = rec.passed ? tr('已通過') : tr('草稿');
       return `<section class="code-card">
         <div class="code-head">
           <span class="mono bold">${escapeHtml(rec.exercise_id)}</span>
@@ -311,11 +314,11 @@ export function buildPrintablePortfolioHtml(
     .join('\n');
 
   return `<!doctype html>
-<html lang="zh-Hant">
+<html lang="${isEnglish() ? 'en' : 'zh-Hant'}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PLC Edu Lab 學習歷程摘要 — ${escapeHtml(studentLabel)}</title>
+  <title>${escapeHtml(tr('PLC Edu Lab 學習歷程摘要 — {0}', studentLabel))}</title>
   <style>
     :root { color-scheme: light; }
     * { box-sizing: border-box; }
@@ -489,30 +492,30 @@ export function buildPrintablePortfolioHtml(
   <main class="sheet">
     <header class="top">
       <div>
-        <h1>PLC Edu Lab 學習歷程摘要報告</h1>
-        <div class="meta">學生：<strong>${escapeHtml(studentLabel)}</strong> · 班級：${escapeHtml(classLabel)} · 匯出時間：${escapeHtml(exportedLabel)}</div>
+        <h1>${tr('PLC Edu Lab 學習歷程摘要報告')}</h1>
+        <div class="meta">${tr('學生：')}<strong>${escapeHtml(studentLabel)}</strong> · ${escapeHtml(tr('班級：{0}', classLabel))} · ${escapeHtml(tr('匯出時間：{0}', exportedLabel))}</div>
       </div>
-      <button type="button" class="print-btn" onclick="window.print()">列印 / 另存 PDF</button>
+      <button type="button" class="print-btn" onclick="window.print()">${tr('列印 / 另存 PDF')}</button>
     </header>
     <section class="kpis">
-      <div class="kpi"><strong>${pct}%</strong><span>整體完成率</span></div>
-      <div class="kpi ok"><strong>${passedCount} / ${totalCatalog}</strong><span>已通過題數</span></div>
-      <div class="kpi"><strong>${attemptedCount}</strong><span>已練習題數</span></div>
-      <div class="kpi"><strong>${totalAttempts}</strong><span>累計測試次數</span></div>
+      <div class="kpi"><strong>${pct}%</strong><span>${tr('整體完成率')}</span></div>
+      <div class="kpi ok"><strong>${passedCount} / ${totalCatalog}</strong><span>${tr('已通過題數')}</span></div>
+      <div class="kpi"><strong>${attemptedCount}</strong><span>${tr('已練習題數')}</span></div>
+      <div class="kpi"><strong>${totalAttempts}</strong><span>${tr('累計測試次數')}</span></div>
     </section>
-    <div class="bar-track" aria-label="完成度 ${pct}%"><div class="bar-fill"></div></div>
-    <h2>練習與測試紀錄</h2>
+    <div class="bar-track" aria-label="${tr('完成度 {0}%', pct)}"><div class="bar-fill"></div></div>
+    <h2>${tr('練習與測試紀錄')}</h2>
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>題號</th>
-            <th>題目名稱</th>
-            <th>狀態</th>
-            <th class="center">測試次數</th>
-            <th class="center">最佳步驟</th>
-            <th class="center">覆蓋率</th>
-            <th class="center">模式 / 時間</th>
+            <th>${tr('題號')}</th>
+            <th>${tr('題目名稱')}</th>
+            <th>${tr('狀態')}</th>
+            <th class="center">${tr('測試次數')}</th>
+            <th class="center">${tr('最佳步驟')}</th>
+            <th class="center">${tr('覆蓋率')}</th>
+            <th class="center">${tr('模式 / 時間')}</th>
           </tr>
         </thead>
         <tbody>
@@ -520,9 +523,9 @@ export function buildPrintablePortfolioHtml(
         </tbody>
       </table>
     </div>
-    ${codeSnippets ? `<h2>程式碼附錄（ST）</h2>\n${codeSnippets}` : ''}
+    ${codeSnippets ? `<h2>${tr('程式碼附錄（ST）')}</h2>\n${codeSnippets}` : ''}
     <div class="disclaimer">
-      ⚠ 教學模擬警語：PLC Edu Lab 為純前端 IEC 61131-3 教學模擬工具，非安全等級系統（ISO 13849 / IEC 61508）。真實急停與安全防護請務必使用認證安全 PLC 與硬體安全迴路。
+      ${tr('⚠ 教學模擬警語：PLC Edu Lab 為純前端 IEC 61131-3 教學模擬工具，非安全等級系統（ISO 13849 / IEC 61508）。真實急停與安全防護請務必使用認證安全 PLC 與硬體安全迴路。')}
     </div>
   </main>
 </body>
@@ -617,10 +620,10 @@ export function parseSubmissionPayload(rawText: string, fileName: string): Parse
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    return { ok: false, error: `${fileName}：不是有效的 JSON 檔案` };
+    return { ok: false, error: tr('{0}：不是有效的 JSON 檔案', fileName) };
   }
   if (!parsed || typeof parsed !== 'object') {
-    return { ok: false, error: `${fileName}：JSON 內容結構不符` };
+    return { ok: false, error: tr('{0}：JSON 內容結構不符', fileName) };
   }
 
   const obj = parsed as Record<string, unknown>;
@@ -694,7 +697,7 @@ export function parseSubmissionPayload(rawText: string, fileName: string): Parse
 
   // Single-exercise export format (.plcedu.json)
   if (!obj.ld_ir && typeof obj.st_code !== 'string') {
-    return { ok: false, error: `${fileName}：缺少 exercises 或 ld_ir / st_code 欄位` };
+    return { ok: false, error: tr('{0}：缺少 exercises 或 ld_ir / st_code 欄位', fileName) };
   }
 
   const exerciseId = asCleanString(obj.exercise_id, 40) || 'SANDBOX';
@@ -860,7 +863,7 @@ export function buildTeacherMatrixCsv(
   students: ImportedStudentRecord[],
   exerciseIds: string[]
 ): string {
-  const header = ['學號', '姓名', '班級', '已通過題數', '已繳交題數', '完成率(%)', ...exerciseIds, '最後繳交時間'];
+  const header = [tr('學號'), tr('姓名'), tr('班級'), tr('已通過題數'), tr('已繳交題數'), tr('完成率(%)'), ...exerciseIds, tr('最後繳交時間')];
   const rows: string[] = [header.map(escapeCsvCell).join(',')];
 
   for (const stu of students) {
@@ -870,7 +873,7 @@ export function buildTeacherMatrixCsv(
     const cells = exerciseIds.map((eid) => {
       const sub = stu.exercises[eid];
       if (!sub) return '';
-      return sub.passed ? '通過' : '進行中';
+      return sub.passed ? tr('通過') : tr('進行中');
     });
     rows.push(
       [
@@ -944,7 +947,9 @@ export function parseRosterCsv(rawText: string): RosterStudent[] {
       c === 'id' ||
       c === 'name' ||
       c.includes('組別') ||
-      c.includes('班級')
+      c.includes('班級') ||
+      c.includes('group') ||
+      c.includes('class')
   );
 
   let idIdx = 0;
@@ -957,7 +962,7 @@ export function parseRosterCsv(rawText: string): RosterStudent[] {
       const hit = firstCells.findIndex((c) => matchers.some((m) => c.includes(m)));
       return hit >= 0 ? hit : fallback;
     };
-    idIdx = findIdx(['學號', 'studentid', 'student_id', 'id'], 0);
+    idIdx = findIdx(['學號', 'studentid', 'student_id', 'studentno', 'id'], 0);
     nameIdx = findIdx(['姓名', 'name'], 1);
     groupIdx = findIdx(['組別', '班級', 'group', 'class'], 2);
     noteIdx = findIdx(['備註', 'note', 'remark'], 3);
@@ -1006,10 +1011,10 @@ export function mergeRosterStudents(existing: RosterStudent[], incoming: RosterS
 
 export function buildSampleRosterCsv(): string {
   const rows = [
-    ['學號', '姓名', '組別', '備註'],
-    ['B11201001', '王小明', '第一組', '週二實習班'],
-    ['B11201002', '林美華', '第一組', ''],
-    ['B11201003', '陳志豪', '第二組', '重修生'],
+    [tr('學號'), tr('姓名'), tr('組別'), tr('備註')],
+    ['B11201001', tr('王小明'), tr('第一組'), tr('週二實習班')],
+    ['B11201002', tr('林美華'), tr('第一組'), ''],
+    ['B11201003', tr('陳志豪'), tr('第二組'), tr('重修生')],
   ];
   return UTF8_BOM + rows.map((r) => r.map(escapeCsvCell).join(',')).join('\r\n');
 }
@@ -1105,7 +1110,7 @@ export function buildRosterGradebook(
       studentId: rec.studentId,
       name: rec.name,
       group: rec.className,
-      note: '名單外繳交',
+      note: tr('名單外繳交'),
       status: 'extra',
       passedCount,
       submittedCount,
@@ -1138,26 +1143,26 @@ export function buildRosterGradebookCsv(
 ): string {
   const gb = buildRosterGradebook(roster, submissions, exerciseIds);
   const header = [
-    '學號',
-    '姓名',
-    '組別／班級',
-    '繳交狀態',
-    '通過題數',
-    '應繳題數',
-    '完成率(%)',
+    tr('學號'),
+    tr('姓名'),
+    tr('組別／班級'),
+    tr('繳交狀態'),
+    tr('通過題數'),
+    tr('應繳題數'),
+    tr('完成率(%)'),
     ...exerciseIds,
-    '最後繳交時間',
-    '備註',
+    tr('最後繳交時間'),
+    tr('備註'),
   ];
   const lines: string[] = [header.map(escapeCsvCell).join(',')];
 
   for (const row of gb.rows) {
     const statusLabel =
-      row.status === 'submitted' ? '已繳交' : row.status === 'missing' ? '未繳交' : '名單外繳交';
+      row.status === 'submitted' ? tr('已繳交') : row.status === 'missing' ? tr('未繳交') : tr('名單外繳交');
     const exCells = exerciseIds.map((eid) => {
       const sub = row.matchedRecord?.exercises[eid];
-      if (!sub) return row.status === 'missing' ? '未繳' : '';
-      return sub.passed ? '通過' : '進行中';
+      if (!sub) return row.status === 'missing' ? tr('未繳') : '';
+      return sub.passed ? tr('通過') : tr('進行中');
     });
     lines.push(
       [

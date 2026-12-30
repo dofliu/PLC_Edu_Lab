@@ -1,0 +1,556 @@
+{
+  "exercise_id": "L-10",
+  "tier": "basic",
+  "tier_label": "基礎核心",
+  "difficulty": 2,
+  "title": "鐵捲門（上升、下降、停止與上下限）",
+  "tags": [
+    "生活應用",
+    "互鎖",
+    "極限開關",
+    "自保持"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "店門口的電動鐵捲門有三顆按鈕。\n\n- 按一下 `up_pb`，門一路往上捲，碰到上限開關 `top_ls` 自己停。\n- 按一下 `down_pb`，門一路往下放，碰到下限開關 `bottom_ls` 自己停。\n- 任何時候按 `stop_pb`，門馬上停在原地。\n- `motor_up` 和 `motor_down` 絕對不能同時動作；門在動的時候按反方向的按鈕沒有用，要先按停止。",
+  "variables": [
+    {
+      "name": "up_pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "上升按鈕"
+    },
+    {
+      "name": "down_pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "下降按鈕"
+    },
+    {
+      "name": "stop_pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "停止按鈕"
+    },
+    {
+      "name": "top_ls",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "上限極限開關（捲到頂是 TRUE）"
+    },
+    {
+      "name": "bottom_ls",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "下限極限開關（降到底是 TRUE）"
+    },
+    {
+      "name": "motor_up",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "馬達上捲"
+    },
+    {
+      "name": "motor_down",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "馬達下放"
+    }
+  ],
+  "reference_st": "PROGRAM RollingShutter\nVAR_INPUT\n  up_pb : BOOL;\n  down_pb : BOOL;\n  stop_pb : BOOL;\n  top_ls : BOOL;\n  bottom_ls : BOOL;\nEND_VAR\nVAR_OUTPUT\n  motor_up : BOOL;\n  motor_down : BOOL;\nEND_VAR\n\nmotor_up := (up_pb OR motor_up) AND NOT stop_pb AND NOT top_ls AND NOT motor_down;\nmotor_down := (down_pb OR motor_down) AND NOT stop_pb AND NOT bottom_ls AND NOT motor_up;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：碰到上限就停",
+      "concept": "極限開關是門自己踩到的感測器。把它的常閉接點串進迴路，門一到位，電就斷了。",
+      "instruction_ld": "選第 1 條迴路，按「＋串聯 NC」，新接點選成 `top_ls`。",
+      "instruction_st": "讓 `motor_up` 在「按了 `up_pb` 或已經在上升」，而且沒有按停止、也還沒碰到 `top_ls` 時成立。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "門在最下面，按上升",
+            "set": {
+              "bottom_ls": true,
+              "top_ls": false,
+              "up_pb": true
+            },
+            "expect": {
+              "motor_up": true
+            }
+          },
+          {
+            "name": "放開按鈕，繼續上升",
+            "set": {
+              "up_pb": false,
+              "bottom_ls": false
+            },
+            "expect": {
+              "motor_up": true
+            }
+          },
+          {
+            "name": "碰到上限，自己停",
+            "set": {
+              "top_ls": true
+            },
+            "expect": {
+              "motor_up": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：做出下降的迴路",
+      "concept": "下降和上升是對稱的：換成 `down_pb`、`motor_down` 和 `bottom_ls`。",
+      "instruction_ld": "按「＋ 新增階梯迴路」，照第 1 條的樣子完成 `motor_down`。",
+      "instruction_st": "照同樣的寫法完成 `motor_down`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "門在最上面，按下降",
+            "set": {
+              "top_ls": true,
+              "bottom_ls": false,
+              "down_pb": true
+            },
+            "expect": {
+              "motor_down": true
+            }
+          },
+          {
+            "name": "放開按鈕，繼續下降",
+            "set": {
+              "down_pb": false,
+              "top_ls": false
+            },
+            "expect": {
+              "motor_down": true
+            }
+          },
+          {
+            "name": "按停止，停在半路",
+            "set": {
+              "stop_pb": true
+            },
+            "expect": {
+              "motor_down": false
+            }
+          },
+          {
+            "name": "再按下降",
+            "set": {
+              "stop_pb": false,
+              "down_pb": true
+            },
+            "expect": {
+              "motor_down": true
+            }
+          },
+          {
+            "name": "碰到下限，自己停",
+            "set": {
+              "down_pb": false,
+              "bottom_ls": true
+            },
+            "expect": {
+              "motor_down": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：兩個方向互鎖",
+      "concept": "上捲和下放的接觸器同時吸合會短路。把對方輸出的常閉接點串進自己的迴路，兩邊就不可能同時成立。",
+      "instruction_ld": "在上升的迴路串一個 `motor_down` 的常閉接點，在下降的迴路串一個 `motor_up` 的常閉接點。",
+      "instruction_st": "兩個輸出的條件各自再加上「對方沒有動作」。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "門在最下面，按上升",
+            "set": {
+              "bottom_ls": true,
+              "top_ls": false,
+              "up_pb": true
+            },
+            "expect": {
+              "motor_up": true,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "放開按鈕，繼續上升",
+            "set": {
+              "up_pb": false,
+              "bottom_ls": false
+            },
+            "expect": {
+              "motor_up": true,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "上升中按下降，沒有反應",
+            "set": {
+              "down_pb": true
+            },
+            "expect": {
+              "motor_up": true,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "down_pb": false
+            },
+            "expect": {
+              "motor_up": true,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "碰到上限，自己停",
+            "set": {
+              "top_ls": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "在最上面再按上升，不動",
+            "set": {
+              "up_pb": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "按下降，門往下放",
+            "set": {
+              "up_pb": false,
+              "down_pb": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": true
+            }
+          },
+          {
+            "name": "離開上限，繼續下降",
+            "set": {
+              "down_pb": false,
+              "top_ls": false
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": true
+            }
+          },
+          {
+            "name": "下降中按上升，沒有反應",
+            "set": {
+              "up_pb": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": true
+            }
+          },
+          {
+            "name": "中途按停止，停在半路",
+            "set": {
+              "up_pb": false,
+              "stop_pb": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "放開停止，門不會自己動",
+            "set": {
+              "stop_pb": false
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": false
+            }
+          },
+          {
+            "name": "再按下降",
+            "set": {
+              "down_pb": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": true
+            }
+          },
+          {
+            "name": "碰到下限，自己停",
+            "set": {
+              "down_pb": false,
+              "bottom_ls": true
+            },
+            "expect": {
+              "motor_up": false,
+              "motor_down": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "門在最下面，按上升",
+        "set": {
+          "bottom_ls": true,
+          "top_ls": false,
+          "up_pb": true
+        },
+        "expect": {
+          "motor_up": true,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "放開按鈕，繼續上升",
+        "set": {
+          "up_pb": false,
+          "bottom_ls": false
+        },
+        "expect": {
+          "motor_up": true,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "上升中按下降，沒有反應",
+        "set": {
+          "down_pb": true
+        },
+        "expect": {
+          "motor_up": true,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "放開",
+        "set": {
+          "down_pb": false
+        },
+        "expect": {
+          "motor_up": true,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "碰到上限，自己停",
+        "set": {
+          "top_ls": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "在最上面再按上升，不動",
+        "set": {
+          "up_pb": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "按下降，門往下放",
+        "set": {
+          "up_pb": false,
+          "down_pb": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": true
+        }
+      },
+      {
+        "name": "離開上限，繼續下降",
+        "set": {
+          "down_pb": false,
+          "top_ls": false
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": true
+        }
+      },
+      {
+        "name": "下降中按上升，沒有反應",
+        "set": {
+          "up_pb": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": true
+        }
+      },
+      {
+        "name": "中途按停止，停在半路",
+        "set": {
+          "up_pb": false,
+          "stop_pb": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "放開停止，門不會自己動",
+        "set": {
+          "stop_pb": false
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": false
+        }
+      },
+      {
+        "name": "再按下降",
+        "set": {
+          "down_pb": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": true
+        }
+      },
+      {
+        "name": "碰到下限，自己停",
+        "set": {
+          "down_pb": false,
+          "bottom_ls": true
+        },
+        "expect": {
+          "motor_up": false,
+          "motor_down": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_L_10",
+    "variables": [
+      {
+        "name": "up_pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "上升按鈕"
+      },
+      {
+        "name": "down_pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "下降按鈕"
+      },
+      {
+        "name": "stop_pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "停止按鈕"
+      },
+      {
+        "name": "top_ls",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "上限極限開關（捲到頂是 TRUE）"
+      },
+      {
+        "name": "bottom_ls",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "下限極限開關（降到底是 TRUE）"
+      },
+      {
+        "name": "motor_up",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "馬達上捲"
+      },
+      {
+        "name": "motor_down",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "馬達下放"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "上升：有自保持和停止，還不會自己停",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "parallel",
+              "id": "p1",
+              "branches": [
+                {
+                  "kind": "contact",
+                  "id": "n1",
+                  "op": "NO",
+                  "var": "up_pb"
+                },
+                {
+                  "kind": "contact",
+                  "id": "n2",
+                  "op": "NO",
+                  "var": "motor_up"
+                }
+              ]
+            },
+            {
+              "kind": "contact",
+              "id": "n3",
+              "op": "NC",
+              "var": "stop_pb"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "motor_up"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_10\nVAR_INPUT\n  up_pb : BOOL;  (* 上升按鈕 *)\n  down_pb : BOOL;  (* 下降按鈕 *)\n  stop_pb : BOOL;  (* 停止按鈕 *)\n  top_ls : BOOL;  (* 上限極限開關（捲到頂是 TRUE） *)\n  bottom_ls : BOOL;  (* 下限極限開關（降到底是 TRUE） *)\nEND_VAR\nVAR_OUTPUT\n  motor_up : BOOL;  (* 馬達上捲 *)\n  motor_down : BOOL;  (* 馬達下放 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

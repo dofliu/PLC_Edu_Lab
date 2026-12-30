@@ -1,0 +1,357 @@
+{
+  "exercise_id": "BM-09",
+  "source_task": "BM-09",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Manual/auto mode switching (booster pump minimum run time)",
+  "tags": [
+    "Mode switching",
+    "TON",
+    "TOF",
+    "Frequent start/stop protection"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "water_tank",
+  "description": "Manual/auto mode control of a booster pump (PROGRAM).\n\n- `auto_mode` TRUE means auto mode and FALSE means manual mode. The indicator lamps `auto_lamp` and `man_lamp` show the current mode (exactly one is on).\n- Manual mode: `man_start` starts and `man_stop` stops the pump, with seal-in (`man_stop` has priority). In auto mode the manual buttons have no effect.\n- Auto mode: start the pump when the pressure switch `press_low` is TRUE (TRUE = low pressure). After the pressure is back, the pump must keep running\n  and stops only when it has **run for at least 3 seconds since this start** (to prevent frequent starts and stops).\n- When the mode changes, the pump stops first (the manual seal-in state is cleared; auto mode decides again from the pressure).\n- On a motor fault `motor_fault` (TRUE) the pump stops immediately in either mode. After the fault is cleared, manual mode needs `man_start` to be pressed again.\n- The output `pump` is the pump contactor.",
+  "variables": [
+    {
+      "name": "auto_mode",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Mode selector (TRUE = auto)"
+    },
+    {
+      "name": "man_start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Manual start"
+    },
+    {
+      "name": "man_stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Manual stop"
+    },
+    {
+      "name": "press_low",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Low-pressure switch"
+    },
+    {
+      "name": "motor_fault",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Motor fault"
+    },
+    {
+      "name": "pump",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Pump contactor"
+    },
+    {
+      "name": "auto_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Auto mode lamp"
+    },
+    {
+      "name": "man_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Manual mode lamp"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_09\nVAR_INPUT\n  auto_mode : BOOL;  (* Mode selector (TRUE = auto) *)\n  man_start : BOOL;  (* Manual start *)\n  man_stop : BOOL;  (* Manual stop *)\n  press_low : BOOL;  (* Low-pressure switch *)\n  motor_fault : BOOL;  (* Motor fault *)\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;  (* Pump contactor *)\n  auto_lamp : BOOL;  (* Auto mode lamp *)\n  man_lamp : BOOL;  (* Manual mode lamp *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM ManualAuto\nVAR_INPUT\n  auto_mode : BOOL;\n  man_start : BOOL;\n  man_stop : BOOL;\n  press_low : BOOL;\n  motor_fault : BOOL;\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;\n  auto_lamp : BOOL;\n  man_lamp : BOOL;\nEND_VAR\nVAR\n  man_run : BOOL;        (* Manual seal-in *)\n  auto_run : BOOL;       (* Automatic operation *)\n  min_run : TON;         (* Run time of the current auto start *)\n  mode_edge : R_TRIG;\n  mode_fall : F_TRIG;\nEND_VAR\n\nauto_lamp := auto_mode;\nman_lamp := NOT auto_mode;\nmode_edge(CLK := auto_mode);\nmode_fall(CLK := auto_mode);\n\nIF mode_edge.Q OR mode_fall.Q OR motor_fault THEN\n  man_run := FALSE;\n  auto_run := FALSE;\nEND_IF;\n\nIF NOT auto_mode AND NOT motor_fault THEN\n  IF man_stop THEN\n    man_run := FALSE;\n  ELSIF man_start THEN\n    man_run := TRUE;\n  END_IF;\nEND_IF;\n\nmin_run(IN := auto_run, PT := T#3s);\nIF auto_mode AND NOT motor_fault THEN\n  IF press_low THEN\n    auto_run := TRUE;\n  ELSIF min_run.Q THEN\n    auto_run := FALSE;\n  END_IF;\nELSE\n  auto_run := FALSE;\nEND_IF;\n\npump := NOT motor_fault AND ((auto_mode AND auto_run) OR (NOT auto_mode AND man_run));\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Exactly one mode lamp on",
+        "expr": "auto_lamp XOR man_lamp"
+      },
+      {
+        "name": "Mode lamps match the selector",
+        "expr": "auto_lamp = auto_mode"
+      },
+      {
+        "name": "Pump stops on fault",
+        "expr": "NOT (pump AND motor_fault)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Manual standby",
+        "cycles": 2,
+        "expect": {
+          "pump": false,
+          "man_lamp": true,
+          "auto_lamp": false
+        }
+      },
+      {
+        "name": "Manual start",
+        "set": {
+          "man_start": true
+        },
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "Release, seal-in holds",
+        "set": {
+          "man_start": false
+        },
+        "cycles": 3,
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "Manual: stop has priority",
+        "set": {
+          "man_stop": true,
+          "man_start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "man_stop": false,
+          "man_start": false
+        },
+        "cycles": 1,
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "Pressure switch has no effect in manual mode",
+        "set": {
+          "press_low": true
+        },
+        "cycles": 3,
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "Manual start again",
+        "set": {
+          "press_low": false,
+          "man_start": true
+        },
+        "cycles": 1,
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "man_start": false
+        },
+        "cycles": 1,
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "Switch to auto: pump stops first",
+        "set": {
+          "auto_mode": true
+        },
+        "cycles": 2,
+        "expect": {
+          "pump": false,
+          "auto_lamp": true
+        }
+      },
+      {
+        "name": "Manual buttons have no effect in auto mode",
+        "set": {
+          "man_start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "Release",
+        "set": {
+          "man_start": false
+        },
+        "cycles": 1
+      },
+      {
+        "name": "Low pressure, pump starts",
+        "set": {
+          "press_low": true
+        },
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "Low pressure for 0.5 seconds",
+        "ms": 500,
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "Pressure back but less than 3 seconds",
+        "set": {
+          "press_low": false
+        },
+        "ms": 1500,
+        "expect": {
+          "pump": true
+        },
+        "invariants": [
+          {
+            "name": "No stop within the minimum run time",
+            "expr": "pump"
+          }
+        ]
+      },
+      {
+        "name": "Stops after 3 seconds",
+        "ms": 1500,
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "Long low pressure, keeps running",
+        "set": {
+          "press_low": true
+        },
+        "ms": 5000,
+        "expect": {
+          "pump": true
+        },
+        "invariants": [
+          {
+            "name": "Keeps running",
+            "expr": "pump"
+          }
+        ]
+      },
+      {
+        "name": "Pressure back (already over 3 seconds), stops immediately",
+        "set": {
+          "press_low": false
+        },
+        "cycles": 1,
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "Low pressure, pump starts again",
+        "set": {
+          "press_low": true
+        },
+        "cycles": 2,
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "Motor fault, stops immediately",
+        "set": {
+          "motor_fault": true
+        },
+        "cycles": 2,
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "Fault cleared, auto resumes from the pressure",
+        "set": {
+          "motor_fault": false
+        },
+        "cycles": 2,
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "Switch to manual while running in auto: stops",
+        "set": {
+          "auto_mode": false
+        },
+        "cycles": 2,
+        "expect": {
+          "pump": false,
+          "man_lamp": true
+        }
+      },
+      {
+        "name": "Manual start",
+        "set": {
+          "man_start": true
+        },
+        "cycles": 1,
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "Fault after release",
+        "set": {
+          "man_start": false,
+          "motor_fault": true
+        },
+        "cycles": 1,
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "Fault cleared, manual does not restart by itself",
+        "set": {
+          "motor_fault": false
+        },
+        "cycles": 3,
+        "expect": {
+          "pump": false
+        }
+      }
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Trace, TraceRow } from '../iso/show';
 import { clockText, isClock } from '../utils/ioStation';
+import { tr } from '../i18n';
 
 interface Props {
   trace: Trace;
@@ -65,9 +66,9 @@ export const ShowTrace: React.FC<Props> = ({ trace, comments, whole }) => {
   };
 
   return (
-    <section className={`show-trace ${whole ? 'whole' : ''}`} aria-label={whole ? '整輪時序圖' : '即時時序圖'} tabIndex={0}>
-      {group('output', '輸出')}
-      {group('input', '輸入')}
+    <section className={`show-trace ${whole ? 'whole' : ''}`} aria-label={whole ? tr('整輪時序圖') : tr('即時時序圖')} tabIndex={0}>
+      {group('output', tr('輸出'))}
+      {group('input', tr('輸入'))}
     </section>
   );
 };

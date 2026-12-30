@@ -5,6 +5,7 @@ import type { Rig } from '../iso/rig';
 import type { MachineFrame, StageStatus } from '../iso/machine';
 import { clamp } from '../iso/engine';
 import { pointsOf } from '../utils/points';
+import { tr } from '../i18n';
 
 export type InputValue = boolean | number | string;
 
@@ -129,7 +130,7 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
       const res = await client.simLoad(code, scanMs, pfIds);
       if (gen !== generation.current) return false;
       if (!res.ok || !res.state) {
-        setError(res.error || '程式還不能執行，請查看診斷。');
+        setError(res.error || tr('程式還不能執行，請查看診斷。'));
         return false;
       }
       setError(null);
@@ -179,7 +180,7 @@ export function usePlcSim(clientRef: MutableRefObject<PlcWorkerClient | null>, a
           if (gen !== generation.current) return [];
           if (!res.ok || !res.state) {
             if (scans.length > 0) accept(scans);
-            setError(res.error || '掃描時發生錯誤，機台已停下。');
+            setError(res.error || tr('掃描時發生錯誤，機台已停下。'));
             setRunning(false);
             return [];
           }

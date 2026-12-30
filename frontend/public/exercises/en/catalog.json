@@ -1,0 +1,1154 @@
+[
+  {
+    "exercise_id": "E-01",
+    "file": "e_01.json",
+    "tier": "element",
+    "tier_label": "Element drills",
+    "difficulty": 1,
+    "title": "Normally open contact (NO): on only while pressed",
+    "tags": [
+      "Normally open contact",
+      "Coil",
+      "First rung"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-02",
+    "file": "e_02.json",
+    "tier": "element",
+    "tier_label": "Element drills",
+    "difficulty": 1,
+    "title": "Normally closed contact (NC): lamp on when the door opens",
+    "tags": [
+      "Normally closed contact",
+      "NOT",
+      "Negation"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-03",
+    "file": "e_03.json",
+    "tier": "element",
+    "tier_label": "Element drills",
+    "difficulty": 1,
+    "title": "Series (AND): runs only when both conditions are true",
+    "tags": [
+      "Series",
+      "AND",
+      "Safety condition"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-04",
+    "file": "e_04.json",
+    "tier": "element",
+    "tier_label": "Element drills",
+    "difficulty": 1,
+    "title": "Parallel (OR): runs when any one condition is true",
+    "tags": [
+      "Parallel",
+      "OR"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-05",
+    "file": "e_05.json",
+    "tier": "element",
+    "tier_label": "Element drills",
+    "difficulty": 1,
+    "title": "SET and RESET coils: remember what has happened",
+    "tags": [
+      "SET",
+      "RESET",
+      "Latch"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-06",
+    "file": "e_06.json",
+    "tier": "element",
+    "tier_label": "Element drills",
+    "difficulty": 1,
+    "title": "Rising edge contact (P): one press counts only once",
+    "tags": [
+      "Rising edge",
+      "R_TRIG",
+      "Scan"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-07",
+    "file": "e_07.json",
+    "tier": "element",
+    "tier_label": "Element drills",
+    "difficulty": 1,
+    "title": "On-delay (TON): lamp on only after a full 3-second hold",
+    "tags": [
+      "TON",
+      "Timer",
+      "On-delay"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-08",
+    "file": "e_08.json",
+    "tier": "element",
+    "tier_label": "Element drills",
+    "difficulty": 1,
+    "title": "Off-delay (TOF): runs 3 more seconds after switch-off",
+    "tags": [
+      "TOF",
+      "Timer",
+      "Off-delay"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-09",
+    "file": "e_09.json",
+    "tier": "element",
+    "tier_label": "Element drills",
+    "difficulty": 1,
+    "title": "Pulse timer (TP): one press sprays for a fixed 2 seconds",
+    "tags": [
+      "TP",
+      "Timer",
+      "One-shot"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-10",
+    "file": "e_10.json",
+    "tier": "element",
+    "tier_label": "Element drills",
+    "difficulty": 1,
+    "title": "Count-up counter (CTU): count to 5",
+    "tags": [
+      "CTU",
+      "Counter"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-11",
+    "file": "e_11.json",
+    "tier": "element",
+    "tier_label": "Element drills",
+    "difficulty": 1,
+    "title": "Count-down counter (CTD): how many are left",
+    "tags": [
+      "CTD",
+      "Counter",
+      "Countdown"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "E-12",
+    "file": "e_12.json",
+    "tier": "element",
+    "tier_label": "Element drills",
+    "difficulty": 1,
+    "title": "Compare contact: fan on above 30 degrees",
+    "tags": [
+      "Compare",
+      "Greater than",
+      "Boundary value"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "G0-01",
+    "file": "g0_01.json",
+    "tier": "warmup",
+    "tier_label": "Warm-up",
+    "difficulty": 1,
+    "title": "Series and parallel lamp control (AND / OR power flow intuition)",
+    "tags": [
+      "Contact",
+      "Series",
+      "Parallel",
+      "Power flow"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "G0-02",
+    "file": "g0_02.json",
+    "tier": "warmup",
+    "tier_label": "Warm-up",
+    "difficulty": 1,
+    "title": "Normally closed contact and safety permit (NC / NOT)",
+    "tags": [
+      "NC (normally closed)",
+      "NOT",
+      "Permit condition"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "G0-03",
+    "file": "g0_03.json",
+    "tier": "warmup",
+    "tier_label": "Warm-up",
+    "difficulty": 1,
+    "title": "Debugging practice: fix the \"double coil overwrite\" bug",
+    "tags": [
+      "Double coil",
+      "Debugging",
+      "LD-W01"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "motor_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "G0-04",
+    "file": "g0_04.json",
+    "tier": "warmup",
+    "tier_label": "Warm-up",
+    "difficulty": 1,
+    "title": "Jog and seal-in compared (Jog vs Latch)",
+    "tags": [
+      "Jog",
+      "Seal-in",
+      "Compare"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "G0-05",
+    "file": "g0_05.json",
+    "tier": "warmup",
+    "tier_label": "Warm-up",
+    "difficulty": 1,
+    "title": "Delayed-start timer (intro to TON)",
+    "tags": [
+      "TON",
+      "Timer",
+      "Delayed start"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "motor_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "G0-06",
+    "file": "g0_06.json",
+    "tier": "warmup",
+    "tier_label": "Warm-up",
+    "difficulty": 1,
+    "title": "Intro to pulse counters (rising edge P / CTU)",
+    "tags": [
+      "CTU",
+      "Counter",
+      "Rising edge"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "G0-07",
+    "file": "g0_07.json",
+    "tier": "warmup",
+    "tier_label": "Warm-up",
+    "difficulty": 1,
+    "title": "Flashing warning lamp (two timers take turns timing)",
+    "tags": [
+      "Flashing",
+      "TON",
+      "Oscillator circuit"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "B-01",
+    "file": "b_01.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 1,
+    "title": "Motor start/stop seal-in + overload trip and reset",
+    "tags": [
+      "Seal-in",
+      "Stop has priority",
+      "Fault latch"
+    ],
+    "default_mode": "LD",
+    "guided_count": 4,
+    "widget": "motor_panel",
+    "source_task": "BM-01"
+  },
+  {
+    "exercise_id": "B-06",
+    "file": "b_06.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 1,
+    "title": "Two-way stair switches (XOR hall lamp)",
+    "tags": [
+      "Everyday application",
+      "XOR",
+      "Two-way switch"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "stairs_light",
+    "source_task": null
+  },
+  {
+    "exercise_id": "B-02",
+    "file": "b_02.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Motor forward/reverse interlock + direction-change pause",
+    "tags": [
+      "Interlock",
+      "TOF",
+      "Stop has priority"
+    ],
+    "default_mode": "LD",
+    "guided_count": 0,
+    "widget": "motor_panel",
+    "source_task": "BM-02"
+  },
+  {
+    "exercise_id": "B-03",
+    "file": "b_03.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Emergency stop, safety door, and reset",
+    "tags": [
+      "Safety",
+      "Emergency stop",
+      "R_TRIG",
+      "Normally closed contact"
+    ],
+    "default_mode": "LD",
+    "guided_count": 0,
+    "widget": "motor_panel",
+    "source_task": "BM-10"
+  },
+  {
+    "exercise_id": "B-04",
+    "file": "b_04.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Star-delta reduced-voltage start",
+    "tags": [
+      "TON",
+      "Sequence control",
+      "Interlock"
+    ],
+    "default_mode": "LD",
+    "guided_count": 0,
+    "widget": "motor_panel",
+    "source_task": "BM-03"
+  },
+  {
+    "exercise_id": "B-05",
+    "file": "b_05.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Parking lot space count + retained on power loss",
+    "tags": [
+      "R_TRIG",
+      "RETAIN",
+      "CONSTANT",
+      "Upper and lower limits"
+    ],
+    "default_mode": "LD",
+    "guided_count": 0,
+    "widget": "parking_gate",
+    "source_task": "BM-07"
+  },
+  {
+    "exercise_id": "B-07",
+    "file": "b_07.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Alternate-action switch (press once to turn on, press again to turn off)",
+    "tags": [
+      "Rising edge",
+      "Alternate action",
+      "One-button start/stop"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "BM-20",
+    "file": "bm_20.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Packing box count (push out full box + total boxes retained on power loss)",
+    "tags": [
+      "R_TRIG",
+      "F_TRIG",
+      "TP",
+      "RETAIN",
+      "CONSTANT",
+      "Counting"
+    ],
+    "default_mode": "LD",
+    "guided_count": 0,
+    "widget": "conveyor",
+    "source_task": "BM-20"
+  },
+  {
+    "exercise_id": "L-01",
+    "file": "l_01.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Sensor hallway light (motion sensing + delayed auto-off)",
+    "tags": [
+      "Everyday application",
+      "TOF",
+      "Energy-saving lighting"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "stairs_light",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-02",
+    "file": "l_02.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Drink vending machine (dispense when enough is paid + refund)",
+    "tags": [
+      "Everyday application",
+      "Adding up money",
+      "Rising edge"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "vending",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-03",
+    "file": "l_03.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Inspect and reject parts on a production line (sort out abnormal height/weight)",
+    "tags": [
+      "Part inspection",
+      "Conveyor",
+      "Reject removal"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "conveyor",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-06",
+    "file": "l_06.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Sensor-operated hand wash and hand dryer (debounce delay + cleaning lockout)",
+    "tags": [
+      "Everyday application",
+      "TOF",
+      "Mall restroom"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "auto_door",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-08",
+    "file": "l_08.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Parking lot free-space LED display (up/down counting + no entry when full)",
+    "tags": [
+      "Everyday application",
+      "Parking lot",
+      "Up/down counting",
+      "Rising edge"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "parking_gate",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-09",
+    "file": "l_09.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Quiz buzzer (first press wins + host reset)",
+    "tags": [
+      "Everyday application",
+      "Seal-in",
+      "Interlock"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-10",
+    "file": "l_10.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Roller shutter (up, down, stop, and upper/lower limits)",
+    "tags": [
+      "Everyday application",
+      "Interlock",
+      "Limit switch",
+      "Seal-in"
+    ],
+    "default_mode": "LD",
+    "guided_count": 3,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "BM-04",
+    "file": "bm_04.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Intersection traffic lights + flashing yellow at night",
+    "tags": [
+      "State machine",
+      "CASE",
+      "TON",
+      "Flashing"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "traffic_light",
+    "source_task": "BM-04"
+  },
+  {
+    "exercise_id": "BM-05",
+    "file": "bm_05.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Water tank level control with hysteresis + high/low alarms and sensor fault",
+    "tags": [
+      "Analog compare",
+      "Hysteresis",
+      "Alarm",
+      "Fault protection"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-05"
+  },
+  {
+    "exercise_id": "BM-08",
+    "file": "bm_08.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Alarm acknowledge and flashing (simplified ISA-18.2)",
+    "tags": [
+      "Alarm",
+      "Flashing",
+      "Latch",
+      "R_TRIG"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "stack_light",
+    "source_task": "BM-08"
+  },
+  {
+    "exercise_id": "BM-09",
+    "file": "bm_09.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Manual/auto mode switching (booster pump minimum run time)",
+    "tags": [
+      "Mode switching",
+      "TON",
+      "TOF",
+      "Frequent start/stop protection"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-09"
+  },
+  {
+    "exercise_id": "BM-14",
+    "file": "bm_14.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Furnace temperature control (hysteresis + over-temperature latch protection)",
+    "tags": [
+      "Hysteresis",
+      "Analog compare",
+      "Latch",
+      "ABS",
+      "Safety"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "furnace",
+    "source_task": "BM-14"
+  },
+  {
+    "exercise_id": "BM-16",
+    "file": "bm_16.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "SFC-style step sequence: cylinders A+ B+ B- A- (single/continuous + timeout fault)",
+    "tags": [
+      "SFC",
+      "Step sequence",
+      "CASE",
+      "TON",
+      "Timeout monitoring",
+      "R_TRIG"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "pneumatic",
+    "source_task": "BM-16"
+  },
+  {
+    "exercise_id": "BM-18",
+    "file": "bm_18.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Automatic door (hold-open timer + anti-pinch reversal + night lock)",
+    "tags": [
+      "State machine",
+      "TON",
+      "Anti-pinch",
+      "Safety first",
+      "Limit switch"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "auto_door",
+    "source_task": "BM-18"
+  },
+  {
+    "exercise_id": "BM-23",
+    "file": "bm_23.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Three-color stack light + buzzer (status priority, flashing, auto mute after 10 seconds)",
+    "tags": [
+      "Priority",
+      "Flashing",
+      "R_TRIG",
+      "TON",
+      "Alarm"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "stack_light",
+    "source_task": "BM-23"
+  },
+  {
+    "exercise_id": "BM-24",
+    "file": "bm_24.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Two-speed conveyor (low-speed start, speed-change gap time, contactor interlock)",
+    "tags": [
+      "State machine",
+      "CASE",
+      "TON",
+      "Interlock",
+      "Stop has priority"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "conveyor",
+    "source_task": "BM-24"
+  },
+  {
+    "exercise_id": "L-04",
+    "file": "l_04.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Railway level crossing warning and barrier (flashing lights and bell + delayed barrier lowering)",
+    "tags": [
+      "Everyday application",
+      "Sequence control",
+      "Flashing warning"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "crossing",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-05",
+    "file": "l_05.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Two pumps running alternately (even wear + standby and parallel run)",
+    "tags": [
+      "Everyday application",
+      "Taiwan industrial wiring",
+      "Alternating run",
+      "Standby"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "water_tank",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-07",
+    "file": "l_07.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Building fire alarm with smoke exhaust and sprinkler linkage (latch + mute and reset)",
+    "tags": [
+      "Everyday application",
+      "Disaster prevention interlock",
+      "Alarm latch"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "furnace",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-11",
+    "file": "l_11.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Three-section conveyor (start in sequence, stop in reverse order)",
+    "tags": [
+      "Everyday application",
+      "Sequence control",
+      "TON",
+      "TOF",
+      "Overload protection"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-12",
+    "file": "l_12.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Pedestrian crossing signal (button request + minimum green time)",
+    "tags": [
+      "Everyday application",
+      "State machine",
+      "CASE",
+      "TON",
+      "Flashing"
+    ],
+    "default_mode": "ST",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "BM-06",
+    "file": "bm_06.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Metal part sorting on a conveyor (FIFO tracking)",
+    "tags": [
+      "R_TRIG",
+      "ARRAY",
+      "FIFO",
+      "TP"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "conveyor",
+    "source_task": "BM-06"
+  },
+  {
+    "exercise_id": "BM-11",
+    "file": "bm_11.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Two-material batch dosing (by weight)",
+    "tags": [
+      "Sequence control",
+      "CASE",
+      "R_TRIG",
+      "TON",
+      "Overfeed prevention"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-11"
+  },
+  {
+    "exercise_id": "BM-12",
+    "file": "bm_12.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Mixing tank with heating and stirring (multiple batches)",
+    "tags": [
+      "Sequence control",
+      "Level switch",
+      "TON",
+      "Batch count",
+      "Safety interlock"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-12"
+  },
+  {
+    "exercise_id": "BM-13",
+    "file": "bm_13.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Three-floor elevator (call registration, stopping along the way)",
+    "tags": [
+      "State machine",
+      "CASE",
+      "Latch",
+      "TON",
+      "Safety interlock"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "elevator",
+    "source_task": "BM-13"
+  },
+  {
+    "exercise_id": "BM-15",
+    "file": "bm_15.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Flow PI control (bumpless manual/auto switching + anti-windup)",
+    "tags": [
+      "PI",
+      "REAL",
+      "LIMIT",
+      "Anti-windup",
+      "Mode switching"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-15"
+  },
+  {
+    "exercise_id": "BM-17",
+    "file": "bm_17.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Automatic car wash (five timed stages + abort when the car leaves)",
+    "tags": [
+      "Sequence control",
+      "TON",
+      "Timed steps",
+      "Abort",
+      "Emergency stop"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "car_wash",
+    "source_task": "BM-17"
+  },
+  {
+    "exercise_id": "BM-19",
+    "file": "bm_19.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Two air compressors, lead/standby alternation (Lead/Lag + fault switchover)",
+    "tags": [
+      "Alternation",
+      "Hysteresis",
+      "Fault switchover",
+      "Analog compare"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "motor_panel",
+    "source_task": "BM-19"
+  },
+  {
+    "exercise_id": "BM-21",
+    "file": "bm_21.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Sump with two alternating pumps (both pumps at high-high level + overload takeover + dry-run protection)",
+    "tags": [
+      "Alternation",
+      "Level switch",
+      "Fault switchover",
+      "Dry-run protection"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-21"
+  },
+  {
+    "exercise_id": "BM-22",
+    "file": "bm_22.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Weight grading (settling delay + three-grade sorting + grade counts)",
+    "tags": [
+      "TON",
+      "TP",
+      "Analog compare",
+      "Boundary value",
+      "Counting",
+      "CONSTANT"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "conveyor",
+    "source_task": "BM-22"
+  },
+  {
+    "exercise_id": "BM-25",
+    "file": "bm_25.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Winder tension deadband speed control + wire break detection latch",
+    "tags": [
+      "Hysteresis",
+      "Deadband",
+      "Rate limit",
+      "MIN/MAX",
+      "TON",
+      "Latch"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "motor_panel",
+    "source_task": "BM-25"
+  },
+  {
+    "exercise_id": "BM-26",
+    "file": "bm_26.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Ratio dosing (flow pulse ratio + delayed low level protection for the chemical tank)",
+    "tags": [
+      "R_TRIG",
+      "TP",
+      "TON",
+      "Ratio counting",
+      "DINT",
+      "CONSTANT"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-26"
+  },
+  {
+    "exercise_id": "BM-27",
+    "file": "bm_27.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "CIP clean-in-place sequence (timing paused at low temperature + drain on abort)",
+    "tags": [
+      "Sequence control",
+      "CASE",
+      "TON",
+      "Accumulated timing",
+      "R_TRIG",
+      "Safety interlock"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "water_tank",
+    "source_task": "BM-27"
+  },
+  {
+    "exercise_id": "BM-28",
+    "file": "bm_28.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Rotary indexing table (positioning, clamping and machining, timeout fault, cycle stop)",
+    "tags": [
+      "State machine",
+      "CASE",
+      "TON",
+      "Timeout monitoring",
+      "MOD",
+      "R_TRIG",
+      "Safety interlock"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "motor_panel",
+    "source_task": "BM-28"
+  },
+  {
+    "exercise_id": "BM-29",
+    "file": "bm_29.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Lighting schedule control (TOD across midnight + light level delay + manual extension that can restart its timing)",
+    "tags": [
+      "TOD",
+      "Time period compare",
+      "Across midnight",
+      "TOF",
+      "TON",
+      "R_TRIG"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-29"
+  },
+  {
+    "exercise_id": "BM-30",
+    "file": "bm_30.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Equipment running hours total (no lost time under 1 second + maintenance reminder + retained on power loss)",
+    "tags": [
+      "RETAIN",
+      "TIME arithmetic",
+      "TON",
+      "R_TRIG",
+      "WHILE",
+      "Maintenance"
+    ],
+    "default_mode": "ST",
+    "guided_count": 0,
+    "widget": "io_panel",
+    "source_task": "BM-30"
+  },
+  {
+    "exercise_id": "L-13",
+    "file": "l_13.json",
+    "tier": "advanced",
+    "tier_label": "Real-world challenges",
+    "difficulty": 4,
+    "title": "Washing machine cycle (fill, forward and reverse wash, drain, spin)",
+    "tags": [
+      "Everyday application",
+      "Sequence control",
+      "CASE",
+      "TON",
+      "Safety interlock",
+      "Loop counting"
+    ],
+    "default_mode": "ST",
+    "guided_count": 3,
+    "widget": "io_panel",
+    "source_task": null
+  }
+]

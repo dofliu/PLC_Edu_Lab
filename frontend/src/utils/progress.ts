@@ -5,14 +5,16 @@ import type {
   TeacherConfig,
 } from '../types/plc';
 import { isExercisePassed } from './storageAdapter';
+import { tr } from '../i18n';
 
 export type TierKey = ExerciseCatalogItem['tier'];
 
 export const TIERS: { key: TierKey; name: string; note: string }[] = [
-  { key: 'warmup', name: '入門暖身', note: '接點、線圈、計時器與計數器' },
-  { key: 'basic', name: '基礎核心', note: '自保持、互鎖、邊緣觸發' },
-  { key: 'intermediate', name: '進階控制', note: '狀態機、回差、警報' },
-  { key: 'advanced', name: '實戰挑戰', note: '佇列、輪替、PI 與順序控制' },
+  { key: 'element', name: tr('元件練習'), note: tr('一題只練一個元件：接點、線圈、計時器、計數器') },
+  { key: 'warmup', name: tr('入門暖身'), note: tr('串並聯、自保持、延時與閃爍') },
+  { key: 'basic', name: tr('基礎核心'), note: tr('自保持、互鎖、邊緣觸發') },
+  { key: 'intermediate', name: tr('進階控制'), note: tr('狀態機、回差、警報') },
+  { key: 'advanced', name: tr('實戰挑戰'), note: tr('佇列、輪替、PI 與順序控制') },
 ];
 
 export interface ProgressSource {

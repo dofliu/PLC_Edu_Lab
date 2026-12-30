@@ -1,0 +1,238 @@
+{
+  "exercise_id": "BM-15",
+  "source_task": "BM-15",
+  "tier": "advanced",
+  "tier_label": "Real-world challenges",
+  "difficulty": 4,
+  "title": "Flow PI control (bumpless manual/auto switching + anti-windup)",
+  "tags": [
+    "PI",
+    "REAL",
+    "LIMIT",
+    "Anti-windup",
+    "Mode switching"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "water_tank",
+  "description": "PI controller for a flow control valve (PROGRAM), run by a 100 ms cyclic task (sample time `ts` = 0.1 s).\n\n- `sp` is the setpoint, `pv` is the measured value, `man_out` is the manual output, and `out` is the valve opening, 0.0–100.0 % (REAL).\n- Auto (`auto` = TRUE): error e = `sp` − `pv`, proportional gain `kp`, integral time `ti` (seconds):\n  each cycle, add `kp` × e × `ts` / `ti` to the integral term. `out` = `kp` × e + integral term, limited to 0–100.\n- **Anti-windup**: while the output is being limited, the integral term must not keep growing (for example, back-calculate integral = `out` − `kp` × e, or stop integrating while saturated),\n  so that the output can leave the saturated value within 1 second when the error reverses.\n- Manual (`auto` = FALSE): `out` = `man_out` limited to 0–100. At the same time, let the integral term track, so that switching back to auto is **bumpless**\n  (if you switch back to auto when the error is 0, `out` stays at the manual value).\n- `at_limit`: TRUE when `out` is at 0 or 100.",
+  "variables": [
+    {
+      "name": "auto",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Auto mode"
+    },
+    {
+      "name": "sp",
+      "type": "REAL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Setpoint"
+    },
+    {
+      "name": "pv",
+      "type": "REAL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Measured value"
+    },
+    {
+      "name": "man_out",
+      "type": "REAL",
+      "dir": "VAR_INPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Manual output %"
+    },
+    {
+      "name": "out",
+      "type": "REAL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Valve opening %"
+    },
+    {
+      "name": "at_limit",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "retain": false,
+      "init": null,
+      "comment": "Output at upper or lower limit"
+    },
+    {
+      "name": "kp",
+      "type": "REAL",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "2.0",
+      "comment": "Proportional gain"
+    },
+    {
+      "name": "ti",
+      "type": "REAL",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "5.0",
+      "comment": "Integral time s"
+    },
+    {
+      "name": "ts",
+      "type": "REAL",
+      "dir": "VAR_CONSTANT",
+      "retain": false,
+      "init": "0.1",
+      "comment": "Sample time s"
+    }
+  ],
+  "starter_ld": null,
+  "starter_st": "PROGRAM P_BM_15\nVAR_INPUT\n  auto : BOOL;  (* Auto mode *)\n  sp : REAL;  (* Setpoint *)\n  pv : REAL;  (* Measured value *)\n  man_out : REAL;  (* Manual output % *)\nEND_VAR\nVAR_OUTPUT\n  out : REAL;  (* Valve opening % *)\n  at_limit : BOOL;  (* Output at upper or lower limit *)\nEND_VAR\nVAR CONSTANT\n  kp : REAL := 2.0;  (* Proportional gain *)\n  ti : REAL := 5.0;  (* Integral time s *)\n  ts : REAL := 0.1;  (* Sample time s *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
+  "reference_st": "PROGRAM FlowPI\nVAR_INPUT\n  auto : BOOL;\n  sp : REAL;\n  pv : REAL;\n  man_out : REAL;\nEND_VAR\nVAR_OUTPUT\n  out : REAL;\n  at_limit : BOOL;\nEND_VAR\nVAR CONSTANT\n  kp : REAL := 2.0;\n  ti : REAL := 5.0;\n  ts : REAL := 0.1;\nEND_VAR\nVAR\n  err : REAL;\n  i_term : REAL;\n  raw : REAL;\nEND_VAR\n\nerr := sp - pv;\nIF auto THEN\n  i_term := i_term + kp * err * ts / ti;\n  raw := kp * err + i_term;\n  out := LIMIT(0.0, raw, 100.0);\n  IF raw <> out THEN\n    i_term := out - kp * err;   (* Back-calculation anti-windup *)\n  END_IF;\nELSE\n  out := LIMIT(0.0, man_out, 100.0);\n  i_term := out - kp * err;     (* Tracking, so switching back to auto is bumpless *)\nEND_IF;\n\nat_limit := out <= 0.0 OR out >= 100.0;\nEND_PROGRAM\n",
+  "guided_steps": [],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "Output range",
+        "expr": "out >= 0.0 AND out <= 100.0"
+      },
+      {
+        "name": "Upper and lower limit flag",
+        "expr": "at_limit = (out <= 0.0 OR out >= 100.0)"
+      },
+      {
+        "name": "In manual, output = manual value",
+        "expr": "auto OR out = LIMIT(0.0, man_out, 100.0)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Manual",
+        "set": {
+          "sp": 50.0,
+          "pv": 40.0,
+          "man_out": 30.0
+        },
+        "cycles": 2,
+        "expect": {
+          "out": 30.0,
+          "at_limit": false
+        }
+      },
+      {
+        "name": "Manual value above the upper limit",
+        "set": {
+          "man_out": 120.0
+        },
+        "expect": {
+          "out": 100.0,
+          "at_limit": true
+        }
+      },
+      {
+        "name": "Manual 30%, error 0",
+        "set": {
+          "man_out": 30.0,
+          "pv": 50.0
+        },
+        "cycles": 2,
+        "expect": {
+          "out": 30.0
+        }
+      },
+      {
+        "name": "Bumpless switch to auto",
+        "set": {
+          "auto": true
+        },
+        "cycles": 5,
+        "expect": {
+          "out": 30.0,
+          "at_limit": false
+        }
+      },
+      {
+        "name": "Positive error for one cycle → proportional jump",
+        "set": {
+          "pv": 45.0
+        },
+        "cycles": 1,
+        "invariants": [
+          {
+            "name": "About 40%",
+            "expr": "out > 39.9 AND out < 40.5"
+          }
+        ]
+      },
+      {
+        "name": "Large error held for 10 seconds → saturation",
+        "set": {
+          "pv": 0.0
+        },
+        "ms": 10000,
+        "expect": {
+          "out": 100.0,
+          "at_limit": true
+        }
+      },
+      {
+        "name": "Error reverses",
+        "set": {
+          "pv": 52.0
+        },
+        "ms": 1000
+      },
+      {
+        "name": "Leaves saturation within 1 second",
+        "cycles": 1,
+        "invariants": [
+          {
+            "name": "Has left 100%",
+            "expr": "out < 99.0"
+          }
+        ]
+      },
+      {
+        "name": "Negative error → lower limit",
+        "set": {
+          "pv": 100.0
+        },
+        "ms": 3000,
+        "expect": {
+          "out": 0.0,
+          "at_limit": true
+        }
+      },
+      {
+        "name": "Switch to manual",
+        "set": {
+          "auto": false,
+          "man_out": 45.0
+        },
+        "expect": {
+          "out": 45.0,
+          "at_limit": false
+        }
+      },
+      {
+        "name": "Negative manual value is limited to 0",
+        "set": {
+          "man_out": -5.0
+        },
+        "expect": {
+          "out": 0.0,
+          "at_limit": true
+        }
+      }
+    ]
+  }
+}

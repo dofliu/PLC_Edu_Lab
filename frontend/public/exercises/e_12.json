@@ -1,0 +1,166 @@
+{
+  "exercise_id": "E-12",
+  "tier": "element",
+  "tier_label": "元件練習",
+  "difficulty": 1,
+  "title": "比較接點：超過 30 度就開風扇",
+  "tags": [
+    "比較",
+    "大於",
+    "邊界值"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "機箱溫度 `temp` **高於 30 度**，散熱風扇 `fan` 就轉；30 度以下（包含 30）就停。\n\n比較接點拿兩個數字來比，結果成立才導通。常用的有大於 `>`、大於等於 `>=`、小於 `<`、等於 `=`。",
+  "variables": [
+    {
+      "name": "temp",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "comment": "機箱溫度（°C）"
+    },
+    {
+      "name": "fan",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "散熱風扇"
+    }
+  ],
+  "reference_st": "PROGRAM CompareDrill\nVAR_INPUT\n  temp : INT;\nEND_VAR\nVAR_OUTPUT\n  fan : BOOL;\nEND_VAR\n\nfan := temp > 30;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：把比較的數字改成 30",
+      "concept": "「高於 30」不包含 30，用大於 `>`。包含 30 才用大於等於 `>=`，邊界值最容易寫錯。",
+      "instruction_ld": "把比較方塊右邊的數字改成 `30`。執行後在操作盒輸入不同的溫度試試看。",
+      "instruction_st": "寫成 `fan := temp > 30;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "25 度，風扇停",
+            "set": {
+              "temp": 25
+            },
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "剛好 30 度，還不轉",
+            "set": {
+              "temp": 30
+            },
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "31 度，風扇轉",
+            "set": {
+              "temp": 31
+            },
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "降到 28 度，風扇停",
+            "set": {
+              "temp": 28
+            },
+            "expect": {
+              "fan": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "25 度，風扇停",
+        "set": {
+          "temp": 25
+        },
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "剛好 30 度，還不轉",
+        "set": {
+          "temp": 30
+        },
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "31 度，風扇轉",
+        "set": {
+          "temp": 31
+        },
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "降到 28 度，風扇停",
+        "set": {
+          "temp": 28
+        },
+        "expect": {
+          "fan": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_12",
+    "variables": [
+      {
+        "name": "temp",
+        "type": "INT",
+        "dir": "VAR_INPUT",
+        "comment": "機箱溫度（°C）"
+      },
+      {
+        "name": "fan",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "散熱風扇"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "比較的數字還不對",
+        "logic": {
+          "kind": "compare",
+          "id": "cmp1",
+          "op": "GT",
+          "left": "temp",
+          "right": "0"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "fan"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_12\nVAR_INPUT\n  temp : INT;  (* 機箱溫度（°C） *)\nEND_VAR\nVAR_OUTPUT\n  fan : BOOL;  (* 散熱風扇 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

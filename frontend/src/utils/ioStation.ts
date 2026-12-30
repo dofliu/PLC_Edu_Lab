@@ -12,14 +12,23 @@ export interface StationControl {
   tone: ControlTone;
 }
 
-const SWITCH_WORDS = /開關|選擇|常閉|持續|感測|偵測|感應|光電|繼電器|極限|到位|estop/i;
+// 說明可以是中文或英文。英文版題庫的說明是翻譯過的，兩種語言要判斷成同一種元件：
+// __tests__/i18n.test.ts 會逐題比對。
+const SWITCH_WORDS = /開關|選擇|常閉|持續|感測|偵測|感應|光電|繼電器|極限|到位|estop|\b(switch|selector|sensor|detector|photo-?eye|photocell|relay|limit|maintained|normally closed|in position|e-?stop|emergency stop)\b/i;
 /** 名稱已經寫明是按鈕，說明裡就算出現「選擇」也不是旋鈕 */
 const BUTTON_NAME = /(^|_)btn(_|$)/i;
-const PUSH_WORDS = /按鈕|按鍵|鍵|點動|硬幣|脈波|脈衝|請求|呼叫|確認|復歸|歸零|重置/;
+const PUSH_WORDS = /按鈕|按鍵|鍵|點動|硬幣|脈波|脈衝|請求|呼叫|確認|復歸|歸零|重置|\b(button|pushbutton|key|jog|coin|pulse|request|call|confirm|acknowledge|reset|clear)\b/i;
 const PUSH_NAMES = /(^|_)(btn|start|stop|reset|rst|ack|abort|refund)(_|$)|^call\d+$/i;
 
+const TONES: [ControlTone, RegExp, RegExp][] = [
+  ['reset', /復歸|歸零|重置|確認|消音|\b(reset|clear|confirm|acknowledge|mute|silence)\b/i, /(^|_)(reset|rst|ack)(_|$)/i],
+  ['stop', /停止|中止|急停|\b(stop|abort|e-?stop|emergency)\b/i, /(^|_)(stop|abort|estop)(_|$)/i],
+  ['trip', /過載|故障|異常|警報|\b(overload|fault|abnormal|alarm)\b/i, /^$/],
+  ['go', /啟動|起動|開始|\b(start|begin)\b/i, /(^|_)start(_|$)/i],
+];
+
 export function describeControl(name: string, comment = ''): StationControl {
-  const label = comment.replace(/[（(].*$/, '').replace(/按鈕$|按鍵$/, '').trim();
+  const label = comment.replace(/[（(].*$/, '').trim().replace(/按鈕$|按鍵$|\s*(push)?button$/i, '').trim();
   const text = `${name} ${comment}`;
 
   const kind: ControlKind = !BUTTON_NAME.test(name) && SWITCH_WORDS.test(text)
@@ -28,12 +37,7 @@ export function describeControl(name: string, comment = ''): StationControl {
       ? 'push'
       : 'switch';
 
-  let tone: ControlTone = 'plain';
-  if (/復歸|歸零|重置|確認|消音/.test(comment) || /(^|_)(reset|rst|ack)(_|$)/i.test(name)) tone = 'reset';
-  else if (/停止|中止|急停/.test(comment) || /(^|_)(stop|abort|estop)(_|$)/i.test(name)) tone = 'stop';
-  else if (/過載|故障|異常|警報/.test(comment)) tone = 'trip';
-  else if (/啟動|起動|開始/.test(comment) || /(^|_)start(_|$)/i.test(name)) tone = 'go';
-
+  const tone = TONES.find(([, words, names]) => words.test(comment) || names.test(name))?.[0] ?? 'plain';
   return { name, label: label || name, kind, tone };
 }
 

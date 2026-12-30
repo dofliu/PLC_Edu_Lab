@@ -1,0 +1,200 @@
+{
+  "exercise_id": "E-04",
+  "tier": "element",
+  "tier_label": "Element drills",
+  "difficulty": 1,
+  "title": "Parallel (OR): runs when any one condition is true",
+  "tags": [
+    "Parallel",
+    "OR"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "The front door and the back door each have a button, `pb_front` and `pb_back`. Whichever one is pressed, the doorbell `bell` must ring.\n\nTwo contacts placed one above the other mean \"or\" (OR): power has two paths it can take, and one conducting path is enough.",
+  "variables": [
+    {
+      "name": "pb_front",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Front door button"
+    },
+    {
+      "name": "pb_back",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Back door button"
+    },
+    {
+      "name": "bell",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Doorbell"
+    }
+  ],
+  "reference_st": "PROGRAM ParallelOr\nVAR_INPUT\n  pb_front : BOOL;\n  pb_back : BOOL;\nEND_VAR\nVAR_OUTPUT\n  bell : BOOL;\nEND_VAR\n\nbell := pb_front OR pb_back;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Add a second contact in parallel",
+      "concept": "Parallel means opening one more path. When any one path conducts, the coil on the right turns on.",
+      "instruction_ld": "Click \"+ Parallel branch (OR)\" on the toolbar and set the new contact that appears to `pb_back`.",
+      "instruction_st": "Write `bell := pb_front OR pb_back;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Neither pressed, no ring",
+            "set": {
+              "pb_front": false,
+              "pb_back": false
+            },
+            "expect": {
+              "bell": false
+            }
+          },
+          {
+            "name": "Press the front door button, doorbell rings",
+            "set": {
+              "pb_front": true
+            },
+            "expect": {
+              "bell": true
+            }
+          },
+          {
+            "name": "Press the back door button instead, it rings too",
+            "set": {
+              "pb_front": false,
+              "pb_back": true
+            },
+            "expect": {
+              "bell": true
+            }
+          },
+          {
+            "name": "Press both together, still rings",
+            "set": {
+              "pb_front": true
+            },
+            "expect": {
+              "bell": true
+            }
+          },
+          {
+            "name": "Release both, it stops",
+            "set": {
+              "pb_front": false,
+              "pb_back": false
+            },
+            "expect": {
+              "bell": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Neither pressed, no ring",
+        "set": {
+          "pb_front": false,
+          "pb_back": false
+        },
+        "expect": {
+          "bell": false
+        }
+      },
+      {
+        "name": "Press the front door button, doorbell rings",
+        "set": {
+          "pb_front": true
+        },
+        "expect": {
+          "bell": true
+        }
+      },
+      {
+        "name": "Press the back door button instead, it rings too",
+        "set": {
+          "pb_front": false,
+          "pb_back": true
+        },
+        "expect": {
+          "bell": true
+        }
+      },
+      {
+        "name": "Press both together, still rings",
+        "set": {
+          "pb_front": true
+        },
+        "expect": {
+          "bell": true
+        }
+      },
+      {
+        "name": "Release both, it stops",
+        "set": {
+          "pb_front": false,
+          "pb_back": false
+        },
+        "expect": {
+          "bell": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_E_04",
+    "variables": [
+      {
+        "name": "pb_front",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Front door button"
+      },
+      {
+        "name": "pb_back",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Back door button"
+      },
+      {
+        "name": "bell",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Doorbell"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "The back door button is not connected yet",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "pb_front"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "bell"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_E_04\nVAR_INPUT\n  pb_front : BOOL;  (* Front door button *)\n  pb_back : BOOL;  (* Back door button *)\nEND_VAR\nVAR_OUTPUT\n  bell : BOOL;  (* Doorbell *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

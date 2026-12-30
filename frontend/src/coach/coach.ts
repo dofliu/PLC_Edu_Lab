@@ -1,6 +1,7 @@
 import type { Diagnostic, ExercisePack, LdIr, LogicNode, OutputNode, PlcVariable, TestRunResult } from '../types/plc';
 import { readCheck, showValue, type CheckView } from '../utils/testText';
 import { COACH_HINTS, type HintPair } from './hints';
+import { gap, tr } from '../i18n';
 
 /** 助教自己跑的一次檢查：先試還沒通過的步驟，都對了才跑完整測試 */
 export interface CoachRun {
@@ -51,7 +52,7 @@ type Value = boolean | number | string;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const CMP: Record<string, string> = { EQ: '=', NE: '≠', GT: '>', GE: '≥', LT: '<', LE: '≤' };
 
-const seconds = (ms: number) => `${Number((ms / 1000).toFixed(ms < 1000 ? 2 : 1))} 秒`;
+const seconds = (ms: number) => tr('{0} 秒', Number((ms / 1000).toFixed(ms < 1000 ? 2 : 1)));
 
 export function hintFor(exerciseId: string, name: string): HintPair | null {
   const all = COACH_HINTS[exerciseId];
@@ -172,13 +173,14 @@ function livePath(node: LogicNode, known: Known): Leaf[] {
   return node.kind === 'true' ? [] : [node];
 }
 
-const nameLeaf = (n: Leaf) => (n.kind === 'contact' ? `\`${n.var}\`${n.op === 'NC' ? ' 的常閉接點' : ''}` : `\`${n.left} ${CMP[n.op]} ${n.right}\``);
+const nameLeaf = (n: Leaf) =>
+  n.kind === 'contact' ? (n.op === 'NC' ? tr('`{0}` 的常閉接點', n.var) : `\`${n.var}\``) : `\`${n.left} ${CMP[n.op]} ${n.right}\``;
 
 const whyBlocked = (n: Leaf) => {
-  if (n.kind === 'compare') return `\`${n.left} ${CMP[n.op]} ${n.right}\` 不成立`;
-  if (n.op === 'NC') return `\`${n.var}\` 是 TRUE，常閉接點斷開`;
-  if (n.op === 'N') return `\`${n.var}\` 沒有剛斷開`;
-  return `\`${n.var}\` 是 FALSE`;
+  if (n.kind === 'compare') return tr('`{0} {1} {2}` 不成立', n.left, CMP[n.op], n.right);
+  if (n.op === 'NC') return tr('`{0}` 是 TRUE，常閉接點斷開', n.var);
+  if (n.op === 'N') return tr('`{0}` 沒有剛斷開', n.var);
+  return tr('`{0}` 是 FALSE', n.var);
 };
 
 /** 變數名稱前後留空格，中文和中文之間不留 */
@@ -187,7 +189,7 @@ const unique = (list: string[]) => [...new Set(list)];
 const leavesOf = (n: LogicNode): Leaf[] =>
   n.kind === 'series' ? n.items.flatMap(leavesOf) : n.kind === 'parallel' ? n.branches.flatMap(leavesOf) : n.kind === 'true' ? [] : [n];
 const isOwn = (n: Leaf, name: string) => n.kind === 'contact' && same(n.var, name);
-const allHold = (names: string[]) => `${names.join('、')} ${names.length > 1 ? '都' : ''}成立`;
+const allHold = (names: string[]) => (names.length > 1 ? tr('{0} 都成立', names.join(tr('、'))) : tr('{0} 成立', names[0] ?? ''));
 
 // ----- 第一個提示：從證據說要看哪裡 -----
 
@@ -204,34 +206,45 @@ interface Clue {
 /** 不管走哪條路都要經過的接點 */
 const mustPass = (n: LogicNode): Leaf[] => (n.kind === 'series' ? n.items.flatMap(mustPass) : n.kind === 'contact' || n.kind === 'compare' ? [n] : []);
 
-const checkOne = '用「單步」重現一次，看它停在什麼值。';
+const checkOne = tr('用「單步」重現一次，看它停在什麼值。');
 
-const VERB = { NORMAL: '決定', NEG: '決定', SET: '設定', RESET: '清除', calc: '決定' } as const;
+// 每一種寫法各自一整句：英文的動詞要跟著主詞變化，拆成「動詞＋句子」翻不好
+const ACTING = {
+  NORMAL: (no: number, name: string, path: string) => tr('第 {0} 條迴路現在正在決定 `{1}`，電經過 {2}。想一想，這時候它應該動作嗎？', no, name, path),
+  SET: (no: number, name: string, path: string) => tr('第 {0} 條迴路現在正在設定 `{1}`，電經過 {2}。想一想，這時候它應該動作嗎？', no, name, path),
+  RESET: (no: number, name: string, path: string) => tr('第 {0} 條迴路現在正在清除 `{1}`，電經過 {2}。想一想，這時候它應該動作嗎？', no, name, path),
+};
+const OWNER = {
+  NORMAL: (name: string, no: number) => tr('決定 `{0}` 的是第 {1} 條迴路。', name, no),
+  SET: (name: string, no: number) => tr('設定 `{0}` 的是第 {1} 條迴路。', name, no),
+  RESET: (name: string, no: number) => tr('清除 `{0}` 的是第 {1} 條迴路。', name, no),
+};
+const verbOf = (kind: string): keyof typeof OWNER => (kind === 'SET' || kind === 'RESET' ? kind : 'NORMAL');
 
 function lookAtLadder(ld: LdIr, clue: Clue, known: Known): { text: string; target: CoachTarget | null } {
   const { name, expected, actual } = clue;
   const all = ladderWriters(ld, name);
   if (all.length === 0) {
-    const how = typeof expected === 'number' ? '再加上寫入它的那一條。' : '再加一條，右端接上它的線圈。';
-    return { text: `還沒有任何一條迴路寫到 \`${name}\`。先想好它什麼時候要改變，${how}`, target: null };
+    const how = typeof expected === 'number' ? tr('再加上寫入它的那一條。') : tr('再加一條，右端接上它的線圈。');
+    return { text: tr('還沒有任何一條迴路寫到 `{0}`。先想好它什麼時候要改變，{1}', name, how), target: null };
   }
 
-  const at = (w: Writer): CoachTarget => ({ rungId: w.rungId, label: `第 ${w.no} 條迴路` });
+  const at = (w: Writer): CoachTarget => ({ rungId: w.rungId, label: tr('第 {0} 條迴路', w.no) });
   const coils = all.filter((w) => w.kind === 'NORMAL' || w.kind === 'NEG');
   const last = all[all.length - 1];
   if (coils.length > 1) {
     const final = coils[coils.length - 1];
     return {
-      text: `\`${name}\` 的線圈寫了 ${coils.length} 次，在第 ${coils.map((w) => w.no).join('、')} 條。每次掃描只有最後一次算數，前面的結果都會被蓋掉。`,
+      text: tr('`{0}` 的線圈寫了 {1} 次，在第 {2} 條。每次掃描只有最後一次算數，前面的結果都會被蓋掉。', name, coils.length, coils.map((w) => w.no).join(tr('、'))),
       target: at(final),
     };
   }
 
   if (typeof expected === 'number' && typeof actual === 'number') {
-    return { text: lookAtNumber(name, expected, actual, `第 ${last.no} 條迴路`), target: at(last) };
+    return { text: lookAtNumber(name, expected, actual, tr('第 {0} 條迴路', last.no)), target: at(last) };
   }
 
-  if (clue.once) return { text: onceText(name, expected, `第 ${last.no} 條迴路`), target: at(last) };
+  if (clue.once) return { text: onceText(name, expected, tr('第 {0} 條迴路', last.no)), target: at(last) };
 
   if (typeof expected === 'boolean' && typeof actual === 'boolean' && expected !== actual) {
     const sets = all.filter((w) => w.kind === 'SET');
@@ -241,21 +254,22 @@ function lookAtLadder(ld: LdIr, clue: Clue, known: Known): { text: string; targe
       const push = expected ? sets : resets;
       const pull = expected ? resets : sets;
       if (push.length === 0) {
-        return { text: `\`${name}\` 只有${expected ? '清除，沒有設定' : '設定，沒有清除'}的迴路，所以一直${expected ? '亮不起來' : '停在 TRUE'}。`, target: at(last) };
+        return { text: expected ? tr('`{0}` 只有清除，沒有設定的迴路，所以一直亮不起來。', name) : tr('`{0}` 只有設定，沒有清除的迴路，所以一直停在 TRUE。', name), target: at(last) };
       }
       const winning = pull.find((w) => flows(w.logic, known) === true);
       if (winning) {
         const path = livePath(winning.logic, known).map(nameLeaf);
         return {
-          text: `第 ${winning.no} 條迴路現在正在${VERB[winning.kind]} \`${name}\`，電經過 ${unique(path).join('、')}。想一想，這時候它應該動作嗎？`,
+          text: ACTING[verbOf(winning.kind)](winning.no, name, unique(path).join(tr('、'))),
           target: at(winning),
         };
       }
       const stop = blockers(push[0].logic, known);
       return {
         text:
-          `${VERB[push[0].kind]} \`${name}\` 的是第 ${push[0].no} 條迴路。` +
-          (stop.length ? `現在 ${unique(stop.map(whyBlocked)).join('；')}，所以沒有動作。` : '看它該動作的時候有沒有接通。'),
+          OWNER[verbOf(push[0].kind)](name, push[0].no) +
+          gap() +
+          (stop.length ? tr('現在 {0}，所以沒有動作。', unique(stop.map(whyBlocked)).join(tr('；'))) : tr('看它該動作的時候有沒有接通。')),
         target: at(push[0]),
       };
     }
@@ -269,7 +283,7 @@ function lookAtLadder(ld: LdIr, clue: Clue, known: Known): { text: string; targe
         const wall = mustPass(w.logic).filter((n) => n.kind === 'contact' && /^N[OC]$/.test(n.op) && clue.idle.has(n.var.toLowerCase()) && flows(n, known) === false);
         if (wall.length) {
           return {
-            text: `第 ${w.no} 條迴路的電過不去：${unique(wall.map(whyBlocked)).join('；')}，而且從頭到現在都沒有變過。這裡該用常開接點，還是常閉接點？`,
+            text: tr('第 {0} 條迴路的電過不去：{1}，而且從頭到現在都沒有變過。這裡該用常開接點，還是常閉接點？', w.no, unique(wall.map(whyBlocked)).join(tr('；'))),
             target: at(w),
           };
         }
@@ -279,8 +293,8 @@ function lookAtLadder(ld: LdIr, clue: Clue, known: Known): { text: string; targe
         const unsure = suspects(w.logic, known);
         return {
           text: stop.length
-            ? `第 ${w.no} 條迴路的電過不去：${unique(stop.map(whyBlocked)).slice(0, 4).join('；')}。這時候，電還有別的路可以走嗎？`
-            : `第 ${w.no} 條迴路的電過不去，問題在 ${unique(unsure.map(nameLeaf)).slice(0, 3).join('、')}。${checkOne}`,
+            ? tr('第 {0} 條迴路的電過不去：{1}。這時候，電還有別的路可以走嗎？', w.no, unique(stop.map(whyBlocked)).slice(0, 4).join(tr('；')))
+            : tr('第 {0} 條迴路的電過不去，問題在 {1}。{2}', w.no, unique(unsure.map(nameLeaf)).slice(0, 3).join(tr('、')), checkOne),
           target: at(w),
         };
       }
@@ -288,19 +302,19 @@ function lookAtLadder(ld: LdIr, clue: Clue, known: Known): { text: string; targe
         const path = unique(livePath(w.logic, known).map(nameLeaf));
         return {
           text: path.length
-            ? `第 ${w.no} 條迴路還有電：電從 ${path.join('、')} 流過去。這條路上，沒有接點會在這時候斷開。`
-            : `第 ${w.no} 條迴路左邊沒有任何條件，所以一直有電。`,
+            ? tr('第 {0} 條迴路還有電：電從 {1} 流過去。這條路上，沒有接點會在這時候斷開。', w.no, path.join(tr('、')))
+            : tr('第 {0} 條迴路左邊沒有任何條件，所以一直有電。', w.no),
           target: at(w),
         };
       }
     }
   }
 
-  return { text: `決定 \`${name}\` 的是第 ${last.no} 條迴路。把它的條件逐一和上面的狀況對照，看哪一個和你想的不一樣。`, target: at(last) };
+  return { text: tr('決定 `{0}` 的是第 {1} 條迴路。把它的條件逐一和上面的狀況對照，看哪一個和你想的不一樣。', name, last.no), target: at(last) };
 }
 
 const onceText = (name: string, expected: unknown, where: string) =>
-  `這段時間裡，\`${name}\` 至少要有一次變成 ${showValue(expected)}，結果一直沒有。它在${where}決定，看它會不會自己變化，還是只停在同一個值。`;
+  tr('這段時間裡，`{0}` 至少要有一次變成 {1}，結果一直沒有。它在{2}決定，看它會不會自己變化，還是只停在同一個值。', name, showValue(expected), where);
 
 /** 步驟編號這類變數，差多少沒有意義，重點是太早還是太晚換 */
 const STEP_LIKE = /(step|phase|stage|state|station)$/i;
@@ -309,29 +323,29 @@ const PICK_LIKE = /(lead|floor|next_pump|class)$/i;
 function lookAtNumber(name: string, expected: number, actual: number, where: string): string {
   if (STEP_LIKE.test(name)) {
     return actual < expected
-      ? `\`${name}\` 應該已經到 ${expected}，現在還是 ${actual}。它在${where}改變，看換過去的條件缺了哪一個。`
-      : `\`${name}\` 應該還在 ${expected}，現在已經是 ${actual}。它在${where}改變，看是哪個條件讓它太早換過去。`;
+      ? tr('`{0}` 應該已經到 {1}，現在還是 {2}。它在{3}改變，看換過去的條件缺了哪一個。', name, expected, actual, where)
+      : tr('`{0}` 應該還在 {1}，現在已經是 {2}。它在{3}改變，看是哪個條件讓它太早換過去。', name, expected, actual, where);
   }
-  if (PICK_LIKE.test(name)) return `\`${name}\` 應該是 ${expected}，現在是 ${actual}。它在${where}改變，看是哪個條件改了它，或是該改的時候沒有改。`;
+  if (PICK_LIKE.test(name)) return tr('`{0}` 應該是 {1}，現在是 {2}。它在{3}改變，看是哪個條件改了它，或是該改的時候沒有改。', name, expected, actual, where);
   const gap = Number(Math.abs(expected - actual).toFixed(3));
   return actual < expected
-    ? `\`${name}\` 少了 ${gap}。它在${where}改變，看該加的時候有沒有執行到，或是不是太早歸零。`
-    : `\`${name}\` 多了 ${gap}。它在${where}改變，看同一個訊號有沒有重複算，或是該歸零的時候沒有歸零。`;
+    ? tr('`{0}` 少了 {1}。它在{2}改變，看該加的時候有沒有執行到，或是不是太早歸零。', name, gap, where)
+    : tr('`{0}` 多了 {1}。它在{2}改變，看同一個訊號有沒有重複算，或是該歸零的時候沒有歸零。', name, gap, where);
 }
 
 function lookAtSt(program: CoachProgram, clue: Clue, known: Known): { text: string; target: CoachTarget | null } {
   const { name, expected, actual } = clue;
   const lines = stLines(program.st, name);
   if (lines.length === 0) {
-    const when = typeof expected === 'number' ? '改變、變成多少' : '成立';
-    return { text: `程式裡還沒有任何一行寫到 \`${name}\`。先想好它什麼時候要${when}，再加上那一行。`, target: null };
+    const when = typeof expected === 'number' ? tr('改變、變成多少') : tr('成立');
+    return { text: tr('程式裡還沒有任何一行寫到 `{0}`。先想好它什麼時候要{1}，再加上那一行。', name, when), target: null };
   }
-  const target: CoachTarget = { line: lines[lines.length - 1], label: `第 ${lines[lines.length - 1]} 行` };
+  const target: CoachTarget = { line: lines[lines.length - 1], label: tr('第 {0} 行', lines[lines.length - 1]) };
   if (typeof expected === 'number' && typeof actual === 'number') {
-    return { text: lookAtNumber(name, expected, actual, `第 ${lines.join('、')} 行`), target };
+    return { text: lookAtNumber(name, expected, actual, tr('第 {0} 行', lines.join(tr('、')))), target };
   }
 
-  if (clue.once) return { text: onceText(name, expected, `第 ${lines.join('、')} 行`), target };
+  if (clue.once) return { text: onceText(name, expected, tr('第 {0} 行', lines.join(tr('、')))), target };
 
   // 分支裡各寫一次 TRUE / FALSE：直接說這時候該走到哪一行
   if (lines.length > 1 && typeof expected === 'boolean' && expected !== actual) {
@@ -342,10 +356,10 @@ function lookAtSt(program: CoachProgram, clue: Clue, known: Known): { text: stri
       const word = showValue(expected);
       return want.length
         ? {
-            text: `這時候應該執行第 ${want.join(' 或 ')} 行，把 \`${name}\` 變成 ${word}。看那一段的條件為什麼沒有成立，或是後面又被別行蓋掉。`,
-            target: { line: want[0], label: `第 ${want[0]} 行` },
+            text: tr('這時候應該執行第 {0} 行，把 `{1}` 變成 {2}。看那一段的條件為什麼沒有成立，或是後面又被別行蓋掉。', want.join(tr(' 或 ')), name, word),
+            target: { line: want[0], label: tr('第 {0} 行', want[0]) },
           }
-        : { text: `程式裡沒有任何一行會把 \`${name}\` 變成 ${word}。它在第 ${lines.join('、')} 行都是寫 ${showValue(!expected)}。`, target };
+        : { text: tr('程式裡沒有任何一行會把 `{0}` 變成 {1}。它在第 {2} 行都是寫 {3}。', name, word, lines.join(tr('、')), showValue(!expected)), target };
     }
   }
 
@@ -355,24 +369,24 @@ function lookAtSt(program: CoachProgram, clue: Clue, known: Known): { text: stri
     const { logic } = writers[0];
     if (expected) {
       const stop = blockers(logic, known).filter((n) => !isOwn(n, name));
-      if (stop.length) return { text: `第 ${lines[0]} 行算出來是 FALSE，因為 ${unique(stop.map(whyBlockedSt)).slice(0, 4).join('；')}。這時候還有別的條件可以讓它成立嗎？`, target };
+      if (stop.length) return { text: tr('第 {0} 行算出來是 FALSE，因為 {1}。這時候還有別的條件可以讓它成立嗎？', lines[0], unique(stop.map(whyBlockedSt)).slice(0, 4).join(tr('；'))), target };
       const unsure = unique(suspects(logic, known).map(nameLeafSt)).slice(0, 3);
-      if (unsure.length) return { text: `第 ${lines[0]} 行算出來是 FALSE，要查的是 ${unsure.join('、')}。${checkOne}`, target };
+      if (unsure.length) return { text: tr('第 {0} 行算出來是 FALSE，要查的是 {1}。{2}', lines[0], unsure.join(tr('、')), checkOne), target };
     } else if (flows(logic, known) !== false) {
       const path = unique(livePath(logic, known).map(nameLeafSt));
-      if (path.length) return { text: `第 ${lines[0]} 行算出來還是 TRUE，因為 ${allHold(path)}。這時候沒有條件把它擋下來。`, target };
+      if (path.length) return { text: tr('第 {0} 行算出來還是 TRUE，因為 {1}。這時候沒有條件把它擋下來。', lines[0], allHold(path)), target };
     }
   }
   return {
     text:
       lines.length === 1
-        ? `決定 \`${name}\` 的是第 ${lines[0]} 行。把上面的狀況代進去，看結果和你想的一不一樣。`
-        : `\`${name}\` 在第 ${lines.join('、')} 行都有寫到，最後執行到的那一行才算數。用上面的狀況走一遍，看程式會進到哪一行。`,
+        ? tr('決定 `{0}` 的是第 {1} 行。把上面的狀況代進去，看結果和你想的一不一樣。', name, lines[0])
+        : tr('`{0}` 在第 {1} 行都有寫到，最後執行到的那一行才算數。用上面的狀況走一遍，看程式會進到哪一行。', name, lines.join(tr('、'))),
     target,
   };
 }
 
-const whyBlockedSt = (n: Leaf) => (n.kind === 'contact' && n.op === 'NC' ? `\`${n.var}\` 是 TRUE，\`NOT ${n.var}\` 就不成立` : whyBlocked(n));
+const whyBlockedSt = (n: Leaf) => (n.kind === 'contact' && n.op === 'NC' ? tr('`{0}` 是 TRUE，`NOT {1}` 就不成立', n.var, n.var) : whyBlocked(n));
 const nameLeafSt = (n: Leaf) => (n.kind === 'contact' ? `\`${n.op === 'NC' ? 'NOT ' : ''}${n.var}\`` : nameLeaf(n));
 
 // ----- 整理成一份報告 -----
@@ -387,14 +401,14 @@ function initial(v: PlcVariable): Value {
 function targetOf(d: Diagnostic | undefined, ld: LdIr | null): CoachTarget | null {
   if (d?.rung_id) {
     const at = ld?.rungs.findIndex((r) => r.id === d.rung_id) ?? -1;
-    return { rungId: d.rung_id, label: at >= 0 ? `第 ${at + 1} 條迴路` : '那條迴路' };
+    return { rungId: d.rung_id, label: at >= 0 ? tr('第 {0} 條迴路', at + 1) : tr('那條迴路') };
   }
-  return d?.line ? { line: d.line, label: `第 ${d.line} 行` } : null;
+  return d?.line ? { line: d.line, label: tr('第 {0} 行', d.line) } : null;
 }
 
 export function brokenReport(diagnostics: Diagnostic[], ld: LdIr | null, error = ''): CoachReport {
   const d = diagnostics.find((x) => x.severity === 'error') ?? diagnostics[0];
-  const text = d ? d.zh_msg || d.msg : error || '測試沒有跑完，請再檢查一次。';
+  const text = d ? d.zh_msg || d.msg : error || tr('測試沒有跑完，請再檢查一次。');
   return { state: 'broken', key: `broken:${text}`, text, tip: d?.zh_hint ?? '', target: targetOf(d, ld) };
 }
 
@@ -471,23 +485,23 @@ export function buildReport(exercise: ExercisePack, run: CoachRun): CoachReport 
   }
 
   const look = program.mode === 'LD' && program.ld ? lookAtLadder(program.ld, clue, known) : lookAtSt(program, clue, known);
-  const trap = diagnostics.find((d) => /分支裡面/.test(d.zh_msg ?? ''));
+  const trap = diagnostics.find((d) => /called inside IF\/CASE/.test(d.msg ?? '') || /分支裡面|inside a conditional branch/.test(d.zh_msg ?? ''));
   const [concept, direction] = hintFor(exercise.exercise_id, name) ?? [
-    '先不看程式，用自己的話說一次：這個輸出什麼時候要成立，什麼時候一定不能成立？',
-    '把剛才說的條件一個一個對到程式裡，缺哪一個就補哪一個。',
+    tr('先不看程式，用自己的話說一次：這個輸出什麼時候要成立，什麼時候一定不能成立？'),
+    tr('把剛才說的條件一個一個對到程式裡，缺哪一個就補哪一個。'),
   ];
 
   return {
     state: 'stuck',
     key: [step?.no ?? 'full', at, isRule ? first!.name : name].join(':'),
-    where: step ? `卡在第 ${step.no} 步：${step.title}` : '完整測試還沒過關',
+    where: step ? tr('卡在第 {0} 步：{1}', step.no, step.title) : tr('完整測試還沒過關'),
     scene: failing ? (step && result.steps.length === 1 ? '' : failing.step) : '',
     ahead,
     changed,
     waited: failing && (lasted > exercise.scan_ms || changed.length === 0) ? seconds(lasted) : '',
     facts: facts.map((c) => ({ name: c.name, expected: showValue(c.expected), actual: showValue(c.actual), once: c.once })),
     rule: bad.find((c) => c.rule)?.name ?? '',
-    hints: [tidy(trap ? `${look.text}\n另外，${trap.zh_msg}${trap.zh_hint ?? ''}` : look.text), concept, direction],
+    hints: [tidy(trap ? tr('{0}\n另外，{1}', look.text, [trap.zh_msg, trap.zh_hint].filter(Boolean).join(gap())) : look.text), concept, direction],
     target: look.target,
   };
 }
