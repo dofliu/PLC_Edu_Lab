@@ -94,7 +94,7 @@ export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, programText, d
         )}
         {show.phase === 'play' && show.rate !== 1 && <p className="show-rate">{show.rate > 1 ? `快轉 ${show.rate} 倍` : '慢動作'}</p>}
         {ended && mine && (
-          <div className="show-plate">
+          <div className="nameplate show-plate">
             <strong>
               <b>{id}</b>
               {title}

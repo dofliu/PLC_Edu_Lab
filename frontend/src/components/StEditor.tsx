@@ -53,7 +53,7 @@ const stLanguage = StreamLanguage.define<{ inComment: boolean }>({
       if (u === 'TRUE' || u === 'FALSE') return 'bool';
       if (ST_KEYWORDS.has(u)) return 'keyword';
       if (ST_TYPES.has(u)) return 'typeName';
-      if (ST_FBS.has(u)) return 'special';
+      if (ST_FBS.has(u)) return 'variableName.special';
       return 'variableName';
     }
     if (stream.match(/:=|=>|<>|<=|>=|\.\./)) return 'operator';

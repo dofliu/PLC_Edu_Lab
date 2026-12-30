@@ -285,8 +285,5 @@
       }
     ]
   },
-  "hints": [
-    "記得先設定 `dispense := FALSE;` 讓出料只在購買觸發的那一個掃描週期成立。"
-  ],
   "starter_st": "PROGRAM P_L_02\nVAR_INPUT\n  coin_10 : BOOL;  (* 投入 10 元硬幣 *)\n  coin_50 : BOOL;  (* 投入 50 元硬幣 *)\n  buy_btn : BOOL;  (* 選擇飲料購買鍵 *)\n  refund : BOOL;  (* 退幣按鈕 *)\nEND_VAR\nVAR_OUTPUT\n  balance : INT;  (* 目前餘額（元） *)\n  ready_lamp : BOOL;  (* 餘額足夠可購買燈 *)\n  dispense : BOOL;  (* 飲料出貨動作 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

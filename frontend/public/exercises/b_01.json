@@ -632,9 +632,5 @@
         }
       }
     ]
-  },
-  "hints": [
-    "馬達自保持需要把 motor(NO) 並聯在 start(NO) 上，再把 stop(NC) 與 fault_lamp(NC) 串聯在右側。",
-    "故障栓鎖可用 SET/RESET，或 ST 的 `IF overload THEN ... ELSIF reset THEN ...`（自動確保 overload 優先！）。"
-  ]
+  }
 }

@@ -274,8 +274,5 @@
       }
     ]
   },
-  "hints": [
-    "注意消音 `silenced` 只影響 `alarm_bell := fire_latched AND NOT silenced;`；不可關閉排煙或灑水。"
-  ],
   "starter_st": "PROGRAM P_L_07\nVAR_INPUT\n  smoke_det : BOOL;  (* 煙霧偵測器 *)\n  temp_hi : BOOL;  (* 定溫火警偵測器 *)\n  silence_btn : BOOL;  (* 警鈴消音鍵 *)\n  reset_btn : BOOL;  (* 火警系統復歸鍵 *)\nEND_VAR\nVAR_OUTPUT\n  fire_latched : BOOL;  (* 火警栓鎖狀態 *)\n  exhaust_fan : BOOL;  (* 強制排煙風機 *)\n  sprinkler : BOOL;  (* 自動灑水電磁閥 *)\n  alarm_bell : BOOL;  (* 火警警鈴 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

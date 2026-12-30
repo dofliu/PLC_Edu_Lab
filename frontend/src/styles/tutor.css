@@ -1,0 +1,387 @@
+/* ===== 引導助教 =====
+   寬螢幕佔用步驟欄的位置，程式和機台都看得到；其他寬度浮在右下角或下緣 */
+.tu {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface-2);
+  font-size: 15px;
+  line-height: 1.65;
+}
+.tu[hidden] {
+  display: none;
+}
+@media (min-width: 1180px) {
+  .tu {
+    flex: 0 0 372px;
+    border-right: 1px solid var(--bd-strong);
+  }
+  .tu:not([hidden]) ~ .ws-steps {
+    display: none;
+  }
+}
+@media (max-width: 1179px) {
+  .tu {
+    position: fixed;
+    z-index: 30;
+    right: 12px;
+    bottom: 46px;
+    width: calc(44% - 24px);
+    height: min(620px, 66dvh);
+    border: 1px solid var(--bd-strong);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: var(--shadow-2);
+  }
+}
+.tu :is(h3, h4, dl, dd, pre) {
+  margin: 0;
+}
+.tu-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 4px 0 20px;
+  border-bottom: 1px solid var(--bd-strong);
+}
+.tu-head h2 {
+  flex: 1 1 0;
+  font-size: 17px;
+  font-weight: 700;
+  outline: none;
+}
+.tu-head .sh-close {
+  background: transparent;
+}
+.tu-head .sh-close:hover {
+  background: var(--surface-3);
+}
+.tu-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 0;
+}
+.tu-report {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+.tu-report.old > :not(.tu-hints) {
+  opacity: 0.55;
+}
+.tu-report h3 {
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.tu-report > .btn-plain {
+  align-self: flex-start;
+}
+.tu-wait {
+  color: var(--fg-muted);
+}
+.tu-error {
+  margin-bottom: 16px !important;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--er-bg);
+}
+.tu-ahead {
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: var(--ok-bg);
+  font-size: 14px;
+}
+.tu-passed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--ok-bg);
+}
+.tu-passed h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tu-passed svg {
+  color: var(--ok);
+}
+
+/* 卡住的狀況 */
+.tu-facts {
+  display: grid;
+  gap: 4px;
+}
+.tu-facts div {
+  display: flex;
+  gap: 12px;
+}
+.tu-facts dt {
+  flex: 0 0 4.2em;
+  color: var(--fg-muted);
+}
+.tu-facts dd {
+  min-width: 0;
+}
+.tu-facts code {
+  font-family: var(--font-code);
+  font-size: 0.94em;
+  font-weight: 700;
+}
+.tu-changed {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+}
+.tu-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface);
+  text-align: left;
+}
+.tu-table :is(th, td) {
+  padding: 8px 6px 8px 12px;
+  vertical-align: baseline;
+}
+.tu-table thead th {
+  padding-bottom: 0;
+  color: var(--fg-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.tu-table tbody th {
+  font-family: var(--font-code);
+  font-weight: 700;
+}
+.tu-table tbody tr + tr > * {
+  border-top: 1px solid var(--bd);
+}
+.tu-table small {
+  display: block;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+.tu-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tu-val:is(.on, .off)::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--fg);
+  border-radius: 50%;
+}
+.tu-val.on::before {
+  background: #2bd98f;
+}
+
+/* 三個提示接在同一條母線上，打開一個就接通一個 */
+.tu-hints {
+  position: relative;
+  padding: 2px 0 0 !important;
+  list-style: none;
+}
+.tu-hints::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--fg);
+}
+.tu-hints li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 0 14px 4px;
+}
+.tu-hints li:last-child {
+  padding-bottom: 2px;
+}
+.tu-hints h4 {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 26px;
+  color: var(--fg-muted);
+}
+.tu-hints .on h4 {
+  color: var(--fg);
+}
+.tu-hints p + p {
+  margin-top: 6px;
+}
+.tu-hints button {
+  margin-top: 10px;
+}
+.tu-contact {
+  margin-top: 2px;
+  fill: none;
+  stroke: var(--wire);
+  stroke-width: 2.5;
+}
+.tu-contact.on {
+  stroke: var(--pf);
+  stroke-width: 3;
+}
+.tu-notes {
+  display: grid;
+  gap: 10px;
+  padding: 0 !important;
+  list-style: none;
+}
+.tu-notes li {
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--wn-bg);
+}
+.tu-notes span {
+  display: block;
+  color: var(--fg-muted);
+}
+
+/* 目前該做的一件事 */
+.tu-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--bd-strong);
+  background: var(--surface);
+}
+.tu-foot:empty {
+  display: none;
+}
+.tu-foot p {
+  font-size: 14px;
+}
+
+/* 選用的 AI 提問 */
+.tu-own {
+  margin: auto -20px 0;
+  padding: 0 20px;
+  border-top: 1px solid var(--bd-strong);
+}
+.tu-own summary {
+  min-height: 48px;
+  line-height: 48px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tu-own[open] {
+  padding-bottom: 18px;
+}
+.tu-set,
+.tu-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tu-set > p,
+.tu-chat > p:not(.tu-error) {
+  color: var(--fg-muted);
+  font-size: 14px;
+}
+.tu-row {
+  display: flex;
+  gap: 8px;
+}
+.tu-row button {
+  min-height: 46px;
+}
+.tu-talk {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tu-talk:empty {
+  display: none;
+}
+.tu-talk > div {
+  max-width: 94%;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.tu-talk .user {
+  align-self: flex-end;
+  background: var(--ac);
+  color: var(--ac-fg);
+}
+.tu-talk p + p,
+.tu-talk pre {
+  margin-top: 6px;
+}
+.tu-talk pre {
+  overflow-x: auto;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  font-family: var(--font-code);
+  font-size: 13px;
+}
+.tu-ask {
+  display: flex;
+  gap: 8px;
+}
+.tu-ask input {
+  flex: 1 1 0;
+}
+.tu-link {
+  align-self: flex-start;
+  min-height: 44px;
+  margin: -8px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 14px;
+}
+
+@media (max-width: 719px) {
+  .tu {
+    left: 8px;
+    right: 8px;
+    bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    height: min(560px, 68dvh);
+  }
+  .tu-head {
+    min-height: 48px;
+    padding-left: 16px;
+  }
+  .tu-body {
+    padding: 14px 16px 0;
+  }
+  .tu-own {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+  .tu-foot {
+    padding: 10px 16px;
+  }
+}

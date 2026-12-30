@@ -83,6 +83,24 @@ def assert_layout(page, label: str) -> None:
     print(f"[{label}] {m['w']}x{m['h']} OK: {m['boxes']}")
 
 
+def assert_window(page, label: str, selector: str) -> None:
+    """對話框與助教面板不能超出畫面，裡面的東西不能被切掉，按鈕要夠大。"""
+    m = page.evaluate("""(s) => {
+      const el = document.querySelector(s);
+      const r = el.getBoundingClientRect();
+      const seen = [...el.querySelectorAll('*')].filter((e) => !e.closest('svg') && e.getBoundingClientRect().width > 1);
+      const name = (e) => e.textContent.trim().slice(0, 20) || e.getAttribute('aria-label') || e.className;
+      return {
+        inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.height > 100,
+        wide: seen.filter((e) => e.getBoundingClientRect().right > r.right + 1).map(name),
+        small: seen.filter((e) => e.matches('button, input, summary') && !e.closest('.ld-editor') && e.getBoundingClientRect().height < 43.5).map(name),
+      };
+    }""", selector)
+    assert m["inside"], f"{label}: window leaves the screen {m}"
+    assert not m["wide"], f"{label}: content is cut off {m}"
+    assert not m["small"], f"{label}: touch targets under 44px {m}"
+
+
 def run_desktop(page, url: str) -> None:
     # 題庫首頁：45 題都在，沒有做過的題目
     page.goto(url, wait_until="domcontentloaded")
@@ -125,6 +143,23 @@ def run_desktop(page, url: str) -> None:
     # 步驟 1 在起始範本要失敗，照步驟說明操作後要通過
     page.click(".ws-steps button:has-text('驗證此步驟')")
     page.wait_for_selector(".st-fail:has-text('motor')", timeout=10000)
+
+    # 引導助教：說出卡在哪裡，提示一次給一個，帶學生去看那條迴路
+    page.click(".ws-tutor")
+    page.wait_for_selector(".tu h3:has-text('卡在第 1 步')", timeout=15000)
+    assert page.locator(".tu-hints li.on").count() == 1, "the tutor must start with one hint"
+    assert "start" in page.inner_text(".tu-hints li.on")
+    page.click(".tu-foot button:has-text('想觀念')")
+    page.click(".tu-foot button:has-text('怎麼改')")
+    assert page.locator(".tu-hints li.on").count() == 3
+    page.click(".tu button:has-text('帶我去看')")
+    page.wait_for_selector(".ld-rung.highlighted", timeout=5000)
+    shot(page, "b01_tutor")
+    assert page.locator(".cs-btn:enabled:has-text('start')").count() == 1, "the machine must stay usable beside the tutor"
+    print("The tutor names the stuck step and gives one hint at a time!")
+
+    page.keyboard.press("Escape")
+    page.wait_for_selector(".tu", state="hidden", timeout=5000)
     page.click(".ld-sym[aria-label^='start']")
     assert page.locator(".ld-sym[aria-label='start 常開接點']").count() == 1, "first click must only select"
     ladder_tool(page, "＋與「start」並聯")
@@ -134,6 +169,12 @@ def run_desktop(page, url: str) -> None:
     press_start(page)
     page.wait_for_selector(".ws-status:has-text('馬達運轉中')", timeout=10000)
     print("Guided step 1 fails on the starter and passes after adding the latch!")
+
+    # 改過程式再回來，助教要重新檢查，並移到下一個卡住的步驟
+    page.click(".ws-tutor")
+    page.wait_for_selector(".tu h3:has-text('卡在第 2 步')", timeout=15000)
+    assert page.locator(".tu-hints li.on").count() == 1, "a new problem starts again from the first hint"
+    page.click(".tu .sh-close")
 
     # ST -> 階梯圖：載入參考解、完整測試通過
     page.click("button:has-text('載入參考解')")
@@ -157,20 +198,27 @@ def run_desktop(page, url: str) -> None:
     page.wait_for_selector(".ws-status:has-text('馬達運轉中')", timeout=10000)
     print("The show plays to the nameplate and hands the PLC back!")
 
-    # 離線助教
+    # 程式正確時，助教請學生去跑正式測試
     page.click(".ws-tutor")
-    page.click("button:has-text('Stage 1 提示')")
-    page.wait_for_selector(".chat-msg.bot:has-text('Stage 1')", timeout=10000)
+    page.wait_for_selector(".tu-passed:has-text('都正確')", timeout=15000)
+    page.click(".tu-foot button:has-text('執行測試')")
+    page.wait_for_selector(".sh-head:has-text('測試通過')", timeout=15000)
     page.keyboard.press("Escape")
-    page.wait_for_selector(".drawer-right", state="detached", timeout=5000)
-    print("Offline Socratic coach responded cleanly!")
+    print("The tutor agrees with the full test on the reference solution!")
 
-    # 使用說明、深淺色
+    # 使用說明：六條迴路都能操作，Esc 關閉後焦點回到選單
     page.click(".more-trigger")
     page.click(".more-panel button:has-text('使用說明')")
-    page.wait_for_selector(".help-modal-card", timeout=5000)
+    page.wait_for_selector(".dlg.hp", timeout=5000)
+    page.click(".lp-tabs button:has-text('自保持')")
+    page.click(".lp-dock .cs-btn:has-text('start')")
+    page.wait_for_selector(".lp-lamp.on", timeout=5000)
+    page.click(".lp-dock .cs-btn:has-text('stop')")
+    page.wait_for_selector(".lp-lamp:not(.on)", timeout=5000)
+    page.click(".lp-tabs button:has-text('延時')")
+    page.wait_for_selector(".lp-rung .ld-box", timeout=5000)
     page.keyboard.press("Escape")
-    page.wait_for_selector(".help-modal-card", state="detached", timeout=5000)
+    page.wait_for_selector(".dlg.hp", state="detached", timeout=5000)
     page.click(".more-trigger")
     page.click(".more-panel button:has-text('改用深色畫面')")
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
@@ -354,6 +402,25 @@ def run_phone(page, url: str) -> None:
     assert_layout(page, "360x640-ladder")
     shot(page, "360_ladder")
 
+    # 測試沒過，從結果直接要提示；看完提示跳到那條迴路
+    page.click(".ws-test")
+    page.wait_for_selector(".sh-head:has-text('還沒過關')", timeout=15000)
+    page.click(".sh-actions button:has-text('給我提示')")
+    page.wait_for_selector(".tu-hints li.on", timeout=15000)
+    assert "常開接點，還是常閉接點" in page.inner_text(".tu-hints li.on"), "an untouched NO stop contact must be questioned"
+    assert_window(page, "360x640-tutor", ".tu")
+    shot(page, "360_tutor")
+    page.click(".tu button:has-text('帶我去看')")
+    page.wait_for_selector(".tu", state="hidden", timeout=5000)
+    page.wait_for_selector(".ld-rung.highlighted", timeout=5000)
+    page.click(".more-trigger")
+    page.click(".more-panel button:has-text('使用說明')")
+    page.wait_for_selector(".dlg.hp", timeout=5000)
+    for name in ("常開", "常閉", "串聯", "並聯", "自保持", "延時"):
+        page.click(f".lp-tabs button:has-text('{name}')")
+        assert_window(page, f"360x640-help-{name}", ".dlg")
+    page.keyboard.press("Escape")
+
     page.set_viewport_size({"width": 360, "height": 740})
     tab("ST")
     page.wait_for_selector(".ws-pane.st .cm-editor", timeout=5000)
@@ -442,9 +509,13 @@ def run_teacher(page, url: str) -> None:
     sp.wait_for_selector(".hm-class:has-text('機電實習 A 班')", timeout=15000)
     assert sp.locator(".hm-cell").count() == 29, sp.locator(".hm-cell").count()
     sp.click(".hm-profile")
+    sp.wait_for_selector(".home[inert]", timeout=5000)  # 對話框後面的頁面不能操作
     sp.fill("input[placeholder='例：1130101']", "B11201002")
     sp.fill("input[placeholder='例：王小明']", "林美華")
+    assert "林美華" in sp.inner_text(".pf-plate"), "the nameplate must follow what is typed"
     sp.click("button:has-text('儲存身分')")
+    sp.wait_for_selector(".dlg", state="detached", timeout=5000)
+    assert "林美華" in sp.inner_text(".hm-profile")
     sp.click(".hm-cell:has-text('B-01')")
     sp.click(".hm-detail button")
     sp.wait_for_selector(DOCK_READY, timeout=60000)

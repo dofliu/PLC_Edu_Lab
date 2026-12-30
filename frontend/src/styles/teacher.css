@@ -16,7 +16,7 @@
   color: var(--fg-muted);
 }
 .tc :is(h1, h2, h3, p, ul, ol, dl, dd, pre),
-.tc-overlay :is(h3, p, dl, dd, pre) {
+.tc-detail :is(h3, p, dl, dd, pre) {
   margin: 0;
 }
 .tc :is(ul, ol) {
@@ -871,19 +871,14 @@ aside.tc-detail {
   line-height: 1.6;
   tab-size: 2;
 }
-.tc-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: flex;
-  justify-content: flex-end;
-  background: rgba(10, 15, 25, 0.5);
+.tc-dlg {
+  width: min(620px, 100%);
 }
-.tc-overlay .tc-detail {
-  width: min(520px, 100%);
-  height: 100%;
-  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  box-shadow: var(--shadow-2);
+.tc-dlg .tc-detail {
+  padding: 0;
+}
+.tc-dlg pre {
+  max-height: none;
 }
 
 /* 手機：一位學生一列，點開才看各題 */

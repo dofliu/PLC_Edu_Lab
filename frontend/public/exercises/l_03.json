@@ -277,8 +277,5 @@
       }
     ]
   },
-  "hints": [
-    "剔除條件是 `part_present AND (ng_height OR ng_weight)`；計數記得搭配 `R_TRIG`！"
-  ],
   "starter_st": "PROGRAM P_L_03\nVAR_INPUT\n  part_present : BOOL;  (* 檢料口工件到達光電 *)\n  ng_height : BOOL;  (* 高度超標異常 *)\n  ng_weight : BOOL;  (* 重量不足異常 *)\n  reset : BOOL;  (* 計數歸零鍵 *)\nEND_VAR\nVAR_OUTPUT\n  pusher : BOOL;  (* 不良品剔除氣缸 *)\n  ng_lamp : BOOL;  (* NG 警示燈 *)\n  ok_count : INT;  (* 良品累計 *)\n  ng_count : INT;  (* 不良品累計 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

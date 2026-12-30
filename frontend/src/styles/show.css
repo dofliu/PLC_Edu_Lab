@@ -111,21 +111,11 @@
 
 /* ----- 銘牌：跑完一輪，釘在機台上 ----- */
 .show-plate {
-  --rivet: radial-gradient(circle, #14191d 0 3.5px, transparent 4px);
   position: absolute;
   top: 50%;
   right: clamp(16px, 5vw, 72px);
   width: min(340px, calc(100% - 32px));
   padding: 26px 30px 24px;
-  border: 2px solid #14191d;
-  border-radius: 8px;
-  background:
-    var(--rivet) 6px 6px / 14px 14px no-repeat,
-    var(--rivet) calc(100% - 6px) 6px / 14px 14px no-repeat,
-    var(--rivet) 6px calc(100% - 6px) / 14px 14px no-repeat,
-    var(--rivet) calc(100% - 6px) calc(100% - 6px) / 14px 14px no-repeat,
-    #f4b720;
-  color: #14191d;
   transform: translateY(-50%);
   animation: show-plate 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }

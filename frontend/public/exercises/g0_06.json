@@ -251,8 +251,5 @@
       }
     ]
   },
-  "hints": [
-    "CTU 的標準腳位為 `CU`（脈波）、`R`（歸零）、`PV`（設定值 3），輸出為 `.CV` 與 `.Q`。"
-  ],
   "starter_st": "PROGRAM P_G0_06\nVAR_INPUT\n  pulse_in : BOOL;  (* 計數脈波輸入 *)\n  rst : BOOL;  (* 計數歸零鍵 *)\nEND_VAR\nVAR_OUTPUT\n  done_lamp : BOOL;  (* 達標完成燈 *)\n  cnt : INT;  (* 目前計數值 *)\nEND_VAR\nVAR\n  c1 : CTU;  (* 上數計數器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

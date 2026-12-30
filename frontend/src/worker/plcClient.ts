@@ -1,5 +1,4 @@
 import type {
-  CoachHint,
   CompileLdResult,
   CompileStResult,
   Diagnostic,
@@ -121,10 +120,6 @@ export class PlcWorkerClient {
 
   runTest(source: string, scenario: Record<string, unknown>) {
     return this.call<TestRunResult>('test.run', { source, scenario, fast: true, budgetS: 3.0 }, 8000);
-  }
-
-  getCoachHint(params: Record<string, unknown>) {
-    return this.call<{ ok: boolean; hint: CoachHint }>('coach.hint', params, 5000);
   }
 
   dispose() {

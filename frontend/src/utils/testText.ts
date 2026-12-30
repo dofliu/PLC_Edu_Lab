@@ -1,6 +1,43 @@
-import type { TestRunResult } from '../types/plc';
+import type { ScenarioCheck, TestRunResult } from '../types/plc';
 
-const show = (v: unknown): string => (typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v ?? '—'));
+export const showValue = (v: unknown): string => (typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v ?? '—'));
+
+/** 步驟標題前面的「第 N 步：」畫面上已經有編號，不必重複 */
+export const stepTitle = (title: string) => title.replace(/^第\s*\d+\s*步[：:]\s*/, '');
+
+export interface CheckView {
+  /** 變數名稱；安全規則則是規則的說明 */
+  name: string;
+  expected: unknown;
+  actual: unknown;
+  /** 安全規則的運算式；一般檢查為空字串 */
+  rule: string;
+  /** 閃爍或脈波：只要求這段時間裡出現過 */
+  once: boolean;
+  cycle?: number;
+}
+
+/** 拿掉引擎加在名稱上的標記（⚠、(observe)），把一筆檢查整理成好顯示的樣子 */
+export function readCheck(c: ScenarioCheck): CheckView {
+  const once = /\(observe\)$/.test(c.var);
+  const seen = Array.isArray(c.actual) ? c.actual : null;
+  return {
+    name: c.var.replace(/\(observe\)$/, '').replace(/^⚠\s*/, ''),
+    expected: c.expected,
+    actual: once && seen ? seen[seen.length - 1] : c.actual,
+    rule: c.expr ?? '',
+    once,
+    cycle: c.cycle,
+  };
+}
+
+/** 一筆沒通過的檢查 */
+export function checkText(c: ScenarioCheck): string {
+  const v = readCheck(c);
+  if (v.rule) return `違反了規則「${v.name}」${v.cycle ? `（第 ${v.cycle} 次掃描）` : ''}`;
+  if (v.once) return `${v.name} 這段時間裡要出現過 ${showValue(v.expected)}，結果一直沒有`;
+  return `${v.name} 應該是 ${showValue(v.expected)}，現在是 ${showValue(v.actual)}`;
+}
 
 /** 用一句話說清楚第一個卡住的地方；全部通過時回傳 null */
 export function explainFailure(result: TestRunResult): string | null {
@@ -12,7 +49,5 @@ export function explainFailure(result: TestRunResult): string | null {
     const issue = result.issues?.find((i) => i.severity === 'error');
     return issue ? `程式還不能執行：${issue.zh_msg || issue.msg}` : '測試沒有完成，請再執行一次。';
   }
-  if (!check) return `第一個卡住的情境是「${step.step}」。`;
-  if (check.expr) return `第一個卡住的情境是「${step.step}」：違反了規則「${check.var}」。`;
-  return `第一個卡住的情境是「${step.step}」：${check.var} 應該是 ${show(check.expected)}，現在是 ${show(check.actual)}。`;
+  return `第一個卡住的情境是「${step.step}」${check ? `：${checkText(check)}` : ''}。`;
 }

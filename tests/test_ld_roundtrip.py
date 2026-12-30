@@ -1,4 +1,4 @@
-"""Unit tests for plc_edu LD IR validator, LD<->ST round-trip, power-flow, Chinese hints, coach, and RPC bridge."""
+"""Unit tests for plc_edu LD IR validator, LD<->ST round-trip, power-flow, Chinese hints, and RPC bridge."""
 
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ from plc_edu.bridge import dispatch_json
 from plc_edu.error_hints_zh import translate_issue
 from plc_edu.ld_ir import validate_ld_ir
 from plc_edu.ld_to_st import compile_ld_to_st
-from plc_edu.rule_coach import generate_offline_hint
 from plc_edu.st_to_ld import st_to_ld_ir
 
 
@@ -132,8 +131,9 @@ class TestPlcEduRuntime(unittest.TestCase):
         diags = validate_ld_ir(ld)
         codes = [d["code"] for d in diags]
         self.assertIn("LD-W01", codes)
-        hint = generate_offline_hint({"static_issues": diags, "hint_stage": 2})
-        self.assertIn("雙線圈", hint["message"])
+        double = next(d for d in diags if d["code"] == "LD-W01")
+        self.assertIn("在第 1、2 條迴路", double["msg"])
+        self.assertIn("SET 和 RESET", double["zh_hint"])
 
     def test_edge_contact_p_compiles_unconditionally(self) -> None:
         ld = {

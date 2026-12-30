@@ -1,69 +1,164 @@
-"""Beginner-friendly Traditional Chinese error translator for PLC Edu Lab."""
+"""把 plc_st 編譯器的英文訊息翻成初學者看得懂的中文，並說明怎麼改。
+
+規則要對著引擎真正輸出的文字寫；tests/test_error_hints.py 用真的編譯器驗證每一種常見錯誤。
+"""
 
 from __future__ import annotations
 
 import difflib
 import re
+from collections.abc import Callable
 from typing import Any
 
+Text = tuple[str, str]
+IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
-def translate_issue(issue: dict[str, Any], known_vars: list[str] | None = None) -> dict[str, Any]:
+# 程式碼裡不能用的全形符號 → 半形
+FULLWIDTH = {
+    "；": ";", "：": ":", "，": ",", "（": "(", "）": ")", "＝": "=", "．": ".", "。": ".", "＃": "#",
+    "＋": "+", "－": "-", "＊": "*", "／": "/", "＜": "<", "＞": ">", "‘": "'", "’": "'", "“": "'", "”": "'", "　": "空白",
+}
+CLOSERS = {
+    "END_PROGRAM": "前面有 `IF`、`CASE` 或迴圈還沒結束。",
+    "END_IF": "這個 `END_IF` 找不到對應的 `IF`。",
+    "END_CASE": "這個 `END_CASE` 找不到對應的 `CASE`。",
+    "ELSE": "這個 `ELSE` 找不到對應的 `IF`。",
+    "ELSIF": "這個 `ELSIF` 找不到對應的 `IF`。",
+    "THEN": "這個 `THEN` 前面沒有 `IF`。",
+}
+COLON_TYPES = "BOOL 只有 TRUE 和 FALSE，數字用 INT，時間寫成 `T#2s`。兩邊的型別要一樣。"
+
+
+def _shown(token: str) -> str:
+    return "程式結尾" if token in ("", "eof", "None") else f"`{token}`"
+
+
+def _undeclared(m: re.Match[str], known: list[str], _line: str) -> Text:
+    name = m[1]
+    close = difflib.get_close_matches(name, known, n=2, cutoff=0.6)
+    if close:
+        return f"找不到變數 `{name}`。", f"是不是想打 `{'` 或 `'.join(close)}`？如果是新變數，先在 VAR 區宣告。"
+    return f"找不到變數 `{name}`。", "檢查有沒有拼錯，或先在 VAR 區宣告這個變數。"
+
+
+def _missing_semicolon(m: re.Match[str], _known: list[str], line: str) -> Text:
+    token = m[1]
+    if token == ")":
+        return "多了一個右括號 `)`。", "左括號和右括號的數量要一樣。"
+    if token == "=":
+        return "這裡不能用 `=`。", "給值要寫 `:=`；`=` 只用在 IF 條件裡比較兩個值。"
+    if IDENT.fullmatch(token) and not line.strip().upper().startswith(token.upper()):
+        return f"`{token}` 前面少了東西。", "兩個條件之間要寫 `AND` 或 `OR`；如果前一句已經寫完，補上分號 `;`。"
+    return f"{_shown(token)} 前面那一句少了分號 `;`。", "每一句的結尾都要有分號，通常是上一行漏打。"
+
+
+def _bad_token(m: re.Match[str], _known: list[str], line: str) -> Text:
+    token = m[1]
+    if token == "AND" and "&" in line:
+        return "「而且」不能寫成 `&&`。", "ST 的「而且」是 `AND`，「或者」是 `OR`。"
+    if token == "=" and "==" in line:
+        return "比較不能寫成 `==`。", "ST 比較是否相等只用一個等號，例如 `cnt = 3`。"
+    if token in (";", ")", "THEN", "DO"):
+        return f"{_shown(token)} 前面少了東西。", "運算子後面要接變數或數值，例如 `start AND stop`。"
+    return f"這裡不應該出現 {_shown(token)}。", "看看前面是不是少了變數、括號或分號。"
+
+
+def _bad_char(m: re.Match[str], _known: list[str], _line: str) -> Text:
+    ch = m[1]
+    if ch in FULLWIDTH:
+        return f"`{ch}` 是全形符號，程式看不懂。", f"切換成英文輸入法，改打半形的 `{FULLWIDTH[ch]}`。" if ch != "　" else "把全形空白刪掉，改打一般空白。"
+    if ch == "!":
+        return "「相反」不能寫成 `!`。", "ST 的「相反」是 `NOT`，例如 `NOT stop`；不等於是 `<>`。"
+    if ch == "|":
+        return "「或者」不能寫成 `||`。", "ST 的「或者」是 `OR`，「而且」是 `AND`。"
+    if ch in "{}":
+        return f"ST 不用大括號 `{ch}`。", "IF 用 `THEN` 開始、`END_IF;` 結束。"
+    if ch == '"':
+        return "文字不能用雙引號。", "ST 的文字用單引號，例如 `'OK'`。"
+    return f"程式裡不能有 `{ch}` 這個字。", "中文只能寫在註解裡，註解用 `(* *)` 或 `//`。"
+
+
+def _bad_keyword(m: re.Match[str], _known: list[str], _line: str) -> Text:
+    word = m[1].upper()
+    if word.startswith("VAR"):
+        return "變數宣告要放在程式前面。", f"把 `{word}` 到 `END_VAR` 這一段，移到第一句程式之前。"
+    if word == "END_PROGRAM":
+        return CLOSERS[word], "每個 `IF` 都要有一個 `END_IF;`。「否則如果」寫成一個字 `ELSIF`，寫成 `ELSE IF` 會多一個 `IF`。"
+    return CLOSERS.get(word, f"`{word}` 不能放在這裡。"), "檢查前面的 `IF`、`THEN`、`END_IF;` 有沒有成對，或是上一句少了分號。"
+
+
+def _expected(m: re.Match[str], _known: list[str], line: str) -> Text:
+    want, token = m[1], m[2]
+    if want == ")":
+        return "少了右括號 `)`。", "左括號和右括號的數量要一樣。"
+    if want == "THEN":
+        return "IF 的條件後面少了 `THEN`。", "寫成 `IF 條件 THEN`，最後用 `END_IF;` 結束。"
+    if want == "eof":
+        return "`END_PROGRAM` 後面還有程式。", "`END_PROGRAM` 要放在最後一行，把後面的程式移到它前面。"
+    if want == "," and re.search(r":=\s*\d+\s*(ms|s|m|h)\b", line, re.I):
+        return "時間要加上 `T#`。", "例如 2 秒寫成 `T#2s`，500 毫秒寫成 `T#500ms`。"
+    if want == "id" and token == "(":
+        return "這裡的括號讀不懂。", "如果是註解，檢查有沒有用 `*)` 結尾。"
+    if want == "id":
+        return f"這裡要有一個名稱，卻看到 {_shown(token)}。", "變數名稱用英文字母開頭，不能和 `IF`、`TON` 這類保留字相同。"
+    return f"這裡少了 `{want}`，卻看到 {_shown(token)}。", "看看這一行和上一行有沒有漏打。"
+
+
+def _mismatch(m: re.Match[str], _known: list[str], _line: str) -> Text:
+    src, dst = m[1].upper(), m[2].upper()
+    if src in {"TON", "TOF", "TP", "CTU", "CTD", "CTUD", "R_TRIG", "F_TRIG", "RS", "SR"}:
+        pin = "Q1" if src in {"RS", "SR"} else "Q"
+        return f"功能塊 {src} 不能直接當成 {dst} 使用。", f"要取它的輸出，例如 `名稱.{pin}`。"
+    return f"型別不同：{src} 不能放進 {dst}。", COLON_TYPES
+
+
+Rule = tuple[str, Callable[[re.Match[str], list[str], str], Text] | Text]
+
+RULES: list[Rule] = [
+    (r"undeclared variable\s+([A-Za-z_]\w*)", _undeclared),
+    # 語法
+    (r"expected ;, got '?([^']*)'?$", _missing_semicolon),
+    (r"unexpected token '(.*)'$", _bad_token),
+    (r"unexpected character '(.*)'$", _bad_char),
+    (r"unexpected character \"(.*)\"$", ("單引號沒有成對。", "文字的前後都要有單引號，例如 `'OK'`。")),
+    (r"unexpected keyword (\w+)", _bad_keyword),
+    (r"expected := or \( after (\S+)", lambda m, _k, _l: (f"`{m[1]}` 後面要接 `:=`。", f"給值要寫成 `{m[1]} := …;`；`=` 只用在 IF 條件裡比較兩個值。")),
+    (r"has no END_PROGRAM", ("找不到程式結尾 `END_PROGRAM`。", "在最後一行補上 `END_PROGRAM`。")),
+    (r"END_PROGRAM without a PROGRAM", ("少了程式開頭。", "第一行要寫 `PROGRAM 名稱`。")),
+    (r"expected a variable name or END_VAR", ("變數區少了 `END_VAR`。", "每一段 `VAR` 都要用 `END_VAR` 結束，再開始下一段。")),
+    (r"expected (\S+), got '?([^']*)'?$", _expected),
+    # 型別與用法
+    (r"arithmetic\s+.+\s+on\s+BOOL", ("BOOL 不能做加減乘除。", "BOOL 用 `AND`、`OR`、`NOT`；要計數就用 INT 或計數器 CTU。")),
+    (r"type mismatch:\s*(\w+).*\bto\s+(\w+)", _mismatch),
+    (r"operator (\S+) mixes BOOL and (\w+)", lambda m, _k, _l: (f"`{m[1]}` 的一邊是 BOOL，另一邊是 {m[2]}。", "數字要先比較才會變成條件，例如 `cnt > 0`。")),
+    (r"operator (\S+) (?:applied to|compares|not allowed)", lambda m, _k, _l: (f"`{m[1]}` 兩邊的型別不能這樣運算。", COLON_TYPES)),
+    (r"(\w+) has no input (\w+)", lambda m, _k, _l: (f"{m[1]} 沒有叫做 `{m[2]}` 的輸入。", "計時器的輸入是 `IN` 和 `PT`，計數器是 `CU`、`R` 和 `PV`。")),
+    (r"(\w+) (?:is \w+, )?has no member (\w+)", lambda m, _k, _l: (f"`{m[1]}` 沒有 `{m[2]}` 可以讀。", "計時器的輸出是 `Q` 和 `ET`，計數器是 `Q` 和 `CV`。")),
+    (r"unknown function (\w+)", lambda m, _k, _l: (f"沒有叫做 `{m[1]}` 的函式。", "如果它是計時器或計數器，先在 VAR 區宣告一個名稱，再用那個名稱呼叫。")),
+    (r"duplicate declaration (\w+)", lambda m, _k, _l: (f"`{m[1]}` 宣告了兩次。", "同一個名稱只能宣告一次，刪掉其中一個。")),
+    (r"write to CONSTANT (\w+)", lambda m, _k, _l: (f"`{m[1]}` 是常數，不能改。", "把結果放到輸出或 VAR 區的變數。")),
+    (r"write to input variable (\w+)", lambda m, _k, _l: (f"`{m[1]}` 是輸入，不應該由程式改它。", "輸入由按鈕和感測器決定。把結果放到輸出或 VAR 區的變數。")),
+    # 寫法提醒
+    (r"(\w+) without ';'", lambda m, _k, _l: (f"`{m[1]}` 後面少了分號 `;`。", f"寫成 `{m[1]};`。這裡還能執行，換到別家的軟體可能就不行。")),
+    (r"(TON|TOF|TP)\b.*(?:inside|conditional)|conditional.*(TON|TOF|TP)", ("計時器放在條件分支裡面。", "條件變成 FALSE 時計時器不會被呼叫，也就不會歸零。把它移到 IF 外面，條件寫在 `IN := …`。")),
+    (r"(R_TRIG|F_TRIG)\b.*(?:inside|conditional)|conditional.*(R_TRIG|F_TRIG)", ("邊緣偵測放在條件分支裡面。", "少掃描一次就可能漏掉按下的瞬間。把它移到 IF 外面，條件寫在 `CLK := …`。")),
+    (r"dead branch|unreachable|can never run", ("有一段程式永遠不會執行。", "檢查 IF 或 CASE 的條件有沒有重複，或前面的條件已經包含它。")),
+    # 執行時
+    (r"exceeded iteration limit", ("一次掃描裡的迴圈跑太多次，已經停止。", "PLC 要在一次掃描內跑完程式，不要用 WHILE 等按鈕。")),
+    (r"division by zero", ("除以零了。", "先用 IF 確認除數不是 0，再做除法。")),
+]
+
+
+def translate_issue(issue: dict[str, Any], known_vars: list[str] | None = None, source_line: str = "") -> dict[str, Any]:
     """Attach zh_msg and zh_hint to a plc_st Issue dict without losing original text."""
     msg = str(issue.get("msg") or "")
-    severity = str(issue.get("severity") or "error")
-    zh_msg = msg
-    zh_hint = ""
-
-    m_undef = re.search(r"undeclared variable\s+([A-Za-z_][A-Za-z0-9_]*)", msg, re.I)
-    if m_undef:
-        name = m_undef.group(1)
-        zh_msg = f"找不到變數 `{name}`（尚未宣告）。"
-        if known_vars:
-            close = difflib.get_close_matches(name, known_vars, n=2, cutoff=0.6)
-            if close:
-                zh_hint = f"你是不是想輸入 `{'` 或 `'.join(close)}`？或先在 VAR 區宣告 `{name}`。"
-            else:
-                zh_hint = "請檢查拼字大小寫，或先在 VAR_INPUT / VAR_OUTPUT / VAR 區宣告這個變數。"
-        else:
-            zh_hint = "請確認是否忘了在變數宣告區宣告這個名稱。"
-    elif re.search(r"arithmetic\s+.+\s+on\s+BOOL", msg, re.I):
-        zh_msg = "不能對布林（BOOL）變數做加減乘除算術運算。"
-        zh_hint = "BOOL 只能使用 AND / OR / NOT；若要計數或比較數值，請改用 INT / DINT 或 CTU 計數器。"
-    elif re.search(r"type mismatch|incompatible type", msg, re.I):
-        zh_msg = f"資料型別不相容：{msg}"
-        zh_hint = "確認左右兩邊是否為相同型別（例如 BOOL 不可直接指派給 INT，時間請寫 T#1s）。"
-    elif re.search(r"(TON|TOF|TP).*inside\s+(IF|CASE|FOR|WHILE)|conditional.*(TON|TOF|TP)", msg, re.I):
-        zh_msg = "計時器（TON/TOF/TP）被放在條件分支裡面！"
-        zh_hint = "當條件變為 FALSE 時計時器不會被呼叫，無法正常歸零或計時。請把它移到 IF 外面，改把條件寫在 IN := ...。"
-    elif re.search(r"(R_TRIG|F_TRIG).*inside\s+(IF|CASE|FOR|WHILE)|conditional.*(R_TRIG|F_TRIG)", msg, re.I):
-        zh_msg = "邊緣偵測（R_TRIG/F_TRIG）被放在條件分支裡面！"
-        zh_hint = "漏掃描會導致錯過上升緣或下降緣，請移到 IF 外面無條件呼叫，並把條件寫在 CLK := ...。"
-    elif re.search(r"missing ';'|expected ';'|semicolon", msg, re.I):
-        zh_msg = "缺少分號 `;`。"
-        zh_hint = "在 IEC 61131-3 ST 中，每條敘述與 END_IF; / END_CASE; 結尾都要加上分號 `;`。"
-    elif re.search(r"expected\s+END_PROGRAM", msg, re.I):
-        zh_msg = "找不到程式結尾 `END_PROGRAM`。"
-        zh_hint = "請檢查 IF/END_IF、CASE/END_CASE 是否成對關閉，以及最後是否有 `END_PROGRAM`。"
-    elif re.search(r"exceeded iteration limit", msg, re.I):
-        zh_msg = "單一掃描週期內的迴圈次數過多，已安全停止。"
-        zh_hint = "PLC 必須在固定掃描週期內跑完程式，不要用 WHILE 等待外部按鈕變化。"
-    elif re.search(r"division by zero", msg, re.I):
-        zh_msg = "發生除以零錯誤。"
-        zh_hint = "在除法運算前先用 IF divisor <> 0 THEN ... 保護。"
-    elif re.search(r"assign.*input|read-only|constant", msg, re.I):
-        zh_msg = "不可以修改輸入（VAR_INPUT）或常數（CONSTANT）。"
-        zh_hint = "輸出結果請指派給 VAR_OUTPUT 或內部暫存變數 VAR。"
-    elif re.search(r"dead branch|unreachable", msg, re.I):
-        zh_msg = f"偵測到永遠不會執行的分支：{msg}"
-        zh_hint = "檢查 CASE 或 IF 條件是否重複，或前面的條件已經涵蓋全部情況。"
-    elif re.search(r"safety.*default|NC.*TRUE", msg, re.I):
-        zh_msg = f"工控安全提醒：{msg}"
-        zh_hint = "提醒：真實工廠的急停與高風險防護須由認證安全繼電器 / 安全 PLC 負責。"
-    elif severity == "warning":
-        zh_hint = "雖可模擬執行，但建議修正以符合 IEC 61131-3 標準與工控安全習慣。"
-
-    return {
-        **issue,
-        "zh_msg": zh_msg,
-        "zh_hint": zh_hint,
-    }
+    zh_msg, zh_hint = msg, ""
+    for pattern, answer in RULES:
+        m = re.search(pattern, msg, re.I)
+        if m:
+            zh_msg, zh_hint = answer(m, known_vars or [], source_line) if callable(answer) else answer
+            break
+    else:
+        if str(issue.get("severity") or "error") == "warning":
+            zh_hint = "程式還能執行，但換到真正的 PLC 可能會有問題。"
+    return {**issue, "zh_msg": zh_msg, "zh_hint": zh_hint}

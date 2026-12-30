@@ -213,8 +213,5 @@
       }
     ]
   },
-  "hints": [
-    "注意這裡需要的是斷電延時 `TOF` 而不是 `TON`！"
-  ],
   "starter_st": "PROGRAM P_L_01\nVAR_INPUT\n  pir : BOOL;  (* 人體紅外線感應器 *)\n  manual_on : BOOL;  (* 手動常亮開關 *)\nEND_VAR\nVAR_OUTPUT\n  hall_lamp : BOOL;  (* 走廊照明燈 *)\nEND_VAR\nVAR\n  off_timer : TOF;  (* 3 秒延遲關燈計時器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
 }

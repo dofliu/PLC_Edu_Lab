@@ -1,6 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
-  CoachHint,
   Diagnostic,
   ExerciseCatalogItem,
   ExerciseDraft,
@@ -19,6 +18,8 @@ import type {
 import { PlcWorkerClient } from './worker/plcClient';
 import { HomePage } from './components/HomePage';
 import type { MenuItem } from './components/MoreMenu';
+import type { TutorAsk } from './components/TutorPanel';
+import type { CoachRun } from './coach/coach';
 import { Workspace } from './components/Workspace';
 import { rigFor } from './iso/rigs';
 import { usePlcSim } from './hooks/usePlcSim';
@@ -32,7 +33,7 @@ import {
 } from './utils/portfolio';
 import { nextExercise, openExercises, shortTitle } from './utils/progress';
 import { SANDBOX_ID, parseRoute, routeHash, type Route, type TeacherTab } from './utils/route';
-import { explainFailure } from './utils/testText';
+import { explainFailure, stepTitle } from './utils/testText';
 import {
   EMPTY_STUDENT_PROFILE,
   clearStudentProfile,
@@ -46,7 +47,6 @@ import {
   saveStudentProfile,
 } from './utils/studentStorage';
 
-const TutorDrawer = lazy(() => import('./components/TutorDrawer'));
 const ShowStage = lazy(() => import('./components/ShowStage'));
 const StudentProfileModal = lazy(() => import('./components/StudentProfileModal'));
 const TeacherPage = lazy(() => import('./components/teacher/TeacherPage'));
@@ -171,6 +171,7 @@ export default function App() {
   const [catalog, setCatalog] = useState<ExerciseCatalogItem[]>([]);
   const [exercise, setExercise] = useState<ExercisePack | null>(null);
   const [tutorOpen, setTutorOpen] = useState(false);
+  const [tutorAsk, setTutorAsk] = useState<TutorAsk>({ full: false, n: 0 });
   const [profileOpen, setProfileOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [studentProfile, setStudentProfile] = useState<StudentProfile>(() => loadStudentProfile());
@@ -760,6 +761,7 @@ export default function App() {
       if (exerciseRef.current?.exercise_id !== exercise.exercise_id) return;
       setTestResult(res);
       setFullResult(res);
+      setTutorOpen(false);
       setSheetOpen(true);
       const eid = exercise.exercise_id;
       const stepsTotal = res.steps.length;
@@ -1058,26 +1060,39 @@ export default function App() {
     showToast(`已匯入 ${file.name}`);
   };
 
-  const handleAskOfflineCoach = async (stage: number): Promise<CoachHint> => {
-    const failStep = testResult?.steps.find((s) => !s.passed);
-    const failCheck = failStep?.checks.find((c) => !c.pass);
-    const res = await clientRef.current!.getCoachHint({
-      hint_stage: stage,
-      mode: authorMode,
-      static_issues: diagnostics,
-      exercise_hints: exercise?.hints || [],
-      failing_test: failStep
-        ? {
-            step_name: failStep.step,
-            cycle: failCheck?.cycle ?? null,
-            var: failCheck?.var,
-            expected: failCheck?.expected,
-            actual: failCheck?.actual,
-            violated_invariant: failCheck?.expr ? failCheck.var : null,
-          }
-        : null,
-    });
-    return res.hint;
+  /** 助教自己試跑，不算進測試次數。先跑還沒通過的步驟，都對了才跑完整測試 */
+  const handleCoachCheck = async (full: boolean): Promise<CoachRun> => {
+    const client = clientRef.current;
+    if (!client || !exercise) throw new Error('模擬引擎還沒準備好，請稍後再試。');
+    const mode = authorModeRef.current;
+    const run: CoachRun = {
+      program: { mode, st: stCodeRef.current, ld: mode === 'ST' && stParseStale ? null : ldIrRef.current },
+      diagnostics,
+      step: null,
+      ahead: [],
+      result: null,
+    };
+    if (mode === 'LD') {
+      const res = await client.compileLd(ldIrRef.current);
+      run.diagnostics = [...(res.diagnostics || []), ...(res.issues || [])];
+      if (!res.ok) return run;
+      run.program.st = res.displaySt;
+    }
+    if (!full) {
+      for (const [i, step] of exercise.guided_steps.entries()) {
+        if (stepPassedRef.current[step.id]) continue;
+        const res = await client.runTest(run.program.st, step.check_scenario);
+        if (!res.passed) return { ...run, step: { no: i + 1, title: stepTitle(step.title) }, result: res };
+        run.ahead.push(i + 1);
+      }
+    }
+    return { ...run, result: await client.runTest(run.program.st, exercise.scenario) };
+  };
+
+  const openTutor = (full = false) => {
+    setSheetOpen(false);
+    setTutorAsk((a) => ({ full, n: a.n + 1 }));
+    setTutorOpen(true);
   };
 
   const highlightedStLines = useMemo<[number, number] | null>(() => {
@@ -1289,7 +1304,11 @@ export default function App() {
           }}
           onShowcase={hasRig ? () => void openShow('student') : null}
           covered={show !== null}
-          onOpenTutor={() => setTutorOpen(true)}
+          tutorOpen={tutorOpen}
+          tutorAsk={tutorAsk}
+          onOpenTutor={openTutor}
+          onCloseTutor={() => setTutorOpen(false)}
+          onCoachCheck={handleCoachCheck}
         />
       )}
 
@@ -1303,38 +1322,21 @@ export default function App() {
       <Suspense fallback={null}>
         {profileOpen && (
           <StudentProfileModal
-            open={profileOpen}
             profile={studentProfile}
             draftCount={Object.keys(drafts).length}
-            unlockedCount={
-              new Set([
-                ...Object.keys(unlockedRewards).filter((k) => unlockedRewards[k]),
-                ...Object.keys(historyMap).filter((k) => isExercisePassed(k, unlockedRewards, historyMap)),
-              ]).size
+            passedCount={
+              new Set([...Object.keys(unlockedRewards), ...Object.keys(historyMap)].filter((k) => isExercisePassed(k, unlockedRewards, historyMap))).size
             }
-            totalAttempts={Object.values(historyMap).reduce((sum, h) => sum + h.attempts, 0)}
+            attempts={Object.values(historyMap).reduce((sum, h) => sum + h.attempts, 0)}
             onSave={handleSaveProfile}
             onClear={handleClearProfile}
             onClose={() => setProfileOpen(false)}
           />
         )}
 
-        {tutorOpen && (
-          <TutorDrawer
-            open={tutorOpen}
-            exercise={exercise}
-            mode={authorMode}
-            currentSt={stCode}
-            diagnostics={diagnostics}
-            testResult={testResult}
-            onAskOfflineCoach={handleAskOfflineCoach}
-            onClose={() => setTutorOpen(false)}
-          />
-        )}
-
         {helpOpen && (
           <HelpModal
-            open={helpOpen}
+            atHome={route.page === 'home'}
             onClose={() => setHelpOpen(false)}
             onOpenExercises={goHome}
             onOpenAdmin={openTeacher}

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { Diagnostic } from '../types/plc';
+import { renderInline } from '../utils/richText';
 import { WarnIcon } from './Icons';
 
 interface Props {
@@ -26,11 +27,11 @@ export const DiagnosticsBar: React.FC<Props> = ({ diagnostics, onJump }) => {
             <WarnIcon size={18} />
             <div>
               <strong>
-                {d.severity === 'error' ? '錯誤' : '提醒'}：{d.zh_msg || d.msg}
+                {d.severity === 'error' ? '錯誤' : '提醒'}：{renderInline(d.zh_msg || d.msg)}
               </strong>
               {(d.zh_hint || where(d)) && (
                 <span>
-                  {d.zh_hint}
+                  {d.zh_hint && renderInline(d.zh_hint)}
                   {where(d) && <em>{where(d)}</em>}
                 </span>
               )}

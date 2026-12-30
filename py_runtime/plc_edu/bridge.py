@@ -9,7 +9,6 @@ from typing import Any
 
 from .error_hints_zh import translate_issue
 from .ld_to_st import compile_ld_to_st
-from .rule_coach import generate_offline_hint
 from .st_to_ld import st_to_ld_ir
 
 # Single-slot live simulation session inside the worker
@@ -27,13 +26,15 @@ _SESSION: dict[str, Any] = {
 }
 
 
-def _issue_to_dict(iss: Any, known_vars: list[str] | None = None) -> dict[str, Any]:
+def _issue_to_dict(iss: Any, source: str, known_vars: list[str] | None = None) -> dict[str, Any]:
     raw = {
         "severity": getattr(iss, "severity", "error"),
         "line": int(getattr(iss, "line", 0) or 0),
         "msg": str(getattr(iss, "msg", iss)),
     }
-    return translate_issue(raw, known_vars)
+    lines = source.splitlines()
+    at = raw["line"]
+    return translate_issue(raw, known_vars, lines[at - 1] if 0 < at <= len(lines) else "")
 
 
 def _extract_var_names(source: str) -> list[str]:
@@ -122,7 +123,7 @@ def _handle_compile_st(params: dict[str, Any]) -> dict[str, Any]:
 
     known_vars = _extract_var_names(source)
     raw_issues = check_st(source, profile=profile)
-    issues = [_issue_to_dict(i, known_vars) for i in raw_issues]
+    issues = [_issue_to_dict(i, source, known_vars) for i in raw_issues]
     has_err = any(i["severity"] == "error" for i in issues)
 
     ld_res = None
@@ -152,7 +153,7 @@ def _handle_compile_ld(params: dict[str, Any]) -> dict[str, Any]:
     if res["ok"]:
         known = [str(v.get("name", "")) for v in (ld_ir.get("variables") or [])]
         raw = check_st(res["displaySt"], profile=profile)
-        st_issues = [_issue_to_dict(i, known) for i in raw]
+        st_issues = [_issue_to_dict(i, res["displaySt"], known) for i in raw]
         if any(i["severity"] == "error" for i in st_issues):
             res["ok"] = False
     res["issues"] = st_issues
@@ -167,7 +168,7 @@ def _handle_sim_load(params: dict[str, Any]) -> dict[str, Any]:
     scan_ms = int(params.get("scanMs") or 100)
     pf_ids = list(params.get("pfIds") or [])
 
-    issues = [_issue_to_dict(i) for i in check_st(source, profile="iec")]
+    issues = [_issue_to_dict(i, source) for i in check_st(source, profile="iec")]
     if any(i["severity"] == "error" for i in issues):
         return {"ok": False, "issues": issues, "error": "程式尚有編譯錯誤，請修正後再啟動模擬。"}
 
@@ -230,7 +231,7 @@ def _handle_run_test(params: dict[str, Any]) -> dict[str, Any]:
     budget_s = float(params.get("budgetS") or 3.0)
     fast = bool(params.get("fast", True))
 
-    issues = [_issue_to_dict(i) for i in check_st(source, profile="iec")]
+    issues = [_issue_to_dict(i, source) for i in check_st(source, profile="iec")]
     if any(i["severity"] == "error" for i in issues):
         return {"ok": False, "passed": False, "issues": issues, "steps": [], "error": "編譯錯誤，無法執行情境測試。"}
 
@@ -252,10 +253,6 @@ def _handle_run_test(params: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _handle_coach(params: dict[str, Any]) -> dict[str, Any]:
-    return {"ok": True, "hint": generate_offline_hint(params)}
-
-
 _HANDLERS = {
     "init": _handle_init,
     "compile.st": _handle_compile_st,
@@ -264,7 +261,6 @@ _HANDLERS = {
     "sim.step": _handle_sim_step,
     "sim.reset": _handle_sim_reset,
     "test.run": _handle_run_test,
-    "coach.hint": _handle_coach,
 }
 
 

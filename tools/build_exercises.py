@@ -131,10 +131,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "全部開啟", "set": {"sw1": True, "sw2": True, "override": True}, "expect": {"lamp": True}},
                 ],
             },
-            "hints": [
-                "先確認 sw1 與 sw2 是串聯（AND），再把 override 並聯（OR）在整組串聯外面。",
-                "試著切換成 ST 檢視，看看並聯群組是如何對應括號與 OR 的。",
-            ],
         },
         {
             "exercise_id": "G0-02",
@@ -228,9 +224,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "回復正常", "set": {"run_req": True, "stop_btn": False, "fault": False}, "expect": {"valve": True}},
                 ],
             },
-            "hints": [
-                "禁止條件（stop_btn、fault）都要用常閉接點 NC（對應 ST 的 NOT）。",
-            ],
         },
         {
             "exercise_id": "G0-03",
@@ -305,10 +298,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "A 與 B 同時按", "set": {"btn_a": True, "btn_b": True}, "expect": {"motor": True}},
                 ],
             },
-            "hints": [
-                "注意編輯器上方的黃色警告 LD-W01：Rung 2 把 Rung 1 的結果覆蓋成 FALSE 了！",
-                "把 Rung 2 刪掉，將 btn_b 並聯到 Rung 1 的 btn_a 上即可解決。",
-            ],
         },
         {
             "exercise_id": "G0-04",
@@ -402,9 +391,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "停止優先熄滅", "set": {"btn_latch": True, "btn_off": True}, "expect": {"lamp_latch": False}},
                 ],
             },
-            "hints": [
-                "Rung 1 的點動燈不用改；重點在於 Rung 2 把 `lamp_latch` 並聯、`btn_off` 常閉串聯在最外側。",
-            ],
         },
         {
             "exercise_id": "G0-05",
@@ -476,9 +462,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "放開開關立即停止", "set": {"sw_start": False}, "cycles": 1, "expect": {"motor": False}},
                 ],
             },
-            "hints": [
-                "PT 欄位必須使用 IEC 時間格式，例如 `T#2s`（2000ms）。",
-            ],
         },
         {
             "exercise_id": "G0-06",
@@ -549,9 +532,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "按 rst 歸零", "set": {"pulse_in": False, "rst": True}, "expect": {"cnt": 0, "done_lamp": False}},
                 ],
             },
-            "hints": [
-                "CTU 的標準腳位為 `CU`（脈波）、`R`（歸零）、`PV`（設定值 3），輸出為 `.CV` 與 `.Q`。",
-            ],
         },
         {
             "exercise_id": "B-06",
@@ -635,9 +615,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "樓下切回開燈", "set": {"sw_down": False, "sw_up": True}, "expect": {"hall_lamp": True}},
                 ],
             },
-            "hints": [
-                "在 ST 中可以直接使用 `XOR` 運算子，也可以在 LD 用兩條並聯分支組出 `(A AND NOT B) OR (NOT A AND B)`。",
-            ],
         },
         {
             "exercise_id": "L-01",
@@ -703,9 +680,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "手動常亮覆蓋", "set": {"manual_on": True}, "cycles": 2, "expect": {"hall_lamp": True}},
                 ],
             },
-            "hints": [
-                "注意這裡需要的是斷電延時 `TOF` 而不是 `TON`！",
-            ],
         },
         {
             "exercise_id": "L-02",
@@ -789,9 +763,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "退幣歸零", "set": {"refund": True}, "expect": {"balance": 0, "ready_lamp": False}},
                 ],
             },
-            "hints": [
-                "記得先設定 `dispense := FALSE;` 讓出料只在購買觸發的那一個掃描週期成立。",
-            ],
         },
         {
             "exercise_id": "L-03",
@@ -876,9 +847,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "計數歸零", "set": {"part_present": False, "ng_weight": False, "reset": True}, "expect": {"ok_count": 0, "ng_count": 0}},
                 ],
             },
-            "hints": [
-                "剔除條件是 `part_present AND (ng_height OR ng_weight)`；計數記得搭配 `R_TRIG`！",
-            ],
         },
         {
             "exercise_id": "L-04",
@@ -960,9 +928,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "列車通過解除", "set": {"train_near": False}, "cycles": 1, "expect": {"bell": False, "gate_down": False, "flash_a": False, "flash_b": False}},
                 ],
             },
-            "hints": [
-                "可用 `blink_t(IN := NOT blink_t.Q, PT := T#500ms);` 做出穩定的 0.5 秒方波交替閃爍。",
-            ],
         },
         {
             "exercise_id": "L-05",
@@ -1064,9 +1029,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "故障排除且高負載雙泵並聯", "set": {"p2_fault": False, "hi_demand": True}, "expect": {"pump1": True, "pump2": True}},
                 ],
             },
-            "hints": [
-                "輪替切換要綁在 `run_req` 結束的下降緣 `F_TRIG`，才不會在抽水中途一直跳換！",
-            ],
         },
         {
             "exercise_id": "L-06",
@@ -1141,9 +1103,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "清潔保養鎖定立即強制關閉", "set": {"maint_stop": True}, "cycles": 1, "expect": {"water_valve": False, "dryer_fan": False}},
                 ],
             },
-            "hints": [
-                "把 `NOT maint_stop` 同時放在 `TOF.IN` 與最終輸出，才能在倒數期間瞬間切斷！",
-            ],
         },
         {
             "exercise_id": "L-07",
@@ -1226,9 +1185,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "現場排除後復歸歸零", "set": {"smoke_det": False, "temp_hi": False, "reset_btn": True}, "expect": {"fire_latched": False, "exhaust_fan": False, "sprinkler": False, "alarm_bell": False}},
                 ],
             },
-            "hints": [
-                "注意消音 `silenced` 只影響 `alarm_bell := fire_latched AND NOT silenced;`；不可關閉排煙或灑水。",
-            ],
         },
         {
             "exercise_id": "L-08",
@@ -1319,9 +1275,6 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     {"name": "管理重置回5空位", "set": {"car_exit": False, "reset_lot": True}, "expect": {"free_spots": 5, "full_lamp": False, "gate_allow": True}},
                 ],
             },
-            "hints": [
-                "宣告 `free_spots : INT := 5;` 設定初始值，並確認 `e_in.Q` 與 `e_out.Q` 都受 0..5 邊界保護。",
-            ],
         },
     ]
 
@@ -1409,10 +1362,6 @@ def _bm_overrides() -> dict[str, dict[str, Any]]:
                     "instruction_st": "在馬達條件補上 `AND NOT fault_lamp`（或先 `IF stop OR fault_lamp THEN motor := FALSE;`）。",
                     "check_scenario": "full",
                 },
-            ],
-            "hints": [
-                "馬達自保持需要把 motor(NO) 並聯在 start(NO) 上，再把 stop(NC) 與 fault_lamp(NC) 串聯在右側。",
-                "故障栓鎖可用 SET/RESET，或 ST 的 `IF overload THEN ... ELSIF reset THEN ...`（自動確保 overload 優先！）。",
             ],
         },
         "02_fwd_rev_interlock": {
@@ -1562,10 +1511,6 @@ def main() -> None:
             "reference_st": ref_st,
             "guided_steps": ov.get("guided_steps", []),
             "scenario": scen,
-            "hints": ov.get("hints", [
-                f"先核對點位表與需求條件，建議標籤概念：{'、'.join(meta.get('tags', []))}。",
-                "執行即時測試後，觀察第一個 FAIL 的步驟與掃描週期，搭配「+1 掃描」確認狀態變化。",
-            ]),
         }
         # Resolve "full" shortcut in guided_steps
         for gs in ex["guided_steps"]:

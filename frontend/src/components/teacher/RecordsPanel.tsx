@@ -1,5 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useMemo, useState } from 'react';
 import { useViewport } from '../../hooks/useViewport';
 import type { ExerciseCatalogItem, ImportedExerciseSubmission, ImportedStudentRecord } from '../../types/plc';
 import {
@@ -10,6 +9,7 @@ import {
   parseSubmissionPayload,
   sanitizeFileSlug,
 } from '../../utils/portfolio';
+import { Dialog } from '../Dialog';
 import { CloseIcon, SearchIcon } from '../Icons';
 import { ConfirmButton, FileButton, Segments, dateStamp, downloadText } from './parts';
 
@@ -38,7 +38,8 @@ const Detail: React.FC<{
   student: ImportedStudentRecord;
   sub: ImportedExerciseSubmission;
   title: string;
-  onClose: () => void;
+  /** 放在視窗裡時由視窗負責標題與關閉 */
+  onClose?: () => void;
   onToast: (msg: string) => void;
 }> = ({ student, sub, title, onClose, onToast }) => {
   const code = sub.stCode.trim() ? sub.stCode : '';
@@ -52,14 +53,16 @@ const Detail: React.FC<{
   };
   return (
     <>
-      <header>
-        <h3>
-          <b>{sub.exerciseId}</b> {title}
-        </h3>
-        <button type="button" className="tc-close" aria-label="關閉" onClick={onClose}>
-          <CloseIcon size={18} />
-        </button>
-      </header>
+      {onClose && (
+        <header>
+          <h3>
+            <b>{sub.exerciseId}</b> {title}
+          </h3>
+          <button type="button" className="tc-close" aria-label="關閉" onClick={onClose}>
+            <CloseIcon size={18} />
+          </button>
+        </header>
+      )}
       <dl>
         <div>
           <dt>學生</dt>
@@ -115,34 +118,6 @@ const Detail: React.FC<{
         <p className="hm-note">{sub.ldIr ? '這個檔案只有階梯圖資料，沒有 ST 程式。' : '這個檔案裡沒有程式。'}</p>
       )}
     </>
-  );
-};
-
-/** 窄螢幕：蓋在整頁上面，關閉後焦點回到原本那一格 */
-const Overlay: React.FC<{ label: string; onClose: () => void; children: React.ReactNode }> = ({ label, onClose, children }) => {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    const page = document.querySelector<HTMLElement>('.tc');
-    if (page) page.inert = true;
-    ref.current?.querySelector<HTMLElement>('.tc-close')?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      if (page) page.inert = false;
-      before?.focus({ preventScroll: true });
-    };
-  }, []);
-  return createPortal(
-    <div className="tc-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} className="tc-detail" role="dialog" aria-modal="true" aria-label={label}>
-        {children}
-      </div>
-    </div>,
-    document.body
   );
 };
 
@@ -221,7 +196,7 @@ export const RecordsPanel: React.FC<Props> = ({ submissions, catalog, openCatalo
       student={pickedStudent}
       sub={pickedSub}
       title={titles.get(pickedSub.exerciseId) || ''}
-      onClose={() => setPicked(null)}
+      onClose={view === 'wide' ? () => setPicked(null) : undefined}
       onToast={onToast}
     />
   );
@@ -389,9 +364,13 @@ export const RecordsPanel: React.FC<Props> = ({ submissions, catalog, openCatalo
             </div>
           )}
           {view !== 'wide' && detail && (
-            <Overlay label={`${pickedSub!.exerciseId} 的繳交內容`} onClose={() => setPicked(null)}>
-              {detail}
-            </Overlay>
+            <Dialog
+              title={`${pickedSub!.exerciseId} ${titles.get(pickedSub!.exerciseId) || ''}`}
+              className="tc-dlg"
+              onClose={() => setPicked(null)}
+            >
+              <div className="tc-detail">{detail}</div>
+            </Dialog>
           )}
         </>
       )}
