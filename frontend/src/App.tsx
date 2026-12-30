@@ -31,7 +31,7 @@ import {
   buildStudentPortfolio,
 } from './utils/portfolio';
 import { nextExercise, openExercises, shortTitle } from './utils/progress';
-import { SANDBOX_ID, parseRoute, routeHash, type Route } from './utils/route';
+import { SANDBOX_ID, parseRoute, routeHash, type Route, type TeacherTab } from './utils/route';
 import { explainFailure } from './utils/testText';
 import {
   EMPTY_STUDENT_PROFILE,
@@ -49,7 +49,7 @@ import {
 const TutorDrawer = lazy(() => import('./components/TutorDrawer'));
 const ShowStage = lazy(() => import('./components/ShowStage'));
 const StudentProfileModal = lazy(() => import('./components/StudentProfileModal'));
-const TeacherAdminDrawer = lazy(() => import('./components/TeacherAdminDrawer'));
+const TeacherPage = lazy(() => import('./components/teacher/TeacherPage'));
 const HelpModal = lazy(() => import('./components/HelpModal'));
 
 const IMPORT_TYPES = '.st,.txt,.json';
@@ -171,7 +171,6 @@ export default function App() {
   const [catalog, setCatalog] = useState<ExerciseCatalogItem[]>([]);
   const [exercise, setExercise] = useState<ExercisePack | null>(null);
   const [tutorOpen, setTutorOpen] = useState(false);
-  const [adminOpen, setAdminOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [studentProfile, setStudentProfile] = useState<StudentProfile>(() => loadStudentProfile());
@@ -188,6 +187,9 @@ export default function App() {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   const routeRef = useRef(route);
   routeRef.current = route;
+  /** 教師管理的返回鍵要回到進來之前的那一頁 */
+  const beforeTeacherRef = useRef<Route>({ page: 'home' });
+  if (route.page !== 'teacher') beforeTeacherRef.current = route;
   const [catalogState, setCatalogState] = useState<'loading' | 'ready' | 'error'>('loading');
   /** 工作台目前載入的是哪一題（或沙盒）；null 代表還沒載入過 */
   const [loadedId, setLoadedId] = useState<string | null>(null);
@@ -403,6 +405,16 @@ export default function App() {
     return () => {
       client.dispose();
     };
+  }, []);
+
+  const openTeacher = useCallback(() => {
+    window.location.hash = routeHash({ page: 'teacher', tab: 'levels' });
+  }, []);
+
+  /** 換分頁不留歷程，按上一頁才會離開教師管理 */
+  const setTeacherTab = useCallback((next: TeacherTab) => {
+    window.history.replaceState(null, '', routeHash({ page: 'teacher', tab: next }));
+    setRoute({ page: 'teacher', tab: next });
   }, []);
 
   const goHome = useCallback(() => {
@@ -1088,7 +1100,6 @@ export default function App() {
       if (e.key === 'Escape') {
         if (helpOpen) setHelpOpen(false);
         else if (profileOpen) setProfileOpen(false);
-        else if (adminOpen) setAdminOpen(false);
         else if (tutorOpen) setTutorOpen(false);
         else if (show) closeShow();
         else if (sheetOpen) setSheetOpen(false);
@@ -1131,7 +1142,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [helpOpen, profileOpen, adminOpen, tutorOpen, sheetOpen, show, closeShow, handleUndoLd, handleRedoLd]);
+  }, [helpOpen, profileOpen, tutorOpen, sheetOpen, show, closeShow, handleUndoLd, handleRedoLd]);
 
   const progress = useMemo(
     () => ({ drafts, history: historyMap, unlocked: unlockedRewards }),
@@ -1144,15 +1155,15 @@ export default function App() {
   const unlocked = Boolean(exercise && isExercisePassed(exercise.exercise_id, unlockedRewards, historyMap));
 
   useEffect(() => {
-    if (route.page === 'home') return;
+    if (route.page !== 'work') return;
     document.title = exercise ? `${exercise.exercise_id} ${shortTitle(exercise.title)}｜PLC Edu Lab` : '自由沙盒｜PLC Edu Lab';
   }, [route.page, exercise]);
 
-  const appMenu: MenuItem[] = [
-    { label: '教師管理', hint: '開放題目、課堂設定、學生紀錄', onSelect: () => setAdminOpen(true) },
+  const generalMenu: MenuItem[] = [
     { label: '使用說明', hint: '練習流程與快捷鍵', onSelect: () => setHelpOpen(true) },
     { label: theme === 'dark' ? '改用淺色畫面' : '改用深色畫面', onSelect: toggleTheme },
   ];
+  const appMenu: MenuItem[] = [{ label: '教師管理', hint: '開放題目、班級名單、學生紀錄', onSelect: openTeacher }, ...generalMenu];
   const importItem: MenuItem = { label: '匯入檔案', hint: '.st 程式或 .plcedu.json 備份', accept: IMPORT_TYPES, onFile: handleImportFile };
   const homeMenu: MenuItem[][] = [[importItem], appMenu];
   const workMenu: MenuItem[][] = [
@@ -1202,6 +1213,27 @@ export default function App() {
           onExportCsv={handleExportPortfolioCsv}
           onPrintReport={handleOpenPrintableReport}
         />
+      ) : route.page === 'teacher' ? (
+        <Suspense fallback={<div className="tc-wait">載入中…</div>}>
+          <TeacherPage
+            tab={route.tab}
+            onTab={setTeacherTab}
+            back={{ href: routeHash(beforeTeacherRef.current), label: beforeTeacherRef.current.page === 'work' ? '工作台' : '題庫' }}
+            menu={[generalMenu]}
+            catalog={catalog}
+            config={teacherConfig}
+            local={{
+              profileLabel: hasStudentIdentity(studentProfile) ? formatStudentLabel(studentProfile) : '',
+              draftCount: Object.keys(drafts).length,
+              historyCount: Object.keys(historyMap).length,
+              passedCount: new Set(
+                [...Object.keys(unlockedRewards), ...Object.keys(historyMap)].filter((k) => isExercisePassed(k, unlockedRewards, historyMap))
+              ).size,
+            }}
+            onChange={updateTeacherConfig}
+            onToast={showToast}
+          />
+        </Suspense>
       ) : (
         <Workspace
           loading={!onWork}
@@ -1300,34 +1332,12 @@ export default function App() {
           />
         )}
 
-        {adminOpen && (
-          <TeacherAdminDrawer
-            open={adminOpen}
-            catalog={catalog}
-            config={teacherConfig}
-            localSummary={{
-              hasProfile: hasStudentIdentity(studentProfile),
-              profileLabel: formatStudentLabel(studentProfile),
-              draftCount: Object.keys(drafts).length,
-              historyCount: Object.keys(historyMap).length,
-              passedCount: new Set([
-                ...Object.keys(unlockedRewards).filter((k) => unlockedRewards[k]),
-                ...Object.keys(historyMap).filter((k) => isExercisePassed(k, unlockedRewards, historyMap)),
-              ]).size,
-              rosterCount: storageAdapter.loadRoster().length,
-            }}
-            onChange={updateTeacherConfig}
-            onToast={showToast}
-            onClose={() => setAdminOpen(false)}
-          />
-        )}
-
         {helpOpen && (
           <HelpModal
             open={helpOpen}
             onClose={() => setHelpOpen(false)}
             onOpenExercises={goHome}
-            onOpenAdmin={() => setAdminOpen(true)}
+            onOpenAdmin={openTeacher}
             onOpenProfile={() => setProfileOpen(true)}
           />
         )}

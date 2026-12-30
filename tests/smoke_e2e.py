@@ -1,6 +1,6 @@
 """Playwright E2E smoke test for built static PLC_Edu_Lab frontend with REAL Pyodide.
 
-不帶參數會全部跑；也可以分成 workspace 與 machines 兩段，同時在兩個終端機執行。
+不帶參數會全部跑；也可以分成 workspace、machines、teacher 三段，同時在不同終端機執行。
 """
 
 from __future__ import annotations
@@ -380,7 +380,161 @@ def run_phone(page, url: str) -> None:
     print("Phone layouts 360x640, 360x740 and 390x844 verified!")
 
 
-PARTS = {"workspace": (run_desktop, run_rigs, run_phone), "machines": (run_machines,)}
+def assert_teacher_layout(page, label: str) -> None:
+    """不能左右捲動，看得見的按鈕都要夠大，課堂連結列不能蓋住頂列。"""
+    m = page.evaluate("""() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      small: [...document.querySelectorAll('.tc button, .tc a, .tc input:not([hidden])')]
+        .map((e) => [e.textContent.trim() || e.getAttribute('aria-label') || e.placeholder, e.getBoundingClientRect()])
+        .filter(([, r]) => r.width > 0 && r.height < 41.5)
+        .map(([n]) => n),
+      safety: document.querySelector('.tc .ws-safety')?.textContent || '',
+    })""")
+    assert m["overflow"] <= 0, f"{label}: page scrolls sideways {m}"
+    assert not m["small"], f"{label}: controls too small to tap {m['small']}"
+    assert "非安全等級" in m["safety"], f"{label}: safety notice missing"
+
+
+def teacher_tab(page, name: str) -> None:
+    page.click(f".tc-tabs button:has-text('{name}')")
+    page.wait_for_selector(f".tc-tabs button[aria-current]:has-text('{name}')", timeout=5000)
+
+
+def run_teacher(page, url: str) -> None:
+    """一堂課走一遍：老師開題、學生用連結作答並匯出、老師匯入核對。"""
+    page.goto(url, wait_until="domcontentloaded")
+    page.wait_for_selector(".hm-cell", timeout=15000)
+    page.click(".more-trigger")
+    page.click(".more-panel button:has-text('教師管理')")
+    page.wait_for_selector(".tc-link:has-text('開放 45 題')", timeout=15000)
+
+    # 開題：關掉一整區、關掉一題、鎖定階梯圖
+    page.fill(".tc-form label:has-text('課程或班級') input", "機電實習 A 班")
+    page.fill(".tc-form input[type=date]", "2099-01-02")
+    page.click("[role=switch][aria-label='實戰挑戰主開關']")
+    page.click("[role=switch][aria-label^='B-05']")
+    page.click(".tc-segments button:has-text('只用階梯圖')")
+    page.wait_for_selector(".tc-link:has-text('開放 29 題'):has-text('只用階梯圖')", timeout=5000)
+    assert page.locator(".tc-breaker.live").count() == 29, page.locator(".tc-breaker.live").count()
+
+    # 範本：存起來、改掉、再套用；套用內建範本不能洗掉課程名稱
+    page.fill("input[aria-label='範本名稱']", "第一週")
+    page.click(".tc-inline button:has-text('儲存')")
+    page.click(".tc-presets button:has-text('全題庫開放')")
+    page.wait_for_selector(".tc-link:has-text('開放 45 題')", timeout=5000)
+    assert page.input_value(".tc-form label:has-text('課程或班級') input") == "機電實習 A 班"
+    page.click(".tc-presets button:has-text('第一週') >> nth=0")
+    page.wait_for_selector(".tc-link:has-text('開放 29 題')", timeout=5000)
+    assert_teacher_layout(page, "teacher-levels-1440")
+    shot(page, "teacher_levels")
+
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.click(".tc-link button")
+    page.wait_for_selector(".toast-float:has-text('已複製課堂連結')", timeout=5000)
+    link = page.evaluate("navigator.clipboard.readText()")
+    assert link.startswith(f"{url}?cfg="), link
+    print("Teacher opens 29 exercises, reuses a preset and copies the class link!")
+
+    # 學生：另一個乾淨的瀏覽器
+    student = page.context.browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
+    sp = student.new_page()
+    sp.goto(link, wait_until="domcontentloaded")
+    sp.wait_for_selector(".hm-class:has-text('機電實習 A 班')", timeout=15000)
+    assert sp.locator(".hm-cell").count() == 29, sp.locator(".hm-cell").count()
+    sp.click(".hm-profile")
+    sp.fill("input[placeholder='例：1130101']", "B11201002")
+    sp.fill("input[placeholder='例：王小明']", "林美華")
+    sp.click("button:has-text('儲存身分')")
+    sp.click(".hm-cell:has-text('B-01')")
+    sp.click(".hm-detail button")
+    sp.wait_for_selector(DOCK_READY, timeout=60000)
+    sp.click("button:has-text('載入參考解')")
+    sp.wait_for_selector(".ld-no:has-text('R04')", timeout=10000)
+    sp.click(".ws-test")
+    sp.wait_for_selector(".sh-head:has-text('測試通過')", timeout=15000)
+    sp.click(".ws-back")
+    with sp.expect_download() as got:
+        sp.click("button:has-text('匯出歷程檔')")
+    handed_in = pathlib.Path(got.value.path()).read_bytes()
+    student.close()
+    print("Student opens the link, passes B-01 and exports the record!")
+
+    # 老師：匯入名單與繳交檔
+    teacher_tab(page, "班級名單")
+    roster = "學號,姓名,組別,備註\nB11201001,王小明,第一組,\nB11201002,林美華,第一組,\n"
+    page.set_input_files("input[accept='.csv,.txt']", {"name": "roster.csv", "mimeType": "text/csv", "buffer": roster.encode("utf-8-sig")})
+    page.wait_for_selector(".tc-segments button:has-text('未繳交 2')", timeout=5000)
+    teacher_tab(page, "學生紀錄")
+    page.set_input_files("input[accept='.json']", [
+        {"name": got.value.suggested_filename, "mimeType": "application/json", "buffer": handed_in},
+        {"name": "broken.json", "mimeType": "application/json", "buffer": b"hello"},
+    ])
+    page.wait_for_selector(".tc-note:has-text('匯入 1 個檔案'):has-text('broken.json')", timeout=5000)
+    page.wait_for_selector("aside.tc-detail:has-text('motor :=')", timeout=5000)
+    assert "18 / 18" in page.inner_text("aside.tc-detail")
+    shot(page, "teacher_records")
+
+    teacher_tab(page, "班級名單")
+    page.click(".tc-segments button:has-text('未繳交 1')")
+    assert page.locator(".tc-roster tbody tr").count() == 1
+    assert "王小明" in page.inner_text(".tc-roster tbody")
+    page.click(".tc-segments button:has-text('全部 2')")
+    assert "1 / 29" in page.inner_text(".tc-roster tr:has-text('林美華')")
+    with page.expect_download() as got:
+        page.click("button:has-text('下載成績總表')")
+    csv = pathlib.Path(got.value.path()).read_text(encoding="utf-8-sig")
+    assert "王小明" in csv and "林美華" in csv, csv
+    page.click(".tc-roster tr:has-text('林美華') button:has-text('看紀錄')")
+    page.wait_for_selector(".tc-tabs button[aria-current]:has-text('學生紀錄')", timeout=5000)
+    assert page.locator(".tc-matrix tbody tr").count() == 1
+    print("Roster and records match up, and the gradebook downloads!")
+
+    # 手機：四個分頁都不能左右捲動，詳細內容蓋滿畫面、Esc 關閉
+    for w, h in ((360, 640), (390, 844), (820, 1180)):
+        page.set_viewport_size({"width": w, "height": h})
+        for name in ("關卡開放", "班級名單", "學生紀錄", "本機資訊"):
+            teacher_tab(page, name)
+            assert_teacher_layout(page, f"teacher-{name}-{w}x{h}")
+    page.set_viewport_size({"width": 390, "height": 844})
+    teacher_tab(page, "學生紀錄")
+    page.click(".tc-chips .tc-cell:has-text('B-01')")
+    page.wait_for_selector("[role=dialog] pre:has-text('motor :=')", timeout=5000)
+    shot(page, "teacher_phone")
+    page.keyboard.press("Escape")
+    page.wait_for_selector("[role=dialog]", state="detached", timeout=5000)
+    assert "B-01" in page.evaluate("document.activeElement.textContent"), "focus must return to the exercise"
+    print("Teacher pages fit 360x640, 390x844 and 820x1180!")
+
+    # 刪除要按兩下
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.click("button:has-text('清除紀錄')")
+    assert page.locator(".tc-matrix").count() == 1, "one click must not delete anything"
+    page.click("button:has-text('確定清除 1 位')")
+    page.wait_for_selector(".tc-empty:has-text('還沒有學生紀錄')", timeout=5000)
+
+    # PIN：重新進來要輸入；上一頁一次就離開
+    teacher_tab(page, "本機資訊")
+    page.fill("input[aria-label='管理 PIN']", "2468")
+    page.click(".tc-device form button:has-text('儲存')")
+    page.go_back()
+    page.wait_for_selector(".hm-cell", timeout=5000)
+    page.click(".more-trigger")
+    page.click(".more-panel button:has-text('教師管理')")
+    page.fill("#tc-unlock", "1111")
+    page.click("button:has-text('解鎖')")
+    page.wait_for_selector(".tc-lock .wrong", timeout=5000)
+    assert page.locator(".tc-tabs").count() == 0
+    page.fill("#tc-unlock", "2468")
+    page.keyboard.press("Enter")
+    page.wait_for_selector(".tc-link:has-text('開放 29 題')", timeout=5000)
+    print("Two-step delete, Back and the PIN lock work!")
+
+
+PARTS = {
+    "workspace": (run_desktop, run_rigs, run_phone),
+    "machines": (run_machines,),
+    "teacher": (run_teacher,),
+}
 
 
 def main() -> None:

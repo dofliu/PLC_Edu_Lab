@@ -20,6 +20,16 @@ export const DEFAULT_TEACHER_CONFIG: TeacherConfig = {
   dueDate: '',
 };
 
+/** 作答規則寫成老師看得懂的短句，放在課堂連結列與範本清單 */
+export function describeRules(cfg: Pick<TeacherConfig, 'lockedMode' | 'hideReferenceBtn' | 'allowRefPreview'>): string[] {
+  return [
+    cfg.lockedMode === 'LD' ? '只用階梯圖' : cfg.lockedMode === 'ST' ? '只用 ST' : '階梯圖或 ST',
+    ...(cfg.hideReferenceBtn && !cfg.allowRefPreview
+      ? ['不給參考解']
+      : [cfg.hideReferenceBtn ? '不能載入參考解' : '可載入參考解', cfg.allowRefPreview ? '可看示範' : '不能看示範']),
+  ];
+}
+
 export function encodeTeacherConfig(cfg: TeacherConfig): string {
   const safe: Record<string, unknown> = {
     t: TIER_KEYS.filter((k) => cfg.enabledTiers[k]),
