@@ -584,6 +584,24 @@
     "source_task": null
   },
   {
+    "exercise_id": "L-14",
+    "file": "l_14.json",
+    "tier": "basic",
+    "tier_label": "Core basics",
+    "difficulty": 2,
+    "title": "Chaser lights (four lamps take turns)",
+    "tags": [
+      "Everyday application",
+      "TON",
+      "Sequence control",
+      "Cycle"
+    ],
+    "default_mode": "LD",
+    "guided_count": 3,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
     "exercise_id": "BM-04",
     "file": "bm_04.json",
     "tier": "intermediate",
@@ -838,6 +856,44 @@
     ],
     "default_mode": "ST",
     "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-15",
+    "file": "l_15.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Code lock (opens only for three digits in the right order)",
+    "tags": [
+      "Everyday application",
+      "Sequence control",
+      "Rising edge",
+      "Counting",
+      "TON"
+    ],
+    "default_mode": "ST",
+    "guided_count": 3,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "L-16",
+    "file": "l_16.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Two-hand start press (synchronous, anti-repeat)",
+    "tags": [
+      "Industrial application",
+      "Safety interlock",
+      "TON",
+      "Seal-in",
+      "Anti-repeat"
+    ],
+    "default_mode": "ST",
+    "guided_count": 3,
     "widget": "io_panel",
     "source_task": null
   },

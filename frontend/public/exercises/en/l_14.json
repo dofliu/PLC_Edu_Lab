@@ -1,0 +1,837 @@
+{
+  "exercise_id": "L-14",
+  "tier": "basic",
+  "tier_label": "Core basics",
+  "difficulty": 2,
+  "title": "Chaser lights (four lamps take turns)",
+  "tags": [
+    "Everyday application",
+    "TON",
+    "Sequence control",
+    "Cycle"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "A sign has four lamps, `lamp1`–`lamp4`. Turn on `run` and the lamps light **one at a time, 1 second each**, starting from lamp 1. After lamp 4 it goes back to lamp 1 and keeps repeating. Turn off `run` and all lamps go off; the next time it is turned on, it must start again from lamp 1.\n\nThe method is to start four timers at the same time, with presets of 1, 2, 3 and 4 seconds:\n\n- Timer 1 not done yet: lamp 1 is on.\n- Timer 1 done, timer 2 not done yet: lamp 2 is on. Lamps 3 and 4 work the same way.\n- Timer 4 is done too: reset all four timers to zero together and start over.",
+  "variables": [
+    {
+      "name": "run",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Chaser light switch"
+    },
+    {
+      "name": "lamp1",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Lamp 1"
+    },
+    {
+      "name": "lamp2",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Lamp 2"
+    },
+    {
+      "name": "lamp3",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Lamp 3"
+    },
+    {
+      "name": "lamp4",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Lamp 4"
+    },
+    {
+      "name": "go",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "This round is still running"
+    },
+    {
+      "name": "t1",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "Times when lamp 1's turn ends"
+    },
+    {
+      "name": "t2",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "Times when lamp 2's turn ends"
+    },
+    {
+      "name": "t3",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "Times when lamp 3's turn ends"
+    },
+    {
+      "name": "t4",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "Times when lamp 4's turn ends"
+    },
+    {
+      "name": "m1",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "1 second reached"
+    },
+    {
+      "name": "m2",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "2 seconds reached"
+    },
+    {
+      "name": "m3",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "3 seconds reached"
+    },
+    {
+      "name": "done",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "4 seconds reached, one round finished"
+    }
+  ],
+  "reference_st": "PROGRAM ChaserLights\nVAR_INPUT\n  run : BOOL;\nEND_VAR\nVAR_OUTPUT\n  lamp1 : BOOL;\n  lamp2 : BOOL;\n  lamp3 : BOOL;\n  lamp4 : BOOL;\nEND_VAR\nVAR\n  go : BOOL;\n  t1 : TON;\n  t2 : TON;\n  t3 : TON;\n  t4 : TON;\n  m1 : BOOL;\n  m2 : BOOL;\n  m3 : BOOL;\n  done : BOOL;\nEND_VAR\n\ngo := run AND NOT done;\n\nt1(IN := go, PT := T#1s);\nm1 := t1.Q;\nt2(IN := go, PT := T#2s);\nm2 := t2.Q;\nt3(IN := go, PT := T#3s);\nm3 := t3.Q;\nt4(IN := go, PT := T#4s);\ndone := t4.Q;\n\nlamp1 := run AND NOT m1;\nlamp2 := m1 AND NOT m2;\nlamp3 := m2 AND NOT m3;\nlamp4 := m3;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Lamp 2 must go off after 1 second",
+      "concept": "Each lamp sits between two timers: it turns on when the earlier one is done and turns off when its own is done. \"On when done\" uses a normally open contact, and \"off when done\" uses a normally closed contact.",
+      "instruction_ld": "Run it first and see that lamp 2 never goes off once it is on. Then select the `lamp2` rung, press \"+ Series NC\", and set the new contact to `m2`.",
+      "instruction_st": "`lamp1` is on while `run` is TRUE and `m1` is not yet TRUE; `lamp2` is on while `m1` is TRUE and `m2` is not yet TRUE.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "On for 0.5 s, lamp 1 lit",
+            "set": {
+              "run": true
+            },
+            "cycles": 5,
+            "expect": {
+              "lamp1": true,
+              "lamp2": false
+            }
+          },
+          {
+            "name": "At 1.6 s, lamp 2 takes over",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": true
+            }
+          },
+          {
+            "name": "At 2.7 s, lamp 2 must be off",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Build lamps 3 and 4 the same way",
+      "concept": "Lamp 3 sits between `m2` and `m3`. Lamp 4 is the last one: it turns on when `m3` is TRUE and stays on until this round ends.",
+      "instruction_ld": "Press \"+ Add rung\" twice. In the first rung, put a normally open contact of `m2` in series with a normally closed contact of `m3`, with output `lamp3`. In the second rung, put only a normally open contact of `m3`, with output `lamp4`.",
+      "instruction_st": "`lamp3` is on while `m2` is TRUE and `m3` is not yet TRUE; `lamp4` follows `m3` directly.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "On for 0.5 s, lamp 1 lit",
+            "set": {
+              "run": true
+            },
+            "cycles": 5,
+            "expect": {
+              "lamp1": true,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "At 1.6 s, lamp 2 takes over",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "At 2.7 s, lamp 3 takes over",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": true,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "At 3.9 s, lamp 4 takes over",
+            "set": {},
+            "cycles": 12,
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: After one round, start over",
+      "concept": "All four timers are driven by `go`. On the scan after `done` turns TRUE, `go` drops out for a moment and the four timers reset to zero together. On the scan after that, `go` is TRUE again and a new round starts. This is the same trick as in \"Flashing warning lamp\".",
+      "instruction_ld": "Select rung 1, press \"+ Series NC\", and set the new contact to `done`.",
+      "instruction_st": "`go` is TRUE while `run` is TRUE and `done` is not yet TRUE. The IN of all four timers is connected to `go`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "At most one lamp is on at any time",
+            "expr": "NOT (lamp1 AND lamp2) AND NOT (lamp1 AND lamp3) AND NOT (lamp1 AND lamp4) AND NOT (lamp2 AND lamp3) AND NOT (lamp2 AND lamp4) AND NOT (lamp3 AND lamp4)"
+          },
+          {
+            "name": "While the switch is on, one lamp is always on",
+            "expr": "NOT run OR lamp1 OR lamp2 OR lamp3 OR lamp4"
+          },
+          {
+            "name": "While the switch is off, no lamp may be on",
+            "expr": "run OR NOT (lamp1 OR lamp2 OR lamp3 OR lamp4)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Not switched on yet, all four off",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "On for 0.5 s, lamp 1 lit",
+            "set": {
+              "run": true
+            },
+            "cycles": 5,
+            "expect": {
+              "lamp1": true,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "At 1.6 s, lamp 2 takes over",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "At 2.7 s, lamp 3 takes over",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": true,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "At 3.9 s, lamp 4 takes over",
+            "set": {},
+            "cycles": 12,
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": true
+            }
+          },
+          {
+            "name": "At 5.1 s, back to lamp 1",
+            "set": {},
+            "cycles": 12,
+            "expect": {
+              "lamp1": true,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "Watch 5 more seconds, the four lamps take turns",
+            "set": {},
+            "ms": 5000,
+            "observe": {
+              "lamp1": [
+                true,
+                false
+              ],
+              "lamp2": [
+                true,
+                false
+              ],
+              "lamp3": [
+                true,
+                false
+              ],
+              "lamp4": [
+                true,
+                false
+              ]
+            },
+            "expect": {}
+          },
+          {
+            "name": "Switch off, all off",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "Switch on again, lamp 1 lit",
+            "set": {
+              "run": true
+            },
+            "cycles": 4,
+            "expect": {
+              "lamp1": true,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "After 1.1 s, lamp 2 takes over",
+            "set": {},
+            "cycles": 11,
+            "expect": {
+              "lamp1": false,
+              "lamp2": true,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "Switch off while lamp 2 is lit, all off",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "lamp1": false,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          },
+          {
+            "name": "Switch on again, it must start again from lamp 1",
+            "set": {
+              "run": true
+            },
+            "cycles": 3,
+            "expect": {
+              "lamp1": true,
+              "lamp2": false,
+              "lamp3": false,
+              "lamp4": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "At most one lamp is on at any time",
+        "expr": "NOT (lamp1 AND lamp2) AND NOT (lamp1 AND lamp3) AND NOT (lamp1 AND lamp4) AND NOT (lamp2 AND lamp3) AND NOT (lamp2 AND lamp4) AND NOT (lamp3 AND lamp4)"
+      },
+      {
+        "name": "While the switch is on, one lamp is always on",
+        "expr": "NOT run OR lamp1 OR lamp2 OR lamp3 OR lamp4"
+      },
+      {
+        "name": "While the switch is off, no lamp may be on",
+        "expr": "run OR NOT (lamp1 OR lamp2 OR lamp3 OR lamp4)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "Not switched on yet, all four off",
+        "set": {
+          "run": false
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "On for 0.5 s, lamp 1 lit",
+        "set": {
+          "run": true
+        },
+        "cycles": 5,
+        "expect": {
+          "lamp1": true,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "At 1.6 s, lamp 2 takes over",
+        "set": {},
+        "cycles": 11,
+        "expect": {
+          "lamp1": false,
+          "lamp2": true,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "At 2.7 s, lamp 3 takes over",
+        "set": {},
+        "cycles": 11,
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": true,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "At 3.9 s, lamp 4 takes over",
+        "set": {},
+        "cycles": 12,
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": true
+        }
+      },
+      {
+        "name": "At 5.1 s, back to lamp 1",
+        "set": {},
+        "cycles": 12,
+        "expect": {
+          "lamp1": true,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "Watch 5 more seconds, the four lamps take turns",
+        "set": {},
+        "ms": 5000,
+        "observe": {
+          "lamp1": [
+            true,
+            false
+          ],
+          "lamp2": [
+            true,
+            false
+          ],
+          "lamp3": [
+            true,
+            false
+          ],
+          "lamp4": [
+            true,
+            false
+          ]
+        },
+        "expect": {}
+      },
+      {
+        "name": "Switch off, all off",
+        "set": {
+          "run": false
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "Switch on again, lamp 1 lit",
+        "set": {
+          "run": true
+        },
+        "cycles": 4,
+        "expect": {
+          "lamp1": true,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "After 1.1 s, lamp 2 takes over",
+        "set": {},
+        "cycles": 11,
+        "expect": {
+          "lamp1": false,
+          "lamp2": true,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "Switch off while lamp 2 is lit, all off",
+        "set": {
+          "run": false
+        },
+        "expect": {
+          "lamp1": false,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      },
+      {
+        "name": "Switch on again, it must start again from lamp 1",
+        "set": {
+          "run": true
+        },
+        "cycles": 3,
+        "expect": {
+          "lamp1": true,
+          "lamp2": false,
+          "lamp3": false,
+          "lamp4": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_L_14",
+    "variables": [
+      {
+        "name": "run",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Chaser light switch"
+      },
+      {
+        "name": "lamp1",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Lamp 1"
+      },
+      {
+        "name": "lamp2",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Lamp 2"
+      },
+      {
+        "name": "lamp3",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Lamp 3"
+      },
+      {
+        "name": "lamp4",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Lamp 4"
+      },
+      {
+        "name": "go",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "This round is still running"
+      },
+      {
+        "name": "t1",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "Times when lamp 1's turn ends"
+      },
+      {
+        "name": "t2",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "Times when lamp 2's turn ends"
+      },
+      {
+        "name": "t3",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "Times when lamp 3's turn ends"
+      },
+      {
+        "name": "t4",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "Times when lamp 4's turn ends"
+      },
+      {
+        "name": "m1",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "1 second reached"
+      },
+      {
+        "name": "m2",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "2 seconds reached"
+      },
+      {
+        "name": "m3",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "3 seconds reached"
+      },
+      {
+        "name": "done",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "4 seconds reached, one round finished"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "This round is still running: for now it does not restart after one round",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "NO",
+          "var": "run"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "go"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "Four timers start together, each with a longer preset",
+        "logic": {
+          "kind": "contact",
+          "id": "n2",
+          "op": "NO",
+          "var": "go"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "TON",
+            "instance": "t1",
+            "params": {
+              "PT": "T#1s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c2",
+                "op": "NORMAL",
+                "var": "m1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "comment": "",
+        "logic": {
+          "kind": "contact",
+          "id": "n3",
+          "op": "NO",
+          "var": "go"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb2",
+            "fb_type": "TON",
+            "instance": "t2",
+            "params": {
+              "PT": "T#2s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c3",
+                "op": "NORMAL",
+                "var": "m2"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "comment": "",
+        "logic": {
+          "kind": "contact",
+          "id": "n4",
+          "op": "NO",
+          "var": "go"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb3",
+            "fb_type": "TON",
+            "instance": "t3",
+            "params": {
+              "PT": "T#3s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c4",
+                "op": "NORMAL",
+                "var": "m3"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "comment": "",
+        "logic": {
+          "kind": "contact",
+          "id": "n5",
+          "op": "NO",
+          "var": "go"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb4",
+            "fb_type": "TON",
+            "instance": "t4",
+            "params": {
+              "PT": "T#4s"
+            },
+            "eno_outputs": [
+              {
+                "kind": "coil",
+                "id": "c5",
+                "op": "NORMAL",
+                "var": "done"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "comment": "Lamp 1: on while timer 1 is not done yet",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "contact",
+              "id": "n6",
+              "op": "NO",
+              "var": "run"
+            },
+            {
+              "kind": "contact",
+              "id": "n7",
+              "op": "NC",
+              "var": "m1"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c6",
+            "op": "NORMAL",
+            "var": "lamp1"
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "comment": "Lamp 2: does not go off yet once it is on",
+        "logic": {
+          "kind": "contact",
+          "id": "n8",
+          "op": "NO",
+          "var": "m1"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c7",
+            "op": "NORMAL",
+            "var": "lamp2"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_L_14\nVAR_INPUT\n  run : BOOL;  (* Chaser light switch *)\nEND_VAR\nVAR_OUTPUT\n  lamp1 : BOOL;  (* Lamp 1 *)\n  lamp2 : BOOL;  (* Lamp 2 *)\n  lamp3 : BOOL;  (* Lamp 3 *)\n  lamp4 : BOOL;  (* Lamp 4 *)\nEND_VAR\nVAR\n  go : BOOL;  (* This round is still running *)\n  t1 : TON;  (* Times when lamp 1's turn ends *)\n  t2 : TON;  (* Times when lamp 2's turn ends *)\n  t3 : TON;  (* Times when lamp 3's turn ends *)\n  t4 : TON;  (* Times when lamp 4's turn ends *)\n  m1 : BOOL;  (* 1 second reached *)\n  m2 : BOOL;  (* 2 seconds reached *)\n  m3 : BOOL;  (* 3 seconds reached *)\n  done : BOOL;  (* 4 seconds reached, one round finished *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}
