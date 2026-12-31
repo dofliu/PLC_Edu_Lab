@@ -122,7 +122,593 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_25\nVAR_INPUT\n  run : BOOL;  (* Winder run *)\n  tension : INT;  (* Tension in N *)\n  reset : BOOL;  (* Wire break alarm reset *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;  (* Winder motor *)\n  speed : INT;  (* Speed command in ‰ *)\n  break_alarm : BOOL;  (* Wire break alarm *)\nEND_VAR\nVAR CONSTANT\n  t_low : INT := 450;  (* Low tension threshold in N *)\n  t_high : INT := 550;  (* High tension threshold in N *)\n  v_start : INT := 300;  (* Start speed in ‰ *)\n  v_step : INT := 10;  (* Adjustment per scan cycle in ‰ *)\n  v_min : INT := 100;  (* Minimum running speed in ‰ *)\n  v_max : INT := 1000;  (* Maximum speed in ‰ *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM WinderTension\nVAR_INPUT\n  run : BOOL;\n  tension : INT;\n  reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;\n  speed : INT;\n  break_alarm : BOOL;\nEND_VAR\nVAR CONSTANT\n  t_low : INT := 450;\n  t_high : INT := 550;\n  v_start : INT := 300;\n  v_step : INT := 10;\n  v_min : INT := 100;\n  v_max : INT := 1000;\nEND_VAR\nVAR\n  brk_t : TON;   (* Tension too low for 1 s *)\nEND_VAR\n\nIF NOT run AND reset THEN\n  break_alarm := FALSE;\nEND_IF;\nbrk_t(IN := run AND NOT break_alarm AND tension < 50, PT := T#1s);\nIF brk_t.Q THEN\n  break_alarm := TRUE;\nEND_IF;\n\nIF run AND NOT break_alarm THEN\n  IF NOT motor THEN\n    speed := v_start;\n  ELSIF tension > t_high THEN\n    speed := MAX(speed - v_step, v_min);\n  ELSIF tension < t_low THEN\n    speed := MIN(speed + v_step, v_max);\n  END_IF;\n  motor := TRUE;\nELSE\n  motor := FALSE;\n  speed := 0;\nEND_IF;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Start at 300, go to zero on stop",
+      "concept": "Give the start speed only in the one scan where the machine has just started; after that, the tension adjusts it. How do you know it has just started? It is the scan where `run` is already TRUE but `motor` is still FALSE.",
+      "instruction_ld": "This exercise needs arithmetic, and the ladder editor has no blocks for that. Switch to ST to write it.",
+      "instruction_st": "Write an `IF run THEN`: if `motor` is still FALSE, set `speed` to `v_start`; then set `motor` to TRUE.\nIn the `ELSE`, set `motor` to FALSE and `speed` to 0.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Speed range",
+            "expr": "speed >= 0 AND speed <= 1000"
+          },
+          {
+            "name": "Minimum speed while running",
+            "expr": "NOT motor OR speed >= 100"
+          },
+          {
+            "name": "Speed is 0 when stopped",
+            "expr": "motor OR speed = 0"
+          },
+          {
+            "name": "No running during a wire break alarm",
+            "expr": "NOT (motor AND break_alarm)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Stop",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "Start → start speed 300",
+            "set": {
+              "run": true
+            },
+            "expect": {
+              "motor": true,
+              "speed": 300
+            }
+          },
+          {
+            "name": "Normal tension (deadband), speed unchanged",
+            "cycles": 5,
+            "expect": {
+              "speed": 300
+            }
+          },
+          {
+            "name": "Speed goes to 0 on stop",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Tension too high, slow down; too low, speed up",
+      "concept": "When the tension is between 450 and 550, change nothing. This range is called the deadband, and it keeps the motor from speeding up and slowing down all the time. Change only a small step in each scan, and keep the speed within its limits.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "After the \"just started\" `IF`, add two `ELSIF` parts.\nWhen `tension > t_high`, subtract `v_step` from `speed` and use `MAX` to stop it at `v_min`.\nWhen `tension < t_low`, add `v_step` to `speed` and use `MIN` to stop it at `v_max`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Speed range",
+            "expr": "speed >= 0 AND speed <= 1000"
+          },
+          {
+            "name": "Minimum speed while running",
+            "expr": "NOT motor OR speed >= 100"
+          },
+          {
+            "name": "Speed is 0 when stopped",
+            "expr": "motor OR speed = 0"
+          },
+          {
+            "name": "No running during a wire break alarm",
+            "expr": "NOT (motor AND break_alarm)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Stop",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "Start → start speed 300",
+            "set": {
+              "run": true
+            },
+            "expect": {
+              "motor": true,
+              "speed": 300
+            }
+          },
+          {
+            "name": "Normal tension (deadband), speed unchanged",
+            "cycles": 5,
+            "expect": {
+              "speed": 300
+            }
+          },
+          {
+            "name": "Tension too high at 600 → down 10 per scan cycle",
+            "set": {
+              "tension": 600
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "Upper boundary 550, no adjustment",
+            "set": {
+              "tension": 550
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "Lower boundary 450, no adjustment",
+            "set": {
+              "tension": 450
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "Tension too low at 400 → up 10 per scan cycle",
+            "set": {
+              "tension": 400
+            },
+            "cycles": 3,
+            "expect": {
+              "speed": 280
+            }
+          },
+          {
+            "name": "Stays too low → upper limit 1000",
+            "cycles": 100,
+            "expect": {
+              "speed": 1000
+            }
+          },
+          {
+            "name": "Stays too high → lower limit 100",
+            "set": {
+              "tension": 700
+            },
+            "cycles": 120,
+            "expect": {
+              "speed": 100,
+              "motor": true
+            }
+          },
+          {
+            "name": "Speed goes to 0 on stop",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "Start again, it begins at 300 again",
+            "set": {
+              "run": true,
+              "tension": 500
+            },
+            "expect": {
+              "motor": true,
+              "speed": 300
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Tension near zero for 1 second means a wire break",
+      "concept": "The tension sometimes shakes for a moment, so it must last 1 second to count as a break. Once the alarm is on, it must be remembered. It must not clear by itself when the tension comes back, because someone has to thread the wire first.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare a `TON`, write `run AND NOT break_alarm AND tension < 50` for its `IN`, and give `T#1s` to `PT`.\nWhen the time is up, set `break_alarm` to TRUE.\nChange the `IF run THEN` from step 1 to `IF run AND NOT break_alarm THEN`.\nWrite the alarm part before it.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Speed range",
+            "expr": "speed >= 0 AND speed <= 1000"
+          },
+          {
+            "name": "Minimum speed while running",
+            "expr": "NOT motor OR speed >= 100"
+          },
+          {
+            "name": "Speed is 0 when stopped",
+            "expr": "motor OR speed = 0"
+          },
+          {
+            "name": "No running during a wire break alarm",
+            "expr": "NOT (motor AND break_alarm)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Stop",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "Start → start speed 300",
+            "set": {
+              "run": true
+            },
+            "expect": {
+              "motor": true,
+              "speed": 300
+            }
+          },
+          {
+            "name": "Normal tension (deadband), speed unchanged",
+            "cycles": 5,
+            "expect": {
+              "speed": 300
+            }
+          },
+          {
+            "name": "Tension too high at 600 → down 10 per scan cycle",
+            "set": {
+              "tension": 600
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "Upper boundary 550, no adjustment",
+            "set": {
+              "tension": 550
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "Lower boundary 450, no adjustment",
+            "set": {
+              "tension": 450
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "Tension too low at 400 → up 10 per scan cycle",
+            "set": {
+              "tension": 400
+            },
+            "cycles": 3,
+            "expect": {
+              "speed": 280
+            }
+          },
+          {
+            "name": "Stays too low → upper limit 1000",
+            "cycles": 100,
+            "expect": {
+              "speed": 1000
+            }
+          },
+          {
+            "name": "Stays too high → lower limit 100",
+            "set": {
+              "tension": 700
+            },
+            "cycles": 120,
+            "expect": {
+              "speed": 100,
+              "motor": true
+            }
+          },
+          {
+            "name": "Tension drops to 30 for less than 1 second, no alarm",
+            "set": {
+              "tension": 30
+            },
+            "ms": 600,
+            "expect": {
+              "break_alarm": false,
+              "motor": true
+            }
+          },
+          {
+            "name": "Tension recovers briefly",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 1,
+            "expect": {
+              "break_alarm": false
+            }
+          },
+          {
+            "name": "Drops again for 0.8 seconds, still no alarm (timing restarts)",
+            "set": {
+              "tension": 20
+            },
+            "ms": 800,
+            "expect": {
+              "break_alarm": false,
+              "motor": true
+            }
+          },
+          {
+            "name": "Lasts a full 1 second → wire break alarm, machine stops",
+            "ms": 400,
+            "expect": {
+              "break_alarm": true,
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "Wire threaded again and tension recovers, alarm stays latched",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 3,
+            "expect": {
+              "break_alarm": true,
+              "motor": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "Step 4: Reset works only when the machine is stopped",
+      "concept": "If reset also worked while running, the motor would turn as soon as it was pressed, and a person threading the wire could be pulled in. So stop first, then reset.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Add this at the very top: if `run` is FALSE and `reset` is TRUE, set `break_alarm` to FALSE.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Speed range",
+            "expr": "speed >= 0 AND speed <= 1000"
+          },
+          {
+            "name": "Minimum speed while running",
+            "expr": "NOT motor OR speed >= 100"
+          },
+          {
+            "name": "Speed is 0 when stopped",
+            "expr": "motor OR speed = 0"
+          },
+          {
+            "name": "No running during a wire break alarm",
+            "expr": "NOT (motor AND break_alarm)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Stop",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "Start → start speed 300",
+            "set": {
+              "run": true
+            },
+            "expect": {
+              "motor": true,
+              "speed": 300
+            }
+          },
+          {
+            "name": "Normal tension (deadband), speed unchanged",
+            "cycles": 5,
+            "expect": {
+              "speed": 300
+            }
+          },
+          {
+            "name": "Tension too high at 600 → down 10 per scan cycle",
+            "set": {
+              "tension": 600
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "Upper boundary 550, no adjustment",
+            "set": {
+              "tension": 550
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "Lower boundary 450, no adjustment",
+            "set": {
+              "tension": 450
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "Tension too low at 400 → up 10 per scan cycle",
+            "set": {
+              "tension": 400
+            },
+            "cycles": 3,
+            "expect": {
+              "speed": 280
+            }
+          },
+          {
+            "name": "Stays too low → upper limit 1000",
+            "cycles": 100,
+            "expect": {
+              "speed": 1000
+            }
+          },
+          {
+            "name": "Stays too high → lower limit 100",
+            "set": {
+              "tension": 700
+            },
+            "cycles": 120,
+            "expect": {
+              "speed": 100,
+              "motor": true
+            }
+          },
+          {
+            "name": "Tension drops to 30 for less than 1 second, no alarm",
+            "set": {
+              "tension": 30
+            },
+            "ms": 600,
+            "expect": {
+              "break_alarm": false,
+              "motor": true
+            }
+          },
+          {
+            "name": "Tension recovers briefly",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 1,
+            "expect": {
+              "break_alarm": false
+            }
+          },
+          {
+            "name": "Drops again for 0.8 seconds, still no alarm (timing restarts)",
+            "set": {
+              "tension": 20
+            },
+            "ms": 800,
+            "expect": {
+              "break_alarm": false,
+              "motor": true
+            }
+          },
+          {
+            "name": "Lasts a full 1 second → wire break alarm, machine stops",
+            "ms": 400,
+            "expect": {
+              "break_alarm": true,
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "Wire threaded again and tension recovers, alarm stays latched",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 3,
+            "expect": {
+              "break_alarm": true,
+              "motor": false
+            }
+          },
+          {
+            "name": "Reset has no effect while running",
+            "set": {
+              "reset": true
+            },
+            "cycles": 2,
+            "expect": {
+              "break_alarm": true,
+              "motor": false
+            }
+          },
+          {
+            "name": "Reset after the run stops",
+            "set": {
+              "run": false
+            },
+            "cycles": 1,
+            "expect": {
+              "break_alarm": false,
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "Release reset, start again → 300",
+            "set": {
+              "reset": false,
+              "run": true
+            },
+            "expect": {
+              "motor": true,
+              "speed": 300
+            }
+          },
+          {
+            "name": "Speed goes to 0 on stop",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

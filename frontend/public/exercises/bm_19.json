@@ -88,7 +88,566 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_19\nVAR_INPUT\n  enable : BOOL;  (* 系統致能 *)\n  pressure : INT;  (* 儲氣桶壓力 kPa *)\n  fault1 : BOOL;  (* 1 號機故障 *)\n  fault2 : BOOL;  (* 2 號機故障 *)\nEND_VAR\nVAR_OUTPUT\n  c1 : BOOL;  (* 1 號機運轉 *)\n  c2 : BOOL;  (* 2 號機運轉 *)\n  lead : INT := 1;  (* 目前主機編號 *)\n  alarm : BOOL;  (* 兩台皆故障警報 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM CompressorLeadLag\nVAR_INPUT\n  enable : BOOL;\n  pressure : INT;\n  fault1 : BOOL;\n  fault2 : BOOL;\nEND_VAR\nVAR_OUTPUT\n  c1 : BOOL;\n  c2 : BOOL;\n  lead : INT := 1;\n  alarm : BOOL;\nEND_VAR\nVAR\n  lead_run : BOOL;\n  lag_run : BOOL;\nEND_VAR\n\n(* 主機故障時由健康的一台接手 *)\nIF lead = 1 AND fault1 AND NOT fault2 THEN\n  lead := 2;\nELSIF lead = 2 AND fault2 AND NOT fault1 THEN\n  lead := 1;\nEND_IF;\n\nIF NOT enable OR pressure >= 700 THEN\n  IF lead_run THEN\n    lead_run := FALSE;\n    IF lead = 1 AND NOT fault2 THEN\n      lead := 2;\n    ELSIF lead = 2 AND NOT fault1 THEN\n      lead := 1;\n    END_IF;\n  END_IF;\nELSIF pressure <= 600 THEN\n  lead_run := TRUE;\nEND_IF;\n\nIF NOT enable OR NOT lead_run OR pressure >= 650 THEN\n  lag_run := FALSE;\nELSIF pressure <= 550 THEN\n  lag_run := TRUE;\nEND_IF;\n\nc1 := ((lead = 1 AND lead_run) OR (lead = 2 AND lag_run)) AND NOT fault1;\nc2 := ((lead = 2 AND lead_run) OR (lead = 1 AND lag_run)) AND NOT fault2;\nalarm := fault1 AND fault2;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：主機：600 啟動，700 停止",
+      "concept": "啟動和停止用不同的數字，中間保持原狀，空壓機才不會一直開開關關。先只管 1 號機。",
+      "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
+      "instruction_st": "宣告 `lead_run : BOOL`，記住主機該不該跑。\n寫一個 `IF`：`enable` 不成立，或 `pressure >= 700`，就設成 FALSE；`ELSIF pressure <= 600`，就設成 TRUE；都不是就不要動它。\n後面先寫 `c1 := lead_run;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "1 號故障不運轉",
+            "expr": "NOT (c1 AND fault1)"
+          },
+          {
+            "name": "2 號故障不運轉",
+            "expr": "NOT (c2 AND fault2)"
+          },
+          {
+            "name": "未致能全停",
+            "expr": "NOT ((c1 OR c2) AND NOT enable)"
+          },
+          {
+            "name": "高壓全停",
+            "expr": "NOT ((c1 OR c2) AND pressure >= 700)"
+          },
+          {
+            "name": "主機編號",
+            "expr": "lead = 1 OR lead = 2"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電未致能",
+            "set": {
+              "pressure": 580
+            },
+            "cycles": 2,
+            "expect": {
+              "c1": false
+            }
+          },
+          {
+            "name": "致能 → 主機 1 啟動",
+            "set": {
+              "enable": true
+            },
+            "expect": {
+              "c1": true
+            }
+          },
+          {
+            "name": "壓力 690 主機保持",
+            "set": {
+              "pressure": 690
+            },
+            "cycles": 2,
+            "expect": {
+              "c1": true
+            }
+          },
+          {
+            "name": "壓力 700 → 全停並輪替",
+            "set": {
+              "pressure": 700
+            },
+            "expect": {
+              "c1": false
+            }
+          },
+          {
+            "name": "回差區不啟動",
+            "set": {
+              "pressure": 640
+            },
+            "cycles": 3,
+            "expect": {
+              "c1": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：副機：550 才來幫忙",
+      "concept": "用氣量大，壓力還是一直掉，才讓第二台一起跑。副機有自己的兩個數字，而且主機停了它也要停。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `lag_run : BOOL`，寫法和主機一樣：`lead_run` 不成立，或 `pressure >= 650`，就設成 FALSE；`ELSIF pressure <= 550`，就設成 TRUE。\n先寫 `c2 := lag_run;`。\n這一段要放在主機的後面。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "1 號故障不運轉",
+            "expr": "NOT (c1 AND fault1)"
+          },
+          {
+            "name": "2 號故障不運轉",
+            "expr": "NOT (c2 AND fault2)"
+          },
+          {
+            "name": "未致能全停",
+            "expr": "NOT ((c1 OR c2) AND NOT enable)"
+          },
+          {
+            "name": "高壓全停",
+            "expr": "NOT ((c1 OR c2) AND pressure >= 700)"
+          },
+          {
+            "name": "主機編號",
+            "expr": "lead = 1 OR lead = 2"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電未致能",
+            "set": {
+              "pressure": 580
+            },
+            "cycles": 2,
+            "expect": {
+              "c1": false,
+              "c2": false
+            }
+          },
+          {
+            "name": "致能 → 主機 1 啟動",
+            "set": {
+              "enable": true
+            },
+            "expect": {
+              "c1": true,
+              "c2": false
+            }
+          },
+          {
+            "name": "壓力續降 → 副機啟動",
+            "set": {
+              "pressure": 550
+            },
+            "expect": {
+              "c1": true,
+              "c2": true
+            }
+          },
+          {
+            "name": "壓力回升 620 副機保持",
+            "set": {
+              "pressure": 620
+            },
+            "cycles": 2,
+            "expect": {
+              "c1": true,
+              "c2": true
+            }
+          },
+          {
+            "name": "壓力 650 副機停",
+            "set": {
+              "pressure": 650
+            },
+            "expect": {
+              "c1": true,
+              "c2": false
+            }
+          },
+          {
+            "name": "壓力 690 主機保持",
+            "set": {
+              "pressure": 690
+            },
+            "cycles": 2,
+            "expect": {
+              "c1": true
+            }
+          },
+          {
+            "name": "壓力 700 → 全停並輪替",
+            "set": {
+              "pressure": 700
+            },
+            "expect": {
+              "c1": false,
+              "c2": false
+            }
+          },
+          {
+            "name": "回差區不啟動",
+            "set": {
+              "pressure": 640
+            },
+            "cycles": 3,
+            "expect": {
+              "c1": false,
+              "c2": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：每停一次，主機換另一台",
+      "concept": "每次都由同一台先跑，那一台會先壞。所以主機由跑變停的那一刻，就把 `lead` 換成另一台。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "在停止的那個分支裡，`lead_run := FALSE;` 的前面加一個 `IF`：`lead_run` 還是 TRUE，代表剛才在跑，就把 `lead` 在 1 和 2 之間對調。\n`lead_run := FALSE;` 要留在這個 `IF` 的外面，每次都會執行到。\n`c1` 改成「主機是 1 而且主機該跑，或主機是 2 而且副機該跑」，`c2` 反過來。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "1 號故障不運轉",
+            "expr": "NOT (c1 AND fault1)"
+          },
+          {
+            "name": "2 號故障不運轉",
+            "expr": "NOT (c2 AND fault2)"
+          },
+          {
+            "name": "未致能全停",
+            "expr": "NOT ((c1 OR c2) AND NOT enable)"
+          },
+          {
+            "name": "高壓全停",
+            "expr": "NOT ((c1 OR c2) AND pressure >= 700)"
+          },
+          {
+            "name": "主機編號",
+            "expr": "lead = 1 OR lead = 2"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電未致能",
+            "set": {
+              "pressure": 580
+            },
+            "cycles": 2,
+            "expect": {
+              "c1": false,
+              "c2": false,
+              "lead": 1
+            }
+          },
+          {
+            "name": "致能 → 主機 1 啟動",
+            "set": {
+              "enable": true
+            },
+            "expect": {
+              "c1": true,
+              "c2": false
+            }
+          },
+          {
+            "name": "壓力續降 → 副機啟動",
+            "set": {
+              "pressure": 550
+            },
+            "expect": {
+              "c1": true,
+              "c2": true
+            }
+          },
+          {
+            "name": "壓力回升 620 副機保持",
+            "set": {
+              "pressure": 620
+            },
+            "cycles": 2,
+            "expect": {
+              "c1": true,
+              "c2": true
+            }
+          },
+          {
+            "name": "壓力 650 副機停",
+            "set": {
+              "pressure": 650
+            },
+            "expect": {
+              "c1": true,
+              "c2": false
+            }
+          },
+          {
+            "name": "壓力 690 主機保持",
+            "set": {
+              "pressure": 690
+            },
+            "cycles": 2,
+            "expect": {
+              "c1": true
+            }
+          },
+          {
+            "name": "壓力 700 → 全停並輪替",
+            "set": {
+              "pressure": 700
+            },
+            "expect": {
+              "c1": false,
+              "c2": false,
+              "lead": 2
+            }
+          },
+          {
+            "name": "回差區不啟動",
+            "set": {
+              "pressure": 640
+            },
+            "cycles": 3,
+            "expect": {
+              "c1": false,
+              "c2": false
+            }
+          },
+          {
+            "name": "壓力 600 → 新主機 2 啟動",
+            "set": {
+              "pressure": 600
+            },
+            "expect": {
+              "c2": true,
+              "c1": false,
+              "lead": 2
+            }
+          },
+          {
+            "name": "壓力 540 → 副機 1 啟動",
+            "set": {
+              "pressure": 540
+            },
+            "expect": {
+              "c1": true,
+              "c2": true
+            }
+          },
+          {
+            "name": "停止致能 → 全停並輪替",
+            "set": {
+              "enable": false
+            },
+            "expect": {
+              "c1": false,
+              "c2": false,
+              "lead": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：故障時由健康的那一台接手",
+      "concept": "主機故障，另一台要馬上變成主機。輪替的時候也一樣，不能換到故障的那一台。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "最前面加一段：`lead` 指著的那台故障、另一台正常，就把 `lead` 換過去。\n對調 `lead` 的條件再加上「另一台沒有故障」。\n`c1` 原本的條件整個用括號包起來，後面接 `AND NOT fault1`；`c2` 也一樣，後面接 `AND NOT fault2`。\n兩台都故障時 `alarm` 是 TRUE。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "1 號故障不運轉",
+            "expr": "NOT (c1 AND fault1)"
+          },
+          {
+            "name": "2 號故障不運轉",
+            "expr": "NOT (c2 AND fault2)"
+          },
+          {
+            "name": "未致能全停",
+            "expr": "NOT ((c1 OR c2) AND NOT enable)"
+          },
+          {
+            "name": "高壓全停",
+            "expr": "NOT ((c1 OR c2) AND pressure >= 700)"
+          },
+          {
+            "name": "主機編號",
+            "expr": "lead = 1 OR lead = 2"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電未致能",
+            "set": {
+              "pressure": 580
+            },
+            "cycles": 2,
+            "expect": {
+              "c1": false,
+              "c2": false,
+              "lead": 1
+            }
+          },
+          {
+            "name": "致能 → 主機 1 啟動",
+            "set": {
+              "enable": true
+            },
+            "expect": {
+              "c1": true,
+              "c2": false
+            }
+          },
+          {
+            "name": "壓力續降 → 副機啟動",
+            "set": {
+              "pressure": 550
+            },
+            "expect": {
+              "c1": true,
+              "c2": true
+            }
+          },
+          {
+            "name": "壓力回升 620 副機保持",
+            "set": {
+              "pressure": 620
+            },
+            "cycles": 2,
+            "expect": {
+              "c1": true,
+              "c2": true
+            }
+          },
+          {
+            "name": "壓力 650 副機停",
+            "set": {
+              "pressure": 650
+            },
+            "expect": {
+              "c1": true,
+              "c2": false
+            }
+          },
+          {
+            "name": "壓力 690 主機保持",
+            "set": {
+              "pressure": 690
+            },
+            "cycles": 2,
+            "expect": {
+              "c1": true
+            }
+          },
+          {
+            "name": "壓力 700 → 全停並輪替",
+            "set": {
+              "pressure": 700
+            },
+            "expect": {
+              "c1": false,
+              "c2": false,
+              "lead": 2
+            }
+          },
+          {
+            "name": "回差區不啟動",
+            "set": {
+              "pressure": 640
+            },
+            "cycles": 3,
+            "expect": {
+              "c1": false,
+              "c2": false
+            }
+          },
+          {
+            "name": "壓力 600 → 新主機 2 啟動",
+            "set": {
+              "pressure": 600
+            },
+            "expect": {
+              "c2": true,
+              "c1": false,
+              "lead": 2
+            }
+          },
+          {
+            "name": "壓力 540 → 副機 1 啟動",
+            "set": {
+              "pressure": 540
+            },
+            "expect": {
+              "c1": true,
+              "c2": true
+            }
+          },
+          {
+            "name": "主機 2 故障 → 1 號接手",
+            "set": {
+              "fault2": true
+            },
+            "expect": {
+              "c2": false,
+              "c1": true,
+              "lead": 1,
+              "alarm": false
+            }
+          },
+          {
+            "name": "壓力到達,2 號故障不輪替",
+            "set": {
+              "pressure": 720
+            },
+            "expect": {
+              "c1": false,
+              "c2": false,
+              "lead": 1
+            }
+          },
+          {
+            "name": "壓力下降 1 號啟動",
+            "set": {
+              "pressure": 590
+            },
+            "expect": {
+              "c1": true,
+              "c2": false
+            }
+          },
+          {
+            "name": "兩台都故障",
+            "set": {
+              "fault1": true
+            },
+            "expect": {
+              "c1": false,
+              "c2": false,
+              "alarm": true
+            }
+          },
+          {
+            "name": "故障排除",
+            "set": {
+              "fault1": false,
+              "fault2": false
+            },
+            "cycles": 2,
+            "expect": {
+              "alarm": false,
+              "lead": 1,
+              "c1": true
+            }
+          },
+          {
+            "name": "停止致能 → 全停並輪替",
+            "set": {
+              "enable": false
+            },
+            "expect": {
+              "c1": false,
+              "c2": false,
+              "lead": 2
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

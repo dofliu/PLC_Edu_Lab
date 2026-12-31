@@ -1666,7 +1666,7 @@
  "{0} {1}，{2}": "{0} {1}, {2}",
  "難度 {0} / 4": "Difficulty {0} / 4",
  "導引 {0} 步": "Guided steps: {0}",
- "挑戰題，沒有分步導引": "Challenge exercise, no step-by-step guide",
+ "沒有分步導引": "No step-by-step guide",
  "測試 {0} 次，最佳 {1}/{2}": "Tests run: {0}, best {1}/{2}",
  "　·　": " · ",
  "學習紀錄": "Learning record",

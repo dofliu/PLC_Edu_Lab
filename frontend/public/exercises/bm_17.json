@@ -105,7 +105,457 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_17\nVAR_INPUT\n  start : BOOL;  (* 啟動按鈕 *)\n  car_present : BOOL;  (* 車輛到位 *)\n  estop : BOOL;  (* 緊急停止(TRUE=按下) *)\nEND_VAR\nVAR_OUTPUT\n  water : BOOL;  (* 清水 *)\n  soap : BOOL;  (* 泡沫 *)\n  brush : BOOL;  (* 刷子 *)\n  dryer : BOOL;  (* 吹乾風機 *)\n  busy : BOOL;  (* 洗車中 *)\n  abort_lamp : BOOL;  (* 中止指示燈 *)\n  stage : INT;  (* 目前階段 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM CarWash\nVAR_INPUT\n  start : BOOL;\n  car_present : BOOL;\n  estop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  water : BOOL;\n  soap : BOOL;\n  brush : BOOL;\n  dryer : BOOL;\n  busy : BOOL;\n  abort_lamp : BOOL;\n  stage : INT;\nEND_VAR\nVAR\n  start_edge : R_TRIG;\n  stage_t : TON;\n  last_stage : INT;\n  pt : TIME;\nEND_VAR\n\nstart_edge(CLK := start);\n\nIF stage <> last_stage THEN\n  stage_t(IN := FALSE);\n  last_stage := stage;\nEND_IF;\nCASE stage OF\n  1: pt := T#3s;\n  2: pt := T#4s;\n  3: pt := T#5s;\n  4: pt := T#3s;\n  5: pt := T#4s;\nELSE\n  pt := T#0s;\nEND_CASE;\nstage_t(IN := stage <> 0, PT := pt);\n\nIF estop OR (stage <> 0 AND NOT car_present) THEN\n  stage := 0;\n  abort_lamp := TRUE;\nELSIF stage = 0 THEN\n  IF start_edge.Q AND car_present THEN\n    stage := 1;\n    abort_lamp := FALSE;\n  END_IF;\nELSIF stage_t.Q THEN\n  stage := stage + 1;\n  IF stage > 5 THEN\n    stage := 0;\n  END_IF;\nEND_IF;\n\nwater := stage = 1 OR stage = 3 OR stage = 4;\nsoap := stage = 2;\nbrush := stage = 3;\ndryer := stage = 5;\nbusy := stage <> 0;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：五個階段照時間往下走",
+      "concept": "每個階段只等一件事：時間到。用 `stage` 記住現在是第幾段，0 是待機。",
+      "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
+      "instruction_st": "用 `R_TRIG` 抓 `start` 的上升緣。\n五個階段各宣告一個 `TON`，例如 `t1(IN := stage = 1, PT := T#3s);`，全部寫在 `CASE` 前面，離開那一段它就會自己歸零。\n`CASE stage OF`：\n0：有上升緣而且 `car_present` 成立就到 1；1 到 5 等自己的計時器，時間到就到下一段，第 5 段做完回到 0。\n`CASE` 後面寫 `busy := stage <> 0;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "吹乾與清水不同時",
+            "expr": "NOT (dryer AND water)"
+          },
+          {
+            "name": "泡沫與清水不同時",
+            "expr": "NOT (soap AND water)"
+          },
+          {
+            "name": "無車刷子不轉",
+            "expr": "NOT (brush AND NOT car_present)"
+          },
+          {
+            "name": "急停全部關閉",
+            "expr": "NOT (estop AND (water OR soap OR brush OR dryer))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "無車按啟動無效",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "車輛進入",
+            "set": {
+              "start": false,
+              "car_present": true
+            },
+            "cycles": 1,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "啟動 → 預洗",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "stage": 1,
+              "busy": true
+            }
+          },
+          {
+            "name": "預洗中",
+            "set": {
+              "start": false
+            },
+            "ms": 2000,
+            "expect": {}
+          },
+          {
+            "name": "3 秒後泡沫",
+            "ms": 1500,
+            "expect": {
+              "stage": 2
+            }
+          },
+          {
+            "name": "4 秒後刷洗",
+            "ms": 4000,
+            "expect": {
+              "stage": 3
+            }
+          },
+          {
+            "name": "5 秒後沖洗",
+            "ms": 5000,
+            "expect": {
+              "stage": 4
+            }
+          },
+          {
+            "name": "3 秒後吹乾",
+            "ms": 3000,
+            "expect": {
+              "stage": 5
+            }
+          },
+          {
+            "name": "4 秒後完成",
+            "ms": 4500,
+            "expect": {
+              "stage": 0,
+              "busy": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：每個設備在哪幾段動作",
+      "concept": "先列一張表：清水在 1、3、4，泡沫在 2，刷子在 3，吹風在 5。輸出照表寫，一個輸出只寫一行，就不會有兩個地方互相蓋掉。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "寫在 `CASE` 後面，例如 `water := stage = 1 OR stage = 3 OR stage = 4;`。\n`soap`、`brush`、`dryer` 照表各寫一行。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "吹乾與清水不同時",
+            "expr": "NOT (dryer AND water)"
+          },
+          {
+            "name": "泡沫與清水不同時",
+            "expr": "NOT (soap AND water)"
+          },
+          {
+            "name": "無車刷子不轉",
+            "expr": "NOT (brush AND NOT car_present)"
+          },
+          {
+            "name": "急停全部關閉",
+            "expr": "NOT (estop AND (water OR soap OR brush OR dryer))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "busy": false,
+              "water": false
+            }
+          },
+          {
+            "name": "無車按啟動無效",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "車輛進入",
+            "set": {
+              "start": false,
+              "car_present": true
+            },
+            "cycles": 1,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "啟動 → 預洗",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "stage": 1,
+              "water": true,
+              "busy": true
+            }
+          },
+          {
+            "name": "預洗中",
+            "set": {
+              "start": false
+            },
+            "ms": 2000,
+            "expect": {
+              "water": true,
+              "soap": false
+            }
+          },
+          {
+            "name": "3 秒後泡沫",
+            "ms": 1500,
+            "expect": {
+              "stage": 2,
+              "soap": true,
+              "water": false
+            }
+          },
+          {
+            "name": "4 秒後刷洗",
+            "ms": 4000,
+            "expect": {
+              "stage": 3,
+              "brush": true,
+              "water": true
+            }
+          },
+          {
+            "name": "5 秒後沖洗",
+            "ms": 5000,
+            "expect": {
+              "stage": 4,
+              "brush": false,
+              "water": true
+            }
+          },
+          {
+            "name": "3 秒後吹乾",
+            "ms": 3000,
+            "expect": {
+              "stage": 5,
+              "dryer": true,
+              "water": false
+            }
+          },
+          {
+            "name": "4 秒後完成",
+            "ms": 4500,
+            "expect": {
+              "stage": 0,
+              "busy": false,
+              "dryer": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：車子離開或急停，馬上中止",
+      "concept": "中止要比換階段先判斷。`abort_lamp` 要一直亮到下次正常啟動，讓人知道上一台沒有洗完。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "在 `CASE` 前面加 `IF`：`estop` 成立，或是 `stage` 不等於 0 而且 `car_present` 不成立，就把 `stage` 歸零、`abort_lamp` 設成 TRUE；`ELSE` 裡面才放原本的 `CASE`。\n成功啟動的那一刻，把 `abort_lamp` 設回 FALSE。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "吹乾與清水不同時",
+            "expr": "NOT (dryer AND water)"
+          },
+          {
+            "name": "泡沫與清水不同時",
+            "expr": "NOT (soap AND water)"
+          },
+          {
+            "name": "無車刷子不轉",
+            "expr": "NOT (brush AND NOT car_present)"
+          },
+          {
+            "name": "急停全部關閉",
+            "expr": "NOT (estop AND (water OR soap OR brush OR dryer))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "busy": false,
+              "water": false,
+              "abort_lamp": false
+            }
+          },
+          {
+            "name": "無車按啟動無效",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "車輛進入",
+            "set": {
+              "start": false,
+              "car_present": true
+            },
+            "cycles": 1,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "啟動 → 預洗",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "stage": 1,
+              "water": true,
+              "busy": true
+            }
+          },
+          {
+            "name": "預洗中",
+            "set": {
+              "start": false
+            },
+            "ms": 2000,
+            "expect": {
+              "water": true,
+              "soap": false
+            }
+          },
+          {
+            "name": "3 秒後泡沫",
+            "ms": 1500,
+            "expect": {
+              "stage": 2,
+              "soap": true,
+              "water": false
+            }
+          },
+          {
+            "name": "4 秒後刷洗",
+            "ms": 4000,
+            "expect": {
+              "stage": 3,
+              "brush": true,
+              "water": true
+            }
+          },
+          {
+            "name": "5 秒後沖洗",
+            "ms": 5000,
+            "expect": {
+              "stage": 4,
+              "brush": false,
+              "water": true
+            }
+          },
+          {
+            "name": "3 秒後吹乾",
+            "ms": 3000,
+            "expect": {
+              "stage": 5,
+              "dryer": true,
+              "water": false
+            }
+          },
+          {
+            "name": "4 秒後完成",
+            "ms": 4500,
+            "expect": {
+              "stage": 0,
+              "busy": false,
+              "dryer": false,
+              "abort_lamp": false
+            }
+          },
+          {
+            "name": "第二台啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "stage": 1
+            }
+          },
+          {
+            "name": "進入泡沫階段",
+            "set": {
+              "start": false
+            },
+            "ms": 3500,
+            "expect": {
+              "stage": 2,
+              "soap": true
+            }
+          },
+          {
+            "name": "車輛中途離開 → 中止",
+            "set": {
+              "car_present": false
+            },
+            "expect": {
+              "busy": false,
+              "soap": false,
+              "abort_lamp": true
+            }
+          },
+          {
+            "name": "中止燈保持",
+            "cycles": 5,
+            "expect": {
+              "abort_lamp": true,
+              "busy": false
+            }
+          },
+          {
+            "name": "車回來重新啟動 → 中止燈熄",
+            "set": {
+              "car_present": true,
+              "start": true
+            },
+            "expect": {
+              "stage": 1,
+              "abort_lamp": false
+            }
+          },
+          {
+            "name": "緊急停止",
+            "set": {
+              "start": false,
+              "estop": true
+            },
+            "expect": {
+              "busy": false,
+              "water": false,
+              "abort_lamp": true
+            }
+          },
+          {
+            "name": "急停中按啟動無效",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "放開急停不得自行啟動",
+            "set": {
+              "estop": false
+            },
+            "cycles": 3,
+            "expect": {
+              "busy": false,
+              "abort_lamp": true
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

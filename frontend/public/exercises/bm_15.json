@@ -97,7 +97,405 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_15\nVAR_INPUT\n  auto : BOOL;  (* 自動模式 *)\n  sp : REAL;  (* 設定值 *)\n  pv : REAL;  (* 量測值 *)\n  man_out : REAL;  (* 手動輸出 % *)\nEND_VAR\nVAR_OUTPUT\n  out : REAL;  (* 閥開度 % *)\n  at_limit : BOOL;  (* 輸出達上下限 *)\nEND_VAR\nVAR CONSTANT\n  kp : REAL := 2.0;  (* 比例增益 *)\n  ti : REAL := 5.0;  (* 積分時間 s *)\n  ts : REAL := 0.1;  (* 取樣時間 s *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM FlowPI\nVAR_INPUT\n  auto : BOOL;\n  sp : REAL;\n  pv : REAL;\n  man_out : REAL;\nEND_VAR\nVAR_OUTPUT\n  out : REAL;\n  at_limit : BOOL;\nEND_VAR\nVAR CONSTANT\n  kp : REAL := 2.0;\n  ti : REAL := 5.0;\n  ts : REAL := 0.1;\nEND_VAR\nVAR\n  err : REAL;\n  i_term : REAL;\n  raw : REAL;\nEND_VAR\n\nerr := sp - pv;\nIF auto THEN\n  i_term := i_term + kp * err * ts / ti;\n  raw := kp * err + i_term;\n  out := LIMIT(0.0, raw, 100.0);\n  IF raw <> out THEN\n    i_term := out - kp * err;   (* 回算抗飽和 *)\n  END_IF;\nELSE\n  out := LIMIT(0.0, man_out, 100.0);\n  i_term := out - kp * err;     (* 追蹤,切回自動無擾動 *)\nEND_IF;\n\nat_limit := out <= 0.0 OR out >= 100.0;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：先做手動，輸出限制在 0 到 100",
+      "concept": "閥的開度只有 0 到 100 %，超出範圍的數字送出去沒有意義。先把限制做好，後面手動和自動都用得到。",
+      "instruction_ld": "這一題要做加減乘除，階梯圖編輯器沒有這些方塊，請切換到 ST 來寫。",
+      "instruction_st": "寫 `out := LIMIT(0.0, man_out, 100.0);`。\n最後一行寫 `at_limit`：`out <= 0.0` 或 `out >= 100.0` 就是 TRUE。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "輸出範圍",
+            "expr": "out >= 0.0 AND out <= 100.0"
+          },
+          {
+            "name": "上下限旗標",
+            "expr": "at_limit = (out <= 0.0 OR out >= 100.0)"
+          },
+          {
+            "name": "手動時輸出=手動值",
+            "expr": "auto OR out = LIMIT(0.0, man_out, 100.0)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "手動",
+            "set": {
+              "sp": 50.0,
+              "pv": 40.0,
+              "man_out": 30.0
+            },
+            "cycles": 2,
+            "expect": {
+              "out": 30.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "手動超過上限",
+            "set": {
+              "man_out": 120.0
+            },
+            "expect": {
+              "out": 100.0,
+              "at_limit": true
+            }
+          },
+          {
+            "name": "手動 30%、誤差 0",
+            "set": {
+              "man_out": 30.0,
+              "pv": 50.0
+            },
+            "cycles": 2,
+            "expect": {
+              "out": 30.0
+            }
+          },
+          {
+            "name": "切手動",
+            "set": {
+              "auto": false,
+              "man_out": 45.0
+            },
+            "expect": {
+              "out": 45.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "手動負值限為 0",
+            "set": {
+              "man_out": -5.0
+            },
+            "expect": {
+              "out": 0.0,
+              "at_limit": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：自動：比例加積分",
+      "concept": "誤差是設定值減量測值。比例看現在差多少，馬上反應；積分把每次掃描的誤差累加起來，慢慢把剩下的差距補完。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `err`、`i_term`、`raw`，都是 `REAL`。\n`err := sp - pv;`。\n`auto` 成立時：`i_term` 每次掃描加上 `kp * err * ts / ti`，`raw := kp * err + i_term;`，再用 `LIMIT` 限制後給 `out`。\n`auto` 不成立時，照第 1 步的手動。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "輸出範圍",
+            "expr": "out >= 0.0 AND out <= 100.0"
+          },
+          {
+            "name": "上下限旗標",
+            "expr": "at_limit = (out <= 0.0 OR out >= 100.0)"
+          },
+          {
+            "name": "手動時輸出=手動值",
+            "expr": "auto OR out = LIMIT(0.0, man_out, 100.0)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "一開始就用自動，誤差 5",
+            "set": {
+              "auto": true,
+              "sp": 50.0,
+              "pv": 45.0
+            },
+            "cycles": 1,
+            "invariants": [
+              {
+                "name": "約 10%",
+                "expr": "out > 9.9 AND out < 10.5"
+              }
+            ],
+            "expect": {
+              "at_limit": false
+            }
+          },
+          {
+            "name": "誤差不變，積分慢慢累加",
+            "set": {},
+            "cycles": 8,
+            "expect": {
+              "at_limit": false
+            }
+          },
+          {
+            "name": "第 1 秒，輸出升到約 12%",
+            "set": {},
+            "cycles": 1,
+            "invariants": [
+              {
+                "name": "約 12%",
+                "expr": "out > 11.7 AND out < 12.3"
+              }
+            ],
+            "expect": {
+              "at_limit": false
+            }
+          },
+          {
+            "name": "量測值遠高於設定值，輸出降到 0",
+            "set": {
+              "pv": 100.0
+            },
+            "expect": {
+              "out": 0.0,
+              "at_limit": true
+            }
+          },
+          {
+            "name": "切到手動 40%",
+            "set": {
+              "auto": false,
+              "man_out": 40.0
+            },
+            "expect": {
+              "out": 40.0,
+              "at_limit": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：手動切回自動，輸出不能跳",
+      "concept": "切換的那一刻，如果積分項還是舊的數字，輸出會突然跳一下，閥也跟著猛開猛關。所以手動的時候，就要讓積分項先跟好。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "`auto` 不成立時，算完 `out` 之後多寫一行 `i_term := out - kp * err;`。\n這樣切回自動的那次掃描，比例加積分會很接近現在的 `out`；誤差是 0 的時候，剛好相等。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "輸出範圍",
+            "expr": "out >= 0.0 AND out <= 100.0"
+          },
+          {
+            "name": "上下限旗標",
+            "expr": "at_limit = (out <= 0.0 OR out >= 100.0)"
+          },
+          {
+            "name": "手動時輸出=手動值",
+            "expr": "auto OR out = LIMIT(0.0, man_out, 100.0)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "手動",
+            "set": {
+              "sp": 50.0,
+              "pv": 40.0,
+              "man_out": 30.0
+            },
+            "cycles": 2,
+            "expect": {
+              "out": 30.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "手動超過上限",
+            "set": {
+              "man_out": 120.0
+            },
+            "expect": {
+              "out": 100.0,
+              "at_limit": true
+            }
+          },
+          {
+            "name": "手動 30%、誤差 0",
+            "set": {
+              "man_out": 30.0,
+              "pv": 50.0
+            },
+            "cycles": 2,
+            "expect": {
+              "out": 30.0
+            }
+          },
+          {
+            "name": "切自動無擾動",
+            "set": {
+              "auto": true
+            },
+            "cycles": 5,
+            "expect": {
+              "out": 30.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "正誤差一個週期 → 比例跳升",
+            "set": {
+              "pv": 45.0
+            },
+            "cycles": 1,
+            "invariants": [
+              {
+                "name": "約 40%",
+                "expr": "out > 39.9 AND out < 40.5"
+              }
+            ],
+            "expect": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：碰到上下限，積分不能再累積",
+      "concept": "輸出已經是 100 了，積分還一直加，等誤差反過來時要花很久才降得下來，這叫積分飽和。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "自動時比較 `raw` 和 `out`：不相等就代表被限制住了，這時候寫 `i_term := out - kp * err;`，把積分項拉回來。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "輸出範圍",
+            "expr": "out >= 0.0 AND out <= 100.0"
+          },
+          {
+            "name": "上下限旗標",
+            "expr": "at_limit = (out <= 0.0 OR out >= 100.0)"
+          },
+          {
+            "name": "手動時輸出=手動值",
+            "expr": "auto OR out = LIMIT(0.0, man_out, 100.0)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "手動",
+            "set": {
+              "sp": 50.0,
+              "pv": 40.0,
+              "man_out": 30.0
+            },
+            "cycles": 2,
+            "expect": {
+              "out": 30.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "手動超過上限",
+            "set": {
+              "man_out": 120.0
+            },
+            "expect": {
+              "out": 100.0,
+              "at_limit": true
+            }
+          },
+          {
+            "name": "手動 30%、誤差 0",
+            "set": {
+              "man_out": 30.0,
+              "pv": 50.0
+            },
+            "cycles": 2,
+            "expect": {
+              "out": 30.0
+            }
+          },
+          {
+            "name": "切自動無擾動",
+            "set": {
+              "auto": true
+            },
+            "cycles": 5,
+            "expect": {
+              "out": 30.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "正誤差一個週期 → 比例跳升",
+            "set": {
+              "pv": 45.0
+            },
+            "cycles": 1,
+            "invariants": [
+              {
+                "name": "約 40%",
+                "expr": "out > 39.9 AND out < 40.5"
+              }
+            ]
+          },
+          {
+            "name": "持續大誤差 10 秒 → 飽和",
+            "set": {
+              "pv": 0.0
+            },
+            "ms": 10000,
+            "expect": {
+              "out": 100.0,
+              "at_limit": true
+            }
+          },
+          {
+            "name": "誤差反向",
+            "set": {
+              "pv": 52.0
+            },
+            "ms": 1000
+          },
+          {
+            "name": "1 秒內離開飽和",
+            "cycles": 1,
+            "invariants": [
+              {
+                "name": "已離開 100%",
+                "expr": "out < 99.0"
+              }
+            ]
+          },
+          {
+            "name": "負誤差 → 下限",
+            "set": {
+              "pv": 100.0
+            },
+            "ms": 3000,
+            "expect": {
+              "out": 0.0,
+              "at_limit": true
+            }
+          },
+          {
+            "name": "切手動",
+            "set": {
+              "auto": false,
+              "man_out": 45.0
+            },
+            "expect": {
+              "out": 45.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "手動負值限為 0",
+            "set": {
+              "man_out": -5.0
+            },
+            "expect": {
+              "out": 0.0,
+              "at_limit": true
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

@@ -104,7 +104,1326 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_06\nVAR_INPUT\n  run : BOOL;  (* Run *)\n  pe_entry : BOOL;  (* Entry photo-eye *)\n  metal : BOOL;  (* Metal sensor (entry) *)\n  pe_divert : BOOL;  (* Divert photo-eye *)\n  reset : BOOL;  (* Reset *)\nEND_VAR\nVAR_OUTPUT\n  conveyor : BOOL;  (* Conveyor motor *)\n  pusher : BOOL;  (* Sorting pusher *)\n  metal_count : INT;  (* Metal part count *)\n  plain_count : INT;  (* Plain part count *)\n  overflow : BOOL;  (* Tracking fault *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM ConveyorSort\nVAR_INPUT\n  run : BOOL;\n  pe_entry : BOOL;\n  metal : BOOL;\n  pe_divert : BOOL;\n  reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  conveyor : BOOL;\n  pusher : BOOL;\n  metal_count : INT;\n  plain_count : INT;\n  overflow : BOOL;\nEND_VAR\nVAR\n  queue : ARRAY[0..7] OF BOOL;   (* Circular queue: TRUE = metal part *)\n  head : INT;                    (* Earliest part *)\n  n : INT;                       (* Number of parts in the queue *)\n  entry_edge : R_TRIG;\n  divert_edge : R_TRIG;\n  push_pulse : TP;\n  push_req : BOOL;\nEND_VAR\n\nconveyor := run;\nentry_edge(CLK := pe_entry AND run);\ndivert_edge(CLK := pe_divert AND run);\npush_req := FALSE;\n\nIF reset THEN\n  head := 0;\n  n := 0;\n  metal_count := 0;\n  plain_count := 0;\n  overflow := FALSE;\nELSIF run THEN\n  IF entry_edge.Q THEN\n    IF n < 8 THEN\n      queue[(head + n) MOD 8] := metal;\n      n := n + 1;\n    ELSE\n      overflow := TRUE;\n    END_IF;\n  END_IF;\n  IF divert_edge.Q THEN\n    IF n > 0 THEN\n      IF queue[head] THEN\n        push_req := TRUE;\n        metal_count := metal_count + 1;\n      ELSE\n        plain_count := plain_count + 1;\n      END_IF;\n      head := (head + 1) MOD 8;\n      n := n - 1;\n    ELSE\n      overflow := TRUE;\n    END_IF;\n  END_IF;\nEND_IF;\n\npush_pulse(IN := push_req, PT := T#500ms);\npusher := push_pulse.Q AND run;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: When a part comes in, put it in the queue first",
+      "concept": "The metal sensor is at the entry and the pusher is further along, so several parts may be waiting in between. You need a queue that remembers, in order, whether each part is metal.",
+      "instruction_ld": "This exercise uses an array to remember every part, and the ladder editor has no block for that. Switch to ST to write it.",
+      "instruction_st": "First write `conveyor := run;`.\nDeclare `queue : ARRAY[0..7] OF BOOL`, then `head` (the position of the earliest part) and `n` (how many parts there are now), both `INT`.\nUse an `R_TRIG` to catch the scan where `pe_entry` has just turned on.\nIf `run` is also TRUE in that scan, store `metal` in `queue[(head + n) MOD 8]`, then add 1 to `n`.\nIf there are already 8 parts, do not store it; make `overflow` stay TRUE instead.\n`reset` clears everything.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Pusher must not act while the machine is stopped",
+            "expr": "NOT (pusher AND NOT run)"
+          },
+          {
+            "name": "Conveyor follows run",
+            "expr": "conveyor = run"
+          },
+          {
+            "name": "Counts are never negative",
+            "expr": "metal_count >= 0 AND plain_count >= 0"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Sensors are not processed while stopped",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 2,
+            "expect": {
+              "conveyor": false
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Run",
+            "set": {
+              "run": true
+            },
+            "cycles": 2,
+            "expect": {
+              "conveyor": true
+            }
+          },
+          {
+            "name": "Consecutive entry 1",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 2",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 3",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 4",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 5",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 6",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 7",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 8",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 9",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": true
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Reset",
+            "set": {
+              "reset": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Release reset",
+            "set": {
+              "reset": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 1",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: At the divert point, take out the earliest part",
+      "concept": "First in, first out: the part that came in first reaches the divert point first. `head` points to the earliest part. After you take it out, move on one place; after 7, go back to 0.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Use another `R_TRIG` to catch `pe_divert`.\nWhen it has just turned on and `run` is TRUE, look at `queue[head]`: if it is TRUE, add 1 to `metal_count`; if it is FALSE, add 1 to `plain_count`.\nThen `head := (head + 1) MOD 8`, and subtract 1 from `n`.\nIf a part arrives while the queue is empty, set `overflow` to TRUE.\n`reset` must also set the two counts to zero.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Pusher must not act while the machine is stopped",
+            "expr": "NOT (pusher AND NOT run)"
+          },
+          {
+            "name": "Conveyor follows run",
+            "expr": "conveyor = run"
+          },
+          {
+            "name": "Counts are never negative",
+            "expr": "metal_count >= 0 AND plain_count >= 0"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Sensors are not processed while stopped",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 2,
+            "expect": {
+              "conveyor": false,
+              "metal_count": 0
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Run",
+            "set": {
+              "run": true
+            },
+            "cycles": 2,
+            "expect": {
+              "conveyor": true
+            }
+          },
+          {
+            "name": "Part 1 at the entry (metal)",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Part leaves the entry",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "Part 2 at the entry (plain)",
+            "set": {
+              "pe_entry": true,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Part leaves the entry",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "Part 3 at the entry (plain)",
+            "set": {
+              "pe_entry": true,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Part leaves the entry",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "Part 4 at the entry (metal)",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Part leaves the entry",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "Part 5 at the entry (metal)",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Part leaves the entry",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "Part 1 at the divert point",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "metal_count": 1,
+              "plain_count": 0
+            }
+          },
+          {
+            "name": "Part leaves the divert point (pusher still held, within 0.5 seconds)",
+            "set": {
+              "pe_divert": false
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "Wait for the pusher to retract",
+            "ms": 600,
+            "expect": {}
+          },
+          {
+            "name": "Part 2 at the divert point",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "metal_count": 1,
+              "plain_count": 1
+            }
+          },
+          {
+            "name": "Part leaves the divert point",
+            "set": {
+              "pe_divert": false
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "Wait for the pusher to retract",
+            "ms": 600,
+            "expect": {}
+          },
+          {
+            "name": "Part 3 at the divert point",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "metal_count": 1,
+              "plain_count": 2
+            }
+          },
+          {
+            "name": "Part leaves the divert point",
+            "set": {
+              "pe_divert": false
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "Wait for the pusher to retract",
+            "ms": 600,
+            "expect": {}
+          },
+          {
+            "name": "Part 4 at the divert point",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "metal_count": 2,
+              "plain_count": 2
+            }
+          },
+          {
+            "name": "Part leaves the divert point (pusher still held, within 0.5 seconds)",
+            "set": {
+              "pe_divert": false
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "Wait for the pusher to retract",
+            "ms": 600,
+            "expect": {}
+          },
+          {
+            "name": "Part 5 at the divert point",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "metal_count": 3,
+              "plain_count": 2
+            }
+          },
+          {
+            "name": "Part leaves the divert point (pusher still held, within 0.5 seconds)",
+            "set": {
+              "pe_divert": false
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "Wait for the pusher to retract",
+            "ms": 600,
+            "expect": {}
+          },
+          {
+            "name": "Divert point triggers with an empty queue → fault",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": true,
+              "plain_count": 2,
+              "metal_count": 3
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "pe_divert": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Reset",
+            "set": {
+              "reset": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false,
+              "metal_count": 0,
+              "plain_count": 0
+            }
+          },
+          {
+            "name": "Release reset",
+            "set": {
+              "reset": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 1",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 2",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 3",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 4",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 5",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 6",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 7",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 8",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Consecutive entry 9",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": true
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Metal part reaches the divert point",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "metal_count": 1
+            }
+          },
+          {
+            "name": "Machine stops while the pusher is acting → pusher retracts at once",
+            "set": {
+              "run": false,
+              "pe_divert": false
+            },
+            "cycles": 1,
+            "expect": {
+              "conveyor": false
+            }
+          },
+          {
+            "name": "Divert signal is not processed while the machine is stopped",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 2,
+            "expect": {
+              "metal_count": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: A metal part makes the pusher act for 0.5 seconds",
+      "concept": "The pusher must act for a fixed time, so the pulse timer `TP` is the best choice. When the line stops, the pusher must retract at once and not wait for the 0.5 seconds to end.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare `push_req : BOOL` and a `TP`.\nIn every scan, first set `push_req` to FALSE; set it to TRUE only when the part you take out is metal.\nWrite the `TP` at the very end of the program so that it runs in every scan: connect `push_req` to its `IN`, and give `T#500ms` to `PT`.\n`pusher` equals the `Q` of the `TP`, plus `AND run`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Pusher must not act while the machine is stopped",
+            "expr": "NOT (pusher AND NOT run)"
+          },
+          {
+            "name": "Conveyor follows run",
+            "expr": "conveyor = run"
+          },
+          {
+            "name": "Counts are never negative",
+            "expr": "metal_count >= 0 AND plain_count >= 0"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Sensors are not processed while stopped",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 2,
+            "expect": {
+              "conveyor": false,
+              "metal_count": 0
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Run",
+            "set": {
+              "run": true
+            },
+            "cycles": 2,
+            "expect": {
+              "conveyor": true,
+              "pusher": false
+            }
+          },
+          {
+            "name": "Part 1 at the entry (metal)",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Part leaves the entry",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Part 2 at the entry (plain)",
+            "set": {
+              "pe_entry": true,
+              "metal": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Part leaves the entry",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Part 3 at the entry (plain)",
+            "set": {
+              "pe_entry": true,
+              "metal": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Part leaves the entry",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Part 4 at the entry (metal)",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Part leaves the entry",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Part 5 at the entry (metal)",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Part leaves the entry",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Part 1 at the divert point",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "pusher": true,
+              "metal_count": 1,
+              "plain_count": 0
+            }
+          },
+          {
+            "name": "Part leaves the divert point (pusher still held, within 0.5 seconds)",
+            "set": {
+              "pe_divert": false
+            },
+            "cycles": 2,
+            "expect": {
+              "pusher": true
+            }
+          },
+          {
+            "name": "Wait for the pusher to retract",
+            "ms": 600,
+            "expect": {
+              "pusher": false
+            }
+          },
+          {
+            "name": "Part 2 at the divert point",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "pusher": false,
+              "metal_count": 1,
+              "plain_count": 1
+            }
+          },
+          {
+            "name": "Part leaves the divert point",
+            "set": {
+              "pe_divert": false
+            },
+            "cycles": 2,
+            "expect": {
+              "pusher": false
+            }
+          },
+          {
+            "name": "Wait for the pusher to retract",
+            "ms": 600,
+            "expect": {
+              "pusher": false
+            }
+          },
+          {
+            "name": "Part 3 at the divert point",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "pusher": false,
+              "metal_count": 1,
+              "plain_count": 2
+            }
+          },
+          {
+            "name": "Part leaves the divert point",
+            "set": {
+              "pe_divert": false
+            },
+            "cycles": 2,
+            "expect": {
+              "pusher": false
+            }
+          },
+          {
+            "name": "Wait for the pusher to retract",
+            "ms": 600,
+            "expect": {
+              "pusher": false
+            }
+          },
+          {
+            "name": "Part 4 at the divert point",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "pusher": true,
+              "metal_count": 2,
+              "plain_count": 2
+            }
+          },
+          {
+            "name": "Part leaves the divert point (pusher still held, within 0.5 seconds)",
+            "set": {
+              "pe_divert": false
+            },
+            "cycles": 2,
+            "expect": {
+              "pusher": true
+            }
+          },
+          {
+            "name": "Wait for the pusher to retract",
+            "ms": 600,
+            "expect": {
+              "pusher": false
+            }
+          },
+          {
+            "name": "Part 5 at the divert point",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "pusher": true,
+              "metal_count": 3,
+              "plain_count": 2
+            }
+          },
+          {
+            "name": "Part leaves the divert point (pusher still held, within 0.5 seconds)",
+            "set": {
+              "pe_divert": false
+            },
+            "cycles": 2,
+            "expect": {
+              "pusher": true
+            }
+          },
+          {
+            "name": "Wait for the pusher to retract",
+            "ms": 600,
+            "expect": {
+              "pusher": false
+            }
+          },
+          {
+            "name": "Divert point triggers with an empty queue → fault",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": true,
+              "pusher": false,
+              "plain_count": 2,
+              "metal_count": 3
+            }
+          },
+          {
+            "name": "Release",
+            "set": {
+              "pe_divert": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Reset",
+            "set": {
+              "reset": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false,
+              "metal_count": 0,
+              "plain_count": 0
+            }
+          },
+          {
+            "name": "Release reset",
+            "set": {
+              "reset": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Consecutive entry 1",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Consecutive entry 2",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Consecutive entry 3",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Consecutive entry 4",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Consecutive entry 5",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Consecutive entry 6",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Consecutive entry 7",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Consecutive entry 8",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": false
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Consecutive entry 9",
+            "set": {
+              "pe_entry": true,
+              "metal": true
+            },
+            "cycles": 1,
+            "expect": {
+              "overflow": true
+            }
+          },
+          {
+            "name": "Leaves",
+            "set": {
+              "pe_entry": false,
+              "metal": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Metal part reaches the divert point",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 1,
+            "expect": {
+              "pusher": true,
+              "metal_count": 1
+            }
+          },
+          {
+            "name": "Machine stops while the pusher is acting → pusher retracts at once",
+            "set": {
+              "run": false,
+              "pe_divert": false
+            },
+            "cycles": 1,
+            "expect": {
+              "pusher": false,
+              "conveyor": false
+            }
+          },
+          {
+            "name": "Divert signal is not processed while the machine is stopped",
+            "set": {
+              "pe_divert": true
+            },
+            "cycles": 2,
+            "expect": {
+              "metal_count": 1,
+              "pusher": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

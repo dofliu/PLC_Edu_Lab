@@ -506,6 +506,8 @@
   text-underline-offset: 4px;
 }
 .st-how {
+  display: grid;
+  gap: 6px;
   padding: 12px 14px;
   background: var(--ac-bg);
   border-radius: 6px;
