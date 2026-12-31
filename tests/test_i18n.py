@@ -19,7 +19,7 @@ from plc_edu import i18n  # noqa: E402
 from plc_edu.bridge import dispatch_json  # noqa: E402
 from plc_edu.messages_en import EN  # noqa: E402
 
-from test_error_hints import HEAD, MISTAKES  # noqa: E402
+from test_error_hints import HEAD, MISTAKES, POINTS, RENAMED_OUTPUT, SCENE  # noqa: E402
 
 SLOT = re.compile(r"\{\d+\}")
 
@@ -78,6 +78,16 @@ class RuntimeMessages(unittest.TestCase):
         self.assertEqual(call("init", lang="zh")["lang"], "zh")
         again = call("compile.st", source=f"{HEAD}motor := start\nlamp := stop;\nEND_PROGRAM\n")["issues"][0]
         self.assertIn("少了分號", again["zh_msg"])
+
+    def test_missing_point_is_explained_in_english(self) -> None:
+        chinese = call("test.run", source=RENAMED_OUTPUT, scenario=SCENE, points=POINTS)
+        call("init", lang="en")
+        res = call("test.run", source=RENAMED_OUTPUT, scenario=SCENE, points=POINTS)
+        self.assertEqual(res["missingPoint"], chinese["missingPoint"])
+        self.assertIsNone(HAN.search(res["error"]), res["error"])
+        self.assertIn("no I/O point `motor`", res["error"])
+        self.assertIn("change every `motor_run` in the program to `motor`", res["error"])
+        self.assertNotIn("unknown variable", res["error"])
 
     def test_ladder_checker_speaks_english(self) -> None:
         broken = {

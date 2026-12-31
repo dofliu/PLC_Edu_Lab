@@ -185,7 +185,7 @@ export const TutorPanel: React.FC<Props> = (p) => {
           <div className={`tu-report ${stale || checking ? 'old' : ''}`}>
             {report.state === 'broken' && (
               <>
-                <h3>{tr('程式還不能執行')}</h3>
+                <h3>{report.untestable ? tr('還不能測試') : tr('程式還不能執行')}</h3>
                 <p>{renderInline(report.text)}</p>
                 {report.tip && <p>{renderInline(report.tip)}</p>}
                 {jump}

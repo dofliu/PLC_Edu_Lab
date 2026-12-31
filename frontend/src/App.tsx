@@ -55,6 +55,9 @@ const HelpModal = lazy(() => import('./components/HelpModal'));
 
 const IMPORT_TYPES = '.st,.txt,.json';
 
+/** 題目點位的名稱，跟著程式一起交給測試 */
+const pointNames = (ex: ExercisePack | null) => (ex?.variables ?? []).map((v) => v.name);
+
 function loadInitialTeacherConfig(): { cfg: TeacherConfig; fromUrl: boolean } {
   try {
     const raw = new URLSearchParams(window.location.search).get('cfg');
@@ -760,7 +763,7 @@ export default function App() {
         showToast(tr('階梯圖還有錯誤，先修正再測試'));
         return;
       }
-      const res = await clientRef.current.runTest(codeToRun, exercise.scenario);
+      const res = await clientRef.current.runTest(codeToRun, exercise.scenario, pointNames(exercise));
       if (exerciseRef.current?.exercise_id !== exercise.exercise_id) return;
       setTestResult(res);
       setFullResult(res);
@@ -860,7 +863,7 @@ export default function App() {
         setStepFailure({ id: stepId, text: tr('階梯圖還有錯誤，先依編輯器上方的提示修正。') });
         return;
       }
-      const res = await clientRef.current.runTest(code, scenario);
+      const res = await clientRef.current.runTest(code, scenario, pointNames(exercise));
       setTestResult(res);
       const hasDoubleCoil = diagnostics.some((d) => d.code === 'LD-W01');
       if (!res.passed) {
@@ -1096,12 +1099,12 @@ export default function App() {
     if (!full) {
       for (const [i, step] of exercise.guided_steps.entries()) {
         if (stepPassedRef.current[step.id]) continue;
-        const res = await client.runTest(run.program.st, step.check_scenario);
+        const res = await client.runTest(run.program.st, step.check_scenario, pointNames(exercise));
         if (!res.passed) return { ...run, step: { no: i + 1, title: stepTitle(step.title) }, result: res };
         run.ahead.push(i + 1);
       }
     }
-    return { ...run, result: await client.runTest(run.program.st, exercise.scenario) };
+    return { ...run, result: await client.runTest(run.program.st, exercise.scenario, pointNames(exercise)) };
   };
 
   const openTutor = (full = false) => {

@@ -126,8 +126,9 @@ export class PlcWorkerClient {
     return this.call<{ ok: boolean; state?: SimState; error?: string }>('sim.reset', { restart }, 5000);
   }
 
-  runTest(source: string, scenario: Record<string, unknown>) {
-    return this.call<TestRunResult>('test.run', { source, scenario, fast: true, budgetS: 3.0 }, 8000);
+  /** points 是題目點位的名稱：程式少了其中一個時，用來分辨哪個宣告可能是改過名字的點位 */
+  runTest(source: string, scenario: Record<string, unknown>, points: string[]) {
+    return this.call<TestRunResult>('test.run', { source, scenario, points, fast: true, budgetS: 3.0 }, 8000);
   }
 
   dispose() {

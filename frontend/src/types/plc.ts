@@ -159,6 +159,8 @@ export interface TestRunResult {
   coverage?: { total: number; covered: number; percent: number | null; cases: unknown[] };
   fastForward?: Record<string, unknown>;
   error?: string;
+  /** 程式能跑，但少了測試要用的這個點位；這時 error 已經是完整的說明 */
+  missingPoint?: string;
 }
 
 export interface GuidedStep {

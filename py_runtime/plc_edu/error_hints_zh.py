@@ -150,6 +150,25 @@ RULES: list[Rule] = [
 ]
 
 
+def missing_point(error: str, declared: list[str], points: list[str]) -> tuple[str, str] | None:
+    """情境測試要設定或檢查的點位不在程式裡：引擎只說 unknown variable，這裡說清楚少了哪一個、怎麼補。
+
+    declared 是程式宣告成輸入或輸出的名稱，points 是題目的點位。
+    宣告了、卻不在點位表裡的名稱，才可能是改過名字的點位；題目的其他點位和內部變數都不能拿來猜。
+    回傳（點位名稱, 說明）；不是這種錯誤就回傳 None。
+    """
+    m = re.search(r"unknown variable\s+([A-Za-z_]\w*)", error)
+    if not m:
+        return None
+    name = m[1]
+    taken = {p.lower() for p in points}
+    spare = {d.lower(): d for d in declared if d.lower() not in taken}
+    close = difflib.get_close_matches(name.lower(), list(spare), n=1, cutoff=0.6)
+    if close:
+        return name, tr("你的程式裡沒有點位 `{0}`，測試要用到它。你宣告了 `{1}`；如果是同一個點位，把程式裡的 `{1}` 都改成 `{0}`。", name, spare[close[0]])
+    return name, tr("你的程式裡沒有點位 `{0}`，測試要用到它。照點位表在 VAR 區宣告它，名稱要一模一樣。", name)
+
+
 def translate_issue(issue: dict[str, Any], known_vars: list[str] | None = None, source_line: str = "") -> dict[str, Any]:
     """Attach zh_msg and zh_hint to a plc_st Issue dict without losing original text."""
     msg = str(issue.get("msg") or "")

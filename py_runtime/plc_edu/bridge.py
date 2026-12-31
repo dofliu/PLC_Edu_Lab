@@ -7,7 +7,7 @@ import sys
 import traceback
 from typing import Any
 
-from .error_hints_zh import translate_issue
+from .error_hints_zh import missing_point, translate_issue
 from .ld_to_st import compile_ld_to_st
 from .st_to_ld import st_to_ld_ir
 from .i18n import set_lang, tr
@@ -44,6 +44,16 @@ def _extract_var_names(source: str) -> list[str]:
     try:
         ast = parse_st(source)
         return [str(d["name"]) for d in (ast.get("decls") or []) if not str(d["name"]).lower().startswith("__")]
+    except Exception:
+        return []
+
+
+def _declared_points(source: str) -> list[str]:
+    """程式宣告成輸入或輸出的名稱。"""
+    from plc_st.parser import parse as parse_st
+
+    try:
+        return [str(d["name"]) for d in (parse_st(source).get("decls") or []) if d.get("section") in ("input", "output", "inout")]
     except Exception:
         return []
 
@@ -243,7 +253,10 @@ def _handle_run_test(params: dict[str, Any]) -> dict[str, Any]:
     try:
         res = run_scenario_full(source, scenario, profile="iec", fast=fast, budget_s=budget_s)
     except Exception as exc:
-        return {"ok": False, "passed": False, "issues": issues, "steps": [], "error": str(exc)}
+        failed = {"ok": False, "passed": False, "issues": issues, "steps": [], "error": str(exc)}
+        # 程式能跑，只是少了題目的點位：說出是哪一個，不要把引擎的原文丟給學生
+        missing = missing_point(str(exc), _declared_points(source), [str(p) for p in params.get("points") or []])
+        return {**failed, "error": missing[1], "missingPoint": missing[0]} if missing else failed
 
     steps = list(res.get("steps") or [])
     passed = all(bool(s.get("passed")) for s in steps) and len(steps) > 0

@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import pathlib
+import re
 import sys
 import unittest
 
@@ -14,6 +15,7 @@ sys.path.insert(0, str(REPO_ROOT / "py_runtime"))
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 sys.path.insert(0, str(PLC_ST_ROOT))
 
+from build_exercises import opening_diagnostics  # noqa: E402
 from exercises_extra import build_extra, coil, contact, parallel, rung, series  # noqa: E402
 from plc_edu.bridge import dispatch_json  # noqa: E402
 
@@ -149,6 +151,24 @@ class ExtraExercises(unittest.TestCase):
             self.assertIn(old, ex["reference_st"], eid)
             res = call("test.run", source=ex["reference_st"].replace(old, new), scenario=ex["scenario"])
             self.assertFalse(res["passed"], f"{eid}：把「{old}」改成「{new}」應該要被測出來")
+
+    def test_references_open_without_diagnostics(self) -> None:
+        # build_exercises.py --verify 會對整個題庫（含起始程式）再查一次
+        for eid, ex in EXERCISES.items():
+            self.assertEqual(opening_diagnostics(ex), [], eid)
+
+    def test_a_variable_named_after_a_keyword_is_reported(self) -> None:
+        # L-12 原本的寫法：`step` 是 IEC 61131-3 的關鍵字，只是提醒、程式照樣過關，所以要另外擋
+        ex = copy.deepcopy(EXERCISES["L-12"])
+        ex["reference_st"] = re.sub(r"\bstep_no\b", "step", ex["reference_st"])
+        self.assertTrue(call("test.run", source=ex["reference_st"], scenario=ex["scenario"])["passed"])
+        found = opening_diagnostics(ex)
+        self.assertEqual(len(found), 1, found)
+        for word in ("參考解第 14 行", "warning", "variable step is an IEC 61131-3 keyword"):
+            self.assertIn(word, found[0])
+        # 起始程式也一樣要查
+        ex["starter_st"] = "PROGRAM P\nVAR_OUTPUT\n  step : INT;\nEND_VAR\nEND_PROGRAM\n"
+        self.assertIn("起始程式第 3 行", " ".join(opening_diagnostics(ex)))
 
 
 if __name__ == "__main__":
