@@ -299,6 +299,72 @@ export const SHOWS: Record<string, ShowStep[]> = {
     { say: tr('再沖一件：每一次都要兩手重新按下'), set: { pb_left: true, pb_right: true }, until: '沖壓完成', hold: 1 },
   ],
 
+  /* ---------- 除錯練習：把報修單上的狀況再做一次，這次是好的 ---------- */
+  'D-01': [
+    { say: tr('照報修單操作：按一下 `start`，風機轉起來'), press: 'start', until: '按著 start，風機運轉中' },
+    { say: tr('手放開了，`fan` 自己的接點接手，風機繼續轉'), until: '放開 start 了，風機繼續轉', hold: 2.5 },
+    { say: tr('按 `stop`，停得下來'), press: 'stop', until: '按著 stop，風機停止' },
+    { say: tr('放開 `stop`，不會自己又轉起來'), until: '風機停著', hold: 1.5 },
+    { say: tr('再啟動一次，修好了'), press: 'start', until: '放開 start 了，風機繼續轉', hold: 1.5 },
+  ],
+  'D-02': [
+    { say: tr('停止按鈕沒有人按，`stop_nc` 平常就是 TRUE。按 `start`，這次泵浦轉了'), press: 'start', until: '泵浦運轉中', hold: 2.5 },
+    { say: tr('按下停止，`stop_nc` 變成 FALSE，泵浦停'), set: { stop_nc: false }, until: '停止按下去了' },
+    { say: tr('放開停止，泵浦不會自己啟動'), set: { stop_nc: true }, until: '泵浦停著', hold: 1 },
+    { say: tr('重新啟動'), press: 'start', until: '泵浦運轉中', hold: 1 },
+    { say: tr('過載的時候 `ol_ok` 變成 FALSE，一樣會停'), set: { ol_ok: false }, until: '過載，泵浦停止' },
+    { say: tr('線斷掉也等於 FALSE，所以常閉接線斷了線會停機'), set: { ol_ok: true, stop_nc: false }, until: '停止按下去了', hold: 1.5 },
+  ],
+  'D-03': [
+    { say: tr('按住 `up_pb`，吊鉤上升'), set: { up_pb: true }, until: '吊鉤上升中', hold: 0.8 },
+    { say: tr('報修單說的情況：上升的時候又按到 `down_pb`。這次 `k_down` 被擋住，沒有跳電'), set: { down_pb: true }, until: '這時候按下降沒有作用', hold: 1, rate: 0.5 },
+    { say: tr('兩顆都放開，吊鉤停住'), set: { up_pb: false, down_pb: false }, until: '吊鉤停著' },
+    { say: tr('反過來，下降的時候按到 `up_pb`，一樣沒有作用'), set: { down_pb: true }, until: '吊鉤下降中', hold: 0.6 },
+    { say: tr('`k_up` 和 `k_down` 不會同時吸合'), set: { up_pb: true }, until: '這時候按上升沒有作用', hold: 1, rate: 0.5 },
+    { say: tr('放開 `down_pb`，才輪到上升'), set: { down_pb: false }, until: '吊鉤上升中' },
+    { say: tr('碰到上極限，自己停'), until: '吊鉤到頂了', rate: 2, hold: 1 },
+  ],
+  'D-04': [
+    { say: tr('投一枚 10 元，`balance` 加 10'), press: 'coin_10', until: '餘額 10 元' },
+    { say: tr('投一枚 50 元，只加一次'), press: 'coin_50', until: '餘額 60 元，可以開始吸塵', hold: 1.5 },
+    { say: tr('滿 60 元，`ready_lamp` 亮。再投一枚，硬幣卡住慢慢滑過去'), set: { coin_50: true }, until: '餘額 110 元', hold: 2 },
+    { say: tr('不管經過多久，都還是只算一枚'), set: { coin_50: false }, until: '餘額 110 元', hold: 1 },
+    { say: tr('按 `refund` 退幣，餘額歸零'), press: 'refund', until: '請投幣', hold: 1 },
+  ],
+  'D-05': [
+    { say: tr('按一下 `start` 就放開，警鈴先響'), press: 'start', until: '警鈴響，提醒旁邊的人離開', hold: 1 },
+    { say: tr('手已經放開，計時器還在走。響滿 3 秒，輸送帶才轉'), until: '輸送帶運轉中', hold: 2.5 },
+    { say: tr('按 `stop`，全部停止'), press: 'stop', until: '全線停止', hold: 1 },
+    { say: tr('再啟動，警鈴重新響 3 秒，不會直接轉'), press: 'start', until: '警鈴響，提醒旁邊的人離開' },
+    { say: tr('旁邊的人走開了，`conveyor` 才啟動'), until: '輸送帶運轉中', hold: 1.5 },
+  ],
+
+  /* ---------- 類比訊號 ---------- */
+  'A-01': [
+    { say: tr('桶子沒有壓力，傳送器只送出 3.9 mA，`pressure` 停在 0，沒有變成負的'), until: '桶子沒有壓力' },
+    { say: tr('開始打氣，`raw` 跟著上升。左邊的壓力錶不經過 PLC，兩邊的數字一樣'), until: '打氣中，程式算的和壓力錶一致', hold: 5 },
+    { say: tr('`pressure` 超過 800，`high_lamp` 亮'), until: '高壓警示燈亮', hold: 2 },
+    { say: tr('用氣之後壓力下降，燈熄'), until: '用氣中，程式算的和壓力錶一致', hold: 3 },
+  ],
+  'A-02': [
+    { say: tr('按 `start` 進料，`raw` 換算成 `weight`'), press: 'start', until: '進料中' },
+    { say: tr('滿 400 公斤，`fill_valve` 關閉'), until: '滿 400 公斤', hold: 0.8 },
+    { say: tr('料放到車上，`weight` 回到 0'), until: '料斗是空的' },
+    { say: tr('再進一次料，這次訊號線會被扯斷'), press: 'start', until: '訊號不見了' },
+    { say: tr('`raw` 低於 3600 滿 0.5 秒，`wire_break` 亮，閥馬上關。`weight` 停在斷線前的數字'), until: '斷線警報', hold: 2 },
+    { say: tr('線接好了，警報還記著'), until: '線接好了', hold: 1 },
+    { say: tr('按 `reset` 解除，閥不會自己打開'), press: 'reset', until: '按 start 繼續進料', hold: 0.8 },
+    { say: tr('重新按 `start`，把剩下的料進完'), press: 'start', until: '滿 400 公斤', hold: 1 },
+  ],
+  'A-03': [
+    { say: tr('進水中，水面一直在晃'), until: '還沒到 800' },
+    { say: tr('`level` 碰到 800，`hi_alarm` 響。水面晃回 780，警報沒有斷'), until: '高水位警報', hold: 5 },
+    { say: tr('水位再高一點，還是同一次警報'), hold: 3 },
+    { say: tr('降到 750 才解除，中間一次都沒有斷過'), until: '水位正常', hold: 1 },
+    { say: tr('換低水位：碰到 200，`lo_alarm` 響'), until: '低水位警報', rate: 1.5, hold: 4 },
+    { say: tr('升到 250 才解除'), until: '水位正常', rate: 1.5, hold: 1 },
+  ],
+
   /* ---------- 進階控制 ---------- */
   'BM-04': [
     { say: tr('夜間模式，四面黃燈一起閃'), until: '夜間模式', hold: 2 },

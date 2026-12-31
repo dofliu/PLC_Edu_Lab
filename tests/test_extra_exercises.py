@@ -33,6 +33,10 @@ def run_ld(ld: dict, scenario: dict) -> tuple[dict, dict]:
     return compiled, call("test.run", source=compiled["displaySt"], scenario=scenario)
 
 
+def compare(i: int, op: str, left: str, right: str) -> dict:
+    return {"kind": "compare", "id": f"cmp{i}", "op": op, "left": left, "right": right}
+
+
 def first_fb(ld: dict) -> dict:
     return next(o for r in ld["rungs"] for o in r["outputs"] if o["kind"] == "fb")
 
@@ -90,6 +94,23 @@ def solve(eid: str, ld: dict) -> None:
         r.append(rung(8, "", series(92, contact(93, "m2"), contact(94, "m3", "NC")), coil(8, "lamp3")))
         r.append(rung(9, "", contact(95, "m3"), coil(9, "lamp4")))
         r[0]["logic"] = series(96, r[0]["logic"], contact(97, "done", "NC"))
+    elif eid == "D-01":
+        r[0]["logic"]["items"][0] = parallel(9, contact(1, "start"), contact(9, "fan"))
+    elif eid == "D-02":
+        r[0]["logic"]["items"][1]["op"] = "NO"
+    elif eid == "D-03":
+        r[1]["logic"]["items"].append(contact(9, "k_up", "NC"))
+    elif eid == "D-04":
+        r[1]["logic"]["op"] = "P"
+    elif eid == "D-05":
+        r[1]["logic"]["var"] = "run"
+    elif eid == "A-03":
+        ld["rungs"] = [
+            rung(1, "", compare(1, "GE", "level", "800"), coil(1, "hi_alarm", "SET")),
+            rung(2, "", compare(2, "LE", "level", "750"), coil(2, "hi_alarm", "RESET")),
+            rung(3, "", compare(3, "LE", "level", "200"), coil(3, "lo_alarm", "SET")),
+            rung(4, "", compare(4, "GE", "level", "250"), coil(4, "lo_alarm", "RESET")),
+        ]
     else:
         raise KeyError(eid)
 
@@ -128,6 +149,17 @@ class ExtraExercises(unittest.TestCase):
             self.assertEqual([d for d in compiled.get("diagnostics", []) if d.get("severity") == "error"], [], eid)
             self.assertTrue(res["passed"], f"{eid}: {[s for s in res['steps'] if not s['passed']][:2] or res.get('error')}")
 
+    def test_repair_exercises_ship_the_same_bug_in_both_languages(self) -> None:
+        # 除錯練習附的程式要真的有錯，而且階梯圖和 ST 錯在同一個地方
+        repairs = {eid: ex for eid, ex in EXERCISES.items() if ex["tier"] == "debug"}
+        self.assertEqual(sorted(repairs), ["D-01", "D-02", "D-03", "D-04", "D-05"])
+        failing = lambda res: [(i, [c["actual"] for c in s["checks"]]) for i, s in enumerate(res["steps"]) if not s["passed"]]
+        for eid, ex in repairs.items():
+            st = call("test.run", source=ex["starter_st"], scenario=ex["scenario"])
+            _, ld = run_ld(ex["starter_ld"], ex["scenario"])
+            self.assertTrue(failing(st), f"{eid} 附的 ST 沒有錯")
+            self.assertEqual(failing(st), failing(ld), eid)
+
     def test_typical_mistakes_fail(self) -> None:
         wrong = {
             "E-02": ("NOT door_closed", "door_closed"),
@@ -144,6 +176,14 @@ class ExtraExercises(unittest.TestCase):
             "L-13": ("wash_ccw := step_no = 2 AND lid_closed AND phase = 2", "wash_ccw := step_no = 2 AND phase = 2"),
             "L-14": ("lamp2 := m1 AND NOT m2", "lamp2 := m1"),
             "L-15": ("    pos := 0;\n    fails := fails + 1;", "    fails := fails + 1;"),
+            "D-01": ("(start OR fan) AND NOT stop", "start OR (fan AND NOT stop)"),
+            "D-02": (" AND ol_ok", ""),
+            "D-03": (" AND NOT k_down", ""),
+            "D-04": ("IF e10.Q THEN", "IF coin_10 THEN"),
+            "D-05": ("horn := run AND NOT t1.Q", "horn := run"),
+            "A-01": ("LIMIT(0.0, kpa, 1000.0)", "kpa"),
+            "A-02": ("IF raw >= 3600 THEN\n  weight", "IF TRUE THEN\n  weight"),
+            "A-03": ("level <= 750", "level < 800"),
             "L-16": ("ELSIF t_sync.Q THEN\n  ready := FALSE;\nEND_IF;", "END_IF;"),
         }
         for eid, (old, new) in wrong.items():

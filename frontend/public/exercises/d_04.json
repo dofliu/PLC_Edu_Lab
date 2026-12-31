@@ -1,0 +1,421 @@
+{
+  "exercise_id": "D-04",
+  "tier": "debug",
+  "tier_label": "除錯練習",
+  "difficulty": 2,
+  "title": "投一枚 50 元，餘額卻亂跳",
+  "tags": [
+    "除錯",
+    "上升緣",
+    "計數"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "**報修單**：自助吸塵機的投幣器，投 10 元都對，投 50 元餘額就亂跳，而且每次多的都不一樣。\n\n原本的要求：\n\n- 投一枚 10 元，`balance` 加 10；投一枚 50 元，`balance` 加 50。硬幣經過得快或慢，都只算一枚。\n- `balance` 滿 60 元，`ready_lamp` 亮。\n- 按 `refund`，`balance` 歸零。\n\n程式已經寫好了，但是有一個地方不對。先按「執行」，照報修單操作一次，親眼看到問題，再找原因。要改的只有一個地方。",
+  "variables": [
+    {
+      "name": "coin_10",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "10 元硬幣（經過投幣口時是 TRUE）"
+    },
+    {
+      "name": "coin_50",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "50 元硬幣（經過投幣口時是 TRUE）"
+    },
+    {
+      "name": "refund",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "退幣按鈕"
+    },
+    {
+      "name": "balance",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "餘額（元）"
+    },
+    {
+      "name": "ready_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "可以使用的指示燈"
+    }
+  ],
+  "reference_st": "PROGRAM CoinBox\nVAR_INPUT\n  coin_10 : BOOL;\n  coin_50 : BOOL;\n  refund : BOOL;\nEND_VAR\nVAR_OUTPUT\n  balance : INT;\n  ready_lamp : BOOL;\nEND_VAR\nVAR\n  e10 : R_TRIG;\n  e50 : R_TRIG;\nEND_VAR\n\ne10(CLK := coin_10);\ne50(CLK := coin_50);\nIF e10.Q THEN\n  balance := balance + 10;\nEND_IF;\nIF e50.Q THEN\n  balance := balance + 50;\nEND_IF;\nIF refund THEN\n  balance := 0;\nEND_IF;\nready_lamp := balance >= 60;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：拿正常的那一條來對照",
+      "concept": "10 元正常、50 元不正常，所以加法本身沒有壞，差別在前面的接點。硬幣經過要 0.3 秒左右，PLC 這段時間已經掃描了好幾次。",
+      "instruction_ld": "比較第 1 條和第 2 條的接點，把 `coin_50` 也切換成正緣（中間出現 P）。",
+      "instruction_st": "再宣告一個 `R_TRIG`，例如 `e50`，呼叫 `e50(CLK := coin_50);`，然後用 `e50.Q` 當作加 50 的條件。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "還沒投幣",
+            "set": {
+              "coin_10": false,
+              "coin_50": false,
+              "refund": false
+            },
+            "expect": {
+              "balance": 0,
+              "ready_lamp": false
+            }
+          },
+          {
+            "name": "投 10 元",
+            "set": {
+              "coin_10": true
+            },
+            "cycles": 3,
+            "expect": {
+              "balance": 10
+            }
+          },
+          {
+            "name": "硬幣通過",
+            "set": {
+              "coin_10": false
+            },
+            "cycles": 2,
+            "expect": {
+              "balance": 10,
+              "ready_lamp": false
+            }
+          },
+          {
+            "name": "投 50 元，只加一次",
+            "set": {
+              "coin_50": true
+            },
+            "cycles": 3,
+            "expect": {
+              "balance": 60
+            }
+          },
+          {
+            "name": "滿 60 元，可以使用",
+            "set": {
+              "coin_50": false
+            },
+            "cycles": 2,
+            "expect": {
+              "balance": 60,
+              "ready_lamp": true
+            }
+          },
+          {
+            "name": "50 元慢慢滑過去，還是只加一次",
+            "set": {
+              "coin_50": true
+            },
+            "cycles": 8,
+            "expect": {
+              "balance": 110
+            }
+          },
+          {
+            "name": "硬幣通過",
+            "set": {
+              "coin_50": false
+            },
+            "expect": {
+              "balance": 110
+            }
+          },
+          {
+            "name": "退幣，餘額歸零",
+            "set": {
+              "refund": true
+            },
+            "expect": {
+              "balance": 0,
+              "ready_lamp": false
+            }
+          },
+          {
+            "name": "放開退幣鍵",
+            "set": {
+              "refund": false
+            },
+            "expect": {
+              "balance": 0
+            }
+          },
+          {
+            "name": "50 元很快通過，也要算到",
+            "set": {
+              "coin_50": true
+            },
+            "cycles": 1,
+            "expect": {
+              "balance": 50,
+              "ready_lamp": false
+            }
+          },
+          {
+            "name": "硬幣通過",
+            "set": {
+              "coin_50": false
+            },
+            "cycles": 2,
+            "expect": {
+              "balance": 50
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "還沒投幣",
+        "set": {
+          "coin_10": false,
+          "coin_50": false,
+          "refund": false
+        },
+        "expect": {
+          "balance": 0,
+          "ready_lamp": false
+        }
+      },
+      {
+        "name": "投 10 元",
+        "set": {
+          "coin_10": true
+        },
+        "cycles": 3,
+        "expect": {
+          "balance": 10
+        }
+      },
+      {
+        "name": "硬幣通過",
+        "set": {
+          "coin_10": false
+        },
+        "cycles": 2,
+        "expect": {
+          "balance": 10,
+          "ready_lamp": false
+        }
+      },
+      {
+        "name": "投 50 元，只加一次",
+        "set": {
+          "coin_50": true
+        },
+        "cycles": 3,
+        "expect": {
+          "balance": 60
+        }
+      },
+      {
+        "name": "滿 60 元，可以使用",
+        "set": {
+          "coin_50": false
+        },
+        "cycles": 2,
+        "expect": {
+          "balance": 60,
+          "ready_lamp": true
+        }
+      },
+      {
+        "name": "50 元慢慢滑過去，還是只加一次",
+        "set": {
+          "coin_50": true
+        },
+        "cycles": 8,
+        "expect": {
+          "balance": 110
+        }
+      },
+      {
+        "name": "硬幣通過",
+        "set": {
+          "coin_50": false
+        },
+        "expect": {
+          "balance": 110
+        }
+      },
+      {
+        "name": "退幣，餘額歸零",
+        "set": {
+          "refund": true
+        },
+        "expect": {
+          "balance": 0,
+          "ready_lamp": false
+        }
+      },
+      {
+        "name": "放開退幣鍵",
+        "set": {
+          "refund": false
+        },
+        "expect": {
+          "balance": 0
+        }
+      },
+      {
+        "name": "50 元很快通過，也要算到",
+        "set": {
+          "coin_50": true
+        },
+        "cycles": 1,
+        "expect": {
+          "balance": 50,
+          "ready_lamp": false
+        }
+      },
+      {
+        "name": "硬幣通過",
+        "set": {
+          "coin_50": false
+        },
+        "cycles": 2,
+        "expect": {
+          "balance": 50
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_D_04",
+    "variables": [
+      {
+        "name": "coin_10",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "10 元硬幣（經過投幣口時是 TRUE）"
+      },
+      {
+        "name": "coin_50",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "50 元硬幣（經過投幣口時是 TRUE）"
+      },
+      {
+        "name": "refund",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "退幣按鈕"
+      },
+      {
+        "name": "balance",
+        "type": "INT",
+        "dir": "VAR_OUTPUT",
+        "comment": "餘額（元）"
+      },
+      {
+        "name": "ready_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "可以使用的指示燈"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "投 10 元",
+        "logic": {
+          "kind": "contact",
+          "id": "n1",
+          "op": "P",
+          "var": "coin_10"
+        },
+        "outputs": [
+          {
+            "kind": "box",
+            "id": "b1",
+            "op": "ADD",
+            "inputs": {
+              "IN1": "balance",
+              "IN2": "10"
+            },
+            "output": "balance"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "投 50 元",
+        "logic": {
+          "kind": "contact",
+          "id": "n2",
+          "op": "NO",
+          "var": "coin_50"
+        },
+        "outputs": [
+          {
+            "kind": "box",
+            "id": "b2",
+            "op": "ADD",
+            "inputs": {
+              "IN1": "balance",
+              "IN2": "50"
+            },
+            "output": "balance"
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "comment": "退幣，餘額歸零",
+        "logic": {
+          "kind": "contact",
+          "id": "n3",
+          "op": "NO",
+          "var": "refund"
+        },
+        "outputs": [
+          {
+            "kind": "box",
+            "id": "b3",
+            "op": "MOVE",
+            "inputs": {
+              "IN": "0"
+            },
+            "output": "balance"
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "comment": "滿 60 元可以使用",
+        "logic": {
+          "kind": "compare",
+          "id": "cmp1",
+          "op": "GE",
+          "left": "balance",
+          "right": "60"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "ready_lamp"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_D_04\nVAR_INPUT\n  coin_10 : BOOL;\n  coin_50 : BOOL;\n  refund : BOOL;\nEND_VAR\nVAR_OUTPUT\n  balance : INT;\n  ready_lamp : BOOL;\nEND_VAR\nVAR\n  e10 : R_TRIG;\nEND_VAR\n\ne10(CLK := coin_10);\nIF e10.Q THEN\n  balance := balance + 10;\nEND_IF;\nIF coin_50 THEN\n  balance := balance + 50;\nEND_IF;\nIF refund THEN\n  balance := 0;\nEND_IF;\nready_lamp := balance >= 60;\nEND_PROGRAM\n"
+}

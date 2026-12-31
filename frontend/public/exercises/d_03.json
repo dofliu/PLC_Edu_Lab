@@ -1,0 +1,451 @@
+{
+  "exercise_id": "D-03",
+  "tier": "debug",
+  "tier_label": "除錯練習",
+  "difficulty": 2,
+  "title": "吊車的斷路器偶爾會跳脫",
+  "tags": [
+    "除錯",
+    "互鎖",
+    "接觸器"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "**報修單**：吊車大部分時間都正常，但是一天會跳電一兩次。操作員說，好像是上升的時候不小心也按到下降。\n\n原本的要求：\n\n- 按著 `up_pb` 上升，按著 `down_pb` 下降，放開就停。\n- 碰到 `top_ls` 不能再上升，碰到 `bottom_ls` 不能再下降。\n- `k_up` 和 `k_down` **任何時候都不可以同時吸合**，連一次掃描都不行。兩個接觸器把馬達的兩相對調，同時吸合就是相間短路。\n- 一個方向正在動，按另一個方向不能有作用。\n\n程式已經寫好了，但是有一個地方不對。先按「執行」，照報修單操作一次，親眼看到問題，再找原因。要改的只有一個地方。\n\n要同時按兩顆，先在波形面板勾選「按鈕按下後不彈回（方便同時按兩顆）」。真實的吊車除了程式互鎖，接觸器之間還要有機械互鎖和電氣互鎖。",
+  "variables": [
+    {
+      "name": "up_pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "上升按鈕（按著才動）"
+    },
+    {
+      "name": "down_pb",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "下降按鈕（按著才動）"
+    },
+    {
+      "name": "top_ls",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "上極限開關（吊鉤到頂是 TRUE）"
+    },
+    {
+      "name": "bottom_ls",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "下極限開關（吊鉤到底是 TRUE）"
+    },
+    {
+      "name": "k_up",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "上升接觸器"
+    },
+    {
+      "name": "k_down",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "下降接觸器"
+    }
+  ],
+  "reference_st": "PROGRAM HoistCrane\nVAR_INPUT\n  up_pb : BOOL;\n  down_pb : BOOL;\n  top_ls : BOOL;\n  bottom_ls : BOOL;\nEND_VAR\nVAR_OUTPUT\n  k_up : BOOL;\n  k_down : BOOL;\nEND_VAR\n\nk_up := up_pb AND NOT top_ls AND NOT k_down;\nk_down := down_pb AND NOT bottom_ls AND NOT k_up;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：把兩條迴路並排比一比",
+      "concept": "上升和下降應該長得一模一樣，只是名稱對調。偶爾才出現的問題，常常是兩條對稱的迴路有一條少了東西：下降中按上升沒事，上升中按下降就跳電。",
+      "instruction_ld": "在第 2 條迴路串聯一個接點，選成 `k_up`，切換成常閉。這樣上升接觸器吸合的時候，下降就接不通。",
+      "instruction_st": "第二行補上 `AND NOT k_up`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "上升和下降接觸器不可以同時吸合",
+            "expr": "NOT (k_up AND k_down)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "都沒按，吊鉤停著",
+            "set": {
+              "up_pb": false,
+              "down_pb": false,
+              "top_ls": false,
+              "bottom_ls": false
+            },
+            "expect": {
+              "k_up": false,
+              "k_down": false
+            }
+          },
+          {
+            "name": "按著上升，往上",
+            "set": {
+              "up_pb": true
+            },
+            "cycles": 3,
+            "expect": {
+              "k_up": true,
+              "k_down": false
+            }
+          },
+          {
+            "name": "上升中又按到下降，下降不能有作用",
+            "set": {
+              "down_pb": true
+            },
+            "cycles": 3,
+            "expect": {
+              "k_down": false
+            }
+          },
+          {
+            "name": "兩顆都放開，停止",
+            "set": {
+              "up_pb": false,
+              "down_pb": false
+            },
+            "expect": {
+              "k_up": false,
+              "k_down": false
+            }
+          },
+          {
+            "name": "按著下降，往下",
+            "set": {
+              "down_pb": true
+            },
+            "cycles": 3,
+            "expect": {
+              "k_up": false,
+              "k_down": true
+            }
+          },
+          {
+            "name": "下降中又按到上升，上升不能有作用",
+            "set": {
+              "up_pb": true
+            },
+            "cycles": 3,
+            "expect": {
+              "k_up": false
+            }
+          },
+          {
+            "name": "兩顆都放開，停止",
+            "set": {
+              "up_pb": false,
+              "down_pb": false
+            },
+            "expect": {
+              "k_up": false,
+              "k_down": false
+            }
+          },
+          {
+            "name": "到了上極限，按上升不動",
+            "set": {
+              "top_ls": true,
+              "up_pb": true
+            },
+            "cycles": 2,
+            "expect": {
+              "k_up": false,
+              "k_down": false
+            }
+          },
+          {
+            "name": "在上極限可以下降",
+            "set": {
+              "up_pb": false,
+              "down_pb": true
+            },
+            "cycles": 2,
+            "expect": {
+              "k_up": false,
+              "k_down": true
+            }
+          },
+          {
+            "name": "到了下極限，自己停",
+            "set": {
+              "top_ls": false,
+              "bottom_ls": true
+            },
+            "cycles": 2,
+            "expect": {
+              "k_up": false,
+              "k_down": false
+            }
+          },
+          {
+            "name": "在下極限可以上升",
+            "set": {
+              "down_pb": false,
+              "up_pb": true
+            },
+            "cycles": 2,
+            "expect": {
+              "k_up": true,
+              "k_down": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "invariants": [
+      {
+        "name": "上升和下降接觸器不可以同時吸合",
+        "expr": "NOT (k_up AND k_down)"
+      }
+    ],
+    "steps": [
+      {
+        "name": "都沒按，吊鉤停著",
+        "set": {
+          "up_pb": false,
+          "down_pb": false,
+          "top_ls": false,
+          "bottom_ls": false
+        },
+        "expect": {
+          "k_up": false,
+          "k_down": false
+        }
+      },
+      {
+        "name": "按著上升，往上",
+        "set": {
+          "up_pb": true
+        },
+        "cycles": 3,
+        "expect": {
+          "k_up": true,
+          "k_down": false
+        }
+      },
+      {
+        "name": "上升中又按到下降，下降不能有作用",
+        "set": {
+          "down_pb": true
+        },
+        "cycles": 3,
+        "expect": {
+          "k_down": false
+        }
+      },
+      {
+        "name": "兩顆都放開，停止",
+        "set": {
+          "up_pb": false,
+          "down_pb": false
+        },
+        "expect": {
+          "k_up": false,
+          "k_down": false
+        }
+      },
+      {
+        "name": "按著下降，往下",
+        "set": {
+          "down_pb": true
+        },
+        "cycles": 3,
+        "expect": {
+          "k_up": false,
+          "k_down": true
+        }
+      },
+      {
+        "name": "下降中又按到上升，上升不能有作用",
+        "set": {
+          "up_pb": true
+        },
+        "cycles": 3,
+        "expect": {
+          "k_up": false
+        }
+      },
+      {
+        "name": "兩顆都放開，停止",
+        "set": {
+          "up_pb": false,
+          "down_pb": false
+        },
+        "expect": {
+          "k_up": false,
+          "k_down": false
+        }
+      },
+      {
+        "name": "到了上極限，按上升不動",
+        "set": {
+          "top_ls": true,
+          "up_pb": true
+        },
+        "cycles": 2,
+        "expect": {
+          "k_up": false,
+          "k_down": false
+        }
+      },
+      {
+        "name": "在上極限可以下降",
+        "set": {
+          "up_pb": false,
+          "down_pb": true
+        },
+        "cycles": 2,
+        "expect": {
+          "k_up": false,
+          "k_down": true
+        }
+      },
+      {
+        "name": "到了下極限，自己停",
+        "set": {
+          "top_ls": false,
+          "bottom_ls": true
+        },
+        "cycles": 2,
+        "expect": {
+          "k_up": false,
+          "k_down": false
+        }
+      },
+      {
+        "name": "在下極限可以上升",
+        "set": {
+          "down_pb": false,
+          "up_pb": true
+        },
+        "cycles": 2,
+        "expect": {
+          "k_up": true,
+          "k_down": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_D_03",
+    "variables": [
+      {
+        "name": "up_pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "上升按鈕（按著才動）"
+      },
+      {
+        "name": "down_pb",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "下降按鈕（按著才動）"
+      },
+      {
+        "name": "top_ls",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "上極限開關（吊鉤到頂是 TRUE）"
+      },
+      {
+        "name": "bottom_ls",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "下極限開關（吊鉤到底是 TRUE）"
+      },
+      {
+        "name": "k_up",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "上升接觸器"
+      },
+      {
+        "name": "k_down",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "下降接觸器"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "上升",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "contact",
+              "id": "n1",
+              "op": "NO",
+              "var": "up_pb"
+            },
+            {
+              "kind": "contact",
+              "id": "n2",
+              "op": "NC",
+              "var": "top_ls"
+            },
+            {
+              "kind": "contact",
+              "id": "n3",
+              "op": "NC",
+              "var": "k_down"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "k_up"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "下降",
+        "logic": {
+          "kind": "series",
+          "id": "s2",
+          "items": [
+            {
+              "kind": "contact",
+              "id": "n4",
+              "op": "NO",
+              "var": "down_pb"
+            },
+            {
+              "kind": "contact",
+              "id": "n5",
+              "op": "NC",
+              "var": "bottom_ls"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c2",
+            "op": "NORMAL",
+            "var": "k_down"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_D_03\nVAR_INPUT\n  up_pb : BOOL;\n  down_pb : BOOL;\n  top_ls : BOOL;\n  bottom_ls : BOOL;\nEND_VAR\nVAR_OUTPUT\n  k_up : BOOL;\n  k_down : BOOL;\nEND_VAR\n\nk_up := up_pb AND NOT top_ls AND NOT k_down;\nk_down := down_pb AND NOT bottom_ls;\nEND_PROGRAM\n"
+}

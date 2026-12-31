@@ -1,0 +1,270 @@
+{
+  "exercise_id": "D-01",
+  "tier": "debug",
+  "tier_label": "Debugging",
+  "difficulty": 1,
+  "title": "Let go and the fan stops",
+  "tags": [
+    "Debugging",
+    "Seal-in"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "**Repair ticket**: holding `start` runs the dust fan, but it stops as soon as you let go.\n\nWhat it should do:\n\n- Tap `start`: `fan` starts and keeps running after you let go.\n- Press `stop`: `fan` stops, and does not start again by itself after you let go.\n- If both are pressed together, it stops.\n\nThe program is already written, but one thing in it is wrong. Click \"Run\" first and repeat what the repair ticket says, so you see the problem yourself. Then look for the cause. There is only one place to change.",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Start button"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Stop button"
+    },
+    {
+      "name": "fan",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Dust fan"
+    }
+  ],
+  "reference_st": "PROGRAM DustFan\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fan : BOOL;\nEND_VAR\n\nfan := (start OR fan) AND NOT stop;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Find the path that is missing after you let go",
+      "concept": "Watch the colors in the ladder while it runs. Hold `start` and power reaches the coil. Let go and power breaks at the `start` contact, with no other path to take.",
+      "instruction_ld": "Select the `start` contact, click \"+ Parallel with \"start\"\", and set the new contact to `fan` (normally open). Keep `stop` outside the parallel branch.",
+      "instruction_st": "Add `OR fan` next to `start` and put parentheses around both: `fan := (start OR fan) AND NOT stop;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Power on, fan off",
+            "set": {
+              "start": false,
+              "stop": false
+            },
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "Press start, fan on",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "Release start, fan keeps running",
+            "set": {
+              "start": false
+            },
+            "cycles": 5,
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "Press stop, fan stops",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "Release stop, it does not restart by itself",
+            "set": {
+              "stop": false
+            },
+            "cycles": 3,
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "Press start again, it starts again",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "start still held, press stop: it must stop",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "Release both, it stays stopped",
+            "set": {
+              "start": false,
+              "stop": false
+            },
+            "cycles": 2,
+            "expect": {
+              "fan": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Power on, fan off",
+        "set": {
+          "start": false,
+          "stop": false
+        },
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "Press start, fan on",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "Release start, fan keeps running",
+        "set": {
+          "start": false
+        },
+        "cycles": 5,
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "Press stop, fan stops",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "Release stop, it does not restart by itself",
+        "set": {
+          "stop": false
+        },
+        "cycles": 3,
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "Press start again, it starts again",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "start still held, press stop: it must stop",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "Release both, it stays stopped",
+        "set": {
+          "start": false,
+          "stop": false
+        },
+        "cycles": 2,
+        "expect": {
+          "fan": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_D_01",
+    "variables": [
+      {
+        "name": "start",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Start button"
+      },
+      {
+        "name": "stop",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Stop button"
+      },
+      {
+        "name": "fan",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Dust fan"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "start runs it, stop stops it",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "contact",
+              "id": "n1",
+              "op": "NO",
+              "var": "start"
+            },
+            {
+              "kind": "contact",
+              "id": "n2",
+              "op": "NC",
+              "var": "stop"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "fan"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_D_01\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fan : BOOL;\nEND_VAR\n\nfan := start AND NOT stop;\nEND_PROGRAM\n"
+}

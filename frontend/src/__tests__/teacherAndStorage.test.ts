@@ -65,7 +65,7 @@ describe('teacherConfig URL codec & due-date badge', () => {
   it('round-trips full TeacherConfig including Chinese courseName, assignmentNote and dueDate without leaking PIN', () => {
     const encoded = encodeTeacherConfig({
       ...DEFAULT_TEACHER_CONFIG,
-      enabledTiers: { element: false, warmup: true, basic: true, intermediate: false, advanced: false },
+      enabledTiers: { element: false, warmup: true, basic: true, debug: false, intermediate: false, advanced: false },
       disabledIds: ['BM-10'],
       allowRefPreview: false,
       hideReferenceBtn: true,
@@ -83,6 +83,7 @@ describe('teacherConfig URL codec & due-date badge', () => {
       element: false,
       warmup: true,
       basic: true,
+      debug: false,
       intermediate: false,
       advanced: false,
     });
@@ -100,6 +101,12 @@ describe('teacherConfig URL codec & due-date badge', () => {
     const link = (t: string[]) => btoa(JSON.stringify({ t, d: [] })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     expect(decodeTeacherConfig(link(['warmup', 'basic']))?.enabledTiers).toMatchObject({ element: true, warmup: true, basic: true, advanced: false });
     expect(decodeTeacherConfig(link(['advanced']))?.enabledTiers).toMatchObject({ element: false, warmup: false, advanced: true });
+  });
+
+  it('第 2 版的連結沒有「除錯練習」：跟著基礎核心一起開或關', () => {
+    const link = (t: string[]) => btoa(JSON.stringify({ v: 2, t, d: [] })).replace(/=+$/, '');
+    expect(decodeTeacherConfig(link(['element', 'basic']))?.enabledTiers).toMatchObject({ element: true, warmup: false, basic: true, debug: true });
+    expect(decodeTeacherConfig(link(['warmup', 'advanced']))?.enabledTiers).toMatchObject({ element: false, basic: false, debug: false, advanced: true });
   });
 
   it('returns null on corrupted encoded payload', () => {

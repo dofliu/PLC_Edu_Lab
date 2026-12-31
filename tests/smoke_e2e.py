@@ -1,6 +1,6 @@
 """Playwright E2E smoke test for built static PLC_Edu_Lab frontend with REAL Pyodide.
 
-不帶參數會全部跑；也可以分成 workspace、machines、sandbox、drills、teacher、english 六段，同時在不同終端機執行。
+不帶參數會全部跑；也可以分成 workspace、machines、sandbox、drills、repairs、teacher、english 七段，同時在不同終端機執行。
 """
 
 from __future__ import annotations
@@ -59,8 +59,8 @@ def press_start(page) -> None:
     page.click(".cs-btn:has-text('start')", delay=250)
 
 
-def assert_layout(page, label: str, safety: str = "非安全等級") -> None:
-    """頂列、機台、分頁列與操作盒都要完整落在畫面內，而且不能左右捲動。"""
+def assert_layout(page, label: str, safety: str = "非安全等級", dock_min: int = 90) -> None:
+    """頂列、機台、分頁列與操作盒都要完整落在畫面內，而且不能左右捲動。dock_min：操作盒至少多高（沒有按鈕、只有感測器的題目比較矮）。"""
     m = page.evaluate("""() => {
       const box = (s) => {
         const r = document.querySelector(s)?.getBoundingClientRect();
@@ -84,7 +84,7 @@ def assert_layout(page, label: str, safety: str = "非安全等級") -> None:
         assert b[3] > b[1], f"{label}: {name} has no height {m}"
     dock = m["boxes"]["dock"]
     assert safety in page.inner_text(".ws-safety"), f"{label}: safety notice missing"
-    assert dock[3] - dock[1] > 90, f"{label}: control station lost its buttons {m}"
+    assert dock[3] - dock[1] > dock_min, f"{label}: control station lost its buttons {m}"
     assert not m["small"], f"{label}: touch targets under 44px {m['small']}"
     print(f"[{label}] {m['w']}x{m['h']} OK: {m['boxes']}")
 
@@ -725,6 +725,148 @@ def run_drills(page, url: str) -> None:
     print("12 element drills pass by following their steps in the ladder editor!")
 
 
+def write_st(page, code: str, done: str) -> None:
+    """切到 ST，整份換成 code。"""
+    page.click(".ws-pane.st .cm-content")
+    page.keyboard.press("Control+a")
+    page.keyboard.insert_text(code)
+    wait_st(page, done)
+    page.wait_for_selector(DOCK_READY, timeout=10000)
+
+
+def run_repairs(page, url: str) -> None:
+    """除錯練習：先照報修單重現問題，再照步驟說明改一個地方。類比題：寫錯時機台要說出兩邊的數字。"""
+    status = lambda text, ms=10000: wait_status(page, text, ms)
+    rung = lambda i: f".ld-rung:nth-of-type({i})"
+    page.set_viewport_size({"width": 1440, "height": 900})
+
+    # 題庫首頁有這一組
+    go(page, url, "")
+    page.wait_for_selector(".hm-tier h3:has-text('除錯練習')", timeout=20000)
+
+    # D-01 少了自保持
+    open_exercise(page, url, "D-01")
+    press_control(page, "start")
+    status("放開 start，風機就停了，沒有保持住")
+    page.click(f"{rung(1)} {CONTACT} >> nth=0")
+    ladder_tool(page, "＋與「start」並聯")
+    wait_st(page, "start OR fan")
+    check_step(page, 1)
+    press_control(page, "start")
+    status("放開 start 了，風機繼續轉")
+    shot(page, "d01")
+
+    # D-02 常閉接線的停止按鈕，程式又寫成常閉
+    open_exercise(page, url, "D-02")
+    press_control(page, "start")
+    status("按過 start 了，泵浦沒有反應")
+    page.click(f"{CONTACT} >> nth=2")
+    ladder_tool(page, "改成常開 NO")
+    page.wait_for_function("() => !document.querySelector('.cm-content').innerText.includes('NOT stop_nc')", timeout=10000)
+    check_step(page, 1)
+    press_control(page, "start")
+    status("泵浦運轉中")
+
+    # D-03 互鎖只做一邊：上升的時候按下降就短路，反過來沒事
+    open_exercise(page, url, "D-03")
+    page.click("label:has-text('按鈕按下後不彈回')")
+    press_control(page, "up_pb")
+    status("吊鉤上升中")
+    press_control(page, "down_pb")
+    status("相間短路，斷路器跳脫（第 1 次）")
+    shot(page, "d03_trip")
+    press_control(page, "up_pb")
+    press_control(page, "down_pb")
+    page.click(f"{rung(2)} {CONTACT} >> nth=1")
+    ladder_tool(page, "＋串聯 NC")
+    page.locator(f"{rung(2)} .ld-node:not(.coil) select.ld-name").last.select_option("k_up")
+    wait_st(page, "NOT k_up")
+    check_step(page, 1)
+    press_control(page, "up_pb")
+    status("吊鉤上升中", 15000)
+    press_control(page, "down_pb")
+    status("上升中，這時候按下降沒有作用")
+    page.click("label:has-text('按鈕按下後不彈回')")
+
+    # D-04 50 元用了常開接點，經過的時候每次掃描都加
+    open_exercise(page, url, "D-04")
+    press_control(page, "coin_10")
+    status("餘額 10 元")
+    press_control(page, "coin_50")
+    status("總共投了 60 元，餘額卻是")
+    shot(page, "d04_bug")
+    for _ in range(3):  # 第一下只是選取，接著常閉、正緣
+        page.click(f"{rung(2)} {CONTACT}")
+    page.wait_for_function("() => (document.querySelector('.cm-content').innerText.match(/R_TRIG/g) ?? []).length === 2", timeout=10000)
+    check_step(page, 1)
+
+    # D-05 計時器接在按鈕上
+    open_exercise(page, url, "D-05")
+    press_control(page, "start")
+    status("警鈴響，提醒旁邊的人離開")
+    status("警鈴響超過 3 秒了，輸送帶還沒轉")
+    shot(page, "d05_bug")
+    page.locator(f"{rung(2)} .ld-node:not(.coil) select.ld-name").select_option("run")
+    wait_st(page, "t1(IN := run")
+    check_step(page, 1)
+    press_control(page, "start")
+    status("輸送帶運轉中")
+
+    # A-01 忘了扣掉 4 mA 的起點，機械式壓力錶會對不起來
+    reference = lambda f: json.loads((DIST_DIR / "exercises" / f).read_text(encoding="utf-8"))["reference_st"]
+    open_exercise(page, url, "A-01")
+    write_st(page, reference("a_01.json").replace("raw - 4000", "raw"), "INT_TO_REAL(raw)")
+    status("程式卻算出")
+    shot(page, "a01_bug")
+    write_st(page, reference("a_01.json"), "raw - 4000")
+    status("打氣中，程式算的和壓力錶一致", 15000)
+    for i in (1, 2, 3):
+        check_step(page, i)
+
+    # A-02 第二次進料時訊號線會斷
+    open_with_reference(page, url, "A-02", "t_break")
+    press_control(page, "start")
+    status("滿 400 公斤，進料閥關閉", 20000)
+    status("料斗是空的", 20000)
+    press_control(page, "start")
+    status("斷線警報，進料閥已經關閉", 20000)
+    shot(page, "a02_break")
+    status("線接好了，按 reset 解除警報")
+    press_control(page, "reset")
+    status("閥關著，按 start 繼續進料")
+
+    # A-03 只比一個數字，水面一晃警報就斷；照說明用 SET、複製迴路、RESET 改好
+    open_exercise(page, url, "A-03")
+    status("還沒降到 750，高水位警報就停了", 20000)
+    shot(page, "a03_bug")
+    for step, i, sign, op, limit in ((1, 1, "≤", "<=", "750"), (2, 3, "≥", ">=", "250")):
+        page.click(f"{rung(i)} {COIL}")
+        page.click(f"{rung(i)} .ld-head-acts button:has-text('複製')")
+        compare = page.locator(f"{rung(i + 1)} .ld-cmp button")
+        while compare.inner_text() != sign:
+            compare.click()
+        page.fill(f"{rung(i + 1)} .ld-cmp input", limit)
+        page.click(f"{rung(i + 1)} {COIL}")
+        wait_st(page, f"level {op} {limit}")
+        check_step(page, step)
+    page.click(".ws-test")
+    page.wait_for_selector(".sh-head:has-text('測試通過')", timeout=15000)
+    page.keyboard.press("Escape")
+
+    page.set_viewport_size({"width": 360, "height": 640})
+    for eid in ("D-02", "D-03", "D-04", "A-02", "A-03"):
+        open_exercise(page, url, eid)
+        assert_layout(page, f"360x640-{eid}", dock_min=60 if eid == "A-03" else 90)
+        shot(page, f"360_{eid.lower().replace('-', '')}")
+    # A-03 沒有操作員按鈕，感測器那一列還是要看得到、改得了
+    page.click(".cs-sensors button:has-text('改成手動')")
+    page.fill(".cs-num input", "820")
+    status("高水位警報，降到 750 才解除")
+    assert_layout(page, "360x640-A-03-manual")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    print("5 repair exercises show their fault and pass after one change; 3 analog exercises work on the machine!")
+
+
 def run_phone(page, url: str) -> None:
     tab = lambda name: page.click(f".ws-tabs button:has-text('{name}')")
 
@@ -1180,6 +1322,7 @@ PARTS = {
     "machines": (run_machines,),
     "sandbox": (run_sandbox,),
     "drills": (run_drills,),
+    "repairs": (run_repairs,),
     "teacher": (run_teacher,),
     "english": (run_english,),
 }

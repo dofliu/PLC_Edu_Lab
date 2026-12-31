@@ -3,7 +3,7 @@
  * 介面上每一句中文都要包在 tr() 裡、都要有英文；題庫的英文版只換文字，題目本身不能變；
  * 操作盒與實習台靠點位說明決定畫什麼，兩種語言要畫出一樣的東西。
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { collectKeys } from '../../scripts/i18n-keys.mjs';
@@ -26,6 +26,15 @@ const CODE_KEYS = ['reference_st', 'starter_st'];
 describe('介面文字', () => {
   it('每一句中文都包在 tr() 裡，參數數量也對', () => {
     expect(problems).toEqual([]);
+  });
+
+  it('樣式裡用 content 寫的中文，都有 :lang(en) 的英文', () => {
+    const dir = fileURLToPath(new URL('../styles/', import.meta.url));
+    const css = readdirSync(dir).map((f) => readFileSync(dir + f, 'utf8')).join('\n').replace(/\/\*.*?\*\//gs, '');
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(), m[2]]);
+    const chinese = rules.filter(([, body]) => CJK.test(body.match(/content:([^;]*)/)?.[1] ?? '')).map(([sel]) => sel);
+    expect(chinese.length).toBeGreaterThan(0);
+    expect(chinese.filter((sel) => !rules.some(([s, body]) => s === `:lang(en) ${sel}` && /content:/.test(body)))).toEqual([]);
   });
 
   it('每一句都有英文', () => {

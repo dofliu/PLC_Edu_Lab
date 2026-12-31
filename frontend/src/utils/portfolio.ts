@@ -22,6 +22,7 @@ const TIER_LABELS: Record<Tier, string> = {
   element: tr('元件練習'),
   warmup: tr('入門暖身'),
   basic: tr('基礎核心'),
+  debug: tr('除錯練習'),
   intermediate: tr('進階控制'),
   advanced: tr('實戰挑戰'),
 };

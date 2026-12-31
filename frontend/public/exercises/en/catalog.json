@@ -602,6 +602,146 @@
     "source_task": null
   },
   {
+    "exercise_id": "D-01",
+    "file": "d_01.json",
+    "tier": "debug",
+    "tier_label": "Debugging",
+    "difficulty": 1,
+    "title": "Let go and the fan stops",
+    "tags": [
+      "Debugging",
+      "Seal-in"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "D-02",
+    "file": "d_02.json",
+    "tier": "debug",
+    "tier_label": "Debugging",
+    "difficulty": 2,
+    "title": "Press start and the pump does not respond",
+    "tags": [
+      "Debugging",
+      "Normally closed wiring",
+      "Broken wire protection"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "D-03",
+    "file": "d_03.json",
+    "tier": "debug",
+    "tier_label": "Debugging",
+    "difficulty": 2,
+    "title": "The hoist breaker trips now and then",
+    "tags": [
+      "Debugging",
+      "Interlock",
+      "Contactor"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "D-04",
+    "file": "d_04.json",
+    "tier": "debug",
+    "tier_label": "Debugging",
+    "difficulty": 2,
+    "title": "Insert one NT$50 coin and the balance jumps around",
+    "tags": [
+      "Debugging",
+      "Rising edge",
+      "Counting"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "D-05",
+    "file": "d_05.json",
+    "tier": "debug",
+    "tier_label": "Debugging",
+    "difficulty": 2,
+    "title": "The horn never stops and the conveyor never starts",
+    "tags": [
+      "Debugging",
+      "TON",
+      "Timer input"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "A-01",
+    "file": "a_01.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Scale 4–20 mA to pressure",
+    "tags": [
+      "Analog",
+      "4–20 mA",
+      "Scaling",
+      "REAL"
+    ],
+    "default_mode": "ST",
+    "guided_count": 3,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "A-02",
+    "file": "a_02.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "Weigh and fill: what if the signal wire breaks",
+    "tags": [
+      "Analog",
+      "4–20 mA",
+      "Wire break detection",
+      "TON",
+      "Latch"
+    ],
+    "default_mode": "ST",
+    "guided_count": 3,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "A-03",
+    "file": "a_03.json",
+    "tier": "intermediate",
+    "tier_label": "Advanced control",
+    "difficulty": 3,
+    "title": "The water ripples and the alarm keeps going on and off",
+    "tags": [
+      "Analog",
+      "Hysteresis",
+      "Alarm",
+      "SET",
+      "RESET"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
     "exercise_id": "BM-04",
     "file": "bm_04.json",
     "tier": "intermediate",

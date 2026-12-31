@@ -1,0 +1,344 @@
+{
+  "exercise_id": "A-01",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "4–20 mA 換算成壓力",
+  "tags": [
+    "類比",
+    "4–20 mA",
+    "比例換算",
+    "REAL"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "空氣桶上的壓力傳送器，把 **0 到 1000 kPa** 變成 **4 到 20 mA** 的電流。類比輸入模組再把電流變成數字 `raw`：4 mA 是 4000，20 mA 是 20000。\n\n- 把 `raw` 換算成 `pressure`，單位 kPa。4 mA 要得到 0，20 mA 要得到 1000，中間照比例。\n- 訊號稍微超出範圍時，`pressure` 停在 0 或 1000，不能變成負的，也不能超過 1000。\n- `pressure` **超過 800**，`high_lamp` 亮。\n\n桶子上另外裝了一個機械式壓力錶，不經過 PLC。程式算對了，兩邊的數字會一樣。每家模組給的數字範圍不同（有的是 0 到 27648，有的是 0 到 4000），算法都相同。",
+  "variables": [
+    {
+      "name": "raw",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "comment": "壓力傳送器的訊號（4000 是 4 mA，20000 是 20 mA）"
+    },
+    {
+      "name": "pressure",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "換算後的壓力（kPa）"
+    },
+    {
+      "name": "high_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "高壓警示燈"
+    }
+  ],
+  "reference_st": "PROGRAM ScalePressure\nVAR_INPUT\n  raw : INT;\nEND_VAR\nVAR_OUTPUT\n  pressure : INT;\n  high_lamp : BOOL;\nEND_VAR\nVAR\n  kpa : REAL;\nEND_VAR\n\nkpa := INT_TO_REAL(raw - 4000) * 1000.0 / 16000.0;\npressure := REAL_TO_INT(LIMIT(0.0, kpa, 1000.0));\nhigh_lamp := pressure > 800;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：先扣掉起點，再乘上比例",
+      "concept": "4 mA 代表 0，不是 0 mA 代表 0，所以要先扣掉 4000。剩下的 0 到 16000 對應 0 到 1000 kPa，也就是乘 1000 再除以 16000。",
+      "instruction_ld": "階梯圖編輯器沒有減法和乘法的方塊，這一題切換到 ST 來寫。",
+      "instruction_st": "宣告一個 `kpa : REAL;`，先用 `INT_TO_REAL(raw - 4000)` 轉成實數再乘除，最後用 `REAL_TO_INT` 轉回整數。真正的 PLC 上 INT 最大只到 32767，用整數先乘 1000 會溢位；先除又會把小數丟掉。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "4 mA 是 0 kPa",
+            "set": {
+              "raw": 4000
+            },
+            "expect": {
+              "pressure": 0
+            }
+          },
+          {
+            "name": "12 mA 在正中間，是 500 kPa",
+            "set": {
+              "raw": 12000
+            },
+            "expect": {
+              "pressure": 500
+            }
+          },
+          {
+            "name": "20 mA 是 1000 kPa",
+            "set": {
+              "raw": 20000
+            },
+            "expect": {
+              "pressure": 1000
+            }
+          },
+          {
+            "name": "8 mA 是 250 kPa",
+            "set": {
+              "raw": 8000
+            },
+            "expect": {
+              "pressure": 250
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：超出範圍就停在頭尾",
+      "concept": "傳送器的零點會慢慢飄，桶子沒有壓力時可能只送出 3.9 mA，換算出來是負的。後面的程式遇到負的壓力容易出錯，所以先限制住。",
+      "instruction_ld": "同上，用 ST。",
+      "instruction_st": "用 `LIMIT(MN, IN, MX)`（最小值、輸入、最大值），把實數限制在 0.0 到 1000.0，再轉成整數。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "4 mA 是 0 kPa",
+            "set": {
+              "raw": 4000
+            },
+            "expect": {
+              "pressure": 0
+            }
+          },
+          {
+            "name": "12 mA 在正中間，是 500 kPa",
+            "set": {
+              "raw": 12000
+            },
+            "expect": {
+              "pressure": 500
+            }
+          },
+          {
+            "name": "20 mA 是 1000 kPa",
+            "set": {
+              "raw": 20000
+            },
+            "expect": {
+              "pressure": 1000
+            }
+          },
+          {
+            "name": "8 mA 是 250 kPa",
+            "set": {
+              "raw": 8000
+            },
+            "expect": {
+              "pressure": 250
+            }
+          },
+          {
+            "name": "訊號飄到 3.8 mA，停在 0",
+            "set": {
+              "raw": 3800
+            },
+            "expect": {
+              "pressure": 0
+            }
+          },
+          {
+            "name": "訊號超過 20 mA，停在 1000",
+            "set": {
+              "raw": 20400
+            },
+            "expect": {
+              "pressure": 1000
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：用換算好的數字判斷",
+      "concept": "換算之後，後面的程式都用 kPa 來寫，看得懂，換了量程不同的傳送器也只要改換算那一行。",
+      "instruction_ld": "同上，用 ST。",
+      "instruction_st": "拿 `pressure` 跟 800 比，結果指派給 `high_lamp`。「超過」不包含 800 本身。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "4 mA 是 0 kPa",
+            "set": {
+              "raw": 4000
+            },
+            "expect": {
+              "pressure": 0
+            }
+          },
+          {
+            "name": "12 mA 在正中間，是 500 kPa",
+            "set": {
+              "raw": 12000
+            },
+            "expect": {
+              "pressure": 500
+            }
+          },
+          {
+            "name": "20 mA 是 1000 kPa",
+            "set": {
+              "raw": 20000
+            },
+            "expect": {
+              "pressure": 1000
+            }
+          },
+          {
+            "name": "8 mA 是 250 kPa",
+            "set": {
+              "raw": 8000
+            },
+            "expect": {
+              "pressure": 250
+            }
+          },
+          {
+            "name": "訊號飄到 3.8 mA，停在 0",
+            "set": {
+              "raw": 3800
+            },
+            "expect": {
+              "pressure": 0
+            }
+          },
+          {
+            "name": "訊號超過 20 mA，停在 1000",
+            "set": {
+              "raw": 20400
+            },
+            "expect": {
+              "pressure": 1000
+            }
+          },
+          {
+            "name": "剛好 800 kPa，燈不亮",
+            "set": {
+              "raw": 16800
+            },
+            "expect": {
+              "pressure": 800,
+              "high_lamp": false
+            }
+          },
+          {
+            "name": "超過 800 kPa，燈亮",
+            "set": {
+              "raw": 17600
+            },
+            "expect": {
+              "pressure": 850,
+              "high_lamp": true
+            }
+          },
+          {
+            "name": "降回 750 kPa，燈熄",
+            "set": {
+              "raw": 16000
+            },
+            "expect": {
+              "pressure": 750,
+              "high_lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "4 mA 是 0 kPa",
+        "set": {
+          "raw": 4000
+        },
+        "expect": {
+          "pressure": 0
+        }
+      },
+      {
+        "name": "12 mA 在正中間，是 500 kPa",
+        "set": {
+          "raw": 12000
+        },
+        "expect": {
+          "pressure": 500
+        }
+      },
+      {
+        "name": "20 mA 是 1000 kPa",
+        "set": {
+          "raw": 20000
+        },
+        "expect": {
+          "pressure": 1000
+        }
+      },
+      {
+        "name": "8 mA 是 250 kPa",
+        "set": {
+          "raw": 8000
+        },
+        "expect": {
+          "pressure": 250
+        }
+      },
+      {
+        "name": "訊號飄到 3.8 mA，停在 0",
+        "set": {
+          "raw": 3800
+        },
+        "expect": {
+          "pressure": 0
+        }
+      },
+      {
+        "name": "訊號超過 20 mA，停在 1000",
+        "set": {
+          "raw": 20400
+        },
+        "expect": {
+          "pressure": 1000
+        }
+      },
+      {
+        "name": "剛好 800 kPa，燈不亮",
+        "set": {
+          "raw": 16800
+        },
+        "expect": {
+          "pressure": 800,
+          "high_lamp": false
+        }
+      },
+      {
+        "name": "超過 800 kPa，燈亮",
+        "set": {
+          "raw": 17600
+        },
+        "expect": {
+          "pressure": 850,
+          "high_lamp": true
+        }
+      },
+      {
+        "name": "降回 750 kPa，燈熄",
+        "set": {
+          "raw": 16000
+        },
+        "expect": {
+          "pressure": 750,
+          "high_lamp": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_A_01\nVAR_INPUT\n  raw : INT;  (* 壓力傳送器的訊號（4000 是 4 mA，20000 是 20 mA） *)\nEND_VAR\nVAR_OUTPUT\n  pressure : INT;  (* 換算後的壓力（kPa） *)\n  high_lamp : BOOL;  (* 高壓警示燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

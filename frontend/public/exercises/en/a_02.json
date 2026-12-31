@@ -1,0 +1,715 @@
+{
+  "exercise_id": "A-02",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Weigh and fill: what if the signal wire breaks",
+  "tags": [
+    "Analog",
+    "4–20 mA",
+    "Wire break detection",
+    "TON",
+    "Latch"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "The load cells under the hopper send 4–20 mA: **4 mA is 0 kg and 20 mA is 500 kg**, so `raw` is 4000 to 20000. Press `start` to begin filling, and close the valve at **400 kg**.\n\nIf the signal wire is torn off halfway, the current becomes 0. The program would think the hopper is empty and never close the valve, and the material would overflow. So there is one more job: tell \"no material\" from \"no signal\". This is also why the range starts at 4 mA and not at 0 mA.\n\n- Scale `raw` to `weight` (kg). Tap `start` and filling continues by itself; at a `weight` of 400 the valve closes.\n- `raw` **below 3600** (3.6 mA) for **0.5 seconds** is a wire break: `wire_break` turns on and `fill_valve` closes. A short dropout does not count.\n- While the signal is bad, `weight` stays at the last good number and must not drop below zero with it.\n- The alarm must be remembered. It clears only when `reset` is pressed after the signal is back. The valve does not open by itself after that; `start` must be pressed again. While the signal is still missing, `reset` has no effect.",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Feed start button"
+    },
+    {
+      "name": "reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "Alarm reset button"
+    },
+    {
+      "name": "raw",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "comment": "Weight signal (4000 is 4 mA, 20000 is 20 mA)"
+    },
+    {
+      "name": "weight",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "Hopper weight (kg)"
+    },
+    {
+      "name": "fill_valve",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Fill valve"
+    },
+    {
+      "name": "wire_break",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Wire break alarm lamp"
+    },
+    {
+      "name": "t_break",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "Timer to confirm a wire break"
+    }
+  ],
+  "reference_st": "PROGRAM WeighFill\nVAR_INPUT\n  start : BOOL;\n  reset : BOOL;\n  raw : INT;\nEND_VAR\nVAR_OUTPUT\n  weight : INT;\n  fill_valve : BOOL;\n  wire_break : BOOL;\nEND_VAR\nVAR\n  t_break : TON;\nEND_VAR\n\nIF raw >= 3600 THEN\n  weight := REAL_TO_INT(INT_TO_REAL(raw - 4000) * 500.0 / 16000.0);\nEND_IF;\n\nt_break(IN := raw < 3600, PT := T#500ms);\nIF t_break.Q THEN\n  wire_break := TRUE;\nELSIF reset AND raw >= 3600 THEN\n  wire_break := FALSE;\nEND_IF;\n\nfill_valve := (start OR fill_valve) AND weight < 400 AND NOT wire_break;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Scale the weight and close the valve at 400 kg",
+      "concept": "Scale it the same way as in A-01: subtract 4000, then apply the ratio. This time 16000 stands for 500 kg. Filling is a seal-in that breaks when the weight is reached.",
+      "instruction_ld": "The ladder editor has no subtract or multiply block, so switch to ST for this exercise.",
+      "instruction_st": "Calculate `weight` first, then write the seal-in for `fill_valve` and add `weight < 400` with AND.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Hopper empty, valve closed",
+            "set": {
+              "start": false,
+              "reset": false,
+              "raw": 4000
+            },
+            "expect": {
+              "weight": 0,
+              "fill_valve": false,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Press start, filling begins",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "fill_valve": true,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Release start, filling continues",
+            "set": {
+              "start": false,
+              "raw": 10400
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 200,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "400 kg reached, valve closes",
+            "set": {
+              "raw": 16800
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 400,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "Material discharged, the valve does not open by itself",
+            "set": {
+              "raw": 4000
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 0,
+              "fill_valve": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Below 3.6 mA for 0.5 seconds is a wire break",
+      "concept": "A healthy transmitter sends at least about 3.8 mA. Below 3.6 mA the signal is treated as faulty: the wire is broken, there is no power, or the transmitter itself has failed. This is common practice in industry (NAMUR NE 43). Confirm it with a timer for 0.5 seconds, so a plug that wiggles does not cause a false alarm.",
+      "instruction_ld": "Same as above, use ST.",
+      "instruction_st": "Declare `t_break : TON;` with the input `raw < 3600`. When the time is up, set `wire_break` to TRUE, and add \"no wire break\" to the filling condition. Put the weight scaling inside an IF so it updates only while `raw` is good.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Hopper empty, valve closed",
+            "set": {
+              "start": false,
+              "reset": false,
+              "raw": 4000
+            },
+            "expect": {
+              "weight": 0,
+              "fill_valve": false,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Press start, filling begins",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "fill_valve": true,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Release start, filling continues",
+            "set": {
+              "start": false,
+              "raw": 10400
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 200,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "400 kg reached, valve closes",
+            "set": {
+              "raw": 16800
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 400,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "Material discharged, the valve does not open by itself",
+            "set": {
+              "raw": 4000
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 0,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "Signal drifts to 3.8 mA, not a wire break",
+            "set": {
+              "raw": 3800
+            },
+            "ms": 1500,
+            "expect": {
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Fill once more",
+            "set": {
+              "start": true,
+              "raw": 4000
+            },
+            "cycles": 2,
+            "expect": {
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "Filled to 200 kg",
+            "set": {
+              "start": false,
+              "raw": 10400
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 200,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "Signal drops out for 0.2 seconds, not a wire break yet",
+            "set": {
+              "raw": 0
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 200,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Signal is back, filling continues",
+            "set": {
+              "raw": 10720
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 210,
+              "fill_valve": true,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Signal wire broken: alarm on, valve closed",
+            "set": {
+              "raw": 0
+            },
+            "cycles": 8,
+            "expect": {
+              "weight": 210,
+              "fill_valve": false,
+              "wire_break": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Clear only on reset after the signal is back",
+      "concept": "People must be able to see the alarm, and someone must confirm that the wire is repaired. Opening the valve as soon as the signal returns is dangerous, because someone may be working on the wires next to the hopper.",
+      "instruction_ld": "Same as above, use ST.",
+      "instruction_st": "Set `wire_break` back to FALSE only when `reset` is pressed and `raw` is already good.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Hopper empty, valve closed",
+            "set": {
+              "start": false,
+              "reset": false,
+              "raw": 4000
+            },
+            "expect": {
+              "weight": 0,
+              "fill_valve": false,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Press start, filling begins",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "fill_valve": true,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Release start, filling continues",
+            "set": {
+              "start": false,
+              "raw": 10400
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 200,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "400 kg reached, valve closes",
+            "set": {
+              "raw": 16800
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 400,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "Material discharged, the valve does not open by itself",
+            "set": {
+              "raw": 4000
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 0,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "Signal drifts to 3.8 mA, not a wire break",
+            "set": {
+              "raw": 3800
+            },
+            "ms": 1500,
+            "expect": {
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Fill once more",
+            "set": {
+              "start": true,
+              "raw": 4000
+            },
+            "cycles": 2,
+            "expect": {
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "Filled to 200 kg",
+            "set": {
+              "start": false,
+              "raw": 10400
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 200,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "Signal drops out for 0.2 seconds, not a wire break yet",
+            "set": {
+              "raw": 0
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 200,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Signal is back, filling continues",
+            "set": {
+              "raw": 10720
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 210,
+              "fill_valve": true,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Signal wire broken: alarm on, valve closed",
+            "set": {
+              "raw": 0
+            },
+            "cycles": 8,
+            "expect": {
+              "weight": 210,
+              "fill_valve": false,
+              "wire_break": true
+            }
+          },
+          {
+            "name": "Press start with the wire broken: it must not fill",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "fill_valve": false,
+              "wire_break": true
+            }
+          },
+          {
+            "name": "Wire not repaired yet, reset has no effect",
+            "set": {
+              "start": false,
+              "reset": true
+            },
+            "cycles": 2,
+            "expect": {
+              "fill_valve": false,
+              "wire_break": true
+            }
+          },
+          {
+            "name": "Release reset",
+            "set": {
+              "reset": false
+            },
+            "expect": {
+              "wire_break": true
+            }
+          },
+          {
+            "name": "Wire repaired, the alarm must still be remembered",
+            "set": {
+              "raw": 10720
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 210,
+              "fill_valve": false,
+              "wire_break": true
+            }
+          },
+          {
+            "name": "Press reset, alarm clears",
+            "set": {
+              "reset": true
+            },
+            "expect": {
+              "fill_valve": false,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Release reset, the valve does not open by itself",
+            "set": {
+              "reset": false
+            },
+            "cycles": 3,
+            "expect": {
+              "fill_valve": false,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "Press start again, filling continues",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "400 kg reached, valve closes",
+            "set": {
+              "start": false,
+              "raw": 16800
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 400,
+              "fill_valve": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Hopper empty, valve closed",
+        "set": {
+          "start": false,
+          "reset": false,
+          "raw": 4000
+        },
+        "expect": {
+          "weight": 0,
+          "fill_valve": false,
+          "wire_break": false
+        }
+      },
+      {
+        "name": "Press start, filling begins",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "fill_valve": true,
+          "wire_break": false
+        }
+      },
+      {
+        "name": "Release start, filling continues",
+        "set": {
+          "start": false,
+          "raw": 10400
+        },
+        "cycles": 3,
+        "expect": {
+          "weight": 200,
+          "fill_valve": true
+        }
+      },
+      {
+        "name": "400 kg reached, valve closes",
+        "set": {
+          "raw": 16800
+        },
+        "cycles": 2,
+        "expect": {
+          "weight": 400,
+          "fill_valve": false
+        }
+      },
+      {
+        "name": "Material discharged, the valve does not open by itself",
+        "set": {
+          "raw": 4000
+        },
+        "cycles": 3,
+        "expect": {
+          "weight": 0,
+          "fill_valve": false
+        }
+      },
+      {
+        "name": "Signal drifts to 3.8 mA, not a wire break",
+        "set": {
+          "raw": 3800
+        },
+        "ms": 1500,
+        "expect": {
+          "wire_break": false
+        }
+      },
+      {
+        "name": "Fill once more",
+        "set": {
+          "start": true,
+          "raw": 4000
+        },
+        "cycles": 2,
+        "expect": {
+          "fill_valve": true
+        }
+      },
+      {
+        "name": "Filled to 200 kg",
+        "set": {
+          "start": false,
+          "raw": 10400
+        },
+        "cycles": 2,
+        "expect": {
+          "weight": 200,
+          "fill_valve": true
+        }
+      },
+      {
+        "name": "Signal drops out for 0.2 seconds, not a wire break yet",
+        "set": {
+          "raw": 0
+        },
+        "cycles": 2,
+        "expect": {
+          "weight": 200,
+          "wire_break": false
+        }
+      },
+      {
+        "name": "Signal is back, filling continues",
+        "set": {
+          "raw": 10720
+        },
+        "cycles": 3,
+        "expect": {
+          "weight": 210,
+          "fill_valve": true,
+          "wire_break": false
+        }
+      },
+      {
+        "name": "Signal wire broken: alarm on, valve closed",
+        "set": {
+          "raw": 0
+        },
+        "cycles": 8,
+        "expect": {
+          "weight": 210,
+          "fill_valve": false,
+          "wire_break": true
+        }
+      },
+      {
+        "name": "Press start with the wire broken: it must not fill",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "fill_valve": false,
+          "wire_break": true
+        }
+      },
+      {
+        "name": "Wire not repaired yet, reset has no effect",
+        "set": {
+          "start": false,
+          "reset": true
+        },
+        "cycles": 2,
+        "expect": {
+          "fill_valve": false,
+          "wire_break": true
+        }
+      },
+      {
+        "name": "Release reset",
+        "set": {
+          "reset": false
+        },
+        "expect": {
+          "wire_break": true
+        }
+      },
+      {
+        "name": "Wire repaired, the alarm must still be remembered",
+        "set": {
+          "raw": 10720
+        },
+        "cycles": 3,
+        "expect": {
+          "weight": 210,
+          "fill_valve": false,
+          "wire_break": true
+        }
+      },
+      {
+        "name": "Press reset, alarm clears",
+        "set": {
+          "reset": true
+        },
+        "expect": {
+          "fill_valve": false,
+          "wire_break": false
+        }
+      },
+      {
+        "name": "Release reset, the valve does not open by itself",
+        "set": {
+          "reset": false
+        },
+        "cycles": 3,
+        "expect": {
+          "fill_valve": false,
+          "wire_break": false
+        }
+      },
+      {
+        "name": "Press start again, filling continues",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "fill_valve": true
+        }
+      },
+      {
+        "name": "400 kg reached, valve closes",
+        "set": {
+          "start": false,
+          "raw": 16800
+        },
+        "cycles": 2,
+        "expect": {
+          "weight": 400,
+          "fill_valve": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_A_02\nVAR_INPUT\n  start : BOOL;  (* Feed start button *)\n  reset : BOOL;  (* Alarm reset button *)\n  raw : INT;  (* Weight signal (4000 is 4 mA, 20000 is 20 mA) *)\nEND_VAR\nVAR_OUTPUT\n  weight : INT;  (* Hopper weight (kg) *)\n  fill_valve : BOOL;  (* Fill valve *)\n  wire_break : BOOL;  (* Wire break alarm lamp *)\nEND_VAR\nVAR\n  t_break : TON;  (* Timer to confirm a wire break *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

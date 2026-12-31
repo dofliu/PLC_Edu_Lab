@@ -172,8 +172,8 @@ export interface GuidedStep {
   check_scenario: Record<string, unknown>;
 }
 
-/** 題組，由淺到深。element 是一次只練一個元件的練習 */
-export type Tier = 'element' | 'warmup' | 'basic' | 'intermediate' | 'advanced';
+/** 題組，由淺到深。element 是一次只練一個元件的練習，debug 是修好別人寫錯的程式 */
+export type Tier = 'element' | 'warmup' | 'basic' | 'debug' | 'intermediate' | 'advanced';
 
 export interface ExerciseCatalogItem {
   exercise_id: string;

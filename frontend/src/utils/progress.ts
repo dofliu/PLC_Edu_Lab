@@ -13,7 +13,8 @@ export const TIERS: { key: TierKey; name: string; note: string }[] = [
   { key: 'element', name: tr('元件練習'), note: tr('一題只練一個元件：接點、線圈、計時器、計數器') },
   { key: 'warmup', name: tr('入門暖身'), note: tr('串並聯、自保持、延時與閃爍') },
   { key: 'basic', name: tr('基礎核心'), note: tr('自保持、互鎖、邊緣觸發') },
-  { key: 'intermediate', name: tr('進階控制'), note: tr('狀態機、回差、警報') },
+  { key: 'debug', name: tr('除錯練習'), note: tr('程式寫好了但是有一個錯，看機台的反應把它找出來') },
+  { key: 'intermediate', name: tr('進階控制'), note: tr('狀態機、類比訊號、回差、警報') },
   { key: 'advanced', name: tr('實戰挑戰'), note: tr('佇列、輪替、PI 與順序控制') },
 ];
 

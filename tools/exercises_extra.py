@@ -1,6 +1,7 @@
-"""元件練習與補充案例。build_exercises.py 會把這裡的題目併進題庫。
+"""元件練習、除錯練習、類比訊號與補充案例。build_exercises.py 會把這裡的題目併進題庫。
 
 元件練習（E-xx）一題只練一個元件，起始階梯圖故意留一個地方讓學生改。
+除錯練習（D-xx）的起始程式能執行，但是藏了一個現場常見的錯；--verify 會確認它真的過不了測試。
 """
 
 from __future__ import annotations
@@ -101,8 +102,9 @@ def exercise(
     rungs: list[dict[str, Any]] | None = None,
     ld_types: dict[str, str] | None = None,
     mode: str = "LD",
+    starter_st: str | None = None,
 ) -> dict[str, Any]:
-    labels = {"element": "元件練習", "warmup": "入門暖身", "basic": "基礎核心", "intermediate": "進階控制", "advanced": "實戰挑戰"}
+    labels = {"element": "元件練習", "warmup": "入門暖身", "basic": "基礎核心", "debug": "除錯練習", "intermediate": "進階控制", "advanced": "實戰挑戰"}
     ex: dict[str, Any] = {
         "exercise_id": eid,
         "tier": tier,
@@ -124,6 +126,9 @@ def exercise(
         # 起始階梯圖可以故意把方塊放成另一種（例如該用 TOF 的地方先放 TON）
         ld_vars = [{**v, "type": (ld_types or {}).get(v["name"], v["type"])} for v in variables]
         ex["starter_ld"] = {"schema_version": 1, "program": f"P_{eid.replace('-', '_')}", "variables": ld_vars, "rungs": rungs}
+    if starter_st is not None:
+        # 沒有給的話，build_exercises.py 會產生只有宣告的空白程式
+        ex["starter_st"] = starter_st
     return ex
 
 
@@ -727,5 +732,257 @@ def _cases() -> list[dict[str, Any]]:
     return out
 
 
+# 每一題除錯練習的收尾：先重現，再找原因
+REPRODUCE = "程式已經寫好了，但是有一個地方不對。先按「執行」，照報修單操作一次，親眼看到問題，再找原因。要改的只有一個地方。"
+
+
+def _repairs() -> list[dict[str, Any]]:
+    """除錯練習（D-xx）：起始程式能執行，但是藏了一個現場常見的錯。階梯圖和 ST 兩種起始程式是同一個錯。"""
+    out: list[dict[str, Any]] = []
+
+    # ---------- D-01 沒有自保持 ----------
+    v = [var("start", "啟動按鈕"), var("stop", "停止按鈕"), var("fan", "除塵風機", d=OUT)]
+    out.append(exercise(
+        "D-01", "debug", 1, "手一放開，風機就停", ["除錯", "自保持"],
+        "**報修單**：按住 `start`，除塵風機會轉；手一放開就停了。\n\n"
+        "原本的要求：\n\n"
+        "- 按一下 `start`，`fan` 開始轉，放開之後繼續轉。\n"
+        "- 按 `stop`，`fan` 停止，放開之後也不會自己再轉起來。\n"
+        "- 兩顆一起按的時候，要停。\n\n" + REPRODUCE,
+        v, program("DustFan", v, "fan := (start OR fan) AND NOT stop;"),
+        [guide(1, "找出放開之後少了哪一條路",
+               "執行的時候看階梯圖的顏色：按住 `start`，電一路通到線圈；放開之後，電在 `start` 這個接點就斷了，沒有別的路可以走。",
+               "選取 `start` 接點，按「＋與「start」並聯」，把新接點選成 `fan`（常開）。`stop` 要留在並聯的外面。",
+               "在 `start` 旁邊補上 `OR fan`，並且用括號包起來，寫成 `fan := (start OR fan) AND NOT stop;`。")],
+        scen(st("開機，風機不轉", {"start": F, "stop": F}, {"fan": F}), st("按下 start，風機轉", {"start": T}, {"fan": T}),
+             st("放開 start，風機繼續轉", {"start": F}, {"fan": T}, 5), st("按 stop，風機停", {"stop": T}, {"fan": F}),
+             st("放開 stop，不會自己再轉", {"stop": F}, {"fan": F}, 3), st("再按 start，又能啟動", {"start": T}, {"fan": T}),
+             st("start 還按著，按 stop，要停", {"stop": T}, {"fan": F}), st("兩顆都放開，維持停止", {"start": F, "stop": F}, {"fan": F}, 2)),
+        rungs=[rung(1, "按 start 啟動，按 stop 停止", series(1, contact(1, "start"), contact(2, "stop", "NC")), coil(1, "fan"))],
+        starter_st=program("P_D_01", v, "fan := start AND NOT stop;"),
+    ))
+
+    # ---------- D-02 常閉接線的停止按鈕 ----------
+    v = [var("start", "啟動按鈕"), var("stop_nc", "停止按鈕（常閉接線：沒按是 TRUE，按下去是 FALSE）"),
+         var("ol_ok", "過載接點（常閉接線：正常是 TRUE，過載是 FALSE）"), var("pump", "冷卻水泵浦", d=OUT)]
+    ready = {"start": F, "stop_nc": T, "ol_ok": T}
+    out.append(exercise(
+        "D-02", "debug", 2, "按啟動，泵浦沒有反應", ["除錯", "常閉接線", "斷線保護"],
+        "**報修單**：怎麼按 `start`，冷卻水泵浦都不動。奇怪的是，同時把停止也按下去，它反而會轉。\n\n"
+        "原本的要求：\n\n"
+        "- 按一下 `start`，`pump` 運轉並且保持。\n"
+        "- 按停止或過載，`pump` 馬上停，要重新按 `start` 才會再轉。\n\n"
+        "現場的停止按鈕和過載接點都用**常閉接點**接線：平常電是通的，訊號是 TRUE；按下去、過載，或是**電線斷了**，訊號就變成 FALSE。這樣線斷掉的時候設備會停下來，不會變成停不了。\n\n" + REPRODUCE,
+        v, program("CoolingPump", v, "pump := (start OR pump) AND stop_nc AND ol_ok;"),
+        [guide(1, "用訊號平常的值來選接點",
+               "沒有人碰停止按鈕的時候，`stop_nc` 就是 TRUE。常開接點遇到 TRUE 會導通，常閉接點遇到 TRUE 會斷開。跟旁邊的 `ol_ok` 比一比：接線方式一樣，程式裡用的接點卻不一樣。",
+               "點選 `stop_nc` 接點，再點一下切換成常開（中間的斜線消失）。操作盒的 `stop_nc` 要在 ON 的位置，才是沒有按停止。",
+               "把 `NOT stop_nc` 的 `NOT` 拿掉，寫成 `pump := (start OR pump) AND stop_nc AND ol_ok;`。")],
+        scen(st("沒按停止、沒有過載，泵浦停著", ready, {"pump": F}, 2), st("按下 start，泵浦轉", {"start": T}, {"pump": T}), st("放開 start，繼續轉", {"start": F}, {"pump": T}, 4),
+             st("按下停止（訊號變成 FALSE），泵浦停", {"stop_nc": F}, {"pump": F}), st("放開停止，不會自己再轉", {"stop_nc": T}, {"pump": F}, 3),
+             st("再按 start，又能啟動", {"start": T}, {"pump": T}), st("放開 start", {"start": F}, {"pump": T}), st("過載，泵浦停", {"ol_ok": F}, {"pump": F}),
+             st("過載恢復，不會自己再轉", {"ol_ok": T}, {"pump": F}, 3), st("停止的電線斷了，按 start 也不能動", {"stop_nc": F, "start": T}, {"pump": F}, 2)),
+        rungs=[rung(1, "啟動自保持，停止和過載都要能切斷", series(1, parallel(1, contact(1, "start"), contact(2, "pump")), contact(3, "stop_nc", "NC"), contact(4, "ol_ok")), coil(1, "pump"))],
+        starter_st=program("P_D_02", v, "pump := (start OR pump) AND NOT stop_nc AND ol_ok;"),
+    ))
+
+    # ---------- D-03 互鎖只做了一邊 ----------
+    v = [var("up_pb", "上升按鈕（按著才動）"), var("down_pb", "下降按鈕（按著才動）"), var("top_ls", "上極限開關（吊鉤到頂是 TRUE）"), var("bottom_ls", "下極限開關（吊鉤到底是 TRUE）"),
+         var("k_up", "上升接觸器", d=OUT), var("k_down", "下降接觸器", d=OUT)]
+    calm = {"up_pb": F, "down_pb": F, "top_ls": F, "bottom_ls": F}
+    both_off = {"k_up": F, "k_down": F}
+    out.append(exercise(
+        "D-03", "debug", 2, "吊車的斷路器偶爾會跳脫", ["除錯", "互鎖", "接觸器"],
+        "**報修單**：吊車大部分時間都正常，但是一天會跳電一兩次。操作員說，好像是上升的時候不小心也按到下降。\n\n"
+        "原本的要求：\n\n"
+        "- 按著 `up_pb` 上升，按著 `down_pb` 下降，放開就停。\n"
+        "- 碰到 `top_ls` 不能再上升，碰到 `bottom_ls` 不能再下降。\n"
+        "- `k_up` 和 `k_down` **任何時候都不可以同時吸合**，連一次掃描都不行。兩個接觸器把馬達的兩相對調，同時吸合就是相間短路。\n"
+        "- 一個方向正在動，按另一個方向不能有作用。\n\n" + REPRODUCE + "\n\n"
+        "要同時按兩顆，先在波形面板勾選「按鈕按下後不彈回（方便同時按兩顆）」。真實的吊車除了程式互鎖，接觸器之間還要有機械互鎖和電氣互鎖。",
+        v, program("HoistCrane", v, "k_up := up_pb AND NOT top_ls AND NOT k_down;\nk_down := down_pb AND NOT bottom_ls AND NOT k_up;"),
+        [guide(1, "把兩條迴路並排比一比",
+               "上升和下降應該長得一模一樣，只是名稱對調。偶爾才出現的問題，常常是兩條對稱的迴路有一條少了東西：下降中按上升沒事，上升中按下降就跳電。",
+               "在第 2 條迴路串聯一個接點，選成 `k_up`，切換成常閉。這樣上升接觸器吸合的時候，下降就接不通。",
+               "第二行補上 `AND NOT k_up`。")],
+        scen(st("都沒按，吊鉤停著", calm, both_off), st("按著上升，往上", {"up_pb": T}, {"k_up": T, "k_down": F}, 3), st("上升中又按到下降，下降不能有作用", {"down_pb": T}, {"k_down": F}, 3),
+             st("兩顆都放開，停止", {"up_pb": F, "down_pb": F}, both_off), st("按著下降，往下", {"down_pb": T}, {"k_up": F, "k_down": T}, 3), st("下降中又按到上升，上升不能有作用", {"up_pb": T}, {"k_up": F}, 3),
+             st("兩顆都放開，停止", {"up_pb": F, "down_pb": F}, both_off), st("到了上極限，按上升不動", {"top_ls": T, "up_pb": T}, both_off, 2), st("在上極限可以下降", {"up_pb": F, "down_pb": T}, {"k_up": F, "k_down": T}, 2),
+             st("到了下極限，自己停", {"top_ls": F, "bottom_ls": T}, both_off, 2), st("在下極限可以上升", {"down_pb": F, "up_pb": T}, {"k_up": T, "k_down": F}, 2),
+             invariants=[rule("上升和下降接觸器不可以同時吸合", "NOT (k_up AND k_down)")]),
+        rungs=[rung(1, "上升", series(1, contact(1, "up_pb"), contact(2, "top_ls", "NC"), contact(3, "k_down", "NC")), coil(1, "k_up")),
+               rung(2, "下降", series(2, contact(4, "down_pb"), contact(5, "bottom_ls", "NC")), coil(2, "k_down"))],
+        starter_st=program("P_D_03", v, "k_up := up_pb AND NOT top_ls AND NOT k_down;\nk_down := down_pb AND NOT bottom_ls;"),
+    ))
+
+    # ---------- D-04 沒有抓上升緣 ----------
+    v = [var("coin_10", "10 元硬幣（經過投幣口時是 TRUE）"), var("coin_50", "50 元硬幣（經過投幣口時是 TRUE）"), var("refund", "退幣按鈕"),
+         var("balance", "餘額（元）", "INT", OUT), var("ready_lamp", "可以使用的指示燈", d=OUT)]
+    add = lambda i, n: {"kind": "box", "id": f"b{i}", "op": "ADD", "inputs": {"IN1": "balance", "IN2": n}, "output": "balance"}  # noqa: E731
+    enough = {"kind": "compare", "id": "cmp1", "op": "GE", "left": "balance", "right": "60"}
+    out.append(exercise(
+        "D-04", "debug", 2, "投一枚 50 元，餘額卻亂跳", ["除錯", "上升緣", "計數"],
+        "**報修單**：自助吸塵機的投幣器，投 10 元都對，投 50 元餘額就亂跳，而且每次多的都不一樣。\n\n"
+        "原本的要求：\n\n"
+        "- 投一枚 10 元，`balance` 加 10；投一枚 50 元，`balance` 加 50。硬幣經過得快或慢，都只算一枚。\n"
+        "- `balance` 滿 60 元，`ready_lamp` 亮。\n"
+        "- 按 `refund`，`balance` 歸零。\n\n" + REPRODUCE,
+        v, program("CoinBox", v, "e10(CLK := coin_10);\ne50(CLK := coin_50);\nIF e10.Q THEN\n  balance := balance + 10;\nEND_IF;\nIF e50.Q THEN\n  balance := balance + 50;\nEND_IF;\n"
+                   "IF refund THEN\n  balance := 0;\nEND_IF;\nready_lamp := balance >= 60;", "e10 : R_TRIG;\ne50 : R_TRIG;"),
+        [guide(1, "拿正常的那一條來對照",
+               "10 元正常、50 元不正常，所以加法本身沒有壞，差別在前面的接點。硬幣經過要 0.3 秒左右，PLC 這段時間已經掃描了好幾次。",
+               "比較第 1 條和第 2 條的接點，把 `coin_50` 也切換成正緣（中間出現 P）。",
+               "再宣告一個 `R_TRIG`，例如 `e50`，呼叫 `e50(CLK := coin_50);`，然後用 `e50.Q` 當作加 50 的條件。")],
+        scen(st("還沒投幣", {"coin_10": F, "coin_50": F, "refund": F}, {"balance": 0, "ready_lamp": F}), st("投 10 元", {"coin_10": T}, {"balance": 10}, 3), st("硬幣通過", {"coin_10": F}, {"balance": 10, "ready_lamp": F}, 2),
+             st("投 50 元，只加一次", {"coin_50": T}, {"balance": 60}, 3), st("滿 60 元，可以使用", {"coin_50": F}, {"balance": 60, "ready_lamp": T}, 2),
+             st("50 元慢慢滑過去，還是只加一次", {"coin_50": T}, {"balance": 110}, 8), st("硬幣通過", {"coin_50": F}, {"balance": 110}), st("退幣，餘額歸零", {"refund": T}, {"balance": 0, "ready_lamp": F}),
+             st("放開退幣鍵", {"refund": F}, {"balance": 0}), st("50 元很快通過，也要算到", {"coin_50": T}, {"balance": 50, "ready_lamp": F}, 1), st("硬幣通過", {"coin_50": F}, {"balance": 50}, 2)),
+        rungs=[rung(1, "投 10 元", contact(1, "coin_10", "P"), add(1, "10")), rung(2, "投 50 元", contact(2, "coin_50"), add(2, "50")),
+               rung(3, "退幣，餘額歸零", contact(3, "refund"), move(3, "0", "balance")), rung(4, "滿 60 元可以使用", enough, coil(1, "ready_lamp"))],
+        starter_st=program("P_D_04", v, "e10(CLK := coin_10);\nIF e10.Q THEN\n  balance := balance + 10;\nEND_IF;\nIF coin_50 THEN\n  balance := balance + 50;\nEND_IF;\n"
+                           "IF refund THEN\n  balance := 0;\nEND_IF;\nready_lamp := balance >= 60;", "e10 : R_TRIG;"),
+    ))
+
+    # ---------- D-05 計時器的輸入接錯 ----------
+    v = [var("start", "啟動按鈕"), var("stop", "停止按鈕"), var("horn", "啟動前的警鈴", d=OUT), var("conveyor", "輸送帶", d=OUT),
+         var("run", "運轉記憶", d=VAR), var("t1", "警鈴計時器", "TON", VAR)]
+    quiet = {"horn": F, "conveyor": F}
+    ringing, moving = {"horn": T, "conveyor": F}, {"horn": F, "conveyor": T}
+    out.append(exercise(
+        "D-05", "debug", 2, "警鈴響個不停，輸送帶不動", ["除錯", "TON", "計時器輸入"],
+        "**報修單**：按了 `start`，警鈴一直響，輸送帶就是不動。老師傅說，按住不放 3 秒會動，手一放開又變回警鈴。\n\n"
+        "原本的要求：\n\n"
+        "- 按一下 `start`，警鈴 `horn` 先響 **3 秒**，提醒旁邊的人離開。\n"
+        "- 響滿 3 秒，警鈴停，輸送帶 `conveyor` 開始轉。\n"
+        "- 按 `stop`，全部停止。下次啟動，警鈴要從頭響 3 秒。\n\n" + REPRODUCE + "找問題的時候，盯著計時器上的時間看。",
+        v, program("WarnConveyor", v, "run := (start OR run) AND NOT stop;\nt1(IN := run, PT := T#3s);\nhorn := run AND NOT t1.Q;\nconveyor := run AND t1.Q;"),
+        [guide(1, "看計時器的時間為什麼歸零",
+               "TON 的輸入要**一直**接通到時間滿。執行的時候看 `t1`：手一放開，時間就回到 0，因為它的輸入接在按鈕上，不是接在會保持的訊號上。",
+               "把第 2 條迴路的 `start` 接點改選成 `run`。",
+               "把計時器的輸入改掉，寫成 `t1(IN := run, PT := T#3s);`。")],
+        scen(st("開機，都不動作", {"start": F, "stop": F}, quiet), st("按下 start，警鈴響", {"start": T}, ringing, 3), st("放開 start，警鈴繼續響", {"start": F}, ringing, ms=2000),
+             st("響滿 3 秒，輸送帶開始轉", {}, moving, ms=1200), st("一直轉下去", {}, moving, ms=1000), st("按 stop，全部停止", {"stop": T}, quiet), st("放開 stop，維持停止", {"stop": F}, quiet, 3),
+             st("再啟動，警鈴要重新響", {"start": T}, ringing, 2), st("放開 start，還沒滿 3 秒", {"start": F}, ringing, ms=2200), st("響滿 3 秒，輸送帶轉", {}, moving, ms=1000),
+             st("start 和 stop 一起按，要停", {"start": T, "stop": T}, quiet, 2)),
+        rungs=[rung(1, "記住「已經啟動」", series(1, parallel(1, contact(1, "start"), contact(2, "run")), contact(3, "stop", "NC")), coil(1, "run")),
+               rung(2, "警鈴響 3 秒", contact(4, "start"), fb(1, "TON", "t1", {"PT": "T#3s"})),
+               rung(3, "還沒滿 3 秒，警鈴響", series(2, contact(5, "run"), contact(6, "t1.Q", "NC")), coil(2, "horn")),
+               rung(4, "滿 3 秒，輸送帶轉", series(3, contact(7, "run"), contact(8, "t1.Q")), coil(3, "conveyor"))],
+        starter_st=program("P_D_05", v, "run := (start OR run) AND NOT stop;\nt1(IN := start, PT := T#3s);\nhorn := run AND NOT t1.Q;\nconveyor := run AND t1.Q;"),
+    ))
+    return out
+
+
+def _analog() -> list[dict[str, Any]]:
+    """類比訊號（A-xx）：換算、斷線偵測、警報回差。原始值用 µA 表示，4000 就是 4 mA。"""
+    out: list[dict[str, Any]] = []
+
+    # ---------- A-01 換算 ----------
+    v = [var("raw", "壓力傳送器的訊號（4000 是 4 mA，20000 是 20 mA）", "INT"), var("pressure", "換算後的壓力（kPa）", "INT", OUT), var("high_lamp", "高壓警示燈", d=OUT)]
+    main = [st("4 mA 是 0 kPa", {"raw": 4000}, {"pressure": 0}), st("12 mA 在正中間，是 500 kPa", {"raw": 12000}, {"pressure": 500}),
+            st("20 mA 是 1000 kPa", {"raw": 20000}, {"pressure": 1000}), st("8 mA 是 250 kPa", {"raw": 8000}, {"pressure": 250})]
+    beyond = [st("訊號飄到 3.8 mA，停在 0", {"raw": 3800}, {"pressure": 0}), st("訊號超過 20 mA，停在 1000", {"raw": 20400}, {"pressure": 1000})]
+    out.append(exercise(
+        "A-01", "intermediate", 3, "4–20 mA 換算成壓力", ["類比", "4–20 mA", "比例換算", "REAL"],
+        "空氣桶上的壓力傳送器，把 **0 到 1000 kPa** 變成 **4 到 20 mA** 的電流。類比輸入模組再把電流變成數字 `raw`：4 mA 是 4000，20 mA 是 20000。\n\n"
+        "- 把 `raw` 換算成 `pressure`，單位 kPa。4 mA 要得到 0，20 mA 要得到 1000，中間照比例。\n"
+        "- 訊號稍微超出範圍時，`pressure` 停在 0 或 1000，不能變成負的，也不能超過 1000。\n"
+        "- `pressure` **超過 800**，`high_lamp` 亮。\n\n"
+        "桶子上另外裝了一個機械式壓力錶，不經過 PLC。程式算對了，兩邊的數字會一樣。每家模組給的數字範圍不同（有的是 0 到 27648，有的是 0 到 4000），算法都相同。",
+        v, program("ScalePressure", v, "kpa := INT_TO_REAL(raw - 4000) * 1000.0 / 16000.0;\npressure := REAL_TO_INT(LIMIT(0.0, kpa, 1000.0));\nhigh_lamp := pressure > 800;", "kpa : REAL;"),
+        [guide(1, "先扣掉起點，再乘上比例",
+               "4 mA 代表 0，不是 0 mA 代表 0，所以要先扣掉 4000。剩下的 0 到 16000 對應 0 到 1000 kPa，也就是乘 1000 再除以 16000。",
+               "階梯圖編輯器沒有減法和乘法的方塊，這一題切換到 ST 來寫。",
+               "宣告一個 `kpa : REAL;`，先用 `INT_TO_REAL(raw - 4000)` 轉成實數再乘除，最後用 `REAL_TO_INT` 轉回整數。真正的 PLC 上 INT 最大只到 32767，用整數先乘 1000 會溢位；先除又會把小數丟掉。",
+               scen(*main)),
+         guide(2, "超出範圍就停在頭尾",
+               "傳送器的零點會慢慢飄，桶子沒有壓力時可能只送出 3.9 mA，換算出來是負的。後面的程式遇到負的壓力容易出錯，所以先限制住。",
+               "同上，用 ST。",
+               "用 `LIMIT(MN, IN, MX)`（最小值、輸入、最大值），把實數限制在 0.0 到 1000.0，再轉成整數。",
+               scen(*main, *beyond)),
+         guide(3, "用換算好的數字判斷",
+               "換算之後，後面的程式都用 kPa 來寫，看得懂，換了量程不同的傳送器也只要改換算那一行。",
+               "同上，用 ST。",
+               "拿 `pressure` 跟 800 比，結果指派給 `high_lamp`。「超過」不包含 800 本身。")],
+        scen(*main, *beyond, st("剛好 800 kPa，燈不亮", {"raw": 16800}, {"pressure": 800, "high_lamp": F}), st("超過 800 kPa，燈亮", {"raw": 17600}, {"pressure": 850, "high_lamp": T}),
+             st("降回 750 kPa，燈熄", {"raw": 16000}, {"pressure": 750, "high_lamp": F})),
+        mode="ST",
+    ))
+
+    # ---------- A-02 斷線偵測 ----------
+    v = [var("start", "進料啟動按鈕"), var("reset", "警報復歸按鈕"), var("raw", "秤重訊號（4000 是 4 mA，20000 是 20 mA）", "INT"), var("weight", "料斗重量（kg）", "INT", OUT),
+         var("fill_valve", "進料閥", d=OUT), var("wire_break", "斷線警報燈", d=OUT), var("t_break", "斷線確認計時器", "TON", VAR)]
+    empty = st("料斗是空的，閥關著", {"start": F, "reset": F, "raw": 4000}, {"weight": 0, "fill_valve": F, "wire_break": F})
+    fill = [st("按 start，開始進料", {"start": T}, {"fill_valve": T, "wire_break": F}), st("放開 start，繼續進料", {"start": F, "raw": 10400}, {"weight": 200, "fill_valve": T}, 3),
+            st("滿 400 公斤，關閥", {"raw": 16800}, {"weight": 400, "fill_valve": F}, 2), st("料放掉了，閥不會自己打開", {"raw": 4000}, {"weight": 0, "fill_valve": F}, 3)]
+    drift = st("訊號飄到 3.8 mA，不算斷線", {"raw": 3800}, {"wire_break": F}, ms=1500)
+    again = [st("再進一次料", {"start": T, "raw": 4000}, {"fill_valve": T}, 2), st("進到 200 公斤", {"start": F, "raw": 10400}, {"weight": 200, "fill_valve": T}, 2)]
+    blip = [st("訊號閃斷 0.2 秒，還不算斷線", {"raw": 0}, {"weight": 200, "wire_break": F}, 2), st("訊號回來，繼續進料", {"raw": 10720}, {"weight": 210, "fill_valve": T, "wire_break": F}, 3)]
+    broken = [st("訊號線斷了，警報亮，閥關閉", {"raw": 0}, {"weight": 210, "fill_valve": F, "wire_break": T}, 8)]
+    out.append(exercise(
+        "A-02", "intermediate", 3, "秤重進料：訊號線斷了怎麼辦", ["類比", "4–20 mA", "斷線偵測", "TON", "栓鎖"],
+        "料斗下面的荷重元送出 4–20 mA：**4 mA 是 0 公斤，20 mA 是 500 公斤**，`raw` 是 4000 到 20000。按 `start` 開始進料，滿 **400 公斤**就關閥。\n\n"
+        "要是進料到一半，訊號線被扯斷了，電流變成 0，程式會以為料斗是空的，閥永遠不關，料就滿出來。所以要多做一件事：分辨「沒有料」和「沒有訊號」。這也是起點用 4 mA、不用 0 mA 的原因。\n\n"
+        "- `raw` 換算成 `weight`（公斤）。`start` 按一下就保持進料，`weight` 滿 400 就關閥。\n"
+        "- `raw` **低於 3600**（3.6 mA）持續 **0.5 秒**，就是斷線：`wire_break` 亮，`fill_valve` 關閉。只閃斷一下不算。\n"
+        "- 訊號不正常的時候，`weight` 停在最後一次正常的數字，不要跟著掉到負的。\n"
+        "- 警報要記住。訊號恢復之後按 `reset` 才解除，解除之後閥也不會自己打開，要重新按 `start`。訊號還沒恢復，按 `reset` 沒有用。",
+        v, program("WeighFill", v,
+                   "IF raw >= 3600 THEN\n  weight := REAL_TO_INT(INT_TO_REAL(raw - 4000) * 500.0 / 16000.0);\nEND_IF;\n\n"
+                   "t_break(IN := raw < 3600, PT := T#500ms);\nIF t_break.Q THEN\n  wire_break := TRUE;\nELSIF reset AND raw >= 3600 THEN\n  wire_break := FALSE;\nEND_IF;\n\n"
+                   "fill_valve := (start OR fill_valve) AND weight < 400 AND NOT wire_break;"),
+        [guide(1, "換算重量，滿 400 公斤關閥",
+               "換算的方法和 A-01 一樣：扣掉 4000，再乘上比例。這次 16000 對應 500 公斤。進料是自保持，重量到了就切斷。",
+               "階梯圖編輯器沒有減法和乘法的方塊，這一題切換到 ST 來寫。",
+               "先算 `weight`，再寫 `fill_valve` 的自保持，把 `weight < 400` 用 AND 串上去。",
+               scen(empty, *fill)),
+         guide(2, "低於 3.6 mA 滿 0.5 秒，就是斷線",
+               "正常的傳送器最低也會送出 3.8 mA 左右，低於 3.6 mA 就當作訊號有問題：線斷了、沒有電源，或是傳送器自己故障，這是業界的慣例（NAMUR NE 43）。用計時器確認 0.5 秒，插頭晃一下才不會誤報。",
+               "同上，用 ST。",
+               "宣告 `t_break : TON;`，輸入是 `raw < 3600`。時間到就把 `wire_break` 設成 TRUE，進料的條件再串上「沒有斷線」。換算重量的那一段用 IF 包起來，`raw` 正常才更新。",
+               scen(empty, *fill, drift, *again, *blip, *broken)),
+         guide(3, "訊號恢復，按復歸才解除",
+               "警報要讓人看得到，也要等人確認線已經接好。訊號一恢復就自己開閥是危險的，因為有人可能正在料斗旁邊接線。",
+               "同上，用 ST。",
+               "`reset` 按下、而且 `raw` 已經正常，才把 `wire_break` 設回 FALSE。")],
+        scen(empty, *fill, drift, *again, *blip, *broken, st("斷線的時候按 start，不能進料", {"start": T}, {"fill_valve": F, "wire_break": T}, 2), st("線還沒接好，按 reset 沒有用", {"start": F, "reset": T}, {"fill_valve": F, "wire_break": T}, 2),
+             st("放開 reset", {"reset": F}, {"wire_break": T}), st("線接好了，警報還要記著", {"raw": 10720}, {"weight": 210, "fill_valve": F, "wire_break": T}, 3), st("按 reset，警報解除", {"reset": T}, {"fill_valve": F, "wire_break": F}),
+             st("放開 reset，閥不會自己打開", {"reset": F}, {"fill_valve": F, "wire_break": F}, 3), st("重新按 start，繼續進料", {"start": T}, {"fill_valve": T}), st("滿 400 公斤，關閥", {"start": F, "raw": 16800}, {"weight": 400, "fill_valve": F}, 2)),
+        mode="ST",
+    ))
+
+    # ---------- A-03 警報回差 ----------
+    v = [var("level", "水位（mm，已經換算好）", "INT"), var("hi_alarm", "高水位警報", d=OUT), var("lo_alarm", "低水位警報", d=OUT)]
+    cmp = lambda i, op, n: {"kind": "compare", "id": f"cmp{i}", "op": op, "left": "level", "right": n}  # noqa: E731
+    none = {"hi_alarm": F, "lo_alarm": F}
+    high = [st("水位正常", {"level": 500}, none), st("790，還沒到", {"level": 790}, none), st("到 800，高水位警報", {"level": 800}, {"hi_alarm": T, "lo_alarm": F}),
+            st("晃到 790，警報不能斷", {"level": 790}, {"hi_alarm": T}, 2), st("晃到 760，還是要響", {"level": 760}, {"hi_alarm": T}, 2), st("降到 750，解除", {"level": 750}, none),
+            st("晃回 790，不會又響", {"level": 790}, none, 2), st("再到 810，重新警報", {"level": 810}, {"hi_alarm": T}), st("一下子降到 500，解除", {"level": 500}, none)]
+    out.append(exercise(
+        "A-03", "intermediate", 3, "水面一晃，警報就響個不停", ["類比", "回差", "警報", "SET", "RESET"],
+        "水槽進水的時候，水面會上下晃 20 mm 左右。水位剛好在警報點附近，警報就會響一下、停一下，一分鐘幾十次，操作員最後乾脆把它關掉。\n\n"
+        "解法是讓「觸發」和「解除」用不同的數字，中間那一段維持原樣，這叫**回差**（hysteresis）。\n\n"
+        "- `level` **到 800**，`hi_alarm` 響；要**降到 750** 才解除。\n"
+        "- `level` **降到 200**，`lo_alarm` 響；要**升到 250** 才解除。\n"
+        "- 800、750、200、250 這四個數字本身都算到了。\n\n"
+        "起始的程式只用了一個數字。先執行，看水面在 800 附近晃的時候，警報響了幾次。",
+        v, program("AlarmBand", v, "IF level >= 800 THEN\n  hi_alarm := TRUE;\nELSIF level <= 750 THEN\n  hi_alarm := FALSE;\nEND_IF;\n\nIF level <= 200 THEN\n  lo_alarm := TRUE;\nELSIF level >= 250 THEN\n  lo_alarm := FALSE;\nEND_IF;"),
+        [guide(1, "高水位：800 觸發，750 解除",
+               "一般線圈每次掃描都跟著條件變，水面一晃它就跟著晃。改成 SET 之後，到過 800 就會記住，再用另一個數字來清除。",
+               "點 `hi_alarm` 線圈，切換成 SET（括號中間出現 S）。再按這條迴路的「複製」，把複本的比較符號點成 ≤、數字改成 750，線圈切換成 RESET（出現 R）。",
+               "用 `IF level >= 800 THEN … ELSIF level <= 750 THEN … END_IF;`。中間那一段什麼都不寫，警報就會維持原樣。",
+               scen(*high)),
+         guide(2, "低水位：200 觸發，250 解除",
+               "低水位的方向相反：往下觸發，往上解除。解除的數字一定要在離開危險的那一邊。",
+               "`lo_alarm` 那一條照做：線圈切換成 SET，複製一條，改成 `level >= 250`，線圈切換成 RESET。",
+               "照高水位的寫法再寫一段，把方向和數字換掉。")],
+        scen(*high, st("210，還沒到", {"level": 210}, none), st("到 200，低水位警報", {"level": 200}, {"hi_alarm": F, "lo_alarm": T}), st("晃到 220，警報不能斷", {"level": 220}, {"lo_alarm": T}, 2),
+             st("晃到 240，還是要響", {"level": 240}, {"lo_alarm": T}, 2), st("升到 250，解除", {"level": 250}, none), st("晃回 210，不會又響", {"level": 210}, none, 2)),
+        rungs=[rung(1, "高水位警報：只看 800 一個數字", cmp(1, "GE", "800"), coil(1, "hi_alarm")), rung(2, "低水位警報：只看 200 一個數字", cmp(2, "LE", "200"), coil(2, "lo_alarm"))],
+        starter_st=program("P_A_03", v, "hi_alarm := level >= 800;\nlo_alarm := level <= 200;"),
+    ))
+    return out
+
+
 def build_extra() -> list[dict[str, Any]]:
-    return _elements() + _cases()
+    return _elements() + _cases() + _repairs() + _analog()
