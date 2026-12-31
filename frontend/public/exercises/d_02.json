@@ -1,0 +1,343 @@
+{
+  "exercise_id": "D-02",
+  "tier": "debug",
+  "tier_label": "除錯練習",
+  "difficulty": 2,
+  "title": "按啟動，泵浦沒有反應",
+  "tags": [
+    "除錯",
+    "常閉接線",
+    "斷線保護"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "**報修單**：怎麼按 `start`，冷卻水泵浦都不動。奇怪的是，同時把停止也按下去，它反而會轉。\n\n原本的要求：\n\n- 按一下 `start`，`pump` 運轉並且保持。\n- 按停止或過載，`pump` 馬上停，要重新按 `start` 才會再轉。\n\n現場的停止按鈕和過載接點都用**常閉接點**接線：平常電是通的，訊號是 TRUE；按下去、過載，或是**電線斷了**，訊號就變成 FALSE。這樣線斷掉的時候設備會停下來，不會變成停不了。\n\n程式已經寫好了，但是有一個地方不對。先按「執行」，照報修單操作一次，親眼看到問題，再找原因。要改的只有一個地方。",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "啟動按鈕"
+    },
+    {
+      "name": "stop_nc",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "停止按鈕（常閉接線：沒按是 TRUE，按下去是 FALSE）"
+    },
+    {
+      "name": "ol_ok",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "過載接點（常閉接線：正常是 TRUE，過載是 FALSE）"
+    },
+    {
+      "name": "pump",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "冷卻水泵浦"
+    }
+  ],
+  "reference_st": "PROGRAM CoolingPump\nVAR_INPUT\n  start : BOOL;\n  stop_nc : BOOL;\n  ol_ok : BOOL;\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;\nEND_VAR\n\npump := (start OR pump) AND stop_nc AND ol_ok;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：用訊號平常的值來選接點",
+      "concept": "沒有人碰停止按鈕的時候，`stop_nc` 就是 TRUE。常開接點遇到 TRUE 會導通，常閉接點遇到 TRUE 會斷開。跟旁邊的 `ol_ok` 比一比：接線方式一樣，程式裡用的接點卻不一樣。",
+      "instruction_ld": "點選 `stop_nc` 接點，再點一下切換成常開（中間的斜線消失）。操作盒的 `stop_nc` 要在 ON 的位置，才是沒有按停止。",
+      "instruction_st": "把 `NOT stop_nc` 的 `NOT` 拿掉，寫成 `pump := (start OR pump) AND stop_nc AND ol_ok;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "沒按停止、沒有過載，泵浦停著",
+            "set": {
+              "start": false,
+              "stop_nc": true,
+              "ol_ok": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "按下 start，泵浦轉",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "放開 start，繼續轉",
+            "set": {
+              "start": false
+            },
+            "cycles": 4,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "按下停止（訊號變成 FALSE），泵浦停",
+            "set": {
+              "stop_nc": false
+            },
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "放開停止，不會自己再轉",
+            "set": {
+              "stop_nc": true
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "再按 start，又能啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "放開 start",
+            "set": {
+              "start": false
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "過載，泵浦停",
+            "set": {
+              "ol_ok": false
+            },
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "過載恢復，不會自己再轉",
+            "set": {
+              "ol_ok": true
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "停止的電線斷了，按 start 也不能動",
+            "set": {
+              "stop_nc": false,
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "沒按停止、沒有過載，泵浦停著",
+        "set": {
+          "start": false,
+          "stop_nc": true,
+          "ol_ok": true
+        },
+        "cycles": 2,
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "按下 start，泵浦轉",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "放開 start，繼續轉",
+        "set": {
+          "start": false
+        },
+        "cycles": 4,
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "按下停止（訊號變成 FALSE），泵浦停",
+        "set": {
+          "stop_nc": false
+        },
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "放開停止，不會自己再轉",
+        "set": {
+          "stop_nc": true
+        },
+        "cycles": 3,
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "再按 start，又能啟動",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "放開 start",
+        "set": {
+          "start": false
+        },
+        "expect": {
+          "pump": true
+        }
+      },
+      {
+        "name": "過載，泵浦停",
+        "set": {
+          "ol_ok": false
+        },
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "過載恢復，不會自己再轉",
+        "set": {
+          "ol_ok": true
+        },
+        "cycles": 3,
+        "expect": {
+          "pump": false
+        }
+      },
+      {
+        "name": "停止的電線斷了，按 start 也不能動",
+        "set": {
+          "stop_nc": false,
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "pump": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_D_02",
+    "variables": [
+      {
+        "name": "start",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "啟動按鈕"
+      },
+      {
+        "name": "stop_nc",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "停止按鈕（常閉接線：沒按是 TRUE，按下去是 FALSE）"
+      },
+      {
+        "name": "ol_ok",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "過載接點（常閉接線：正常是 TRUE，過載是 FALSE）"
+      },
+      {
+        "name": "pump",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "冷卻水泵浦"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "啟動自保持，停止和過載都要能切斷",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "parallel",
+              "id": "p1",
+              "branches": [
+                {
+                  "kind": "contact",
+                  "id": "n1",
+                  "op": "NO",
+                  "var": "start"
+                },
+                {
+                  "kind": "contact",
+                  "id": "n2",
+                  "op": "NO",
+                  "var": "pump"
+                }
+              ]
+            },
+            {
+              "kind": "contact",
+              "id": "n3",
+              "op": "NC",
+              "var": "stop_nc"
+            },
+            {
+              "kind": "contact",
+              "id": "n4",
+              "op": "NO",
+              "var": "ol_ok"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "pump"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_D_02\nVAR_INPUT\n  start : BOOL;\n  stop_nc : BOOL;\n  ol_ok : BOOL;\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;\nEND_VAR\n\npump := (start OR pump) AND NOT stop_nc AND ol_ok;\nEND_PROGRAM\n"
+}

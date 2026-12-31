@@ -5,6 +5,7 @@ import { crossing, crossingMachine } from '../scenes/crossing';
 import { elevator, elevatorMachine } from '../scenes/elevator';
 import { motor, motorMachine } from '../scenes/motor';
 import { tank, tankMachine } from '../scenes/tank';
+import * as analog from './analog';
 import { bench } from './bench';
 import * as building from './building';
 import * as drills from './drills';
@@ -14,6 +15,7 @@ import * as lights from './lights';
 import * as lines from './lines';
 import * as motors from './motors';
 import * as process from './process';
+import * as repairs from './repairs';
 
 export const RIGS: Record<string, Rig> = {
   'E-01': drills.noContact,
@@ -42,6 +44,14 @@ export const RIGS: Record<string, Rig> = {
   'B-05': building.parkingRetain,
   'B-06': lights.stairs,
   'B-07': drills.toggle,
+  'D-01': repairs.dustFan,
+  'D-02': repairs.coolingPump,
+  'D-03': repairs.hoistCrane,
+  'D-04': repairs.coinBox,
+  'D-05': repairs.warnConveyor,
+  'A-01': analog.airTank,
+  'A-02': analog.weighHopper,
+  'A-03': analog.waveTank,
   'L-01': lights.corridor,
   'L-02': building.vending,
   'L-03': lines.inspection,

@@ -602,6 +602,146 @@
     "source_task": null
   },
   {
+    "exercise_id": "D-01",
+    "file": "d_01.json",
+    "tier": "debug",
+    "tier_label": "除錯練習",
+    "difficulty": 1,
+    "title": "手一放開，風機就停",
+    "tags": [
+      "除錯",
+      "自保持"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "D-02",
+    "file": "d_02.json",
+    "tier": "debug",
+    "tier_label": "除錯練習",
+    "difficulty": 2,
+    "title": "按啟動，泵浦沒有反應",
+    "tags": [
+      "除錯",
+      "常閉接線",
+      "斷線保護"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "D-03",
+    "file": "d_03.json",
+    "tier": "debug",
+    "tier_label": "除錯練習",
+    "difficulty": 2,
+    "title": "吊車的斷路器偶爾會跳脫",
+    "tags": [
+      "除錯",
+      "互鎖",
+      "接觸器"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "D-04",
+    "file": "d_04.json",
+    "tier": "debug",
+    "tier_label": "除錯練習",
+    "difficulty": 2,
+    "title": "投一枚 50 元，餘額卻亂跳",
+    "tags": [
+      "除錯",
+      "上升緣",
+      "計數"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "D-05",
+    "file": "d_05.json",
+    "tier": "debug",
+    "tier_label": "除錯練習",
+    "difficulty": 2,
+    "title": "警鈴響個不停，輸送帶不動",
+    "tags": [
+      "除錯",
+      "TON",
+      "計時器輸入"
+    ],
+    "default_mode": "LD",
+    "guided_count": 1,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "A-01",
+    "file": "a_01.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "4–20 mA 換算成壓力",
+    "tags": [
+      "類比",
+      "4–20 mA",
+      "比例換算",
+      "REAL"
+    ],
+    "default_mode": "ST",
+    "guided_count": 3,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "A-02",
+    "file": "a_02.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "秤重進料：訊號線斷了怎麼辦",
+    "tags": [
+      "類比",
+      "4–20 mA",
+      "斷線偵測",
+      "TON",
+      "栓鎖"
+    ],
+    "default_mode": "ST",
+    "guided_count": 3,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
+    "exercise_id": "A-03",
+    "file": "a_03.json",
+    "tier": "intermediate",
+    "tier_label": "進階控制",
+    "difficulty": 3,
+    "title": "水面一晃，警報就響個不停",
+    "tags": [
+      "類比",
+      "回差",
+      "警報",
+      "SET",
+      "RESET"
+    ],
+    "default_mode": "LD",
+    "guided_count": 2,
+    "widget": "io_panel",
+    "source_task": null
+  },
+  {
     "exercise_id": "BM-04",
     "file": "bm_04.json",
     "tier": "intermediate",

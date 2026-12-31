@@ -1,0 +1,344 @@
+{
+  "exercise_id": "A-01",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "Scale 4–20 mA to pressure",
+  "tags": [
+    "Analog",
+    "4–20 mA",
+    "Scaling",
+    "REAL"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "The pressure transmitter on an air tank turns **0 to 1000 kPa** into a current of **4 to 20 mA**. The analog input module then turns the current into the number `raw`: 4 mA is 4000 and 20 mA is 20000.\n\n- Scale `raw` to `pressure` in kPa. 4 mA must give 0, 20 mA must give 1000, and values in between follow the ratio.\n- When the signal is slightly out of range, `pressure` stays at 0 or 1000. It must not go negative or above 1000.\n- When `pressure` is **above 800**, `high_lamp` turns on.\n\nThe tank also has a mechanical gauge that does not go through the PLC. When your program is right, both numbers match. Every module uses its own number range (some 0 to 27648, some 0 to 4000), but the calculation is the same.",
+  "variables": [
+    {
+      "name": "raw",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "comment": "Pressure transmitter signal (4000 is 4 mA, 20000 is 20 mA)"
+    },
+    {
+      "name": "pressure",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "Scaled pressure (kPa)"
+    },
+    {
+      "name": "high_lamp",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "High-pressure warning lamp"
+    }
+  ],
+  "reference_st": "PROGRAM ScalePressure\nVAR_INPUT\n  raw : INT;\nEND_VAR\nVAR_OUTPUT\n  pressure : INT;\n  high_lamp : BOOL;\nEND_VAR\nVAR\n  kpa : REAL;\nEND_VAR\n\nkpa := INT_TO_REAL(raw - 4000) * 1000.0 / 16000.0;\npressure := REAL_TO_INT(LIMIT(0.0, kpa, 1000.0));\nhigh_lamp := pressure > 800;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Subtract the starting point, then apply the ratio",
+      "concept": "0 is sent as 4 mA, not as 0 mA, so subtract 4000 first. The remaining 0 to 16000 stands for 0 to 1000 kPa: multiply by 1000, then divide by 16000.",
+      "instruction_ld": "The ladder editor has no subtract or multiply block, so switch to ST for this exercise.",
+      "instruction_st": "Declare `kpa : REAL;`. Use `INT_TO_REAL(raw - 4000)` to convert to a real number before multiplying and dividing, then convert back with `REAL_TO_INT`. On a real PLC an INT only goes up to 32767, so multiplying an integer by 1000 first would overflow, and dividing first would lose the decimals.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "4 mA is 0 kPa",
+            "set": {
+              "raw": 4000
+            },
+            "expect": {
+              "pressure": 0
+            }
+          },
+          {
+            "name": "12 mA is right in the middle: 500 kPa",
+            "set": {
+              "raw": 12000
+            },
+            "expect": {
+              "pressure": 500
+            }
+          },
+          {
+            "name": "20 mA is 1000 kPa",
+            "set": {
+              "raw": 20000
+            },
+            "expect": {
+              "pressure": 1000
+            }
+          },
+          {
+            "name": "8 mA is 250 kPa",
+            "set": {
+              "raw": 8000
+            },
+            "expect": {
+              "pressure": 250
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Stay at the ends when out of range",
+      "concept": "The zero point of a transmitter drifts slowly. With no pressure in the tank it may send only 3.9 mA, which scales to a negative number. Negative pressure easily causes errors later in the program, so limit it first.",
+      "instruction_ld": "Same as above, use ST.",
+      "instruction_st": "Use `LIMIT(MN, IN, MX)` (minimum, input, maximum) to keep the real number between 0.0 and 1000.0, then convert it to an integer.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "4 mA is 0 kPa",
+            "set": {
+              "raw": 4000
+            },
+            "expect": {
+              "pressure": 0
+            }
+          },
+          {
+            "name": "12 mA is right in the middle: 500 kPa",
+            "set": {
+              "raw": 12000
+            },
+            "expect": {
+              "pressure": 500
+            }
+          },
+          {
+            "name": "20 mA is 1000 kPa",
+            "set": {
+              "raw": 20000
+            },
+            "expect": {
+              "pressure": 1000
+            }
+          },
+          {
+            "name": "8 mA is 250 kPa",
+            "set": {
+              "raw": 8000
+            },
+            "expect": {
+              "pressure": 250
+            }
+          },
+          {
+            "name": "Signal drifts to 3.8 mA, stays at 0",
+            "set": {
+              "raw": 3800
+            },
+            "expect": {
+              "pressure": 0
+            }
+          },
+          {
+            "name": "Signal goes above 20 mA, stays at 1000",
+            "set": {
+              "raw": 20400
+            },
+            "expect": {
+              "pressure": 1000
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Use the scaled number for the check",
+      "concept": "After scaling, write the rest of the program in kPa. It is readable, and if a transmitter with another range is fitted, only the scaling line changes.",
+      "instruction_ld": "Same as above, use ST.",
+      "instruction_st": "Compare `pressure` with 800 and assign the result to `high_lamp`. \"Above\" does not include 800 itself.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "4 mA is 0 kPa",
+            "set": {
+              "raw": 4000
+            },
+            "expect": {
+              "pressure": 0
+            }
+          },
+          {
+            "name": "12 mA is right in the middle: 500 kPa",
+            "set": {
+              "raw": 12000
+            },
+            "expect": {
+              "pressure": 500
+            }
+          },
+          {
+            "name": "20 mA is 1000 kPa",
+            "set": {
+              "raw": 20000
+            },
+            "expect": {
+              "pressure": 1000
+            }
+          },
+          {
+            "name": "8 mA is 250 kPa",
+            "set": {
+              "raw": 8000
+            },
+            "expect": {
+              "pressure": 250
+            }
+          },
+          {
+            "name": "Signal drifts to 3.8 mA, stays at 0",
+            "set": {
+              "raw": 3800
+            },
+            "expect": {
+              "pressure": 0
+            }
+          },
+          {
+            "name": "Signal goes above 20 mA, stays at 1000",
+            "set": {
+              "raw": 20400
+            },
+            "expect": {
+              "pressure": 1000
+            }
+          },
+          {
+            "name": "Exactly 800 kPa, lamp off",
+            "set": {
+              "raw": 16800
+            },
+            "expect": {
+              "pressure": 800,
+              "high_lamp": false
+            }
+          },
+          {
+            "name": "Above 800 kPa, lamp on",
+            "set": {
+              "raw": 17600
+            },
+            "expect": {
+              "pressure": 850,
+              "high_lamp": true
+            }
+          },
+          {
+            "name": "Back to 750 kPa, lamp off",
+            "set": {
+              "raw": 16000
+            },
+            "expect": {
+              "pressure": 750,
+              "high_lamp": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "4 mA is 0 kPa",
+        "set": {
+          "raw": 4000
+        },
+        "expect": {
+          "pressure": 0
+        }
+      },
+      {
+        "name": "12 mA is right in the middle: 500 kPa",
+        "set": {
+          "raw": 12000
+        },
+        "expect": {
+          "pressure": 500
+        }
+      },
+      {
+        "name": "20 mA is 1000 kPa",
+        "set": {
+          "raw": 20000
+        },
+        "expect": {
+          "pressure": 1000
+        }
+      },
+      {
+        "name": "8 mA is 250 kPa",
+        "set": {
+          "raw": 8000
+        },
+        "expect": {
+          "pressure": 250
+        }
+      },
+      {
+        "name": "Signal drifts to 3.8 mA, stays at 0",
+        "set": {
+          "raw": 3800
+        },
+        "expect": {
+          "pressure": 0
+        }
+      },
+      {
+        "name": "Signal goes above 20 mA, stays at 1000",
+        "set": {
+          "raw": 20400
+        },
+        "expect": {
+          "pressure": 1000
+        }
+      },
+      {
+        "name": "Exactly 800 kPa, lamp off",
+        "set": {
+          "raw": 16800
+        },
+        "expect": {
+          "pressure": 800,
+          "high_lamp": false
+        }
+      },
+      {
+        "name": "Above 800 kPa, lamp on",
+        "set": {
+          "raw": 17600
+        },
+        "expect": {
+          "pressure": 850,
+          "high_lamp": true
+        }
+      },
+      {
+        "name": "Back to 750 kPa, lamp off",
+        "set": {
+          "raw": 16000
+        },
+        "expect": {
+          "pressure": 750,
+          "high_lamp": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_A_01\nVAR_INPUT\n  raw : INT;  (* Pressure transmitter signal (4000 is 4 mA, 20000 is 20 mA) *)\nEND_VAR\nVAR_OUTPUT\n  pressure : INT;  (* Scaled pressure (kPa) *)\n  high_lamp : BOOL;  (* High-pressure warning lamp *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n"
+}

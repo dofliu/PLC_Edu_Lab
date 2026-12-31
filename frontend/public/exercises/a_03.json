@@ -1,0 +1,531 @@
+{
+  "exercise_id": "A-03",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "水面一晃，警報就響個不停",
+  "tags": [
+    "類比",
+    "回差",
+    "警報",
+    "SET",
+    "RESET"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "水槽進水的時候，水面會上下晃 20 mm 左右。水位剛好在警報點附近，警報就會響一下、停一下，一分鐘幾十次，操作員最後乾脆把它關掉。\n\n解法是讓「觸發」和「解除」用不同的數字，中間那一段維持原樣，這叫**回差**（hysteresis）。\n\n- `level` **到 800**，`hi_alarm` 響；要**降到 750** 才解除。\n- `level` **降到 200**，`lo_alarm` 響；要**升到 250** 才解除。\n- 800、750、200、250 這四個數字本身都算到了。\n\n起始的程式只用了一個數字。先執行，看水面在 800 附近晃的時候，警報響了幾次。",
+  "variables": [
+    {
+      "name": "level",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "comment": "水位（mm，已經換算好）"
+    },
+    {
+      "name": "hi_alarm",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "高水位警報"
+    },
+    {
+      "name": "lo_alarm",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "低水位警報"
+    }
+  ],
+  "reference_st": "PROGRAM AlarmBand\nVAR_INPUT\n  level : INT;\nEND_VAR\nVAR_OUTPUT\n  hi_alarm : BOOL;\n  lo_alarm : BOOL;\nEND_VAR\n\nIF level >= 800 THEN\n  hi_alarm := TRUE;\nELSIF level <= 750 THEN\n  hi_alarm := FALSE;\nEND_IF;\n\nIF level <= 200 THEN\n  lo_alarm := TRUE;\nELSIF level >= 250 THEN\n  lo_alarm := FALSE;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：高水位：800 觸發，750 解除",
+      "concept": "一般線圈每次掃描都跟著條件變，水面一晃它就跟著晃。改成 SET 之後，到過 800 就會記住，再用另一個數字來清除。",
+      "instruction_ld": "點 `hi_alarm` 線圈，切換成 SET（括號中間出現 S）。再按這條迴路的「複製」，把複本的比較符號點成 ≤、數字改成 750，線圈切換成 RESET（出現 R）。",
+      "instruction_st": "用 `IF level >= 800 THEN … ELSIF level <= 750 THEN … END_IF;`。中間那一段什麼都不寫，警報就會維持原樣。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "水位正常",
+            "set": {
+              "level": 500
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "790，還沒到",
+            "set": {
+              "level": 790
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "到 800，高水位警報",
+            "set": {
+              "level": 800
+            },
+            "expect": {
+              "hi_alarm": true,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "晃到 790，警報不能斷",
+            "set": {
+              "level": 790
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": true
+            }
+          },
+          {
+            "name": "晃到 760，還是要響",
+            "set": {
+              "level": 760
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": true
+            }
+          },
+          {
+            "name": "降到 750，解除",
+            "set": {
+              "level": 750
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "晃回 790，不會又響",
+            "set": {
+              "level": 790
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "再到 810，重新警報",
+            "set": {
+              "level": 810
+            },
+            "expect": {
+              "hi_alarm": true
+            }
+          },
+          {
+            "name": "一下子降到 500，解除",
+            "set": {
+              "level": 500
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：低水位：200 觸發，250 解除",
+      "concept": "低水位的方向相反：往下觸發，往上解除。解除的數字一定要在離開危險的那一邊。",
+      "instruction_ld": "`lo_alarm` 那一條照做：線圈切換成 SET，複製一條，改成 `level >= 250`，線圈切換成 RESET。",
+      "instruction_st": "照高水位的寫法再寫一段，把方向和數字換掉。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "水位正常",
+            "set": {
+              "level": 500
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "790，還沒到",
+            "set": {
+              "level": 790
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "到 800，高水位警報",
+            "set": {
+              "level": 800
+            },
+            "expect": {
+              "hi_alarm": true,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "晃到 790，警報不能斷",
+            "set": {
+              "level": 790
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": true
+            }
+          },
+          {
+            "name": "晃到 760，還是要響",
+            "set": {
+              "level": 760
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": true
+            }
+          },
+          {
+            "name": "降到 750，解除",
+            "set": {
+              "level": 750
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "晃回 790，不會又響",
+            "set": {
+              "level": 790
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "再到 810，重新警報",
+            "set": {
+              "level": 810
+            },
+            "expect": {
+              "hi_alarm": true
+            }
+          },
+          {
+            "name": "一下子降到 500，解除",
+            "set": {
+              "level": 500
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "210，還沒到",
+            "set": {
+              "level": 210
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "到 200，低水位警報",
+            "set": {
+              "level": 200
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": true
+            }
+          },
+          {
+            "name": "晃到 220，警報不能斷",
+            "set": {
+              "level": 220
+            },
+            "cycles": 2,
+            "expect": {
+              "lo_alarm": true
+            }
+          },
+          {
+            "name": "晃到 240，還是要響",
+            "set": {
+              "level": 240
+            },
+            "cycles": 2,
+            "expect": {
+              "lo_alarm": true
+            }
+          },
+          {
+            "name": "升到 250，解除",
+            "set": {
+              "level": 250
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "晃回 210，不會又響",
+            "set": {
+              "level": 210
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "水位正常",
+        "set": {
+          "level": 500
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "790，還沒到",
+        "set": {
+          "level": 790
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "到 800，高水位警報",
+        "set": {
+          "level": 800
+        },
+        "expect": {
+          "hi_alarm": true,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "晃到 790，警報不能斷",
+        "set": {
+          "level": 790
+        },
+        "cycles": 2,
+        "expect": {
+          "hi_alarm": true
+        }
+      },
+      {
+        "name": "晃到 760，還是要響",
+        "set": {
+          "level": 760
+        },
+        "cycles": 2,
+        "expect": {
+          "hi_alarm": true
+        }
+      },
+      {
+        "name": "降到 750，解除",
+        "set": {
+          "level": 750
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "晃回 790，不會又響",
+        "set": {
+          "level": 790
+        },
+        "cycles": 2,
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "再到 810，重新警報",
+        "set": {
+          "level": 810
+        },
+        "expect": {
+          "hi_alarm": true
+        }
+      },
+      {
+        "name": "一下子降到 500，解除",
+        "set": {
+          "level": 500
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "210，還沒到",
+        "set": {
+          "level": 210
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "到 200，低水位警報",
+        "set": {
+          "level": 200
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": true
+        }
+      },
+      {
+        "name": "晃到 220，警報不能斷",
+        "set": {
+          "level": 220
+        },
+        "cycles": 2,
+        "expect": {
+          "lo_alarm": true
+        }
+      },
+      {
+        "name": "晃到 240，還是要響",
+        "set": {
+          "level": 240
+        },
+        "cycles": 2,
+        "expect": {
+          "lo_alarm": true
+        }
+      },
+      {
+        "name": "升到 250，解除",
+        "set": {
+          "level": 250
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "晃回 210，不會又響",
+        "set": {
+          "level": 210
+        },
+        "cycles": 2,
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_A_03",
+    "variables": [
+      {
+        "name": "level",
+        "type": "INT",
+        "dir": "VAR_INPUT",
+        "comment": "水位（mm，已經換算好）"
+      },
+      {
+        "name": "hi_alarm",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "高水位警報"
+      },
+      {
+        "name": "lo_alarm",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "低水位警報"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "高水位警報：只看 800 一個數字",
+        "logic": {
+          "kind": "compare",
+          "id": "cmp1",
+          "op": "GE",
+          "left": "level",
+          "right": "800"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "hi_alarm"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "低水位警報：只看 200 一個數字",
+        "logic": {
+          "kind": "compare",
+          "id": "cmp2",
+          "op": "LE",
+          "left": "level",
+          "right": "200"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c2",
+            "op": "NORMAL",
+            "var": "lo_alarm"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_A_03\nVAR_INPUT\n  level : INT;\nEND_VAR\nVAR_OUTPUT\n  hi_alarm : BOOL;\n  lo_alarm : BOOL;\nEND_VAR\n\nhi_alarm := level >= 800;\nlo_alarm := level <= 200;\nEND_PROGRAM\n"
+}

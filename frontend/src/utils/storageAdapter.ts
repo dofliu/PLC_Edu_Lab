@@ -37,7 +37,7 @@ export const EMPTY_STUDENT_PROFILE: StudentProfile = {
 };
 
 export const DEFAULT_TEACHER_CONFIG_VALUE: TeacherConfig = {
-  enabledTiers: { element: true, warmup: true, basic: true, intermediate: true, advanced: true },
+  enabledTiers: { element: true, warmup: true, basic: true, debug: true, intermediate: true, advanced: true },
   disabledIds: [],
   allowRefPreview: true,
   hideReferenceBtn: false,
@@ -124,6 +124,7 @@ export function normalizeTeacherConfig(raw: unknown, fallbackPin = ''): TeacherC
       element: p.enabledTiers?.element ?? p.enabledTiers?.warmup ?? true,
       warmup: p.enabledTiers?.warmup ?? true,
       basic: p.enabledTiers?.basic ?? true,
+      debug: p.enabledTiers?.debug ?? p.enabledTiers?.basic ?? true,
       intermediate: p.enabledTiers?.intermediate ?? true,
       advanced: p.enabledTiers?.advanced ?? true,
     },

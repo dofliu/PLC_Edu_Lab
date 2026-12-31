@@ -1,0 +1,477 @@
+{
+  "exercise_id": "D-05",
+  "tier": "debug",
+  "tier_label": "除錯練習",
+  "difficulty": 2,
+  "title": "警鈴響個不停，輸送帶不動",
+  "tags": [
+    "除錯",
+    "TON",
+    "計時器輸入"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "**報修單**：按了 `start`，警鈴一直響，輸送帶就是不動。老師傅說，按住不放 3 秒會動，手一放開又變回警鈴。\n\n原本的要求：\n\n- 按一下 `start`，警鈴 `horn` 先響 **3 秒**，提醒旁邊的人離開。\n- 響滿 3 秒，警鈴停，輸送帶 `conveyor` 開始轉。\n- 按 `stop`，全部停止。下次啟動，警鈴要從頭響 3 秒。\n\n程式已經寫好了，但是有一個地方不對。先按「執行」，照報修單操作一次，親眼看到問題，再找原因。要改的只有一個地方。找問題的時候，盯著計時器上的時間看。",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "啟動按鈕"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "停止按鈕"
+    },
+    {
+      "name": "horn",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "啟動前的警鈴"
+    },
+    {
+      "name": "conveyor",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "輸送帶"
+    },
+    {
+      "name": "run",
+      "type": "BOOL",
+      "dir": "VAR",
+      "comment": "運轉記憶"
+    },
+    {
+      "name": "t1",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "警鈴計時器"
+    }
+  ],
+  "reference_st": "PROGRAM WarnConveyor\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  horn : BOOL;\n  conveyor : BOOL;\nEND_VAR\nVAR\n  run : BOOL;\n  t1 : TON;\nEND_VAR\n\nrun := (start OR run) AND NOT stop;\nt1(IN := run, PT := T#3s);\nhorn := run AND NOT t1.Q;\nconveyor := run AND t1.Q;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：看計時器的時間為什麼歸零",
+      "concept": "TON 的輸入要**一直**接通到時間滿。執行的時候看 `t1`：手一放開，時間就回到 0，因為它的輸入接在按鈕上，不是接在會保持的訊號上。",
+      "instruction_ld": "把第 2 條迴路的 `start` 接點改選成 `run`。",
+      "instruction_st": "把計時器的輸入改掉，寫成 `t1(IN := run, PT := T#3s);`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "開機，都不動作",
+            "set": {
+              "start": false,
+              "stop": false
+            },
+            "expect": {
+              "horn": false,
+              "conveyor": false
+            }
+          },
+          {
+            "name": "按下 start，警鈴響",
+            "set": {
+              "start": true
+            },
+            "cycles": 3,
+            "expect": {
+              "horn": true,
+              "conveyor": false
+            }
+          },
+          {
+            "name": "放開 start，警鈴繼續響",
+            "set": {
+              "start": false
+            },
+            "ms": 2000,
+            "expect": {
+              "horn": true,
+              "conveyor": false
+            }
+          },
+          {
+            "name": "響滿 3 秒，輸送帶開始轉",
+            "set": {},
+            "ms": 1200,
+            "expect": {
+              "horn": false,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "一直轉下去",
+            "set": {},
+            "ms": 1000,
+            "expect": {
+              "horn": false,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "按 stop，全部停止",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "horn": false,
+              "conveyor": false
+            }
+          },
+          {
+            "name": "放開 stop，維持停止",
+            "set": {
+              "stop": false
+            },
+            "cycles": 3,
+            "expect": {
+              "horn": false,
+              "conveyor": false
+            }
+          },
+          {
+            "name": "再啟動，警鈴要重新響",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "horn": true,
+              "conveyor": false
+            }
+          },
+          {
+            "name": "放開 start，還沒滿 3 秒",
+            "set": {
+              "start": false
+            },
+            "ms": 2200,
+            "expect": {
+              "horn": true,
+              "conveyor": false
+            }
+          },
+          {
+            "name": "響滿 3 秒，輸送帶轉",
+            "set": {},
+            "ms": 1000,
+            "expect": {
+              "horn": false,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "start 和 stop 一起按，要停",
+            "set": {
+              "start": true,
+              "stop": true
+            },
+            "cycles": 2,
+            "expect": {
+              "horn": false,
+              "conveyor": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "開機，都不動作",
+        "set": {
+          "start": false,
+          "stop": false
+        },
+        "expect": {
+          "horn": false,
+          "conveyor": false
+        }
+      },
+      {
+        "name": "按下 start，警鈴響",
+        "set": {
+          "start": true
+        },
+        "cycles": 3,
+        "expect": {
+          "horn": true,
+          "conveyor": false
+        }
+      },
+      {
+        "name": "放開 start，警鈴繼續響",
+        "set": {
+          "start": false
+        },
+        "ms": 2000,
+        "expect": {
+          "horn": true,
+          "conveyor": false
+        }
+      },
+      {
+        "name": "響滿 3 秒，輸送帶開始轉",
+        "set": {},
+        "ms": 1200,
+        "expect": {
+          "horn": false,
+          "conveyor": true
+        }
+      },
+      {
+        "name": "一直轉下去",
+        "set": {},
+        "ms": 1000,
+        "expect": {
+          "horn": false,
+          "conveyor": true
+        }
+      },
+      {
+        "name": "按 stop，全部停止",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "horn": false,
+          "conveyor": false
+        }
+      },
+      {
+        "name": "放開 stop，維持停止",
+        "set": {
+          "stop": false
+        },
+        "cycles": 3,
+        "expect": {
+          "horn": false,
+          "conveyor": false
+        }
+      },
+      {
+        "name": "再啟動，警鈴要重新響",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "horn": true,
+          "conveyor": false
+        }
+      },
+      {
+        "name": "放開 start，還沒滿 3 秒",
+        "set": {
+          "start": false
+        },
+        "ms": 2200,
+        "expect": {
+          "horn": true,
+          "conveyor": false
+        }
+      },
+      {
+        "name": "響滿 3 秒，輸送帶轉",
+        "set": {},
+        "ms": 1000,
+        "expect": {
+          "horn": false,
+          "conveyor": true
+        }
+      },
+      {
+        "name": "start 和 stop 一起按，要停",
+        "set": {
+          "start": true,
+          "stop": true
+        },
+        "cycles": 2,
+        "expect": {
+          "horn": false,
+          "conveyor": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_D_05",
+    "variables": [
+      {
+        "name": "start",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "啟動按鈕"
+      },
+      {
+        "name": "stop",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "停止按鈕"
+      },
+      {
+        "name": "horn",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "啟動前的警鈴"
+      },
+      {
+        "name": "conveyor",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "輸送帶"
+      },
+      {
+        "name": "run",
+        "type": "BOOL",
+        "dir": "VAR",
+        "comment": "運轉記憶"
+      },
+      {
+        "name": "t1",
+        "type": "TON",
+        "dir": "VAR",
+        "comment": "警鈴計時器"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "記住「已經啟動」",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "parallel",
+              "id": "p1",
+              "branches": [
+                {
+                  "kind": "contact",
+                  "id": "n1",
+                  "op": "NO",
+                  "var": "start"
+                },
+                {
+                  "kind": "contact",
+                  "id": "n2",
+                  "op": "NO",
+                  "var": "run"
+                }
+              ]
+            },
+            {
+              "kind": "contact",
+              "id": "n3",
+              "op": "NC",
+              "var": "stop"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "run"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "警鈴響 3 秒",
+        "logic": {
+          "kind": "contact",
+          "id": "n4",
+          "op": "NO",
+          "var": "start"
+        },
+        "outputs": [
+          {
+            "kind": "fb",
+            "id": "fb1",
+            "fb_type": "TON",
+            "instance": "t1",
+            "params": {
+              "PT": "T#3s"
+            },
+            "eno_outputs": []
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "comment": "還沒滿 3 秒，警鈴響",
+        "logic": {
+          "kind": "series",
+          "id": "s2",
+          "items": [
+            {
+              "kind": "contact",
+              "id": "n5",
+              "op": "NO",
+              "var": "run"
+            },
+            {
+              "kind": "contact",
+              "id": "n6",
+              "op": "NC",
+              "var": "t1.Q"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c2",
+            "op": "NORMAL",
+            "var": "horn"
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "comment": "滿 3 秒，輸送帶轉",
+        "logic": {
+          "kind": "series",
+          "id": "s3",
+          "items": [
+            {
+              "kind": "contact",
+              "id": "n7",
+              "op": "NO",
+              "var": "run"
+            },
+            {
+              "kind": "contact",
+              "id": "n8",
+              "op": "NO",
+              "var": "t1.Q"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c3",
+            "op": "NORMAL",
+            "var": "conveyor"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_D_05\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  horn : BOOL;\n  conveyor : BOOL;\nEND_VAR\nVAR\n  run : BOOL;\n  t1 : TON;\nEND_VAR\n\nrun := (start OR run) AND NOT stop;\nt1(IN := start, PT := T#3s);\nhorn := run AND NOT t1.Q;\nconveyor := run AND t1.Q;\nEND_PROGRAM\n"
+}

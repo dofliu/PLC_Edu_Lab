@@ -1,0 +1,715 @@
+{
+  "exercise_id": "A-02",
+  "tier": "intermediate",
+  "tier_label": "進階控制",
+  "difficulty": 3,
+  "title": "秤重進料：訊號線斷了怎麼辦",
+  "tags": [
+    "類比",
+    "4–20 mA",
+    "斷線偵測",
+    "TON",
+    "栓鎖"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "ST",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "料斗下面的荷重元送出 4–20 mA：**4 mA 是 0 公斤，20 mA 是 500 公斤**，`raw` 是 4000 到 20000。按 `start` 開始進料，滿 **400 公斤**就關閥。\n\n要是進料到一半，訊號線被扯斷了，電流變成 0，程式會以為料斗是空的，閥永遠不關，料就滿出來。所以要多做一件事：分辨「沒有料」和「沒有訊號」。這也是起點用 4 mA、不用 0 mA 的原因。\n\n- `raw` 換算成 `weight`（公斤）。`start` 按一下就保持進料，`weight` 滿 400 就關閥。\n- `raw` **低於 3600**（3.6 mA）持續 **0.5 秒**，就是斷線：`wire_break` 亮，`fill_valve` 關閉。只閃斷一下不算。\n- 訊號不正常的時候，`weight` 停在最後一次正常的數字，不要跟著掉到負的。\n- 警報要記住。訊號恢復之後按 `reset` 才解除，解除之後閥也不會自己打開，要重新按 `start`。訊號還沒恢復，按 `reset` 沒有用。",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "進料啟動按鈕"
+    },
+    {
+      "name": "reset",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "警報復歸按鈕"
+    },
+    {
+      "name": "raw",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "comment": "秤重訊號（4000 是 4 mA，20000 是 20 mA）"
+    },
+    {
+      "name": "weight",
+      "type": "INT",
+      "dir": "VAR_OUTPUT",
+      "comment": "料斗重量（kg）"
+    },
+    {
+      "name": "fill_valve",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "進料閥"
+    },
+    {
+      "name": "wire_break",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "斷線警報燈"
+    },
+    {
+      "name": "t_break",
+      "type": "TON",
+      "dir": "VAR",
+      "comment": "斷線確認計時器"
+    }
+  ],
+  "reference_st": "PROGRAM WeighFill\nVAR_INPUT\n  start : BOOL;\n  reset : BOOL;\n  raw : INT;\nEND_VAR\nVAR_OUTPUT\n  weight : INT;\n  fill_valve : BOOL;\n  wire_break : BOOL;\nEND_VAR\nVAR\n  t_break : TON;\nEND_VAR\n\nIF raw >= 3600 THEN\n  weight := REAL_TO_INT(INT_TO_REAL(raw - 4000) * 500.0 / 16000.0);\nEND_IF;\n\nt_break(IN := raw < 3600, PT := T#500ms);\nIF t_break.Q THEN\n  wire_break := TRUE;\nELSIF reset AND raw >= 3600 THEN\n  wire_break := FALSE;\nEND_IF;\n\nfill_valve := (start OR fill_valve) AND weight < 400 AND NOT wire_break;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：換算重量，滿 400 公斤關閥",
+      "concept": "換算的方法和 A-01 一樣：扣掉 4000，再乘上比例。這次 16000 對應 500 公斤。進料是自保持，重量到了就切斷。",
+      "instruction_ld": "階梯圖編輯器沒有減法和乘法的方塊，這一題切換到 ST 來寫。",
+      "instruction_st": "先算 `weight`，再寫 `fill_valve` 的自保持，把 `weight < 400` 用 AND 串上去。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "料斗是空的，閥關著",
+            "set": {
+              "start": false,
+              "reset": false,
+              "raw": 4000
+            },
+            "expect": {
+              "weight": 0,
+              "fill_valve": false,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "按 start，開始進料",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "fill_valve": true,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "放開 start，繼續進料",
+            "set": {
+              "start": false,
+              "raw": 10400
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 200,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "滿 400 公斤，關閥",
+            "set": {
+              "raw": 16800
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 400,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "料放掉了，閥不會自己打開",
+            "set": {
+              "raw": 4000
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 0,
+              "fill_valve": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：低於 3.6 mA 滿 0.5 秒，就是斷線",
+      "concept": "正常的傳送器最低也會送出 3.8 mA 左右，低於 3.6 mA 就當作訊號有問題：線斷了、沒有電源，或是傳送器自己故障，這是業界的慣例（NAMUR NE 43）。用計時器確認 0.5 秒，插頭晃一下才不會誤報。",
+      "instruction_ld": "同上，用 ST。",
+      "instruction_st": "宣告 `t_break : TON;`，輸入是 `raw < 3600`。時間到就把 `wire_break` 設成 TRUE，進料的條件再串上「沒有斷線」。換算重量的那一段用 IF 包起來，`raw` 正常才更新。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "料斗是空的，閥關著",
+            "set": {
+              "start": false,
+              "reset": false,
+              "raw": 4000
+            },
+            "expect": {
+              "weight": 0,
+              "fill_valve": false,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "按 start，開始進料",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "fill_valve": true,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "放開 start，繼續進料",
+            "set": {
+              "start": false,
+              "raw": 10400
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 200,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "滿 400 公斤，關閥",
+            "set": {
+              "raw": 16800
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 400,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "料放掉了，閥不會自己打開",
+            "set": {
+              "raw": 4000
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 0,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "訊號飄到 3.8 mA，不算斷線",
+            "set": {
+              "raw": 3800
+            },
+            "ms": 1500,
+            "expect": {
+              "wire_break": false
+            }
+          },
+          {
+            "name": "再進一次料",
+            "set": {
+              "start": true,
+              "raw": 4000
+            },
+            "cycles": 2,
+            "expect": {
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "進到 200 公斤",
+            "set": {
+              "start": false,
+              "raw": 10400
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 200,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "訊號閃斷 0.2 秒，還不算斷線",
+            "set": {
+              "raw": 0
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 200,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "訊號回來，繼續進料",
+            "set": {
+              "raw": 10720
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 210,
+              "fill_valve": true,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "訊號線斷了，警報亮，閥關閉",
+            "set": {
+              "raw": 0
+            },
+            "cycles": 8,
+            "expect": {
+              "weight": 210,
+              "fill_valve": false,
+              "wire_break": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：訊號恢復，按復歸才解除",
+      "concept": "警報要讓人看得到，也要等人確認線已經接好。訊號一恢復就自己開閥是危險的，因為有人可能正在料斗旁邊接線。",
+      "instruction_ld": "同上，用 ST。",
+      "instruction_st": "`reset` 按下、而且 `raw` 已經正常，才把 `wire_break` 設回 FALSE。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "料斗是空的，閥關著",
+            "set": {
+              "start": false,
+              "reset": false,
+              "raw": 4000
+            },
+            "expect": {
+              "weight": 0,
+              "fill_valve": false,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "按 start，開始進料",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "fill_valve": true,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "放開 start，繼續進料",
+            "set": {
+              "start": false,
+              "raw": 10400
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 200,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "滿 400 公斤，關閥",
+            "set": {
+              "raw": 16800
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 400,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "料放掉了，閥不會自己打開",
+            "set": {
+              "raw": 4000
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 0,
+              "fill_valve": false
+            }
+          },
+          {
+            "name": "訊號飄到 3.8 mA，不算斷線",
+            "set": {
+              "raw": 3800
+            },
+            "ms": 1500,
+            "expect": {
+              "wire_break": false
+            }
+          },
+          {
+            "name": "再進一次料",
+            "set": {
+              "start": true,
+              "raw": 4000
+            },
+            "cycles": 2,
+            "expect": {
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "進到 200 公斤",
+            "set": {
+              "start": false,
+              "raw": 10400
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 200,
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "訊號閃斷 0.2 秒，還不算斷線",
+            "set": {
+              "raw": 0
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 200,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "訊號回來，繼續進料",
+            "set": {
+              "raw": 10720
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 210,
+              "fill_valve": true,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "訊號線斷了，警報亮，閥關閉",
+            "set": {
+              "raw": 0
+            },
+            "cycles": 8,
+            "expect": {
+              "weight": 210,
+              "fill_valve": false,
+              "wire_break": true
+            }
+          },
+          {
+            "name": "斷線的時候按 start，不能進料",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "fill_valve": false,
+              "wire_break": true
+            }
+          },
+          {
+            "name": "線還沒接好，按 reset 沒有用",
+            "set": {
+              "start": false,
+              "reset": true
+            },
+            "cycles": 2,
+            "expect": {
+              "fill_valve": false,
+              "wire_break": true
+            }
+          },
+          {
+            "name": "放開 reset",
+            "set": {
+              "reset": false
+            },
+            "expect": {
+              "wire_break": true
+            }
+          },
+          {
+            "name": "線接好了，警報還要記著",
+            "set": {
+              "raw": 10720
+            },
+            "cycles": 3,
+            "expect": {
+              "weight": 210,
+              "fill_valve": false,
+              "wire_break": true
+            }
+          },
+          {
+            "name": "按 reset，警報解除",
+            "set": {
+              "reset": true
+            },
+            "expect": {
+              "fill_valve": false,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "放開 reset，閥不會自己打開",
+            "set": {
+              "reset": false
+            },
+            "cycles": 3,
+            "expect": {
+              "fill_valve": false,
+              "wire_break": false
+            }
+          },
+          {
+            "name": "重新按 start，繼續進料",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "fill_valve": true
+            }
+          },
+          {
+            "name": "滿 400 公斤，關閥",
+            "set": {
+              "start": false,
+              "raw": 16800
+            },
+            "cycles": 2,
+            "expect": {
+              "weight": 400,
+              "fill_valve": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "料斗是空的，閥關著",
+        "set": {
+          "start": false,
+          "reset": false,
+          "raw": 4000
+        },
+        "expect": {
+          "weight": 0,
+          "fill_valve": false,
+          "wire_break": false
+        }
+      },
+      {
+        "name": "按 start，開始進料",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "fill_valve": true,
+          "wire_break": false
+        }
+      },
+      {
+        "name": "放開 start，繼續進料",
+        "set": {
+          "start": false,
+          "raw": 10400
+        },
+        "cycles": 3,
+        "expect": {
+          "weight": 200,
+          "fill_valve": true
+        }
+      },
+      {
+        "name": "滿 400 公斤，關閥",
+        "set": {
+          "raw": 16800
+        },
+        "cycles": 2,
+        "expect": {
+          "weight": 400,
+          "fill_valve": false
+        }
+      },
+      {
+        "name": "料放掉了，閥不會自己打開",
+        "set": {
+          "raw": 4000
+        },
+        "cycles": 3,
+        "expect": {
+          "weight": 0,
+          "fill_valve": false
+        }
+      },
+      {
+        "name": "訊號飄到 3.8 mA，不算斷線",
+        "set": {
+          "raw": 3800
+        },
+        "ms": 1500,
+        "expect": {
+          "wire_break": false
+        }
+      },
+      {
+        "name": "再進一次料",
+        "set": {
+          "start": true,
+          "raw": 4000
+        },
+        "cycles": 2,
+        "expect": {
+          "fill_valve": true
+        }
+      },
+      {
+        "name": "進到 200 公斤",
+        "set": {
+          "start": false,
+          "raw": 10400
+        },
+        "cycles": 2,
+        "expect": {
+          "weight": 200,
+          "fill_valve": true
+        }
+      },
+      {
+        "name": "訊號閃斷 0.2 秒，還不算斷線",
+        "set": {
+          "raw": 0
+        },
+        "cycles": 2,
+        "expect": {
+          "weight": 200,
+          "wire_break": false
+        }
+      },
+      {
+        "name": "訊號回來，繼續進料",
+        "set": {
+          "raw": 10720
+        },
+        "cycles": 3,
+        "expect": {
+          "weight": 210,
+          "fill_valve": true,
+          "wire_break": false
+        }
+      },
+      {
+        "name": "訊號線斷了，警報亮，閥關閉",
+        "set": {
+          "raw": 0
+        },
+        "cycles": 8,
+        "expect": {
+          "weight": 210,
+          "fill_valve": false,
+          "wire_break": true
+        }
+      },
+      {
+        "name": "斷線的時候按 start，不能進料",
+        "set": {
+          "start": true
+        },
+        "cycles": 2,
+        "expect": {
+          "fill_valve": false,
+          "wire_break": true
+        }
+      },
+      {
+        "name": "線還沒接好，按 reset 沒有用",
+        "set": {
+          "start": false,
+          "reset": true
+        },
+        "cycles": 2,
+        "expect": {
+          "fill_valve": false,
+          "wire_break": true
+        }
+      },
+      {
+        "name": "放開 reset",
+        "set": {
+          "reset": false
+        },
+        "expect": {
+          "wire_break": true
+        }
+      },
+      {
+        "name": "線接好了，警報還要記著",
+        "set": {
+          "raw": 10720
+        },
+        "cycles": 3,
+        "expect": {
+          "weight": 210,
+          "fill_valve": false,
+          "wire_break": true
+        }
+      },
+      {
+        "name": "按 reset，警報解除",
+        "set": {
+          "reset": true
+        },
+        "expect": {
+          "fill_valve": false,
+          "wire_break": false
+        }
+      },
+      {
+        "name": "放開 reset，閥不會自己打開",
+        "set": {
+          "reset": false
+        },
+        "cycles": 3,
+        "expect": {
+          "fill_valve": false,
+          "wire_break": false
+        }
+      },
+      {
+        "name": "重新按 start，繼續進料",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "fill_valve": true
+        }
+      },
+      {
+        "name": "滿 400 公斤，關閥",
+        "set": {
+          "start": false,
+          "raw": 16800
+        },
+        "cycles": 2,
+        "expect": {
+          "weight": 400,
+          "fill_valve": false
+        }
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_A_02\nVAR_INPUT\n  start : BOOL;  (* 進料啟動按鈕 *)\n  reset : BOOL;  (* 警報復歸按鈕 *)\n  raw : INT;  (* 秤重訊號（4000 是 4 mA，20000 是 20 mA） *)\nEND_VAR\nVAR_OUTPUT\n  weight : INT;  (* 料斗重量（kg） *)\n  fill_valve : BOOL;  (* 進料閥 *)\n  wire_break : BOOL;  (* 斷線警報燈 *)\nEND_VAR\nVAR\n  t_break : TON;  (* 斷線確認計時器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n"
+}

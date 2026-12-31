@@ -1,0 +1,270 @@
+{
+  "exercise_id": "D-01",
+  "tier": "debug",
+  "tier_label": "除錯練習",
+  "difficulty": 1,
+  "title": "手一放開，風機就停",
+  "tags": [
+    "除錯",
+    "自保持"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "**報修單**：按住 `start`，除塵風機會轉；手一放開就停了。\n\n原本的要求：\n\n- 按一下 `start`，`fan` 開始轉，放開之後繼續轉。\n- 按 `stop`，`fan` 停止，放開之後也不會自己再轉起來。\n- 兩顆一起按的時候，要停。\n\n程式已經寫好了，但是有一個地方不對。先按「執行」，照報修單操作一次，親眼看到問題，再找原因。要改的只有一個地方。",
+  "variables": [
+    {
+      "name": "start",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "啟動按鈕"
+    },
+    {
+      "name": "stop",
+      "type": "BOOL",
+      "dir": "VAR_INPUT",
+      "comment": "停止按鈕"
+    },
+    {
+      "name": "fan",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "除塵風機"
+    }
+  ],
+  "reference_st": "PROGRAM DustFan\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fan : BOOL;\nEND_VAR\n\nfan := (start OR fan) AND NOT stop;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：找出放開之後少了哪一條路",
+      "concept": "執行的時候看階梯圖的顏色：按住 `start`，電一路通到線圈；放開之後，電在 `start` 這個接點就斷了，沒有別的路可以走。",
+      "instruction_ld": "選取 `start` 接點，按「＋與「start」並聯」，把新接點選成 `fan`（常開）。`stop` 要留在並聯的外面。",
+      "instruction_st": "在 `start` 旁邊補上 `OR fan`，並且用括號包起來，寫成 `fan := (start OR fan) AND NOT stop;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "開機，風機不轉",
+            "set": {
+              "start": false,
+              "stop": false
+            },
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "按下 start，風機轉",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "放開 start，風機繼續轉",
+            "set": {
+              "start": false
+            },
+            "cycles": 5,
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "按 stop，風機停",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "放開 stop，不會自己再轉",
+            "set": {
+              "stop": false
+            },
+            "cycles": 3,
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "再按 start，又能啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "fan": true
+            }
+          },
+          {
+            "name": "start 還按著，按 stop，要停",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "fan": false
+            }
+          },
+          {
+            "name": "兩顆都放開，維持停止",
+            "set": {
+              "start": false,
+              "stop": false
+            },
+            "cycles": 2,
+            "expect": {
+              "fan": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "開機，風機不轉",
+        "set": {
+          "start": false,
+          "stop": false
+        },
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "按下 start，風機轉",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "放開 start，風機繼續轉",
+        "set": {
+          "start": false
+        },
+        "cycles": 5,
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "按 stop，風機停",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "放開 stop，不會自己再轉",
+        "set": {
+          "stop": false
+        },
+        "cycles": 3,
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "再按 start，又能啟動",
+        "set": {
+          "start": true
+        },
+        "expect": {
+          "fan": true
+        }
+      },
+      {
+        "name": "start 還按著，按 stop，要停",
+        "set": {
+          "stop": true
+        },
+        "expect": {
+          "fan": false
+        }
+      },
+      {
+        "name": "兩顆都放開，維持停止",
+        "set": {
+          "start": false,
+          "stop": false
+        },
+        "cycles": 2,
+        "expect": {
+          "fan": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_D_01",
+    "variables": [
+      {
+        "name": "start",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "啟動按鈕"
+      },
+      {
+        "name": "stop",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "停止按鈕"
+      },
+      {
+        "name": "fan",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "除塵風機"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "按 start 啟動，按 stop 停止",
+        "logic": {
+          "kind": "series",
+          "id": "s1",
+          "items": [
+            {
+              "kind": "contact",
+              "id": "n1",
+              "op": "NO",
+              "var": "start"
+            },
+            {
+              "kind": "contact",
+              "id": "n2",
+              "op": "NC",
+              "var": "stop"
+            }
+          ]
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "fan"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_D_01\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fan : BOOL;\nEND_VAR\n\nfan := start AND NOT stop;\nEND_PROGRAM\n"
+}

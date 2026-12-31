@@ -1565,8 +1565,8 @@ def main() -> None:
             lines.append("END_PROGRAM\n")
             ex["starter_st"] = "\n".join(lines)
 
-    # Sort order: element -> warmup -> basic -> intermediate -> advanced
-    order = {"element": -1, "warmup": 0, "basic": 1, "intermediate": 2, "advanced": 3}
+    # Sort order: element -> warmup -> basic -> debug -> intermediate -> advanced
+    order = {"element": -1, "warmup": 0, "basic": 1, "debug": 2, "intermediate": 3, "advanced": 4}
     exercises.sort(key=lambda e: (order.get(e["tier"], 9), e["difficulty"], e["exercise_id"]))
 
     # 英文版：同一份題目，文字換成 tools/i18n/exercises_en.json 裡的英文，程式碼只換註解
@@ -1597,6 +1597,9 @@ def main() -> None:
                 steps = res.get("steps") or []
                 if not all(s.get("passed") for s in steps):
                     raise RuntimeError(f"Reference failed for {ex['exercise_id']}{label}: {[s for s in steps if not s.get('passed')]}")
+                broken = ex["tier"] == "debug" and run_scenario_full(ex["starter_st"], ex["scenario"], profile="iec", budget_s=3.0)
+                if broken and all(s.get("passed") for s in broken.get("steps") or []):
+                    raise RuntimeError(f"{ex['exercise_id']}{label} 是除錯練習，但附的程式沒有錯（情境直接通過），學生沒有東西可以修")
                 noisy = opening_diagnostics(ex)
                 if noisy:
                     raise RuntimeError(f"{ex['exercise_id']}{label} 一載入診斷列就有訊息，參考解和起始程式都不能有：{'；'.join(noisy)}")

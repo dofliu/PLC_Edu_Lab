@@ -418,6 +418,13 @@
 .tc-more[open] summary::after {
   content: '收起';
 }
+/* 樣式裡的字不會經過 tr()，英文在這裡換 */
+:lang(en) .tc-more summary::after {
+  content: 'Show';
+}
+:lang(en) .tc-more[open] summary::after {
+  content: 'Hide';
+}
 
 /* 一區一條母線：主開關有電，左側母線和每一排的橫線才會變綠 */
 .tc-feed {
@@ -690,6 +697,9 @@
   font-size: 28px;
   font-weight: 900;
   pointer-events: none;
+}
+:lang(en) .tc-records.dragging::after {
+  content: 'Drop to import';
 }
 .tc-split.with-detail {
   display: grid;

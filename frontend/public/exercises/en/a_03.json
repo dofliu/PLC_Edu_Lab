@@ -1,0 +1,531 @@
+{
+  "exercise_id": "A-03",
+  "tier": "intermediate",
+  "tier_label": "Advanced control",
+  "difficulty": 3,
+  "title": "The water ripples and the alarm keeps going on and off",
+  "tags": [
+    "Analog",
+    "Hysteresis",
+    "Alarm",
+    "SET",
+    "RESET"
+  ],
+  "allowed_modes": [
+    "LD",
+    "ST"
+  ],
+  "default_mode": "LD",
+  "scan_ms": 100,
+  "widget": "io_panel",
+  "description": "While a tank fills, the surface ripples up and down by about 20 mm. When the level is right at the alarm point, the alarm goes on and off dozens of times a minute, until the operator simply switches it off.\n\nThe answer is to use different numbers to trigger and to clear, and keep the state in between. This is called **hysteresis**.\n\n- `level` **reaches 800**: `hi_alarm` turns on. It clears only when the level **drops to 750**.\n- `level` **drops to 200**: `lo_alarm` turns on. It clears only when the level **rises to 250**.\n- The numbers 800, 750, 200 and 250 themselves all count.\n\nThe starter program uses only one number. Run it first and see how many times the alarm rings while the water ripples around 800.",
+  "variables": [
+    {
+      "name": "level",
+      "type": "INT",
+      "dir": "VAR_INPUT",
+      "comment": "Water level (mm, already scaled)"
+    },
+    {
+      "name": "hi_alarm",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "High level alarm"
+    },
+    {
+      "name": "lo_alarm",
+      "type": "BOOL",
+      "dir": "VAR_OUTPUT",
+      "comment": "Low level alarm"
+    }
+  ],
+  "reference_st": "PROGRAM AlarmBand\nVAR_INPUT\n  level : INT;\nEND_VAR\nVAR_OUTPUT\n  hi_alarm : BOOL;\n  lo_alarm : BOOL;\nEND_VAR\n\nIF level >= 800 THEN\n  hi_alarm := TRUE;\nELSIF level <= 750 THEN\n  hi_alarm := FALSE;\nEND_IF;\n\nIF level <= 200 THEN\n  lo_alarm := TRUE;\nELSIF level >= 250 THEN\n  lo_alarm := FALSE;\nEND_IF;\nEND_PROGRAM\n",
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: High level: trigger at 800, clear at 750",
+      "concept": "A normal coil follows its condition on every scan, so it flickers along with the ripples. With SET, reaching 800 is remembered, and another number clears it.",
+      "instruction_ld": "Click the `hi_alarm` coil and switch it to SET (an S appears between the parentheses). Then press \"Copy\" on this rung. In the copy, click the compare sign until it is ≤, change the number to 750, and switch the coil to RESET (an R appears).",
+      "instruction_st": "Use `IF level >= 800 THEN … ELSIF level <= 750 THEN … END_IF;`. Write nothing for the range in between, and the alarm keeps its state.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Level normal",
+            "set": {
+              "level": 500
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "790, not there yet",
+            "set": {
+              "level": 790
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "At 800, high level alarm",
+            "set": {
+              "level": 800
+            },
+            "expect": {
+              "hi_alarm": true,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "Ripples to 790, the alarm must not drop out",
+            "set": {
+              "level": 790
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": true
+            }
+          },
+          {
+            "name": "Ripples to 760, still on",
+            "set": {
+              "level": 760
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": true
+            }
+          },
+          {
+            "name": "Drops to 750, clears",
+            "set": {
+              "level": 750
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "Ripples back to 790, does not turn on again",
+            "set": {
+              "level": 790
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "810 again, a new alarm",
+            "set": {
+              "level": 810
+            },
+            "expect": {
+              "hi_alarm": true
+            }
+          },
+          {
+            "name": "Drops to 500 at once, clears",
+            "set": {
+              "level": 500
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Low level: trigger at 200, clear at 250",
+      "concept": "The low level works in the opposite direction: it triggers going down and clears going up. The clearing number must always be on the side away from the danger.",
+      "instruction_ld": "Do the same with the `lo_alarm` rung: switch the coil to SET, copy the rung, change the copy to `level >= 250`, and switch its coil to RESET.",
+      "instruction_st": "Write one more block like the one for high level, with the direction and the numbers changed.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "steps": [
+          {
+            "name": "Level normal",
+            "set": {
+              "level": 500
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "790, not there yet",
+            "set": {
+              "level": 790
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "At 800, high level alarm",
+            "set": {
+              "level": 800
+            },
+            "expect": {
+              "hi_alarm": true,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "Ripples to 790, the alarm must not drop out",
+            "set": {
+              "level": 790
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": true
+            }
+          },
+          {
+            "name": "Ripples to 760, still on",
+            "set": {
+              "level": 760
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": true
+            }
+          },
+          {
+            "name": "Drops to 750, clears",
+            "set": {
+              "level": 750
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "Ripples back to 790, does not turn on again",
+            "set": {
+              "level": 790
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "810 again, a new alarm",
+            "set": {
+              "level": 810
+            },
+            "expect": {
+              "hi_alarm": true
+            }
+          },
+          {
+            "name": "Drops to 500 at once, clears",
+            "set": {
+              "level": 500
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "210, not there yet",
+            "set": {
+              "level": 210
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "At 200, low level alarm",
+            "set": {
+              "level": 200
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": true
+            }
+          },
+          {
+            "name": "Ripples to 220, the alarm must not drop out",
+            "set": {
+              "level": 220
+            },
+            "cycles": 2,
+            "expect": {
+              "lo_alarm": true
+            }
+          },
+          {
+            "name": "Ripples to 240, still on",
+            "set": {
+              "level": 240
+            },
+            "cycles": 2,
+            "expect": {
+              "lo_alarm": true
+            }
+          },
+          {
+            "name": "Rises to 250, clears",
+            "set": {
+              "level": 250
+            },
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          },
+          {
+            "name": "Ripples back to 210, does not turn on again",
+            "set": {
+              "level": 210
+            },
+            "cycles": 2,
+            "expect": {
+              "hi_alarm": false,
+              "lo_alarm": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scenario": {
+    "scan_ms": 100,
+    "steps": [
+      {
+        "name": "Level normal",
+        "set": {
+          "level": 500
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "790, not there yet",
+        "set": {
+          "level": 790
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "At 800, high level alarm",
+        "set": {
+          "level": 800
+        },
+        "expect": {
+          "hi_alarm": true,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "Ripples to 790, the alarm must not drop out",
+        "set": {
+          "level": 790
+        },
+        "cycles": 2,
+        "expect": {
+          "hi_alarm": true
+        }
+      },
+      {
+        "name": "Ripples to 760, still on",
+        "set": {
+          "level": 760
+        },
+        "cycles": 2,
+        "expect": {
+          "hi_alarm": true
+        }
+      },
+      {
+        "name": "Drops to 750, clears",
+        "set": {
+          "level": 750
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "Ripples back to 790, does not turn on again",
+        "set": {
+          "level": 790
+        },
+        "cycles": 2,
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "810 again, a new alarm",
+        "set": {
+          "level": 810
+        },
+        "expect": {
+          "hi_alarm": true
+        }
+      },
+      {
+        "name": "Drops to 500 at once, clears",
+        "set": {
+          "level": 500
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "210, not there yet",
+        "set": {
+          "level": 210
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "At 200, low level alarm",
+        "set": {
+          "level": 200
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": true
+        }
+      },
+      {
+        "name": "Ripples to 220, the alarm must not drop out",
+        "set": {
+          "level": 220
+        },
+        "cycles": 2,
+        "expect": {
+          "lo_alarm": true
+        }
+      },
+      {
+        "name": "Ripples to 240, still on",
+        "set": {
+          "level": 240
+        },
+        "cycles": 2,
+        "expect": {
+          "lo_alarm": true
+        }
+      },
+      {
+        "name": "Rises to 250, clears",
+        "set": {
+          "level": 250
+        },
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      },
+      {
+        "name": "Ripples back to 210, does not turn on again",
+        "set": {
+          "level": 210
+        },
+        "cycles": 2,
+        "expect": {
+          "hi_alarm": false,
+          "lo_alarm": false
+        }
+      }
+    ]
+  },
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_A_03",
+    "variables": [
+      {
+        "name": "level",
+        "type": "INT",
+        "dir": "VAR_INPUT",
+        "comment": "Water level (mm, already scaled)"
+      },
+      {
+        "name": "hi_alarm",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "High level alarm"
+      },
+      {
+        "name": "lo_alarm",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Low level alarm"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "High level alarm: looks only at the number 800",
+        "logic": {
+          "kind": "compare",
+          "id": "cmp1",
+          "op": "GE",
+          "left": "level",
+          "right": "800"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "hi_alarm"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "Low level alarm: looks only at the number 200",
+        "logic": {
+          "kind": "compare",
+          "id": "cmp2",
+          "op": "LE",
+          "left": "level",
+          "right": "200"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c2",
+            "op": "NORMAL",
+            "var": "lo_alarm"
+          }
+        ]
+      }
+    ]
+  },
+  "starter_st": "PROGRAM P_A_03\nVAR_INPUT\n  level : INT;\nEND_VAR\nVAR_OUTPUT\n  hi_alarm : BOOL;\n  lo_alarm : BOOL;\nEND_VAR\n\nhi_alarm := level >= 800;\nlo_alarm := level <= 200;\nEND_PROGRAM\n"
+}
