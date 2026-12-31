@@ -15,9 +15,11 @@ interface Props {
   enginePhase: string;
   engineMsg: string;
   onRestartEngine: () => void;
+  /** 輸出點位的代表色，和階梯圖的迴路外框同色 */
+  colors?: ReadonlyMap<string, string>;
 }
 
-export const MachineStage: React.FC<Props> = ({ exercise, sim, loading = false, covered = false, enginePhase, engineMsg, onRestartEngine }) => {
+export const MachineStage: React.FC<Props> = ({ exercise, sim, loading = false, covered = false, enginePhase, engineMsg, onRestartEngine, colors }) => {
   const rig = rigFor(exercise?.exercise_id);
   // 換題的瞬間，掃描迴圈手上可能還是上一題的機台
   const frame = !loading && sim.frame?.machine === rig.machine ? sim.frame : null;
@@ -32,7 +34,7 @@ export const MachineStage: React.FC<Props> = ({ exercise, sim, loading = false, 
 
   return (
     <section className="ws-stage" aria-label={tr('機台實景')}>
-      {!covered && !loading && <IsoStage key={exercise?.exercise_id ?? 'sandbox'} rig={rig} frame={frame} />}
+      {!covered && !loading && <IsoStage key={exercise?.exercise_id ?? 'sandbox'} rig={rig} frame={frame} tint={colors} />}
 
       <p className={`ws-status ${status?.tone ?? 'off'}`} role="status" hidden={!status}>
         <i aria-hidden="true" />

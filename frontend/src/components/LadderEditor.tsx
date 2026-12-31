@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Diagnostic, LdIr, LogicNode, OutputNode, PlcVariable, Rung, SimState } from '../types/plc';
+import type { Diagnostic, LdIr, LogicNode, OutputNode, PlcVariable, Rung, SimFbState, SimState } from '../types/plc';
 import { conducts, outputActive, readOperand, rungPower } from '../utils/powerFlow';
+import { coilDrives, drivenOutput, type SignalColors } from '../utils/signalColor';
 import { tr } from '../i18n';
 
 interface Props {
@@ -12,6 +13,8 @@ interface Props {
   highlightedRungId?: string | null;
   onHighlightRung?: (rungId: string | null) => void;
   onChange?: (next: LdIr) => void;
+  /** 輸出點位的代表色：正在讓輸出動作的迴路會用它框起來 */
+  colors?: SignalColors;
 }
 
 interface Selection {
@@ -134,6 +137,13 @@ function insertParallelAt(root: LogicNode, targetId: string, newNode: LogicNode)
   return root;
 }
 
+/** 計時器走了幾成、計數器數了幾成（0–100）；沒有設定值時不畫進度條 */
+const meter = (fb: SimFbState): number | null => {
+  if (fb.ET !== undefined && (fb.PT ?? 0) > 0) return Math.max(0, Math.min(100, (fb.ET / fb.PT!) * 100));
+  if (fb.CV !== undefined && (fb.PV ?? 0) > 0) return Math.max(0, Math.min(100, (fb.CV / fb.PV!) * 100));
+  return null;
+};
+
 export const LadderEditor: React.FC<Props> = ({
   ldIr,
   readOnly = false,
@@ -142,6 +152,7 @@ export const LadderEditor: React.FC<Props> = ({
   highlightedRungId = null,
   onHighlightRung,
   onChange,
+  colors,
 }) => {
   const [selected, setSelected] = useState<Selection | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -605,7 +616,10 @@ export const LadderEditor: React.FC<Props> = ({
     live: boolean,
     edit: { change: (patch: Partial<typeof out>) => void; remove: () => void } | null
   ) => (
-    <div className="ld-node coil">
+    <div
+      className={`ld-node coil ${colors?.has(out.var) ? 'out' : ''} ${colors?.has(out.var) && coilDrives(out, live, sim) ? 'sig' : ''}`}
+      style={colors?.has(out.var) ? ({ '--sig': colors.get(out.var) } as React.CSSProperties) : undefined}
+    >
       {edit && (
         <div className="ld-mini">
           <button type="button" className="del" title={tr('刪除此輸出')} aria-label={tr('刪除線圈「{0}」', out.var)} onClick={edit.remove}>
@@ -712,6 +726,11 @@ export const LadderEditor: React.FC<Props> = ({
               Q {active ? 'TRUE' : 'FALSE'}
               {fb.ET !== undefined && <span>ET {fb.ET} ms</span>}
               {fb.CV !== undefined && <span>CV {fb.CV}</span>}
+              {meter(fb) !== null && (
+                <i className="ld-bar" aria-hidden="true">
+                  <i style={{ width: `${meter(fb)}%` }} />
+                </i>
+              )}
             </label>
           )}
         </div>
@@ -752,13 +771,16 @@ export const LadderEditor: React.FC<Props> = ({
         {ldIr.rungs.map((rung, idx) => {
           const power = rungPower(rung, sim);
           const isActive = activeRung?.id === rung.id;
+          const driven = colors ? drivenOutput(rung, colors, sim) : null;
           return (
             <div
               key={rung.id}
               className={`ld-rung ${highlightedRungId === rung.id ? 'highlighted' : ''} ${warnRungs.has(rung.id) ? 'has-warn' : ''} ${
                 isActive && selected ? 'active' : ''
-              }`}
+              } ${driven ? 'sig' : ''}`}
+              style={driven ? ({ '--sig': colors?.get(driven) } as React.CSSProperties) : undefined}
               data-rung={rung.id}
+              data-drives={driven ?? undefined}
               onMouseEnter={() => onHighlightRung?.(rung.id)}
               onMouseLeave={() => onHighlightRung?.(null)}
               onClick={(e) => {
@@ -779,6 +801,11 @@ export const LadderEditor: React.FC<Props> = ({
                     onClick={(e) => e.stopPropagation()}
                     onChange={(e) => updateRung(rung.id, (r) => ({ ...r, comment: e.target.value }))}
                   />
+                )}
+                {driven && (
+                  <span className="ld-drives" role="note" aria-label={tr('這條迴路正在讓 {0} 動作', driven)} title={tr('這條迴路正在讓 {0} 動作', driven)}>
+                    {driven}
+                  </span>
                 )}
                 {!readOnly && (
                   <div className="ld-head-acts" onClick={(e) => e.stopPropagation()}>

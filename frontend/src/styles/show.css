@@ -6,8 +6,8 @@
   z-index: 60;
   display: grid;
   grid-template-columns: minmax(340px, 34%) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) clamp(214px, 30dvh, 290px) auto;
-  grid-template-areas: 'top top' 'stage stage' 'desk trace' 'safe safe';
+  grid-template-rows: auto minmax(0, 1fr) auto clamp(214px, 30dvh, 290px) auto;
+  grid-template-areas: 'top top' 'stage stage' 'outs outs' 'desk trace' 'safe safe';
   background: #14191d;
   color: #ffffff;
   font-size: 15px;
@@ -382,8 +382,12 @@
   .show {
     --pad: 16px;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(200px, 42dvh) auto minmax(0, 1fr) auto;
-    grid-template-areas: 'top' 'stage' 'desk' 'trace' 'safe';
+    grid-template-rows: auto minmax(200px, 42dvh) auto auto minmax(0, 1fr) auto;
+    grid-template-areas: 'top' 'stage' 'desk' 'outs' 'trace' 'safe';
+  }
+  /* 有階梯圖要看時，舞台讓出一點高度 */
+  .show.with-ld {
+    grid-template-rows: auto minmax(160px, 30dvh) auto auto minmax(0, 1fr) auto;
   }
   .show-top {
     padding-left: var(--pad);
@@ -440,8 +444,8 @@
 @media (max-height: 520px) and (min-width: 560px) {
   .show {
     grid-template-columns: minmax(0, 56%) minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: 'top top' 'stage desk' 'stage trace' 'safe safe';
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas: 'top top' 'stage desk' 'stage outs' 'stage trace' 'safe safe';
   }
   .show-desk {
     gap: 8px;
@@ -473,5 +477,112 @@
   }
   .show-stage .iso-stage {
     transition: none;
+  }
+}
+
+/* ===== 輸出燈號與即時階梯圖 =====
+   寬螢幕：階梯圖站在機台右邊，從上到下一整欄；
+   窄螢幕：階梯圖和時序圖共用下面那一格，用燈號列右邊的按鈕切換。 */
+.show-outs {
+  grid-area: outs;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border-top: 1px solid #2c373c;
+}
+.show-outs .outs {
+  flex: 1 1 0;
+  padding: 7px var(--pad);
+}
+.show-panes {
+  flex: none;
+  display: none;
+  gap: 4px;
+  padding: 0 var(--pad) 0 4px;
+}
+.show-panes button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1.5px solid #46545a;
+  border-radius: 6px;
+  background: transparent;
+  color: #c9d3d6;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.show-panes button[aria-pressed='true'] {
+  border-color: #f4b720;
+  color: #f4b720;
+}
+.show-ladder {
+  grid-area: ladder;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  border-left: 1px solid #2c373c;
+  background: var(--bg);
+  color: var(--fg);
+  /* 這一頁固定是深色，階梯圖也跟著用深色配色（數值同 styles.css 的深色主題） */
+  color-scheme: dark;
+  --pad: 14px;
+  --bg: #0f1417;
+  --surface: #1a2125;
+  --surface-2: #151b1f;
+  --surface-3: #232c31;
+  --fg: #edf1f0;
+  --fg-muted: #a3b1b5;
+  --bd: #2c373c;
+  --bd-strong: #46545a;
+  --pf: #2bd98f;
+  --pf-bg: #12392a;
+  --pf-fill: #14523a;
+  --pf-flow: #e4fff3;
+  --wire: #5f7077;
+  --ok: #5fe3ab;
+  --er: #ff8a75;
+  --er-bg: #3d1b15;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.show-ladder .ld-editor {
+  min-width: 0;
+}
+.show-ladder .ld-scroll {
+  scrollbar-color: #46545a transparent;
+}
+/* 看的時候不能改：元件上的按鈕游標改回一般樣子 */
+.show-ladder button:disabled {
+  cursor: default;
+}
+
+@media (min-width: 1024px) and (min-height: 521px) {
+  .show.with-ld {
+    grid-template-columns: minmax(300px, 28%) minmax(0, 1fr) minmax(400px, 40%);
+    grid-template-areas: 'top top top' 'stage stage ladder' 'outs outs ladder' 'desk trace ladder' 'safe safe safe';
+  }
+}
+@media (max-width: 1023px), (max-height: 520px) {
+  .show.with-ld .show-panes {
+    display: flex;
+  }
+  .show-ladder {
+    grid-area: trace;
+    border-left: 0;
+  }
+  .show[data-pane='ld'] .show-trace,
+  .show[data-pane='trace'] .show-ladder {
+    display: none;
+  }
+}
+@media (max-width: 719px) {
+  .show-outs .outs {
+    padding: 5px 4px 5px var(--pad);
+  }
+  .show-panes button {
+    padding: 0 9px;
+  }
+  .show-ladder {
+    --pad: 10px;
   }
 }
