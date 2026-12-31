@@ -136,9 +136,23 @@ def run_desktop(page, url: str) -> None:
     page.mouse.down()
     page.wait_for_selector(".ws-status:has-text('馬達運轉中')", timeout=10000)
     page.wait_for_selector(".ld-out.on", timeout=5000)
+    # 輸出燈號、驅動它的迴路外框、線圈名稱用同一個代表色
+    page.wait_for_selector(".outs li.on[data-out='motor']", timeout=5000)
+    page.wait_for_selector(".ld-rung.sig[data-drives='motor'] .ld-drives:has-text('motor')", timeout=5000)
+    same = page.evaluate(
+        """(() => {
+          const sig = (sel) => getComputedStyle(document.querySelector(sel)).getPropertyValue('--sig').trim();
+          return [sig(".outs li[data-out='motor']"), sig(".ld-rung.sig"), sig(".ld-node.coil.sig")];
+        })()"""
+    )
+    assert same[0] and len(set(same)) == 1, f"the lamp, the rung frame and the coil must share one colour: {same}"
     page.mouse.up()
     page.wait_for_selector(".ws-status:has-text('馬達停止')", timeout=10000)
+    page.wait_for_selector(".outs li.on", state="detached", timeout=5000)
+    assert page.locator(".ld-rung.sig").count() == 0, "no rung may stay framed after the output turns off"
+    assert page.locator(".outs li").count() == 2, "B-01 has two BOOL outputs (motor, fault_lamp), one lamp each"
     print("Holding start drives the 2.5D motor and lights the rung; releasing stops it!")
+    print("The output lamp, the rung frame and the coil share the output's colour!")
 
     # 暫停後用單步掃描
     page.click(".wv-tools button:has-text('暫停')")
@@ -198,6 +212,12 @@ def run_desktop(page, url: str) -> None:
     page.click(".sh-actions button:has-text('看過關動畫')")
     page.wait_for_selector(".show .show-title", timeout=10000)
     page.click(".show button:has-text('2 倍速')")
+    # 動畫裡看得到自己的階梯圖，跟著機台一起亮
+    page.wait_for_selector(".show.with-ld .show-ladder .ld-rung.sig[data-drives='motor']", timeout=20000)
+    page.wait_for_selector(".show .outs li.on[data-out='motor']", timeout=5000)
+    assert page.locator(".show-ladder .ld-rung").count() == 4, "the show must list the student's four rungs"
+    assert page.locator(".show-ladder input, .show-ladder select, .show-ladder button:enabled").count() == 0, "the ladder in the show is read-only"
+    assert not page.locator(".show-panes").is_visible(), "a wide screen shows the ladder and the timing chart side by side"
     page.wait_for_selector(".show-plate:has-text('18 / 18 通過')", timeout=40000)
     assert page.locator(".show-trace .st-row").count() == 6, "the timing chart must list every I/O point"
     assert page.locator(".show .ws-safety").is_visible(), "the safety notice must stay visible"
@@ -702,6 +722,22 @@ def run_phone(page, url: str) -> None:
     assert_layout(page, "360x640-ladder")
     shot(page, "360_ladder")
 
+    # 輸出燈號緊貼在機台下面；點一下帶到控制它的迴路，整頁不能被推走
+    gap = page.evaluate(
+        """(() => {
+          const r = (s) => document.querySelector(s).getBoundingClientRect();
+          return [Math.round(r('.outs').top - r('.ws-stage').bottom), Math.round(r('.ld-scroll').height)];
+        })()"""
+    )
+    assert gap[0] == 0, f"the output lamps must sit right under the machine: {gap}"
+    assert gap[1] >= 100, f"the ladder got too short at 360x640: {gap}"
+    page.click(".outs li[data-out='motor'] button")
+    page.wait_for_selector(".ld-rung.highlighted", timeout=5000)
+    page.wait_for_timeout(300)
+    assert page.evaluate("document.querySelector('.ws').scrollTop") == 0, "jumping to a rung must not push the whole page up"
+    assert_layout(page, "360x640-picked")
+    print(f"Output lamps sit under the machine and jump to their rung on a phone! ladder height {gap[1]}px")
+
     # 測試沒過，從結果直接要提示；看完提示跳到那條迴路
     page.click(".ws-test")
     page.wait_for_selector(".sh-head:has-text('還沒過關')", timeout=15000)
@@ -737,6 +773,30 @@ def run_phone(page, url: str) -> None:
     page.wait_for_selector(".ws-status:has-text('馬達運轉中')", timeout=10000)
     assert_layout(page, "390x844-ladder")
     shot(page, "390_running")
+
+    # 手機上的過關動畫：階梯圖和時序圖共用下半部，用按鈕切換
+    page.click(".ws-test")
+    page.wait_for_selector(".sh-head:has-text('測試通過')", timeout=20000)
+    page.click(".sh-actions button:has-text('看過關動畫')")
+    page.wait_for_selector(".show.with-ld .show-ladder .ld-rung.sig", timeout=30000)
+    assert page.locator(".show-panes").is_visible(), "a phone needs the ladder / timing chart switch"
+    assert page.locator(".show-ladder").is_visible() and not page.locator(".show-trace").is_visible()
+    rung = page.evaluate(
+        """(() => {
+          const r = document.querySelector('.show-ladder .ld-rung.sig').getBoundingClientRect();
+          return [Math.round(r.left), Math.round(r.right), innerWidth];
+        })()"""
+    )
+    assert rung[0] >= 0 and rung[1] <= rung[2], f"the driven rung must fit the phone width: {rung}"
+    assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, "the show scrolls sideways at 390"
+    shot(page, "390_show")
+    page.click(".show-panes button:has-text('時序圖')")
+    page.wait_for_selector(".show-trace .st-row", timeout=5000)
+    assert not page.locator(".show-ladder").is_visible(), "only one of the two panes shows on a phone"
+    assert page.locator(".show .ws-safety").is_visible(), "the safety notice must stay visible"
+    page.keyboard.press("Escape")
+    page.wait_for_selector(".show", state="detached", timeout=5000)
+    print("The show on a phone switches between the live ladder and the timing chart!")
 
     tab("ST")
     before = page.locator(".cm-content").inner_text()

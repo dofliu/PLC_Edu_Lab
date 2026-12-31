@@ -19,11 +19,13 @@ import { BackIcon, LockIcon, RedoIcon, TutorIcon, UndoIcon } from './Icons';
 import { LadderEditor } from './LadderEditor';
 import { MachineStage } from './MachineStage';
 import { MoreMenu, type MenuItem } from './MoreMenu';
+import { OutputStrip } from './OutputStrip';
 import { StEditor, type StEditorHandle } from './StEditor';
 import { StepsPanel } from './StepsPanel';
 import { TestSheet } from './TestSheet';
 import type { TutorAsk } from './TutorPanel';
 import { WavePanel } from './WavePanel';
+import { drivenOutput, outputColors, rungsWriting } from '../utils/signalColor';
 import { tr } from '../i18n';
 
 const TutorPanel = lazy(() => import('./TutorPanel'));
@@ -70,6 +72,8 @@ export interface WorkspaceProps {
   onLoadReference: () => void;
   onResetTemplate: () => void;
   onAddVariable: (v: PlcVariable) => void;
+  /** 短暫提示一句話 */
+  onNotice: (text: string) => void;
 
   testing: boolean;
   sheet: TestRunResult | null;
@@ -111,6 +115,7 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
   const showLd = wide ? p.view !== 'ST' : tab === 'ld';
   const showSt = wide ? p.view !== 'LD' : tab === 'st';
 
+  const colors = useMemo(() => outputColors(p.variables), [p.variables]);
   const liveTrue = useMemo(() => {
     if (!sim.state) return '';
     const names = Object.keys(sim.state.vars).filter((k) => sim.state!.vars[k] === true);
@@ -136,6 +141,17 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
       if (!showSt) goTab('st', 'SPLIT');
       window.setTimeout(() => stRef.current?.goToLine(d.line!), 60);
     }
+  };
+
+  // 點輸出燈號：帶到寫這個輸出的迴路。有好幾條時，優先帶到現在正讓它動作的那一條
+  const pickOutput = (name: string) => {
+    const ids = rungsWriting(p.ldIr.rungs, name);
+    if (ids.length === 0) {
+      p.onNotice(tr('階梯圖裡還沒有迴路控制 {0}', name));
+      return;
+    }
+    const live = p.ldIr.rungs.find((r) => ids.includes(r.id) && drivenOutput(r, colors, sim.state) === name);
+    jump({ rung_id: live?.id ?? ids[0] });
   };
 
   const jumpFromTutor = (t: CoachTarget) => {
@@ -293,6 +309,7 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
                       ldIr={p.ldIr}
                       readOnly={authorMode !== 'LD'}
                       sim={sim.state}
+                      colors={colors}
                       diagnostics={p.diagnostics}
                       highlightedRungId={p.highlightedRungId}
                       onHighlightRung={p.onHighlightRung}
@@ -348,15 +365,20 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
           </div>
         </section>
 
+        <div className="ws-machine">
         <MachineStage
           exercise={exercise}
           sim={sim}
+          colors={colors}
           loading={p.loading}
           covered={p.covered}
           enginePhase={p.engine.phase}
           engineMsg={p.engine.msg}
           onRestartEngine={p.engine.restart}
         />
+        <OutputStrip variables={p.variables} colors={colors} state={sim.state} onPick={pickOutput} />
+        </div>
+
         <ControlStation sim={sim} variables={p.variables} latch={latch} />
         {!phone && <WavePanel sim={sim} variables={p.variables} latch={latch} onToggleLatch={() => setLatch((v) => !v)} />}
       </main>

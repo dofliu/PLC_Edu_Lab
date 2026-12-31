@@ -1,12 +1,15 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { PlcSim } from '../hooks/usePlcSim';
 import { useShow } from '../hooks/useShow';
 import { rigFor } from '../iso/rigs';
 import { showFor } from '../iso/shows';
-import type { ExerciseHistorySummary, ExercisePack } from '../types/plc';
+import type { ExerciseHistorySummary, ExercisePack, LdIr } from '../types/plc';
+import { drivenOutput, outputColors } from '../utils/signalColor';
 import { shortTitle } from '../utils/progress';
 import { CloseIcon } from './Icons';
 import { IsoStage } from './IsoStage';
+import { LadderEditor } from './LadderEditor';
+import { OutputStrip } from './OutputStrip';
 import { ShowTrace } from './ShowTrace';
 import { tr } from '../i18n';
 
@@ -15,6 +18,8 @@ interface Props {
   /** student：學生通過測試的程式；ref：老師開放的參考解示範 */
   kind: 'student' | 'ref';
   sim: PlcSim;
+  /** 學生自己的階梯圖，播放時跟著機台一起亮。參考解示範不給，免得把答案攤開 */
+  ldIr?: LdIr | null;
   /** 銘牌上的「程式」欄，例如「階梯圖 12 條」 */
   programText: string;
   designer: string;
@@ -34,12 +39,17 @@ const passedOn = (history: ExerciseHistorySummary | null): string => {
   return Number.isNaN(at.getTime()) ? '' : tr('{0} 年 {1} 月 {2} 日', at.getFullYear(), at.getMonth() + 1, at.getDate());
 };
 
-export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, programText, designer, history, nextTitle, onNext, onExit }) => {
+export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, ldIr = null, programText, designer, history, nextTitle, onNext, onExit }) => {
   const id = exercise.exercise_id;
   const rig = rigFor(id);
   const steps = useMemo(() => showFor(id), [id]);
   const show = useShow(sim, steps);
   const comments = useMemo(() => new Map(exercise.variables.map((v) => [v.name, v.comment || ''])), [exercise]);
+  const colors = useMemo(() => outputColors(exercise.variables), [exercise]);
+  const ladder = ldIr && ldIr.rungs.length > 0 ? ldIr : null;
+  // 窄畫面放不下兩塊，階梯圖和時序圖一次看一個
+  const [pane, setPane] = useState<'ld' | 'trace'>('ld');
+  const ladderRef = useRef<HTMLElement | null>(null);
   const headRef = useRef<HTMLHeadingElement | null>(null);
   const actionRef = useRef<HTMLButtonElement | null>(null);
 
@@ -55,6 +65,23 @@ export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, programText, d
 
   const mine = kind === 'student';
   const ended = show.phase === 'end';
+
+  // 正在讓輸出動作的迴路換了，就把它捲進畫面；不用手動找
+  const drivenKey = ladder && show.phase === 'play' ? ladder.rungs.filter((r) => drivenOutput(r, colors, sim.state)).map((r) => r.id).join(' ') : '';
+  const lastDriven = useRef('');
+  useEffect(() => {
+    const before = new Set(lastDriven.current.split(' '));
+    lastDriven.current = drivenKey;
+    const fresh = drivenKey.split(' ').find((id) => id && !before.has(id));
+    const box = ladderRef.current?.querySelector('.ld-scroll');
+    const rung = fresh ? box?.querySelector(`[data-rung="${CSS.escape(fresh)}"]`) : null;
+    if (!(box instanceof HTMLElement) || !(rung instanceof HTMLElement)) return;
+    const top = rung.offsetTop - box.offsetTop;
+    if (top < box.scrollTop || top + rung.offsetHeight > box.scrollTop + box.clientHeight) {
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      box.scrollTo({ top: Math.max(0, top - 12), behavior: still ? 'auto' : 'smooth' });
+    }
+  }, [drivenKey]);
   const status = show.phase === 'enter' || !sim.frame || !sim.state ? null : rig.machine.status(sim.frame.next, sim.state.vars);
   const title = shortTitle(exercise.title);
   const passed = history?.bestStepsTotal ? tr('{0} / {1} 通過', history.bestStepsPassed, history.bestStepsTotal) : '';
@@ -66,7 +93,13 @@ export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, programText, d
   ].filter(([, v]) => v);
 
   return (
-    <div className="show" role="dialog" aria-modal="true" aria-label={mine ? tr('{0} 過關動畫', id) : tr('{0} 參考解示範', id)}>
+    <div
+      className={`show ${ladder ? 'with-ld' : ''}`}
+      data-pane={ladder ? pane : 'trace'}
+      role="dialog"
+      aria-modal="true"
+      aria-label={mine ? tr('{0} 過關動畫', id) : tr('{0} 參考解示範', id)}
+    >
       <header className="ws-top show-top">
         <h1 ref={headRef} tabIndex={-1} title={exercise.title}>
           <b>{id}</b>
@@ -80,7 +113,7 @@ export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, programText, d
       </header>
 
       <section className={`show-stage ${ended && mine ? 'done' : ''}`} aria-label={tr('機台動畫')} style={{ background: rig.view.bg, color: rig.view.leader }}>
-        <IsoStage rig={rig} frame={sim.frame} buildAt={show.buildAt} labels={!(ended && mine)} />
+        <IsoStage rig={rig} frame={sim.frame} buildAt={show.buildAt} labels={!(ended && mine)} tint={colors} />
         {show.phase === 'enter' && (
           <p className="show-title" aria-hidden="true">
             <b>{id}</b>
@@ -162,6 +195,26 @@ export const ShowStage: React.FC<Props> = ({ exercise, kind, sim, programText, d
           )}
         </div>
       </section>
+
+      <div className="show-outs">
+        <OutputStrip variables={exercise.variables} colors={colors} state={show.phase === 'enter' ? null : sim.state} />
+        {ladder && (
+          <div className="show-panes" role="group" aria-label={tr('切換檢視')}>
+            <button type="button" aria-pressed={pane === 'ld'} onClick={() => setPane('ld')}>
+              {tr('階梯圖')}
+            </button>
+            <button type="button" aria-pressed={pane === 'trace'} onClick={() => setPane('trace')}>
+              {tr('時序圖')}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {ladder && (
+        <section ref={ladderRef} className="show-ladder" aria-label={tr('你的階梯圖，跟著機台一起動')}>
+          <LadderEditor ldIr={ladder} readOnly sim={show.phase === 'enter' ? null : sim.state} colors={colors} />
+        </section>
+      )}
 
       <ShowTrace trace={show.trace} comments={comments} whole={ended} />
 

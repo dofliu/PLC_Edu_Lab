@@ -17,6 +17,8 @@ interface Props {
   buildAt?: number;
   /** 是否標示點位名稱 */
   labels?: boolean;
+  /** 點位名稱 → 代表色，動作中的標籤照這個顏色畫 */
+  tint?: ReadonlyMap<string, string>;
   className?: string;
 }
 
@@ -27,7 +29,7 @@ export const BUILD_MS = 1500;
 const STATUS_AREA: [number, number] = [220, 34];
 
 /** 2.5D 機台舞台。大小由容器決定；離開畫面或使用者偏好減少動態時不會持續重繪。 */
-export const IsoStage: React.FC<Props> = ({ scene = 'motor', drive, rig, frame, buildAt = 0, labels = true, className = '' }) => {
+export const IsoStage: React.FC<Props> = ({ scene = 'motor', drive, rig, frame, buildAt = 0, labels = true, tint, className = '' }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const driveRef = useRef(drive);
   driveRef.current = drive;
@@ -37,6 +39,8 @@ export const IsoStage: React.FC<Props> = ({ scene = 'motor', drive, rig, frame, 
   buildRef.current = buildAt;
   const labelsRef = useRef(labels);
   labelsRef.current = labels;
+  const tintRef = useRef(tint);
+  tintRef.current = tint;
   const def = rig?.view ?? SCENES[scene];
 
   useEffect(() => {
@@ -78,7 +82,7 @@ export const IsoStage: React.FC<Props> = ({ scene = 'motor', drive, rig, frame, 
       ctx.setTransform(scale, 0, 0, scale, (vw - BASE_W) * 0.5 * scale, (vh - BASE_H) * 0.5 * scale);
       drawFaces(ctx, g, built);
       // 零件都到定位後才標上點位
-      if (built >= 1 && labelsRef.current) drawTags(ctx, g.tags, def.leader, vw, vh, vw / size.w, rig && STATUS_AREA);
+      if (built >= 1 && labelsRef.current) drawTags(ctx, g.tags, def.leader, vw, vh, vw / size.w, rig && STATUS_AREA, tintRef.current);
     };
 
     const measure = () => {

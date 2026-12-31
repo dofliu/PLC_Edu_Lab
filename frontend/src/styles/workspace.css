@@ -611,8 +611,13 @@
 }
 
 /* ----- 機台 ----- */
-.ws-stage {
+.ws-machine {
   grid-area: stage;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ws-stage {
   position: relative;
   min-width: 0;
   overflow: hidden;
@@ -1198,9 +1203,10 @@
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas: 'stage' 'edit' 'dock';
   }
+  /* 下面多了一排輸出燈號，機台讓出一半的高度，階梯圖才不會被擠得太矮 */
   .ws-stage {
     aspect-ratio: auto;
-    height: clamp(150px, 28dvh, 250px);
+    height: clamp(140px, 25dvh, 230px);
   }
   .ws-status {
     left: 10px;
@@ -1284,5 +1290,105 @@
 @media (prefers-reduced-motion: reduce) {
   .cs-ring i {
     transition: none !important;
+  }
+}
+
+/* ===== 輸出燈號：機台正下方一排，顏色和機台標籤、階梯圖的迴路外框相同 ===== */
+.outs {
+  flex: none;
+  min-width: 0;
+  margin: 0;
+  padding: 6px var(--pad);
+  display: flex;
+  gap: 6px;
+  list-style: none;
+  flex-wrap: wrap;
+  background: #14191d;
+}
+/* 輸出多的時候只留點位名稱，說明放在滑鼠提示裡 */
+.outs.many span {
+  display: none;
+}
+.outs::-webkit-scrollbar {
+  display: none;
+}
+.outs li {
+  flex: none;
+  display: flex;
+  /* 裡面有給讀屏用的隱藏文字（絕對定位），要留在這一格裡，才不會把外層撐出捲動範圍 */
+  position: relative;
+}
+.outs li > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  max-width: 220px;
+  padding: 0 11px 0 9px;
+  border: 1.5px solid #46545a;
+  border-radius: 999px;
+  background: transparent;
+  color: #c9d3d6;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.outs button {
+  cursor: pointer;
+}
+.outs button:hover {
+  border-color: var(--sig);
+}
+.outs button:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 1px;
+}
+.outs i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2.5px solid var(--sig);
+}
+.outs b {
+  font-family: var(--font-code);
+  font-weight: 700;
+}
+.outs span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.82;
+}
+.outs li.on > * {
+  border-color: var(--sig);
+  background: var(--sig);
+  color: #14191d;
+}
+.outs li.on i {
+  border-color: #14191d;
+  background: #14191d;
+}
+.outs li.on span {
+  opacity: 1;
+}
+@media (max-width: 719px) {
+  /* 手機直向的高度很珍貴：只排一列，放不下就左右滑 */
+  .outs {
+    padding: 5px 10px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* 右邊淡出，提示後面還有 */
+    mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
+  }
+  .outs li > * {
+    min-height: 28px;
+    padding: 0 9px 0 8px;
+  }
+  /* 手機上只留點位名稱，一排放得下比較多個 */
+  .outs span {
+    display: none;
   }
 }

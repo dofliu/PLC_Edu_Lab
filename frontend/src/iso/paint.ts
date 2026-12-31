@@ -127,11 +127,21 @@ export function placeTags(ctx: CanvasRenderingContext2D, tags: Tag[], vw: number
   return boxes;
 }
 
-export function drawTags(ctx: CanvasRenderingContext2D, tags: Tag[], leader: string, vw: number, vh: number, unit: number, corner?: [number, number]) {
+export function drawTags(
+  ctx: CanvasRenderingContext2D,
+  tags: Tag[],
+  leader: string,
+  vw: number,
+  vh: number,
+  unit: number,
+  corner?: [number, number],
+  /** 點位名稱 → 代表色；動作中的標籤用這個顏色（警示標籤維持紅色） */
+  tint?: ReadonlyMap<string, string>
+) {
   const boxes = placeTags(ctx, tags, vw, vh, unit, corner);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const fillOf = (t: Tag) => (!t.on ? '#FFFFFF' : t.tone === 'warn' ? '#D93A26' : t.tone === 'info' ? '#7CCDF0' : '#2BD98F');
+  const fillOf = (t: Tag) => (!t.on ? '#FFFFFF' : t.tone === 'warn' ? '#D93A26' : (tint?.get(t.text) ?? (t.tone === 'info' ? '#7CCDF0' : '#2BD98F')));
   // 引線和圓點先畫完，才不會壓到別的標籤
   for (const { tag: t, x, y } of boxes) {
     ctx.strokeStyle = leader;

@@ -804,9 +804,21 @@ export default function App() {
     showRef.current = true;
     setSheetOpen(false);
     try {
-      const code = kind === 'ref' ? exercise.reference_st : await compileCurrent();
+      // 用階梯圖作答的人，載入帶探針的版本，動畫裡的階梯圖才看得到確實的能流
+      let code: string | null;
+      let probes: string[] = [];
+      if (kind === 'ref') {
+        code = exercise.reference_st;
+      } else if (authorModeRef.current === 'LD') {
+        const res = await clientRef.current.compileLd(ldIrRef.current);
+        code = res.ok ? res.instrumentedSt : null;
+        probes = res.ok ? res.pfIds || [] : [];
+        if (!res.ok) setDiagnostics([...(res.diagnostics || []), ...(res.issues || [])]);
+      } else {
+        code = stCodeRef.current;
+      }
       sim.suspend();
-      if (code !== null && (await sim.load(code, scanMs, []))) {
+      if (code !== null && (await sim.load(code, scanMs, probes))) {
         setShow(kind);
         return;
       }
@@ -1296,6 +1308,7 @@ export default function App() {
           onAddVariable={(v) =>
             handleUserLdChange({ ...ldIrRef.current, variables: [...ldIrRef.current.variables, v] })
           }
+          onNotice={showToast}
           testing={testing}
           sheet={sheetOpen ? fullResult : null}
           history={exercise ? historyMap[exercise.exercise_id] || null : null}
@@ -1352,6 +1365,7 @@ export default function App() {
             exercise={exercise}
             kind={show}
             sim={sim}
+            ldIr={show === 'student' && !stParseStale ? ldIr : null}
             programText={authorMode === 'LD' ? tr('階梯圖 {0} 條', ldIr.rungs.length) : tr('ST {0} 行', stCode.trim().split('\n').length)}
             designer={hasStudentIdentity(studentProfile) ? formatStudentLabel(studentProfile) : ''}
             history={historyMap[exercise.exercise_id] || null}
