@@ -102,7 +102,7 @@
       "title": "第 1 步：到高點開始抽，抽到低點才停",
       "concept": "水位在高點和低點之間時，要保持原來的狀態：正在抽就繼續抽，沒在抽就繼續等。所以要記住「現在是不是在抽水」。",
       "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
-      "instruction_st": "宣告 `cycle_on : BOOL`。\n寫一個 `IF`：`ls_low` 不成立就設成 FALSE；`ELSIF ls_high` 就設成 TRUE；都不是就不要動它。\n後面先寫 `p1 := cycle_on;`，只用 1 號泵。",
+      "instruction_st": "宣告 `cycle_on : BOOL`。\n寫一個 `IF`：`ls_low` 不成立就設成 FALSE；`ELSIF ls_high` 就設成 TRUE；都不是就不要動它。\n程式的最後面先寫 `p1 := cycle_on;`，只用 1 號泵。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -294,7 +294,7 @@
       "title": "第 3 步：高高液位：兩台一起抽",
       "concept": "水來得太快，一台抽不完。兩台一起抽要持續到低於低點，不是水位降一點就只剩一台，警報也一樣。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "`ls_low` 和 `ls_hh` 都成立時，把 `cycle_on` 和 `hh_alarm` 都設成 TRUE；`ls_low` 不成立時，兩個都設成 FALSE。\n`p1` 改成 `cycle_on AND (next_pump = 1 OR hh_alarm)`，`p2` 一樣，換成 `next_pump = 2`。",
+      "instruction_st": "在原來那個 `IF` 的 `END_IF;` 後面，另外寫一個 `IF ls_low AND ls_hh THEN`，把 `cycle_on` 和 `hh_alarm` 都設成 TRUE。\n不要接成 `ELSIF`，因為 `ls_high` 那一段會先成立，就輪不到它。\n`ls_low` 不成立的那一段，也要把 `hh_alarm` 設成 FALSE。\n`p1` 改成 `cycle_on AND (next_pump = 1 OR hh_alarm)`，`p2` 一樣，換成 `next_pump = 2`。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

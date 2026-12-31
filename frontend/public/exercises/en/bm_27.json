@@ -120,7 +120,7 @@
       "title": "Step 1: Go through the six phases in order",
       "concept": "First assume that the temperature is always high enough, and just get the order right. Solving one thing at a time makes mistakes easier to find.",
       "instruction_ld": "This exercise has many steps, so it is better to switch to ST to write it.",
-      "instruction_st": "Use an `R_TRIG` to catch the rising edge of `start`.\nDeclare one `TON` for each of phases 1 to 5, named `t1` to `t5`, for example `t1(IN := phase = 1, PT := T#3s);`.\nWrite them all before the `CASE`; for now, use 5 seconds for the caustic wash.\n`CASE phase OF`:\n0 and 6: on a rising edge, go to 1.\n1 to 5 wait for their own timers and go to the next phase.\nThe sequence ends in 6.",
+      "instruction_st": "Declare an `R_TRIG` to catch the rising edge of `start`.\nDeclare one `TON` for each of phases 1 to 5, named `t1` to `t5`, for example `t1(IN := phase = 1, PT := T#3s);`.\nWrite them all before the `CASE`; for now, use 5 seconds for the caustic wash.\n`CASE phase OF`:\n0 and 6: on a rising edge, go to 1.\n1 to 5: wait for their own timers and go to the next phase. The sequence ends in 6.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -367,7 +367,7 @@
       "title": "Step 3: Too cold: pause the timing, do not reset it",
       "concept": "As soon as the `IN` of a `TON` turns off, its time goes back to zero. So you must save the time you already have, and continue from there when it is warm again.",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "Declare `c_acc` and `c_total`, both `TIME`.\nChange the `IN` of `t2` to `phase = 2 AND temp >= 70`, and give `PT` a very long `T#1h`.\nAfter it, write: when that condition is TRUE, `c_total := c_acc + t2.ET;`; when it is FALSE, `c_acc := c_total;`.\nIn the `CASE`, change 2 so that `c_total >= T#5s` changes the phase, and in 1, set both to zero when you enter the caustic wash.\n`heater` is on in phase 2 when `temp < 75`.",
+      "instruction_st": "Declare `c_acc` and `c_total`, both `TIME`.\nChange the `IN` of `t2` to `phase = 2 AND temp >= 70`, and give `PT` a very long `T#1h`.\nAfter it, write: when that condition is TRUE, `c_total := c_acc + t2.ET;`; when it is FALSE, `c_acc := c_total;`.\nIn the `CASE`, change 2 so that `c_total >= T#5s` changes the phase, and in 1, set both to zero when you enter the caustic wash.\nAfter the `CASE`, write `heater`: `phase = 2`, and `temp < 75`.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

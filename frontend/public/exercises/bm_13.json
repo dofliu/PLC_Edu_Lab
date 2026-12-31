@@ -219,7 +219,7 @@
       "title": "第 2 步：在同一層按，開門 3 秒",
       "concept": "把電梯分成四種狀態：0 停著、1 上行、2 下行、3 開門。先做停著和開門。門一開，那一層的登記就完成了，燈要熄。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "宣告 `state : INT`。\n`CASE` 前面寫一個 `TON`，`IN` 是 `state = 3`，`PT` 給 `T#3s`。\n`CASE state OF`：\n0：所在的樓層有登記就到 3。\n3：時間到就回 0。\n`CASE` 後面寫：`state = 3` 時清掉所在那一層的 `req`，別層的要留著；再寫 `door_open := state = 3;`。\n三盞燈留在最後面，這樣門一開，燈就在同一次掃描熄掉。",
+      "instruction_st": "宣告 `state : INT`。\n宣告一個 `TON`，寫在 `CASE` 前面，`IN` 是 `state = 3`，`PT` 給 `T#3s`。\n`CASE state OF`：\n0：所在的樓層有登記就到 3。\n3：時間到就回 0。\n`CASE` 後面寫：`state = 3` 時清掉所在那一層的 `req`，別層的要留著；再寫 `door_open := state = 3;`。\n三盞燈留在最後面，這樣門一開，燈就在同一次掃描熄掉。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

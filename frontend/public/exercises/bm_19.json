@@ -94,7 +94,7 @@
       "title": "第 1 步：主機：600 啟動，700 停止",
       "concept": "啟動和停止用不同的數字，中間保持原狀，空壓機才不會一直開開關關。先只管 1 號機。",
       "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
-      "instruction_st": "宣告 `lead_run : BOOL`，記住主機該不該跑。\n寫一個 `IF`：`enable` 不成立，或 `pressure >= 700`，就設成 FALSE；`ELSIF pressure <= 600`，就設成 TRUE；都不是就不要動它。\n後面先寫 `c1 := lead_run;`。",
+      "instruction_st": "宣告 `lead_run : BOOL`，記住主機該不該跑。\n寫一個 `IF`：`enable` 不成立，或 `pressure >= 700`，就設成 FALSE；`ELSIF pressure <= 600`，就設成 TRUE；都不是就不要動它。\n程式的最後面先寫 `c1 := lead_run;`。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -176,7 +176,7 @@
       "title": "第 2 步：副機：550 才來幫忙",
       "concept": "用氣量大，壓力還是一直掉，才讓第二台一起跑。副機有自己的兩個數字，而且主機停了它也要停。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "宣告 `lag_run : BOOL`，寫法和主機一樣：`lead_run` 不成立，或 `pressure >= 650`，就設成 FALSE；`ELSIF pressure <= 550`，就設成 TRUE。\n先寫 `c2 := lag_run;`。\n這一段要放在主機的後面。",
+      "instruction_st": "宣告 `lag_run : BOOL`，寫法和主機一樣：`lead_run` 不成立，或 `pressure >= 650`，就設成 FALSE；`ELSIF pressure <= 550`，就設成 TRUE。\n這一段放在主機的後面、`c1` 的前面。\n最後面再加一行 `c2 := lag_run;`。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -293,7 +293,7 @@
       "title": "第 3 步：每停一次，主機換另一台",
       "concept": "每次都由同一台先跑，那一台會先壞。所以主機由跑變停的那一刻，就把 `lead` 換成另一台。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "在停止的那個分支裡，`lead_run := FALSE;` 的前面加一個 `IF`：`lead_run` 還是 TRUE，代表剛才在跑，就把 `lead` 在 1 和 2 之間對調。\n`lead_run := FALSE;` 要留在這個 `IF` 的外面，每次都會執行到。\n`c1` 改成「主機是 1 而且主機該跑，或主機是 2 而且副機該跑」，`c2` 反過來。",
+      "instruction_st": "在停止的那個分支裡，`lead_run := FALSE;` 的前面加一個 `IF`：`lead_run` 還是 TRUE，代表剛才在跑，就把 `lead` 在 1 和 2 之間對調。\n`lead_run := FALSE;` 要留在這個 `IF` 的外面，每次都會執行到。\n最後面的 `c1` 改成「主機是 1 而且主機該跑，或主機是 2 而且副機該跑」，`c2` 反過來。\n這兩行都要用到 `lag_run`，所以一定要在副機那一段的後面。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

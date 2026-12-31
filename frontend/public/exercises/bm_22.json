@@ -264,7 +264,7 @@
       "title": "第 2 步：分成合格、過輕、過重",
       "concept": "剛好 480 和剛好 520 都算合格，所以比較的時候要用「小於」和「大於」，不包含等於。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "在判定的那一段裡用 `IF`：`weight < lo_limit` 就讓 `n_under` 加 1、`last_class` 給 2；`weight > hi_limit` 就讓 `n_over` 加 1、給 3；其他才是 `n_ok` 加 1、給 1。\n最後加上 `reset_cnt`，把三個計數和 `last_class` 歸零。",
+      "instruction_st": "在判定的那一段裡寫一個 `IF`：`weight < lo_limit` 就讓 `n_under` 加 1、`last_class` 給 2；`ELSIF weight > hi_limit` 就讓 `n_over` 加 1、給 3；`ELSE` 才是 `n_ok` 加 1、給 1。\n最後加上 `reset_cnt`，把三個計數和 `last_class` 歸零。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -519,7 +519,7 @@
       "title": "第 3 步：分流閘動作 0.5 秒",
       "concept": "閘門要動作固定的時間，用 `TP`。合格和不合格各用一個，只在判定的那一次掃描觸發。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "宣告 `ok_trig`、`rej_trig`，都是 `BOOL`，再宣告兩個 `TP`。\n每次掃描先把這兩個變數設成 FALSE，判定時才把對的那一個設成 TRUE。\n兩個 `TP` 寫在判定的後面，每次掃描都要執行，`IN` 各接一個，`PT` 給 `T#500ms`。\n`gate_ok` 是合格那個的 `Q`，而且 `last_class = 1`；`gate_reject` 是另一個的 `Q`，而且 `last_class >= 2`。",
+      "instruction_st": "宣告 `ok_trig`、`rej_trig`，都是 `BOOL`，再宣告兩個 `TP`。\n每次掃描先把這兩個變數設成 FALSE，判定時才把對的那一個設成 TRUE。\n兩個 `TP` 寫在判定的後面，每次掃描都要執行。\n`IN` 各接一個，`PT` 給 `T#500ms`。\n`gate_ok` 是合格那個的 `Q`，而且 `last_class = 1`。\n`gate_reject` 是另一個的 `Q`，而且 `last_class >= 2`。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

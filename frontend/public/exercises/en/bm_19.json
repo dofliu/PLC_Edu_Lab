@@ -94,7 +94,7 @@
       "title": "Step 1: Lead compressor: start at 600, stop at 700",
       "concept": "Use different numbers for start and stop, and keep the state in between. Then the compressor does not keep switching on and off. For now, handle only compressor 1.",
       "instruction_ld": "This exercise has many steps, so it is better to switch to ST to write it.",
-      "instruction_st": "Declare `lead_run : BOOL` to remember whether the lead compressor should run.\nWrite an `IF`: if `enable` is FALSE, or `pressure >= 700`, set it to FALSE; `ELSIF pressure <= 600`, set it to TRUE; otherwise leave it alone.\nAfter that, for now write `c1 := lead_run;`.",
+      "instruction_st": "Declare `lead_run : BOOL` to remember whether the lead compressor should run.\nWrite an `IF`: if `enable` is FALSE, or `pressure >= 700`, set it to FALSE; `ELSIF pressure <= 600`, set it to TRUE; otherwise leave it alone.\nAt the very end of the program, for now write `c1 := lead_run;`.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -176,7 +176,7 @@
       "title": "Step 2: Lag compressor: helps only at 550",
       "concept": "When air use is high and the pressure keeps falling, the second compressor runs too. The lag compressor has its own two numbers, and it must stop when the lead compressor stops.",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "Declare `lag_run : BOOL` and write it the same way as the lead: if `lead_run` is FALSE, or `pressure >= 650`, set it to FALSE; `ELSIF pressure <= 550`, set it to TRUE.\nFor now, write `c2 := lag_run;`.\nPut this part after the lead compressor part.",
+      "instruction_st": "Declare `lag_run : BOOL` and write it the same way as the lead: if `lead_run` is FALSE, or `pressure >= 650`, set it to FALSE; `ELSIF pressure <= 550`, set it to TRUE.\nPut this part after the lead compressor part and before `c1`.\nAt the very end, add the line `c2 := lag_run;`.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -293,7 +293,7 @@
       "title": "Step 3: After each stop, the other compressor becomes the lead",
       "concept": "If the same compressor always runs first, it wears out first. So at the moment the lead compressor goes from running to stopped, change `lead` to the other one.",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "In the branch that stops it, add an `IF` before `lead_run := FALSE;`: if `lead_run` is still TRUE, it was running until now, so swap `lead` between 1 and 2.\nKeep `lead_run := FALSE;` outside this `IF` so that it always runs.\nChange `c1` to \"the lead is 1 and the lead should run, or the lead is 2 and the lag should run\".\n`c2` is the opposite.",
+      "instruction_st": "In the branch that stops it, add an `IF` before `lead_run := FALSE;`: if `lead_run` is still TRUE, it was running until now, so swap `lead` between 1 and 2.\nKeep `lead_run := FALSE;` outside this `IF` so that it always runs.\nAt the very end, change `c1` to \"the lead is 1 and the lead should run, or the lead is 2 and the lag should run\". `c2` is the opposite.\nBoth lines use `lag_run`, so they must come after the lag compressor part.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

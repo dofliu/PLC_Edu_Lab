@@ -262,7 +262,7 @@
       "title": "第 3 步：天亮也要滿 60 秒才算亮",
       "concept": "現在光感開關一斷，燈就馬上熄。要讓「變暗」和「變亮」各等 60 秒，`dark` 就要自己記住狀態，用兩個計時器去改它。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "刪掉第 2 步讓 `dark` 等於 `Q` 的那一行。\n第一個 `TON` 的 `IN` 改成 `lux_low AND NOT dark`，時間到把 `dark` 設成 TRUE。\n第二個 `TON` 的 `IN` 寫 `NOT lux_low AND dark`，也是 60 秒，時間到把 `dark` 設成 FALSE。",
+      "instruction_st": "刪掉第 2 步讓 `dark` 等於 `Q` 的那一行。\n第一個 `TON` 的 `IN` 改成 `lux_low AND NOT dark`，時間到把 `dark` 設成 TRUE。\n再宣告一個 `TON`，`IN` 寫 `NOT lux_low AND dark`，也是 60 秒，時間到把 `dark` 設成 FALSE。",
       "check_scenario": {
         "scan_ms": 1000,
         "invariants": [
@@ -446,7 +446,7 @@
       "title": "第 4 步：手動延長 30 分鐘，再按重新算",
       "concept": "斷電延遲 `TOF` 在 `IN` 斷開之後才開始計時，`IN` 再接通一次就重新來過，剛好就是「再按一次，重新算 30 分鐘」。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "用 `R_TRIG` 抓 `manual` 的上升緣，接到 `TOF` 的 `IN`，`PT` 給 `T#30m`。\n這樣一直按著不放也只算一次。\n`light_main` 加上「或 `TOF` 的 `Q` 成立」，手動不受上班時間限制。",
+      "instruction_st": "宣告一個 `R_TRIG` 抓 `manual` 的上升緣，再宣告一個 `TOF`。\n把 `R_TRIG` 的 `Q` 接到 `TOF` 的 `IN`，`PT` 給 `T#30m`。\n這樣一直按著不放也只算一次。\n`light_main` 加上「或 `TOF` 的 `Q` 成立」。\n手動不受上班時間限制。",
       "check_scenario": {
         "scan_ms": 1000,
         "invariants": [

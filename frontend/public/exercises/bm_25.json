@@ -196,7 +196,7 @@
       "title": "第 2 步：張力太高就慢一點，太低就快一點",
       "concept": "張力在 450 到 550 之間就不要動，這一段叫不感帶，馬達才不會一直加速減速。每次掃描只改一小步，速度也不能超出上下限。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "接在「剛起動」的 `IF` 後面加兩個 `ELSIF`：`tension > t_high` 時，`speed` 減 `v_step`，用 `MAX` 擋在 `v_min`；`tension < t_low` 時，`speed` 加 `v_step`，用 `MIN` 擋在 `v_max`。",
+      "instruction_st": "接在「剛起動」的 `IF` 後面加兩個 `ELSIF`。\n`tension > t_high` 時，`speed` 減 `v_step`，用 `MAX` 擋在 `v_min`。\n`tension < t_low` 時，`speed` 加 `v_step`，用 `MIN` 擋在 `v_max`。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

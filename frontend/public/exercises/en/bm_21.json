@@ -102,7 +102,7 @@
       "title": "Step 1: Start pumping at the high point, stop at the low point",
       "concept": "While the level is between the high and low points, keep the current state: if it is pumping, keep pumping; if not, keep waiting. So you must remember whether it is pumping now.",
       "instruction_ld": "This exercise has many steps, so it is better to switch to ST to write it.",
-      "instruction_st": "Declare `cycle_on : BOOL`.\nWrite an `IF`: if `ls_low` is FALSE, set it to FALSE; `ELSIF ls_high`, set it to TRUE; otherwise leave it alone.\nAfter that, for now write `p1 := cycle_on;` and use only pump 1.",
+      "instruction_st": "Declare `cycle_on : BOOL`.\nWrite an `IF`: if `ls_low` is FALSE, set it to FALSE; `ELSIF ls_high`, set it to TRUE; otherwise leave it alone.\nAt the very end of the program, for now write `p1 := cycle_on;` and use only pump 1.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -294,7 +294,7 @@
       "title": "Step 3: High-high level: both pumps run together",
       "concept": "The water comes in too fast for one pump. Both pumps must keep running until the level is below the low point, and must not drop back to one pump when the level falls a little. The same goes for the alarm.",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "When both `ls_low` and `ls_hh` are TRUE, set both `cycle_on` and `hh_alarm` to TRUE.\nWhen `ls_low` is FALSE, set both to FALSE.\nChange `p1` to `cycle_on AND (next_pump = 1 OR hh_alarm)`; do the same for `p2` with `next_pump = 2`.",
+      "instruction_st": "After the `END_IF;` of the old `IF`, write a separate `IF ls_low AND ls_hh THEN` that sets both `cycle_on` and `hh_alarm` to TRUE.\nDo not make it an `ELSIF`: the `ls_high` part would be TRUE first, so this part would never run.\nIn the part where `ls_low` is FALSE, also set `hh_alarm` to FALSE.\nChange `p1` to `cycle_on AND (next_pump = 1 OR hh_alarm)`; do the same for `p2` with `next_pump = 2`.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -454,7 +454,7 @@
       "title": "Step 4: On an overload, the other pump takes over",
       "concept": "An overloaded pump must stop, but someone still has to pump the water. When you change pumps at the end of a cycle, never change to the overloaded one.",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "Inside the brackets of `p1`, add `OR ol2`.\nAfter the brackets, add `AND NOT ol1`.\n`p2` is the opposite.\nAdd \"the other pump is not overloaded\" to the condition for swapping `next_pump`.",
+      "instruction_st": "Inside the brackets of `p1`, add `OR ol2`. After the brackets, add `AND NOT ol1`. `p2` is the opposite.\nAdd \"the other pump is not overloaded\" to the condition for swapping `next_pump`.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

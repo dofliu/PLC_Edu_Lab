@@ -264,7 +264,7 @@
       "title": "Step 2: Sort into OK, underweight and overweight",
       "concept": "Exactly 480 and exactly 520 both count as OK, so compare with \"less than\" and \"greater than\", without the equal sign.",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "Use an `IF` in the part that judges: if `weight < lo_limit`, add 1 to `n_under` and give 2 to `last_class`.\nIf `weight > hi_limit`, add 1 to `n_over` and give it 3.\nOnly otherwise add 1 to `n_ok` and give it 1.\nFinally, add `reset_cnt`, which sets the three counts and `last_class` to zero.",
+      "instruction_st": "Write an `IF` in the part that judges: if `weight < lo_limit`, add 1 to `n_under` and give 2 to `last_class`; `ELSIF weight > hi_limit`, add 1 to `n_over` and give it 3; only in the `ELSE`, add 1 to `n_ok` and give it 1.\nFinally, add `reset_cnt`, which sets the three counts and `last_class` to zero.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

@@ -127,7 +127,7 @@
       "title": "第 1 步：加 A 料，再加 B 料",
       "concept": "配料是固定的順序，每一步只等一個條件。用 `seq_step` 記住做到第幾步，輸出只看 `seq_step` 決定，就不會兩個閥一起開。",
       "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
-      "instruction_st": "用 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。\n`CASE seq_step OF`：\n0 和 5：有上升緣而且 `weight <= empty_level` 就到 1。\n1：`weight >= target_a` 就到 2。\n2：`weight >= target_b` 就到 3。\n`CASE` 後面再寫 `valve_a := seq_step = 1;` 和 `valve_b := seq_step = 2;`。",
+      "instruction_st": "宣告一個 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。\n`CASE seq_step OF`：\n0 和 5：有上升緣而且 `weight <= empty_level` 就到 1。\n1：`weight >= target_a` 就到 2。\n2：`weight >= target_b` 就到 3。\n`CASE` 後面再寫 `valve_a := seq_step = 1;` 和 `valve_b := seq_step = 2;`。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

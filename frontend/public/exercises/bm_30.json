@@ -104,7 +104,7 @@
       "title": "第 1 步：數啟動了幾次",
       "concept": "`running` 會一直是 TRUE，只有「由停變轉」的那一次掃描才算啟動。`starts` 已經宣告在 `VAR RETAIN`，斷電也不會忘記。",
       "instruction_ld": "這一題要做加減乘除，階梯圖編輯器沒有這些方塊，請切換到 ST 來寫。",
-      "instruction_st": "宣告一個 `R_TRIG` 接 `running`，`Q` 接通時 `starts` 加 1。",
+      "instruction_st": "宣告一個 `R_TRIG` 接 `running`。\n`Q` 接通時 `starts` 加 1。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -240,7 +240,7 @@
       "title": "第 2 步：累計秒數，零頭留到下次",
       "concept": "停機時 `TON` 會歸零，沒滿 1 秒的時間就不見了。所以每次掃描都把「這次多走了多少」先存進自己的變數，停機也不清掉。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "宣告 `frac`、`last_et`，都是 `TIME`，再加一個 `TON` 接 `running`，`PT` 先給 `T#1m`。\n運轉時 `frac` 加上 `ET - last_et`，再把 `last_et` 改成現在的 `ET`；停機時只把 `last_et` 歸零。\n`frac` 滿 `T#1s` 就減掉 `T#1s`，`total_s` 和 `svc_s` 各加 1。",
+      "instruction_st": "宣告 `frac`、`last_et`，都是 `TIME`，再加一個 `TON` 接 `running`，`PT` 先給 `T#1m`。\n運轉時 `frac` 加上 `ET - last_et`，再把 `last_et` 改成現在的 `ET`。\n停機時只把 `last_et` 歸零。\n`frac` 滿 `T#1s` 就減掉 `T#1s`，`total_s` 和 `svc_s` 各加 1。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

@@ -111,7 +111,7 @@
       "title": "第 1 步：五個階段照時間往下走",
       "concept": "每個階段只等一件事：時間到。用 `stage` 記住現在是第幾段，0 是待機。",
       "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
-      "instruction_st": "用 `R_TRIG` 抓 `start` 的上升緣。\n五個階段各宣告一個 `TON`，例如 `t1(IN := stage = 1, PT := T#3s);`，全部寫在 `CASE` 前面，離開那一段它就會自己歸零。\n`CASE stage OF`：\n0：有上升緣而且 `car_present` 成立就到 1；1 到 5 等自己的計時器，時間到就到下一段，第 5 段做完回到 0。\n`CASE` 後面寫 `busy := stage <> 0;`。",
+      "instruction_st": "宣告一個 `R_TRIG` 抓 `start` 的上升緣。\n五個階段各宣告一個 `TON`，例如 `t1(IN := stage = 1, PT := T#3s);`。\n全部寫在 `CASE` 前面，離開那一段它就會自己歸零。\n`CASE stage OF`：\n0：有上升緣而且 `car_present` 成立就到 1。\n1 到 5：等自己的計時器，時間到就到下一段，第 5 段做完回到 0。\n`CASE` 後面寫 `busy := stage <> 0;`。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -349,7 +349,7 @@
       "title": "第 3 步：車子離開或急停，馬上中止",
       "concept": "中止要比換階段先判斷。`abort_lamp` 要一直亮到下次正常啟動，讓人知道上一台沒有洗完。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "在 `CASE` 前面加 `IF`：`estop` 成立，或是 `stage` 不等於 0 而且 `car_present` 不成立，就把 `stage` 歸零、`abort_lamp` 設成 TRUE；`ELSE` 裡面才放原本的 `CASE`。\n成功啟動的那一刻，把 `abort_lamp` 設回 FALSE。",
+      "instruction_st": "在 `CASE` 前面加 `IF`：`estop` 成立，或是 `stage` 不等於 0 而且 `car_present` 不成立，就把 `stage` 歸零、`abort_lamp` 設成 TRUE。\n`ELSE` 裡面才放原本的 `CASE`。\n成功啟動的那一刻，把 `abort_lamp` 設回 FALSE。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

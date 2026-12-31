@@ -127,7 +127,7 @@
       "title": "Step 1: Add material A, then material B",
       "concept": "Dosing follows a fixed order, and each step waits for only one condition. Use `seq_step` to remember which step you are in. If the outputs depend only on `seq_step`, two valves can never open together.",
       "instruction_ld": "This exercise has many steps, so it is better to switch to ST to write it.",
-      "instruction_st": "Use an `R_TRIG` to catch the rising edge of `start`, and write it before the `CASE`.\n`CASE seq_step OF`:\n0 and 5: on a rising edge, if `weight <= empty_level`, go to 1.\n1: if `weight >= target_a`, go to 2.\n2: if `weight >= target_b`, go to 3.\nAfter the `CASE`, write `valve_a := seq_step = 1;` and `valve_b := seq_step = 2;`.",
+      "instruction_st": "Declare an `R_TRIG` to catch the rising edge of `start`, and write it before the `CASE`.\n`CASE seq_step OF`:\n0 and 5: on a rising edge, if `weight <= empty_level`, go to 1.\n1: if `weight >= target_a`, go to 2.\n2: if `weight >= target_b`, go to 3.\nAfter the `CASE`, write `valve_a := seq_step = 1;` and `valve_b := seq_step = 2;`.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -410,7 +410,7 @@
       "title": "Step 3: Stop has priority",
       "concept": "The stop button must work in every step, so write it outside the `CASE` and check it first.",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "Wrap the whole `CASE` in `IF stop THEN seq_step := 0; ELSE … END_IF;`.\nKeep the `R_TRIG` on the outside so that it runs in every scan.\nThen, when stop is released, a `start` that is still held is not taken as a new press.",
+      "instruction_st": "Wrap the whole `CASE` in `IF stop THEN seq_step := 0; ELSE … END_IF;`.\nKeep the `R_TRIG` on the outside so that it runs in every scan. Then, when stop is released, a `start` that is still held is not taken as a new press.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

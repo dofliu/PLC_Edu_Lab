@@ -127,7 +127,7 @@
       "title": "第 1 步：按啟動就進液，到高液位停",
       "concept": "先把整個流程分成四個步驟：0 待機、1 進液、2 加熱攪拌、3 排液。這一步先做前兩個。",
       "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
-      "instruction_st": "宣告 `seq_step : INT`。\n用 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。\n`CASE seq_step OF`：\n0：有上升緣就到 1。\n1：`ls_high` 是 TRUE 就到 2。\n`CASE` 後面寫 `inlet := seq_step = 1 AND NOT ls_high;` 和 `busy := seq_step <> 0;`。",
+      "instruction_st": "宣告 `seq_step : INT`。\n宣告一個 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。\n`CASE seq_step OF`：\n0：有上升緣就到 1。\n1：`ls_high` 是 TRUE 就到 2。\n`CASE` 後面寫 `inlet := seq_step = 1 AND NOT ls_high;` 和 `busy := seq_step <> 0;`。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -200,7 +200,7 @@
       "title": "第 2 步：加熱攪拌，兩個條件都到才往下",
       "concept": "加熱器沒有泡在液體裡會燒壞，所以液位低的時候一定要關。離開這一步要同時滿足兩件事：攪拌滿 5 秒，而且溫度到 600（60.0 °C）。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "`CASE` 前面寫一個 `TON`，`IN` 是 `seq_step = 2`，`PT` 給 `T#5s`。\n2：時間到，而且 `temp >= 600`，就到 3。\n`agitator` 在第 2 步動作。\n`heater` 也在第 2 步，再加兩個條件：`temp < 600`，而且 `ls_low` 成立。",
+      "instruction_st": "宣告一個 `TON`，寫在 `CASE` 前面，`IN` 是 `seq_step = 2`，`PT` 給 `T#5s`。\n2：時間到，而且 `temp >= 600`，就到 3。\n`CASE` 後面寫 `agitator := seq_step = 2;`。\n`heater` 也寫在那裡，條件是 `seq_step = 2`、`temp < 600`、`ls_low` 三個都成立。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -338,7 +338,7 @@
       "title": "第 3 步：排液、計批數，沒做完就再來一批",
       "concept": "低液位開關斷開時，槽底還有剩，要再多排 2 秒。排空的那一刻算一批，同時決定要再做一批，還是結束。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "`CASE` 後面寫 `drain := seq_step = 3;`。\n`CASE` 前面再加一個 `TON`，`IN` 寫 `seq_step = 3 AND NOT ls_low`，`PT` 給 `T#2s`。\n3：時間到就把 `batch_count` 加 1，還沒到 `batches` 就回到 1，到了就回到 0。\n0：按啟動的時候，先把 `batch_count` 歸零。",
+      "instruction_st": "`CASE` 後面寫 `drain := seq_step = 3;`。\n再宣告一個 `TON`，寫在 `CASE` 前面，`IN` 是 `seq_step = 3 AND NOT ls_low`，`PT` 給 `T#2s`。\n3：時間到就把 `batch_count` 加 1，還沒到 `batches` 就回到 1，到了就回到 0。\n0：按啟動的時候，先把 `batch_count` 歸零。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

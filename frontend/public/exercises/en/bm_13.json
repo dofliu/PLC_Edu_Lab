@@ -135,7 +135,7 @@
       "title": "Step 1: Remember who pressed, and remember the floor",
       "concept": "After a button is released, you still need to know that someone is waiting, so each floor needs its own memory. A floor switch is TRUE only when the car is exactly at that floor. Between floors all three are FALSE, so you must remember the floor too.",
       "instruction_ld": "This exercise has many steps, so it is better to switch to ST to write it.",
-      "instruction_st": "Declare `req1`, `req2` and `req3`, all `BOOL`.\nIf `call1` is TRUE, set `req1` to TRUE; do the same for the other two floors.\nIf one of `at1`, `at2` and `at3` is TRUE, change `cur_floor` to that floor.\nIf none of them is TRUE, leave it alone.\nAt the very end of the program, write `lamp1 := req1;`, and do the same for the other two lamps.",
+      "instruction_st": "Declare `req1`, `req2` and `req3`, all `BOOL`.\nIf `call1` is TRUE, set `req1` to TRUE; do the same for the other two floors.\nIf one of `at1`, `at2` and `at3` is TRUE, change `cur_floor` to that floor. If none of them is TRUE, leave it alone.\nAt the very end of the program, write `lamp1 := req1;`, and do the same for the other two lamps.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -219,7 +219,7 @@
       "title": "Step 2: A call on the same floor opens the door for 3 seconds",
       "concept": "Divide the elevator into four states: 0 stopped, 1 going up, 2 going down, 3 door open. Do stopped and door open first. As soon as the door opens, the call for that floor is done, so its lamp must turn off.",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "Declare `state : INT`.\nBefore the `CASE`, write a `TON` with `state = 3` for its `IN` and `T#3s` for `PT`.\n`CASE state OF`:\n0: if the current floor has a registered call, go to 3.\n3: when the time is up, go back to 0.\nAfter the `CASE`: while `state = 3`, clear the `req` of the current floor and keep the others; then write `door_open := state = 3;`.\nKeep the three lamps at the very end, so that the lamp turns off in the same scan in which the door opens.",
+      "instruction_st": "Declare `state : INT`.\nDeclare a `TON` and write it before the `CASE`, with `state = 3` for its `IN` and `T#3s` for `PT`.\n`CASE state OF`:\n0: if the current floor has a registered call, go to 3.\n3: when the time is up, go back to 0.\nAfter the `CASE`: while `state = 3`, clear the `req` of the current floor and keep the others; then write `door_open := state = 3;`.\nKeep the three lamps at the very end, so that the lamp turns off in the same scan in which the door opens.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

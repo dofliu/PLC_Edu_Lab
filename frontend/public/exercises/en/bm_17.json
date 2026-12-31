@@ -111,7 +111,7 @@
       "title": "Step 1: Go through the five stages by time",
       "concept": "Each stage waits for only one thing: its time. Use `stage` to remember the current stage; 0 is standby.",
       "instruction_ld": "This exercise has many steps, so it is better to switch to ST to write it.",
-      "instruction_st": "Use an `R_TRIG` to catch the rising edge of `start`.\nDeclare one `TON` for each of the five stages, for example `t1(IN := stage = 1, PT := T#3s);`.\nWrite them all before the `CASE`; each one goes back to zero by itself when you leave its stage.\n`CASE stage OF`:\n0: on a rising edge, if `car_present` is TRUE, go to 1.\n1 to 5 wait for their own timers and then go to the next stage; after stage 5, go back to 0.\nAfter the `CASE`, write `busy := stage <> 0;`.",
+      "instruction_st": "Declare an `R_TRIG` to catch the rising edge of `start`.\nDeclare one `TON` for each of the five stages, for example `t1(IN := stage = 1, PT := T#3s);`.\nWrite them all before the `CASE`; each one goes back to zero by itself when you leave its stage.\n`CASE stage OF`:\n0: on a rising edge, if `car_present` is TRUE, go to 1.\n1 to 5: wait for their own timers and then go to the next stage; after stage 5, go back to 0.\nAfter the `CASE`, write `busy := stage <> 0;`.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

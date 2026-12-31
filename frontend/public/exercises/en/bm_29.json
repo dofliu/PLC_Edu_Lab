@@ -158,7 +158,7 @@
       "title": "Step 2: Main lighting: working hours, and dark outside",
       "concept": "It must be dark for 60 seconds without a break to count as dark, so the lighting does not turn on when a cloud passes. Do this check all day; do not start timing only when work begins.",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "Declare `dark : BOOL` and a `TON`.\nConnect its `IN` to `lux_low`, give `T#60s` to `PT`, and for now let `dark` equal its `Q`.\nThe conditions for `light_main` are: `workday` is TRUE, the time is from `TOD#07:30:00` (included) to `TOD#18:00:00` (not included), and `dark` is TRUE.",
+      "instruction_st": "Declare `dark : BOOL` and a `TON`. Connect its `IN` to `lux_low`, give `T#60s` to `PT`, and for now let `dark` equal its `Q`.\nThe conditions for `light_main` are: `workday` is TRUE, the time is from `TOD#07:30:00` (included) to `TOD#18:00:00` (not included), and `dark` is TRUE.",
       "check_scenario": {
         "scan_ms": 1000,
         "invariants": [
@@ -262,7 +262,7 @@
       "title": "Step 3: It must be bright for 60 seconds to count as bright",
       "concept": "Right now the lighting turns off as soon as the light sensor switch turns off. To make both \"getting dark\" and \"getting bright\" wait 60 seconds, `dark` must remember its own state, and two timers change it.",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "Delete the line from step 2 that makes `dark` equal to `Q`.\nChange the `IN` of the first `TON` to `lux_low AND NOT dark`; when the time is up, set `dark` to TRUE.\nWrite `NOT lux_low AND dark` for the `IN` of a second `TON`, also 60 seconds; when the time is up, set `dark` to FALSE.",
+      "instruction_st": "Delete the line from step 2 that makes `dark` equal to `Q`.\nChange the `IN` of the first `TON` to `lux_low AND NOT dark`; when the time is up, set `dark` to TRUE.\nDeclare another `TON` and write `NOT lux_low AND dark` for its `IN`, also 60 seconds; when the time is up, set `dark` to FALSE.",
       "check_scenario": {
         "scan_ms": 1000,
         "invariants": [
@@ -446,7 +446,7 @@
       "title": "Step 4: Manual extension for 30 minutes, and a new press starts again",
       "concept": "The off-delay timer `TOF` starts timing only after its `IN` turns off, and it starts over when `IN` turns on again. That is exactly \"press again to count 30 minutes again\".",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "Use an `R_TRIG` to catch the rising edge of `manual`, connect it to the `IN` of a `TOF`, and give `T#30m` to `PT`.\nThen holding the button down still counts as one press.\nAdd \"or the `Q` of the `TOF` is TRUE\" to `light_main`.\nManual extension is not limited by working hours.",
+      "instruction_st": "Declare an `R_TRIG` to catch the rising edge of `manual`, then declare a `TOF`.\nConnect the `Q` of the `R_TRIG` to the `IN` of the `TOF`, and give `T#30m` to `PT`.\nThen holding the button down still counts as one press.\nAdd \"or the `Q` of the `TOF` is TRUE\" to `light_main`.\nManual extension is not limited by working hours.",
       "check_scenario": {
         "scan_ms": 1000,
         "invariants": [

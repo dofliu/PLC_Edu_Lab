@@ -110,7 +110,7 @@
       "title": "第 1 步：工件進來，先排進佇列",
       "concept": "金屬感測器裝在入口，推桿在後面，中間可能有好幾件在排隊。所以要用一個佇列，照順序記住每一件是不是金屬。",
       "instruction_ld": "這一題要用陣列記住每一件工件，階梯圖編輯器沒有這種方塊，請切換到 ST 來寫。",
-      "instruction_st": "先寫 `conveyor := run;`。\n宣告 `queue : ARRAY[0..7] OF BOOL`，再宣告 `head`（最早那一件的位置）和 `n`（現在有幾件），都是 `INT`。\n用 `R_TRIG` 抓 `pe_entry` 剛接通的那次掃描，而且 `run` 成立時，把 `metal` 存到 `queue[(head + n) MOD 8]`，再把 `n` 加 1。\n已經有 8 件就不存，改讓 `overflow` 保持 TRUE。\n`reset` 清掉全部。",
+      "instruction_st": "先寫 `conveyor := run;`。\n宣告 `queue : ARRAY[0..7] OF BOOL`，再宣告 `head`（最早那一件的位置）和 `n`（現在有幾件），都是 `INT`。\n宣告一個 `R_TRIG` 抓 `pe_entry` 剛接通的那次掃描，這時候 `run` 也成立，就把 `metal` 存到 `queue[(head + n) MOD 8]`，再把 `n` 加 1。\n已經有 8 件就不存，改讓 `overflow` 保持 TRUE。\n`reset` 清掉全部。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -384,7 +384,7 @@
       "title": "第 2 步：到分揀口，拿出最早的那一件",
       "concept": "先進先出：先進來的先到分揀口。`head` 指著最早的那一件，拿出來之後往後移一格，移過 7 就回到 0。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "再用一個 `R_TRIG` 抓 `pe_divert`。\n剛接通、而且 `run` 成立時，看 `queue[head]`：TRUE 就讓 `metal_count` 加 1，FALSE 就讓 `plain_count` 加 1。\n接著 `head := (head + 1) MOD 8`，`n` 減 1。\n佇列是空的還有工件到，就讓 `overflow` 變成 TRUE。\n`reset` 也要把兩個計數歸零。",
+      "instruction_st": "再宣告一個 `R_TRIG` 抓 `pe_divert`。\n剛接通、而且 `run` 成立時，先看 `n`：是 0 就只把 `overflow` 設成 TRUE，其他都不做。\n不是 0 才看 `queue[head]`：TRUE 就讓 `metal_count` 加 1，FALSE 就讓 `plain_count` 加 1。\n接著 `head := (head + 1) MOD 8`，`n` 減 1。\n`reset` 也要把兩個計數歸零。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

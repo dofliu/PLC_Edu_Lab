@@ -113,7 +113,7 @@
       "title": "第 1 步：轉到下一個工位就停",
       "concept": "開始轉的時候，定位開關還壓在目前的工位上。所以要先等它離開，再等它接通，分成兩個狀態。不然馬達還沒轉，就會被當成已經到了。",
       "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
-      "instruction_st": "宣告 `state : INT`。\n用 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。\n`CASE state OF`：\n0：有上升緣就到 1。\n1：`index_sw` 是 FALSE 就到 2。\n2：`index_sw` 是 TRUE 就把 `station` 改成 `(station + 1) MOD 8`，到 3。\n`CASE` 後面寫 `motor := state = 1 OR state = 2;`。",
+      "instruction_st": "宣告 `state : INT`。\n宣告一個 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。\n`CASE state OF`：\n0：有上升緣就到 1。\n1：`index_sw` 是 FALSE 就到 2。\n2：`index_sw` 是 TRUE 就把 `station` 改成 `(station + 1) MOD 8`，到 3。\n`CASE` 後面寫 `motor := state = 1 OR state = 2;`。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -185,7 +185,7 @@
       "title": "第 2 步：夾緊、加工、鬆開，再到下一個工位",
       "concept": "每個動作都要等感測器確認，不能只靠時間猜。鑽頭還要多看一次 `clamped`，工件沒夾好絕對不能鑽。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "`CASE` 前面寫一個 `TON`，`IN` 是 `state = 4`，`PT` 給 `T#1s`。\n3：把 `clamp` 設成 TRUE，`clamped` 是 TRUE 就到 4。\n4：時間到就到 5。\n5：把 `clamp` 設成 FALSE，`clamped` 是 FALSE 就回到 1。\n`CASE` 後面寫 `drill := state = 4 AND clamped;`。\n`clamp` 只在 3 和 5 改變，其他狀態不要動它。",
+      "instruction_st": "宣告一個 `TON`，寫在 `CASE` 前面，`IN` 是 `state = 4`，`PT` 給 `T#1s`。\n3：把 `clamp` 設成 TRUE，`clamped` 是 TRUE 就到 4。\n4：時間到就到 5。\n5：把 `clamp` 設成 FALSE，`clamped` 是 FALSE 就回到 1。\n`CASE` 後面寫 `drill := state = 4 AND clamped;`。\n這一步裡，`clamp` 只在 3 和 5 改變。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -620,7 +620,7 @@
       "title": "第 4 步：等太久就是故障",
       "concept": "開關壞掉或機構卡住時，感測器的訊號永遠不會來，程式會一直等下去。所以每一個「等」都要有時間限制。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "`CASE` 前面寫兩個 `TON`：一個的 `IN` 是 `state = 1 OR state = 2`，計 3 秒；另一個是 `state = 3 OR state = 5`，計 2 秒。\n接著寫，也要在 `CASE` 前面：任何一個時間到，就把 `fault` 設成 TRUE，`state` 改成 9。\n9：`reset` 有上升緣，才清掉 `fault` 和 `clamp`，回到 0。\n故障時不要動 `clamp`，工件才不會鬆脫。",
+      "instruction_st": "再宣告兩個 `TON` 和一個抓 `reset` 的 `R_TRIG`，都寫在 `CASE` 前面。\n一個 `TON` 的 `IN` 是 `state = 1 OR state = 2`，計 3 秒；另一個是 `state = 3 OR state = 5`，計 2 秒。\n接著也在 `CASE` 前面寫：任何一個時間到，就把 `fault` 設成 TRUE，`state` 改成 9。\n9：`reset` 有上升緣，才清掉 `fault` 和 `clamp`，回到 0。\n故障時不要動 `clamp`，工件才不會鬆脫。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

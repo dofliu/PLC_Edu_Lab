@@ -110,7 +110,7 @@
       "title": "Step 1: When a part comes in, put it in the queue first",
       "concept": "The metal sensor is at the entry and the pusher is further along, so several parts may be waiting in between. You need a queue that remembers, in order, whether each part is metal.",
       "instruction_ld": "This exercise uses an array to remember every part, and the ladder editor has no block for that. Switch to ST to write it.",
-      "instruction_st": "First write `conveyor := run;`.\nDeclare `queue : ARRAY[0..7] OF BOOL`, then `head` (the position of the earliest part) and `n` (how many parts there are now), both `INT`.\nUse an `R_TRIG` to catch the scan where `pe_entry` has just turned on.\nIf `run` is also TRUE in that scan, store `metal` in `queue[(head + n) MOD 8]`, then add 1 to `n`.\nIf there are already 8 parts, do not store it; make `overflow` stay TRUE instead.\n`reset` clears everything.",
+      "instruction_st": "First write `conveyor := run;`.\nDeclare `queue : ARRAY[0..7] OF BOOL`, then `head` (the position of the earliest part) and `n` (how many parts there are now), both `INT`.\nDeclare an `R_TRIG` to catch the scan where `pe_entry` has just turned on. If `run` is also TRUE in that scan, store `metal` in `queue[(head + n) MOD 8]`, then add 1 to `n`.\nIf there are already 8 parts, do not store it; make `overflow` stay TRUE instead.\n`reset` clears everything.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -384,7 +384,7 @@
       "title": "Step 2: At the divert point, take out the earliest part",
       "concept": "First in, first out: the part that came in first reaches the divert point first. `head` points to the earliest part. After you take it out, move on one place; after 7, go back to 0.",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "Use another `R_TRIG` to catch `pe_divert`.\nWhen it has just turned on and `run` is TRUE, look at `queue[head]`: if it is TRUE, add 1 to `metal_count`; if it is FALSE, add 1 to `plain_count`.\nThen `head := (head + 1) MOD 8`, and subtract 1 from `n`.\nIf a part arrives while the queue is empty, set `overflow` to TRUE.\n`reset` must also set the two counts to zero.",
+      "instruction_st": "Declare another `R_TRIG` to catch `pe_divert`.\nWhen it has just turned on and `run` is TRUE, first check `n`: if it is 0, only set `overflow` to TRUE and do nothing else.\nIf it is not 0, look at `queue[head]`: if it is TRUE, add 1 to `metal_count`; if it is FALSE, add 1 to `plain_count`.\nThen `head := (head + 1) MOD 8`, and subtract 1 from `n`.\n`reset` must also set the two counts to zero.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

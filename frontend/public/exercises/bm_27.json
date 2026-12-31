@@ -120,7 +120,7 @@
       "title": "第 1 步：六個階段照順序走完",
       "concept": "先假設溫度一直夠，把順序走通就好。一次只解決一件事，錯了比較好找。",
       "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
-      "instruction_st": "用 `R_TRIG` 抓 `start` 的上升緣。\n階段 1 到 5 各宣告一個 `TON`，叫 `t1` 到 `t5`，例如 `t1(IN := phase = 1, PT := T#3s);`，全部寫在 `CASE` 前面，鹼洗先用 5 秒。\n`CASE phase OF`：\n0 和 6：有上升緣就到 1；1 到 5 等自己的計時器，時間到就往下一段，最後停在 6。",
+      "instruction_st": "宣告一個 `R_TRIG` 抓 `start` 的上升緣。\n階段 1 到 5 各宣告一個 `TON`，叫 `t1` 到 `t5`，例如 `t1(IN := phase = 1, PT := T#3s);`。\n全部寫在 `CASE` 前面，鹼洗先用 5 秒。\n`CASE phase OF`：\n0 和 6：有上升緣就到 1。\n1 到 5：等自己的計時器，時間到就往下一段，最後停在 6。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -367,7 +367,7 @@
       "title": "第 3 步：溫度不夠就暫停計時，不歸零",
       "concept": "`TON` 的 `IN` 一斷，時間就歸零。所以要自己把已經累計的時間存起來，回溫之後從那裡繼續加。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "宣告 `c_acc`、`c_total`，都是 `TIME`。\n`t2` 的 `IN` 改成 `phase = 2 AND temp >= 70`，`PT` 給很大的 `T#1h`。\n接著寫：這個條件成立時 `c_total := c_acc + t2.ET;`，不成立時 `c_acc := c_total;`。\n`CASE` 的 2 改成 `c_total >= T#5s` 就換階段；1 進入鹼洗時，把兩個都歸零。\n`heater` 是第 2 段而且 `temp < 75`。",
+      "instruction_st": "宣告 `c_acc`、`c_total`，都是 `TIME`。\n`t2` 的 `IN` 改成 `phase = 2 AND temp >= 70`，`PT` 給很大的 `T#1h`。\n接著寫：這個條件成立時 `c_total := c_acc + t2.ET;`，不成立時 `c_acc := c_total;`。\n`CASE` 的 2 改成 `c_total >= T#5s` 就換階段；1 進入鹼洗時，把兩個都歸零。\n`CASE` 後面再寫 `heater`：`phase = 2`，而且 `temp < 75`。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

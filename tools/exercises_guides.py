@@ -129,13 +129,13 @@ GUIDES["BM-06"] = Guide(
         Step(
             "工件進來，先排進佇列",
             "金屬感測器裝在入口，推桿在後面，中間可能有好幾件在排隊。所以要用一個佇列，照順序記住每一件是不是金屬。",
-            "先寫 `conveyor := run;`。宣告 `queue : ARRAY[0..7] OF BOOL`，再宣告 `head`（最早那一件的位置）和 `n`（現在有幾件），都是 `INT`。用 `R_TRIG` 抓 `pe_entry` 剛接通的那次掃描，而且 `run` 成立時，把 `metal` 存到 `queue[(head + n) MOD 8]`，再把 `n` 加 1。已經有 8 件就不存，改讓 `overflow` 保持 TRUE。`reset` 清掉全部。",
+            "先寫 `conveyor := run;`。宣告 `queue : ARRAY[0..7] OF BOOL`，再宣告 `head`（最早那一件的位置）和 `n`（現在有幾件），都是 `INT`。宣告一個 `R_TRIG` 抓 `pe_entry` 剛接通的那次掃描，這時候 `run` 也成立，就把 `metal` 存到 `queue[(head + n) MOD 8]`，再把 `n` 加 1。已經有 8 件就不存，改讓 `overflow` 保持 TRUE。`reset` 清掉全部。",
             part(seq(0, 2), seq(32, 49), 30, 31, 32, 33, only=["conveyor", "overflow"]),
         ),
         Step(
             "到分揀口，拿出最早的那一件",
             "先進先出：先進來的先到分揀口。`head` 指著最早的那一件，拿出來之後往後移一格，移過 7 就回到 0。",
-            "再用一個 `R_TRIG` 抓 `pe_divert`。剛接通、而且 `run` 成立時，看 `queue[head]`：TRUE 就讓 `metal_count` 加 1，FALSE 就讓 `plain_count` 加 1。接著 `head := (head + 1) MOD 8`，`n` 減 1。佇列是空的還有工件到，就讓 `overflow` 變成 TRUE。`reset` 也要把兩個計數歸零。",
+            "再宣告一個 `R_TRIG` 抓 `pe_divert`。剛接通、而且 `run` 成立時，先看 `n`：是 0 就只把 `overflow` 設成 TRUE，其他都不做。不是 0 才看 `queue[head]`：TRUE 就讓 `metal_count` 加 1，FALSE 就讓 `plain_count` 加 1。接著 `head := (head + 1) MOD 8`，`n` 減 1。`reset` 也要把兩個計數歸零。",
             part(seq(0, 52), drop=["pusher"]),
         ),
         Step(
@@ -199,7 +199,7 @@ GUIDES["BM-11"] = Guide(
         Step(
             "加 A 料，再加 B 料",
             "配料是固定的順序，每一步只等一個條件。用 `seq_step` 記住做到第幾步，輸出只看 `seq_step` 決定，就不會兩個閥一起開。",
-            "用 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。`CASE seq_step OF`：0 和 5：有上升緣而且 `weight <= empty_level` 就到 1。1：`weight >= target_a` 就到 2。2：`weight >= target_b` 就到 3。`CASE` 後面再寫 `valve_a := seq_step = 1;` 和 `valve_b := seq_step = 2;`。",
+            "宣告一個 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。`CASE seq_step OF`：0 和 5：有上升緣而且 `weight <= empty_level` 就到 1。1：`weight >= target_a` 就到 2。2：`weight >= target_b` 就到 3。`CASE` 後面再寫 `valve_a := seq_step = 1;` 和 `valve_b := seq_step = 2;`。",
             part(seq(0, 7), only=["seq_step", "valve_a", "valve_b"]),
         ),
         Step(
@@ -254,19 +254,19 @@ GUIDES["BM-12"] = Guide(
         Step(
             "按啟動就進液，到高液位停",
             "先把整個流程分成四個步驟：0 待機、1 進液、2 加熱攪拌、3 排液。這一步先做前兩個。",
-            "宣告 `seq_step : INT`。用 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。`CASE seq_step OF`：0：有上升緣就到 1。1：`ls_high` 是 TRUE 就到 2。`CASE` 後面寫 `inlet := seq_step = 1 AND NOT ls_high;` 和 `busy := seq_step <> 0;`。",
+            "宣告 `seq_step : INT`。宣告一個 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。`CASE seq_step OF`：0：有上升緣就到 1。1：`ls_high` 是 TRUE 就到 2。`CASE` 後面寫 `inlet := seq_step = 1 AND NOT ls_high;` 和 `busy := seq_step <> 0;`。",
             part(seq(0, 3), only=["busy", "inlet"]),
         ),
         Step(
             "加熱攪拌，兩個條件都到才往下",
             "加熱器沒有泡在液體裡會燒壞，所以液位低的時候一定要關。離開這一步要同時滿足兩件事：攪拌滿 5 秒，而且溫度到 600（60.0 °C）。",
-            "`CASE` 前面寫一個 `TON`，`IN` 是 `seq_step = 2`，`PT` 給 `T#5s`。2：時間到，而且 `temp >= 600`，就到 3。`agitator` 在第 2 步動作。`heater` 也在第 2 步，再加兩個條件：`temp < 600`，而且 `ls_low` 成立。",
+            "宣告一個 `TON`，寫在 `CASE` 前面，`IN` 是 `seq_step = 2`，`PT` 給 `T#5s`。2：時間到，而且 `temp >= 600`，就到 3。`CASE` 後面寫 `agitator := seq_step = 2;`。`heater` 也寫在那裡，條件是 `seq_step = 2`、`temp < 600`、`ls_low` 三個都成立。",
             part(seq(0, 6), 13, 14, 7, only=["busy", "inlet", "agitator", "heater"]),
         ),
         Step(
             "排液、計批數，沒做完就再來一批",
             "低液位開關斷開時，槽底還有剩，要再多排 2 秒。排空的那一刻算一批，同時決定要再做一批，還是結束。",
-            "`CASE` 後面寫 `drain := seq_step = 3;`。`CASE` 前面再加一個 `TON`，`IN` 寫 `seq_step = 3 AND NOT ls_low`，`PT` 給 `T#2s`。3：時間到就把 `batch_count` 加 1，還沒到 `batches` 就回到 1，到了就回到 0。0：按啟動的時候，先把 `batch_count` 歸零。",
+            "`CASE` 後面寫 `drain := seq_step = 3;`。再宣告一個 `TON`，寫在 `CASE` 前面，`IN` 是 `seq_step = 3 AND NOT ls_low`，`PT` 給 `T#2s`。3：時間到就把 `batch_count` 加 1，還沒到 `batches` 就回到 1，到了就回到 0。0：按啟動的時候，先把 `batch_count` 歸零。",
             part(seq(0, 18)),
         ),
         Step(
@@ -330,7 +330,7 @@ GUIDES["BM-13"] = Guide(
         Step(
             "在同一層按，開門 3 秒",
             "把電梯分成四種狀態：0 停著、1 上行、2 下行、3 開門。先做停著和開門。門一開，那一層的登記就完成了，燈要熄。",
-            "宣告 `state : INT`。`CASE` 前面寫一個 `TON`，`IN` 是 `state = 3`，`PT` 給 `T#3s`。`CASE state OF`：0：所在的樓層有登記就到 3。3：時間到就回 0。`CASE` 後面寫：`state = 3` 時清掉所在那一層的 `req`，別層的要留著；再寫 `door_open := state = 3;`。三盞燈留在最後面，這樣門一開，燈就在同一次掃描熄掉。",
+            "宣告 `state : INT`。宣告一個 `TON`，寫在 `CASE` 前面，`IN` 是 `state = 3`，`PT` 給 `T#3s`。`CASE state OF`：0：所在的樓層有登記就到 3。3：時間到就回 0。`CASE` 後面寫：`state = 3` 時清掉所在那一層的 `req`，別層的要留著；再寫 `door_open := state = 3;`。三盞燈留在最後面，這樣門一開，燈就在同一次掃描熄掉。",
             part(
                 0,
                 1,
@@ -426,13 +426,13 @@ GUIDES["BM-15"] = Guide(
         Step(
             "手動切回自動，輸出不能跳",
             "切換的那一刻，如果積分項還是舊的數字，輸出會突然跳一下，閥也跟著猛開猛關。所以手動的時候，就要讓積分項先跟好。",
-            "`auto` 不成立時，算完 `out` 之後多寫一行 `i_term := out - kp * err;`。這樣切回自動的那次掃描，比例加積分會很接近現在的 `out`；誤差是 0 的時候，剛好相等。",
+            "`auto` 不成立時，算完 `out` 之後多寫一行 `i_term := out - kp * err;`。這樣切回自動的那次掃描，比例加積分會很接近現在的 `out`。誤差是 0 的時候，剛好相等。",
             part(seq(0, 4)),
         ),
         Step(
             "碰到上下限，積分不能再累積",
             "輸出已經是 100 了，積分還一直加，等誤差反過來時要花很久才降得下來，這叫積分飽和。",
-            "自動時比較 `raw` 和 `out`：不相等就代表被限制住了，這時候寫 `i_term := out - kp * err;`，把積分項拉回來。",
+            "自動時比較 `raw` 和 `out`：不相等就代表被限制住了。這時候寫 `i_term := out - kp * err;`，把積分項拉回來。",
         ),
     ],
     variables="""
@@ -463,7 +463,7 @@ GUIDES["BM-17"] = Guide(
         Step(
             "五個階段照時間往下走",
             "每個階段只等一件事：時間到。用 `stage` 記住現在是第幾段，0 是待機。",
-            "用 `R_TRIG` 抓 `start` 的上升緣。五個階段各宣告一個 `TON`，例如 `t1(IN := stage = 1, PT := T#3s);`，全部寫在 `CASE` 前面，離開那一段它就會自己歸零。`CASE stage OF`：0：有上升緣而且 `car_present` 成立就到 1；1 到 5 等自己的計時器，時間到就到下一段，第 5 段做完回到 0。`CASE` 後面寫 `busy := stage <> 0;`。",
+            "宣告一個 `R_TRIG` 抓 `start` 的上升緣。五個階段各宣告一個 `TON`，例如 `t1(IN := stage = 1, PT := T#3s);`。全部寫在 `CASE` 前面，離開那一段它就會自己歸零。`CASE stage OF`：0：有上升緣而且 `car_present` 成立就到 1。1 到 5：等自己的計時器，時間到就到下一段，第 5 段做完回到 0。`CASE` 後面寫 `busy := stage <> 0;`。",
             part(seq(0, 9), only=["stage", "busy"]),
         ),
         Step(
@@ -475,7 +475,7 @@ GUIDES["BM-17"] = Guide(
         Step(
             "車子離開或急停，馬上中止",
             "中止要比換階段先判斷。`abort_lamp` 要一直亮到下次正常啟動，讓人知道上一台沒有洗完。",
-            "在 `CASE` 前面加 `IF`：`estop` 成立，或是 `stage` 不等於 0 而且 `car_present` 不成立，就把 `stage` 歸零、`abort_lamp` 設成 TRUE；`ELSE` 裡面才放原本的 `CASE`。成功啟動的那一刻，把 `abort_lamp` 設回 FALSE。",
+            "在 `CASE` 前面加 `IF`：`estop` 成立，或是 `stage` 不等於 0 而且 `car_present` 不成立，就把 `stage` 歸零、`abort_lamp` 設成 TRUE。`ELSE` 裡面才放原本的 `CASE`。成功啟動的那一刻，把 `abort_lamp` 設回 FALSE。",
         ),
     ],
     variables="""
@@ -524,19 +524,19 @@ GUIDES["BM-19"] = Guide(
         Step(
             "主機：600 啟動，700 停止",
             "啟動和停止用不同的數字，中間保持原狀，空壓機才不會一直開開關關。先只管 1 號機。",
-            "宣告 `lead_run : BOOL`，記住主機該不該跑。寫一個 `IF`：`enable` 不成立，或 `pressure >= 700`，就設成 FALSE；`ELSIF pressure <= 600`，就設成 TRUE；都不是就不要動它。後面先寫 `c1 := lead_run;`。",
+            "宣告 `lead_run : BOOL`，記住主機該不該跑。寫一個 `IF`：`enable` 不成立，或 `pressure >= 700`，就設成 FALSE；`ELSIF pressure <= 600`，就設成 TRUE；都不是就不要動它。程式的最後面先寫 `c1 := lead_run;`。",
             part(0, 1, 5, 6, 7, only=["c1"]),
         ),
         Step(
             "副機：550 才來幫忙",
             "用氣量大，壓力還是一直掉，才讓第二台一起跑。副機有自己的兩個數字，而且主機停了它也要停。",
-            "宣告 `lag_run : BOOL`，寫法和主機一樣：`lead_run` 不成立，或 `pressure >= 650`，就設成 FALSE；`ELSIF pressure <= 550`，就設成 TRUE。先寫 `c2 := lag_run;`。這一段要放在主機的後面。",
+            "宣告 `lag_run : BOOL`，寫法和主機一樣：`lead_run` 不成立，或 `pressure >= 650`，就設成 FALSE；`ELSIF pressure <= 550`，就設成 TRUE。這一段放在主機的後面、`c1` 的前面。最後面再加一行 `c2 := lag_run;`。",
             part(seq(0, 7), only=["c1", "c2"]),
         ),
         Step(
             "每停一次，主機換另一台",
             "每次都由同一台先跑，那一台會先壞。所以主機由跑變停的那一刻，就把 `lead` 換成另一台。",
-            "在停止的那個分支裡，`lead_run := FALSE;` 的前面加一個 `IF`：`lead_run` 還是 TRUE，代表剛才在跑，就把 `lead` 在 1 和 2 之間對調。`lead_run := FALSE;` 要留在這個 `IF` 的外面，每次都會執行到。`c1` 改成「主機是 1 而且主機該跑，或主機是 2 而且副機該跑」，`c2` 反過來。",
+            "在停止的那個分支裡，`lead_run := FALSE;` 的前面加一個 `IF`：`lead_run` 還是 TRUE，代表剛才在跑，就把 `lead` 在 1 和 2 之間對調。`lead_run := FALSE;` 要留在這個 `IF` 的外面，每次都會執行到。最後面的 `c1` 改成「主機是 1 而且主機該跑，或主機是 2 而且副機該跑」，`c2` 反過來。這兩行都要用到 `lag_run`，所以一定要在副機那一段的後面。",
             part(seq(0, 9), (15, {"expect": {"lead": 1}}), only=["c1", "c2", "lead"]),
         ),
         Step(
@@ -589,7 +589,7 @@ GUIDES["BM-21"] = Guide(
         Step(
             "到高點開始抽，抽到低點才停",
             "水位在高點和低點之間時，要保持原來的狀態：正在抽就繼續抽，沒在抽就繼續等。所以要記住「現在是不是在抽水」。",
-            "宣告 `cycle_on : BOOL`。寫一個 `IF`：`ls_low` 不成立就設成 FALSE；`ELSIF ls_high` 就設成 TRUE；都不是就不要動它。後面先寫 `p1 := cycle_on;`，只用 1 號泵。",
+            "宣告 `cycle_on : BOOL`。寫一個 `IF`：`ls_low` 不成立就設成 FALSE；`ELSIF ls_high` 就設成 TRUE；都不是就不要動它。程式的最後面先寫 `p1 := cycle_on;`，只用 1 號泵。",
             part(seq(0, 4), only=["p1", "p2"]),
         ),
         Step(
@@ -601,7 +601,7 @@ GUIDES["BM-21"] = Guide(
         Step(
             "高高液位：兩台一起抽",
             "水來得太快，一台抽不完。兩台一起抽要持續到低於低點，不是水位降一點就只剩一台，警報也一樣。",
-            "`ls_low` 和 `ls_hh` 都成立時，把 `cycle_on` 和 `hh_alarm` 都設成 TRUE；`ls_low` 不成立時，兩個都設成 FALSE。`p1` 改成 `cycle_on AND (next_pump = 1 OR hh_alarm)`，`p2` 一樣，換成 `next_pump = 2`。",
+            "在原來那個 `IF` 的 `END_IF;` 後面，另外寫一個 `IF ls_low AND ls_hh THEN`，把 `cycle_on` 和 `hh_alarm` 都設成 TRUE。不要接成 `ELSIF`，因為 `ls_high` 那一段會先成立，就輪不到它。`ls_low` 不成立的那一段，也要把 `hh_alarm` 設成 FALSE。`p1` 改成 `cycle_on AND (next_pump = 1 OR hh_alarm)`，`p2` 一樣，換成 `next_pump = 2`。",
             part(seq(0, 9), 18),
         ),
         Step(
@@ -654,13 +654,13 @@ GUIDES["BM-22"] = Guide(
         Step(
             "分成合格、過輕、過重",
             "剛好 480 和剛好 520 都算合格，所以比較的時候要用「小於」和「大於」，不包含等於。",
-            "在判定的那一段裡用 `IF`：`weight < lo_limit` 就讓 `n_under` 加 1、`last_class` 給 2；`weight > hi_limit` 就讓 `n_over` 加 1、給 3；其他才是 `n_ok` 加 1、給 1。最後加上 `reset_cnt`，把三個計數和 `last_class` 歸零。",
+            "在判定的那一段裡寫一個 `IF`：`weight < lo_limit` 就讓 `n_under` 加 1、`last_class` 給 2；`ELSIF weight > hi_limit` 就讓 `n_over` 加 1、給 3；`ELSE` 才是 `n_ok` 加 1、給 1。最後加上 `reset_cnt`，把三個計數和 `last_class` 歸零。",
             part(seq(0, 21), drop=["gate_ok", "gate_reject"]),
         ),
         Step(
             "分流閘動作 0.5 秒",
             "閘門要動作固定的時間，用 `TP`。合格和不合格各用一個，只在判定的那一次掃描觸發。",
-            "宣告 `ok_trig`、`rej_trig`，都是 `BOOL`，再宣告兩個 `TP`。每次掃描先把這兩個變數設成 FALSE，判定時才把對的那一個設成 TRUE。兩個 `TP` 寫在判定的後面，每次掃描都要執行，`IN` 各接一個，`PT` 給 `T#500ms`。`gate_ok` 是合格那個的 `Q`，而且 `last_class = 1`；`gate_reject` 是另一個的 `Q`，而且 `last_class >= 2`。",
+            "宣告 `ok_trig`、`rej_trig`，都是 `BOOL`，再宣告兩個 `TP`。每次掃描先把這兩個變數設成 FALSE，判定時才把對的那一個設成 TRUE。兩個 `TP` 寫在判定的後面，每次掃描都要執行。`IN` 各接一個，`PT` 給 `T#500ms`。`gate_ok` 是合格那個的 `Q`，而且 `last_class = 1`。`gate_reject` 是另一個的 `Q`，而且 `last_class >= 2`。",
         ),
     ],
     variables="""
@@ -720,7 +720,7 @@ GUIDES["BM-25"] = Guide(
         Step(
             "張力太高就慢一點，太低就快一點",
             "張力在 450 到 550 之間就不要動，這一段叫不感帶，馬達才不會一直加速減速。每次掃描只改一小步，速度也不能超出上下限。",
-            "接在「剛起動」的 `IF` 後面加兩個 `ELSIF`：`tension > t_high` 時，`speed` 減 `v_step`，用 `MAX` 擋在 `v_min`；`tension < t_low` 時，`speed` 加 `v_step`，用 `MIN` 擋在 `v_max`。",
+            "接在「剛起動」的 `IF` 後面加兩個 `ELSIF`。`tension > t_high` 時，`speed` 減 `v_step`，用 `MAX` 擋在 `v_min`。`tension < t_low` 時，`speed` 加 `v_step`，用 `MIN` 擋在 `v_max`。",
             part(seq(0, 8), 17, st("再起動，還是從 300 開始", {"run": T, "tension": 500}, {"motor": T, "speed": 300})),
         ),
         Step(
@@ -844,7 +844,7 @@ GUIDES["BM-27"] = Guide(
         Step(
             "六個階段照順序走完",
             "先假設溫度一直夠，把順序走通就好。一次只解決一件事，錯了比較好找。",
-            "用 `R_TRIG` 抓 `start` 的上升緣。階段 1 到 5 各宣告一個 `TON`，叫 `t1` 到 `t5`，例如 `t1(IN := phase = 1, PT := T#3s);`，全部寫在 `CASE` 前面，鹼洗先用 5 秒。`CASE phase OF`：0 和 6：有上升緣就到 1；1 到 5 等自己的計時器，時間到就往下一段，最後停在 6。",
+            "宣告一個 `R_TRIG` 抓 `start` 的上升緣。階段 1 到 5 各宣告一個 `TON`，叫 `t1` 到 `t5`，例如 `t1(IN := phase = 1, PT := T#3s);`。全部寫在 `CASE` 前面，鹼洗先用 5 秒。`CASE phase OF`：0 和 6：有上升緣就到 1。1 到 5：等自己的計時器，時間到就往下一段，最後停在 6。",
             part(_CIP_WARM, only=["phase"]),
         ),
         Step(
@@ -856,7 +856,7 @@ GUIDES["BM-27"] = Guide(
         Step(
             "溫度不夠就暫停計時，不歸零",
             "`TON` 的 `IN` 一斷，時間就歸零。所以要自己把已經累計的時間存起來，回溫之後從那裡繼續加。",
-            "宣告 `c_acc`、`c_total`，都是 `TIME`。`t2` 的 `IN` 改成 `phase = 2 AND temp >= 70`，`PT` 給很大的 `T#1h`。接著寫：這個條件成立時 `c_total := c_acc + t2.ET;`，不成立時 `c_acc := c_total;`。`CASE` 的 2 改成 `c_total >= T#5s` 就換階段；1 進入鹼洗時，把兩個都歸零。`heater` 是第 2 段而且 `temp < 75`。",
+            "宣告 `c_acc`、`c_total`，都是 `TIME`。`t2` 的 `IN` 改成 `phase = 2 AND temp >= 70`，`PT` 給很大的 `T#1h`。接著寫：這個條件成立時 `c_total := c_acc + t2.ET;`，不成立時 `c_acc := c_total;`。`CASE` 的 2 改成 `c_total >= T#5s` 就換階段；1 進入鹼洗時，把兩個都歸零。`CASE` 後面再寫 `heater`：`phase = 2`，而且 `temp < 75`。",
             part(seq(0, 13), (19, {"set": {}, "ms": 4000}), 20),
         ),
         Step(
@@ -924,13 +924,13 @@ GUIDES["BM-28"] = Guide(
         Step(
             "轉到下一個工位就停",
             "開始轉的時候，定位開關還壓在目前的工位上。所以要先等它離開，再等它接通，分成兩個狀態。不然馬達還沒轉，就會被當成已經到了。",
-            "宣告 `state : INT`。用 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。`CASE state OF`：0：有上升緣就到 1。1：`index_sw` 是 FALSE 就到 2。2：`index_sw` 是 TRUE 就把 `station` 改成 `(station + 1) MOD 8`，到 3。`CASE` 後面寫 `motor := state = 1 OR state = 2;`。",
+            "宣告 `state : INT`。宣告一個 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。`CASE state OF`：0：有上升緣就到 1。1：`index_sw` 是 FALSE 就到 2。2：`index_sw` 是 TRUE 就把 `station` 改成 `(station + 1) MOD 8`，到 3。`CASE` 後面寫 `motor := state = 1 OR state = 2;`。",
             part(seq(0, 3), only=["motor", "station"]),
         ),
         Step(
             "夾緊、加工、鬆開，再到下一個工位",
             "每個動作都要等感測器確認，不能只靠時間猜。鑽頭還要多看一次 `clamped`，工件沒夾好絕對不能鑽。",
-            "`CASE` 前面寫一個 `TON`，`IN` 是 `state = 4`，`PT` 給 `T#1s`。3：把 `clamp` 設成 TRUE，`clamped` 是 TRUE 就到 4。4：時間到就到 5。5：把 `clamp` 設成 FALSE，`clamped` 是 FALSE 就回到 1。`CASE` 後面寫 `drill := state = 4 AND clamped;`。`clamp` 只在 3 和 5 改變，其他狀態不要動它。",
+            "宣告一個 `TON`，寫在 `CASE` 前面，`IN` 是 `state = 4`，`PT` 給 `T#1s`。3：把 `clamp` 設成 TRUE，`clamped` 是 TRUE 就到 4。4：時間到就到 5。5：把 `clamp` 設成 FALSE，`clamped` 是 FALSE 就回到 1。`CASE` 後面寫 `drill := state = 4 AND clamped;`。這一步裡，`clamp` 只在 3 和 5 改變。",
             part(seq(0, 13)),
         ),
         Step(
@@ -942,7 +942,7 @@ GUIDES["BM-28"] = Guide(
         Step(
             "等太久就是故障",
             "開關壞掉或機構卡住時，感測器的訊號永遠不會來，程式會一直等下去。所以每一個「等」都要有時間限制。",
-            "`CASE` 前面寫兩個 `TON`：一個的 `IN` 是 `state = 1 OR state = 2`，計 3 秒；另一個是 `state = 3 OR state = 5`，計 2 秒。接著寫，也要在 `CASE` 前面：任何一個時間到，就把 `fault` 設成 TRUE，`state` 改成 9。9：`reset` 有上升緣，才清掉 `fault` 和 `clamp`，回到 0。故障時不要動 `clamp`，工件才不會鬆脫。",
+            "再宣告兩個 `TON` 和一個抓 `reset` 的 `R_TRIG`，都寫在 `CASE` 前面。一個 `TON` 的 `IN` 是 `state = 1 OR state = 2`，計 3 秒；另一個是 `state = 3 OR state = 5`，計 2 秒。接著也在 `CASE` 前面寫：任何一個時間到，就把 `fault` 設成 TRUE，`state` 改成 9。9：`reset` 有上升緣，才清掉 `fault` 和 `clamp`，回到 0。故障時不要動 `clamp`，工件才不會鬆脫。",
         ),
     ],
     variables="""
@@ -1027,13 +1027,13 @@ GUIDES["BM-29"] = Guide(
         Step(
             "天亮也要滿 60 秒才算亮",
             "現在光感開關一斷，燈就馬上熄。要讓「變暗」和「變亮」各等 60 秒，`dark` 就要自己記住狀態，用兩個計時器去改它。",
-            "刪掉第 2 步讓 `dark` 等於 `Q` 的那一行。第一個 `TON` 的 `IN` 改成 `lux_low AND NOT dark`，時間到把 `dark` 設成 TRUE。第二個 `TON` 的 `IN` 寫 `NOT lux_low AND dark`，也是 60 秒，時間到把 `dark` 設成 FALSE。",
+            "刪掉第 2 步讓 `dark` 等於 `Q` 的那一行。第一個 `TON` 的 `IN` 改成 `lux_low AND NOT dark`，時間到把 `dark` 設成 TRUE。再宣告一個 `TON`，`IN` 寫 `NOT lux_low AND dark`，也是 60 秒，時間到把 `dark` 設成 FALSE。",
             part(seq(0, 15)),
         ),
         Step(
             "手動延長 30 分鐘，再按重新算",
             "斷電延遲 `TOF` 在 `IN` 斷開之後才開始計時，`IN` 再接通一次就重新來過，剛好就是「再按一次，重新算 30 分鐘」。",
-            "用 `R_TRIG` 抓 `manual` 的上升緣，接到 `TOF` 的 `IN`，`PT` 給 `T#30m`。這樣一直按著不放也只算一次。`light_main` 加上「或 `TOF` 的 `Q` 成立」，手動不受上班時間限制。",
+            "宣告一個 `R_TRIG` 抓 `manual` 的上升緣，再宣告一個 `TOF`。把 `R_TRIG` 的 `Q` 接到 `TOF` 的 `IN`，`PT` 給 `T#30m`。這樣一直按著不放也只算一次。`light_main` 加上「或 `TOF` 的 `Q` 成立」。手動不受上班時間限制。",
         ),
     ],
     variables="""
@@ -1065,13 +1065,13 @@ GUIDES["BM-30"] = Guide(
         Step(
             "數啟動了幾次",
             "`running` 會一直是 TRUE，只有「由停變轉」的那一次掃描才算啟動。`starts` 已經宣告在 `VAR RETAIN`，斷電也不會忘記。",
-            "宣告一個 `R_TRIG` 接 `running`，`Q` 接通時 `starts` 加 1。",
+            "宣告一個 `R_TRIG` 接 `running`。`Q` 接通時 `starts` 加 1。",
             part(seq(0, 12), only=["starts"]),
         ),
         Step(
             "累計秒數，零頭留到下次",
             "停機時 `TON` 會歸零，沒滿 1 秒的時間就不見了。所以每次掃描都把「這次多走了多少」先存進自己的變數，停機也不清掉。",
-            "宣告 `frac`、`last_et`，都是 `TIME`，再加一個 `TON` 接 `running`，`PT` 先給 `T#1m`。運轉時 `frac` 加上 `ET - last_et`，再把 `last_et` 改成現在的 `ET`；停機時只把 `last_et` 歸零。`frac` 滿 `T#1s` 就減掉 `T#1s`，`total_s` 和 `svc_s` 各加 1。",
+            "宣告 `frac`、`last_et`，都是 `TIME`，再加一個 `TON` 接 `running`，`PT` 先給 `T#1m`。運轉時 `frac` 加上 `ET - last_et`，再把 `last_et` 改成現在的 `ET`。停機時只把 `last_et` 歸零。`frac` 滿 `T#1s` 就減掉 `T#1s`，`total_s` 和 `svc_s` 各加 1。",
             part(seq(0, 12), only=["starts", "total_s", "svc_s"]),
         ),
         Step(

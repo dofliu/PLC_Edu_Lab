@@ -127,7 +127,7 @@
       "title": "Step 1: Press start to fill, stop at the high level",
       "concept": "First divide the whole process into four steps: 0 standby, 1 fill, 2 heat and stir, 3 drain. In this step, do only the first two.",
       "instruction_ld": "This exercise has many steps, so it is better to switch to ST to write it.",
-      "instruction_st": "Declare `seq_step : INT`.\nUse an `R_TRIG` to catch the rising edge of `start`, and write it before the `CASE`.\n`CASE seq_step OF`:\n0: on a rising edge, go to 1.\n1: if `ls_high` is TRUE, go to 2.\nAfter the `CASE`, write `inlet := seq_step = 1 AND NOT ls_high;` and `busy := seq_step <> 0;`.",
+      "instruction_st": "Declare `seq_step : INT`.\nDeclare an `R_TRIG` to catch the rising edge of `start`, and write it before the `CASE`.\n`CASE seq_step OF`:\n0: on a rising edge, go to 1.\n1: if `ls_high` is TRUE, go to 2.\nAfter the `CASE`, write `inlet := seq_step = 1 AND NOT ls_high;` and `busy := seq_step <> 0;`.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -200,7 +200,7 @@
       "title": "Step 2: Heat and stir, and go on only when both conditions are met",
       "concept": "A heater that is not covered by liquid burns out, so it must be off when the level is low. To leave this step, two things must be true together: 5 full seconds of stirring, and a temperature of 600 (60.0 °C).",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "Before the `CASE`, write a `TON` with `seq_step = 2` for its `IN` and `T#5s` for `PT`.\n2: when the time is up and `temp >= 600`, go to 3.\n`agitator` runs in step 2.\n`heater` also works in step 2, with two more conditions: `temp < 600`, and `ls_low` is TRUE.",
+      "instruction_st": "Declare a `TON` and write it before the `CASE`, with `seq_step = 2` for its `IN` and `T#5s` for `PT`.\n2: when the time is up and `temp >= 600`, go to 3.\nAfter the `CASE`, write `agitator := seq_step = 2;`.\nWrite `heater` there too: it is TRUE when `seq_step = 2`, `temp < 600` and `ls_low` are all TRUE.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -338,7 +338,7 @@
       "title": "Step 3: Drain, count the batch, and run another if needed",
       "concept": "When the low level switch turns off, there is still some liquid at the bottom, so drain for 2 more seconds. The moment the tank is empty counts as one batch. At the same moment, decide whether to run another batch or finish.",
       "instruction_ld": "Same as above: ST is recommended.",
-      "instruction_st": "After the `CASE`, write `drain := seq_step = 3;`.\nBefore the `CASE`, add another `TON`: write `seq_step = 3 AND NOT ls_low` for its `IN`, and give `T#2s` to `PT`.\n3: when the time is up, add 1 to `batch_count`.\nIf it has not reached `batches`, go back to 1; if it has, go back to 0.\n0: when start is pressed, first set `batch_count` to zero.",
+      "instruction_st": "After the `CASE`, write `drain := seq_step = 3;`.\nDeclare another `TON` and write it before the `CASE`, with `seq_step = 3 AND NOT ls_low` for its `IN` and `T#2s` for `PT`.\n3: when the time is up, add 1 to `batch_count`. If it has not reached `batches`, go back to 1; if it has, go back to 0.\n0: when start is pressed, first set `batch_count` to zero.",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [

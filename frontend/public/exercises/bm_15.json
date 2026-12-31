@@ -271,7 +271,7 @@
       "title": "第 3 步：手動切回自動，輸出不能跳",
       "concept": "切換的那一刻，如果積分項還是舊的數字，輸出會突然跳一下，閥也跟著猛開猛關。所以手動的時候，就要讓積分項先跟好。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "`auto` 不成立時，算完 `out` 之後多寫一行 `i_term := out - kp * err;`。\n這樣切回自動的那次掃描，比例加積分會很接近現在的 `out`；誤差是 0 的時候，剛好相等。",
+      "instruction_st": "`auto` 不成立時，算完 `out` 之後多寫一行 `i_term := out - kp * err;`。\n這樣切回自動的那次掃描，比例加積分會很接近現在的 `out`。\n誤差是 0 的時候，剛好相等。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
@@ -356,7 +356,7 @@
       "title": "第 4 步：碰到上下限，積分不能再累積",
       "concept": "輸出已經是 100 了，積分還一直加，等誤差反過來時要花很久才降得下來，這叫積分飽和。",
       "instruction_ld": "同上，建議用 ST。",
-      "instruction_st": "自動時比較 `raw` 和 `out`：不相等就代表被限制住了，這時候寫 `i_term := out - kp * err;`，把積分項拉回來。",
+      "instruction_st": "自動時比較 `raw` 和 `out`：不相等就代表被限制住了。\n這時候寫 `i_term := out - kp * err;`，把積分項拉回來。",
       "check_scenario": {
         "scan_ms": 100,
         "invariants": [
