@@ -61,6 +61,17 @@ MISTAKES = {
 }
 
 
+# 測試只設定 start、檢查 motor；規則另外用到 lamp
+SCENE = {"scan_ms": 100, "steps": [{"name": "按下啟動", "set": {"start": True}, "expect": {"motor": True}}]}
+POINTS = ["start", "stop", "n", "motor", "lamp"]
+# 輸出點位 motor 被改名成 motor_run
+RENAMED_OUTPUT = HEAD.replace("motor : BOOL", "motor_run : BOOL") + "motor_run := start;\nEND_PROGRAM\n"
+
+
+def run_test(source: str, scenario: dict = SCENE, points: list[str] = POINTS) -> dict:
+    return json.loads(dispatch_json(json.dumps({"id": 1, "type": "test.run", "params": {"source": source, "scenario": scenario, "points": points}})))
+
+
 def first_issue(source: str) -> dict:
     out = json.loads(dispatch_json(json.dumps({"id": 1, "type": "compile.st", "params": {"source": source}})))
     return (out.get("issues") or [{}])[0]
@@ -84,6 +95,48 @@ class ErrorHints(unittest.TestCase):
 
     def test_clean_program_has_nothing_to_say(self) -> None:
         self.assertEqual(first_issue(f"{HEAD}motor := start AND NOT stop; // 註解\nEND_PROGRAM\n"), {})
+
+
+class MissingPoint(unittest.TestCase):
+    """程式能跑，但少了測試要用的點位：要說出是哪一個、怎麼補，不能把引擎的原文丟給學生。"""
+
+    def assert_missing(self, res: dict, name: str, says: str, never: tuple[str, ...] = ()) -> None:
+        self.assertFalse(res["passed"], res)
+        self.assertEqual(res.get("missingPoint"), name, res)
+        self.assertIn(f"沒有點位 `{name}`", res["error"])
+        self.assertIn(says, res["error"])
+        for word in ("unknown variable", *never):
+            self.assertNotIn(word, res["error"])
+
+    def test_renamed_output_is_named_with_the_old_declaration(self) -> None:
+        # 引擎原文：step 按下啟動: unknown variable motor
+        self.assert_missing(run_test(RENAMED_OUTPUT), "motor", "把程式裡的 `motor_run` 都改成 `motor`", never=("按下啟動",))
+
+    def test_missing_input_is_explained_too(self) -> None:
+        # 設定輸入時引擎的原文沒有情境名稱：unknown variable start。`go` 和 `start` 不像，就請學生照點位表宣告
+        source = HEAD.replace("start : BOOL", "go : BOOL") + "motor := go;\nEND_PROGRAM\n"
+        self.assert_missing(run_test(source), "start", "照點位表在 VAR 區宣告它", never=("`go`",))
+
+    def test_point_used_only_by_a_safety_rule(self) -> None:
+        # 引擎原文：step 按下啟動: invariant '停止時指示燈要亮': unknown variable lamp
+        scene = {**SCENE, "invariants": [{"name": "停止時指示燈要亮", "expr": "NOT stop OR lamp"}]}
+        source = HEAD.replace("lamp : BOOL", "lamp_on : BOOL") + "motor := start;\nlamp_on := stop;\nEND_PROGRAM\n"
+        self.assert_missing(run_test(source, scene), "lamp", "把程式裡的 `lamp_on` 都改成 `lamp`", never=("invariant",))
+
+    def test_other_points_and_internal_variables_are_not_offered_as_the_renamed_one(self) -> None:
+        source = (
+            "PROGRAM P\nVAR_INPUT\n  start : BOOL;\nEND_VAR\nVAR_OUTPUT\n  wash_ccw : BOOL;\nEND_VAR\n"
+            "VAR\n  wash_cw_t : TON;\nEND_VAR\nwash_ccw := start;\nEND_PROGRAM\n"
+        )
+        scene = {"scan_ms": 100, "steps": [{"name": "按下啟動", "set": {"start": True}, "expect": {"wash_cw": True}}]}
+        res = run_test(source, scene, ["start", "wash_cw", "wash_ccw"])
+        self.assert_missing(res, "wash_cw", "照點位表在 VAR 區宣告它", never=("`wash_ccw`", "`wash_cw_t`"))
+
+    def test_other_test_errors_are_left_alone(self) -> None:
+        res = run_test(f"{HEAD}motor := start;\nEND_PROGRAM\n", {"scan_ms": 100, "steps": [{"name": "按下啟動", "observe": {"motor": []}}]})
+        self.assertIn("observe must map", res["error"])
+        self.assertNotIn("missingPoint", res)
+        self.assertTrue(run_test(f"{HEAD}motor := start;\nEND_PROGRAM\n")["passed"])
 
 
 if __name__ == "__main__":

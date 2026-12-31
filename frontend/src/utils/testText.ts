@@ -43,6 +43,8 @@ export function checkText(c: ScenarioCheck): string {
 /** 用一句話說清楚第一個卡住的地方；全部通過時回傳 null */
 export function explainFailure(result: TestRunResult): string | null {
   if (result.passed) return null;
+  // 少了點位時程式其實能跑，是測試沒辦法進行，說明本身已經是完整的句子
+  if (result.missingPoint && result.error) return result.error;
   if (result.error) return tr('程式還不能執行：{0}', result.error);
   const step = result.steps.find((s) => !s.passed);
   const check = step?.checks.find((c) => !c.pass);

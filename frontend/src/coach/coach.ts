@@ -22,7 +22,7 @@ export interface CoachTarget {
 }
 
 export type CoachReport =
-  | { state: 'broken'; key: string; text: string; tip: string; target: CoachTarget | null }
+  | { state: 'broken'; key: string; text: string; tip: string; target: CoachTarget | null; untestable: boolean }
   | { state: 'passed'; key: string; scenes: number; ahead: number[] }
   | {
       state: 'stuck';
@@ -406,10 +406,12 @@ function targetOf(d: Diagnostic | undefined, ld: LdIr | null): CoachTarget | nul
   return d?.line ? { line: d.line, label: tr('第 {0} 行', d.line) } : null;
 }
 
-export function brokenReport(diagnostics: Diagnostic[], ld: LdIr | null, error = ''): CoachReport {
-  const d = diagnostics.find((x) => x.severity === 'error') ?? diagnostics[0];
+/** untestable：程式能跑，是測試沒辦法進行（少了題目的點位） */
+export function brokenReport(diagnostics: Diagnostic[], ld: LdIr | null, error = '', untestable = false): CoachReport {
+  // 測試停下來的原因在 error 裡；這時候剩下的診斷只是提醒，不能當成原因
+  const d = diagnostics.find((x) => x.severity === 'error') ?? (error ? undefined : diagnostics[0]);
   const text = d ? d.zh_msg || d.msg : error || tr('測試沒有跑完，請再檢查一次。');
-  return { state: 'broken', key: `broken:${text}`, text, tip: d?.zh_hint ?? '', target: targetOf(d, ld) };
+  return { state: 'broken', key: `broken:${text}`, text, tip: d?.zh_hint ?? '', target: targetOf(d, ld), untestable };
 }
 
 /** 好幾個輸出同時不對時，先查被別人引用的那一個，它對了其他的常常就跟著對 */
@@ -442,7 +444,7 @@ export function buildReport(exercise: ExercisePack, run: CoachRun): CoachReport 
   const { program, diagnostics, result, step, ahead } = run;
   if (!result) return brokenReport(diagnostics, program.ld);
   const at = result.steps.findIndex((s) => !s.passed);
-  if (at === -1 && !result.passed) return brokenReport(result.issues, program.ld, result.error);
+  if (at === -1 && !result.passed) return brokenReport(result.issues, program.ld, result.error, Boolean(result.missingPoint));
 
   // 這題就是在練雙重線圈：結果對了，寫法還是要改
   const doubled = exercise.exercise_id === 'G0-03' && diagnostics.find((d) => d.code === 'LD-W01');

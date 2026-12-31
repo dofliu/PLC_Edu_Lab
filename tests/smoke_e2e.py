@@ -492,6 +492,41 @@ def run_machines(page, url: str) -> None:
     print(f"{len(RIG_RUNS)} machines follow the reference programs!")
 
 
+def run_missing_point(page, url: str) -> None:
+    """程式少了題目的點位（例如改名前存的 L-13 草稿還叫 step）：測試結果、步驟驗證與助教都要說是哪一個點位。"""
+    page.set_viewport_size({"width": 1440, "height": 900})
+    open_with_reference(page, url, "L-13", "step_no")
+    reference = json.loads((DIST_DIR / "exercises" / "l_13.json").read_text(encoding="utf-8"))["reference_st"]
+    page.click(".ws-pane.st .cm-content")
+    page.keyboard.press("Control+a")
+    page.keyboard.insert_text(reference.replace("step_no", "step"))
+    wait_st(page, "step : INT")
+    page.wait_for_selector(".ws-diag.warn", timeout=10000)
+    page.click(".ws-test")
+    page.wait_for_selector(".sh-head:has-text('還不能測試')", timeout=15000)
+    why = page.inner_text(".ws-sheet > p")
+    assert "沒有點位 step_no" in why and "把程式裡的 step 都改成 step_no" in why, f"the missing point must be named: {why}"
+    assert "unknown variable" not in why and "程式還不能執行" not in why, f"the engine's raw text reached the student: {why}"
+    shot(page, "missing_point")
+    page.click(".ws-sheet .sh-close")
+    page.click(".ws-steps button:has-text('驗證此步驟')")
+    page.wait_for_selector(".st-fail:has-text('沒有點位')", timeout=10000)
+    page.click(".ws-tutor")
+    page.wait_for_selector(".tu h3:has-text('還不能測試')", timeout=15000)
+    assert "沒有點位 step_no" in page.inner_text(".tu-report"), "the coach must give the reason the test stopped, not the keyword reminder"
+    page.click(".tu .sh-close")
+    # 照說明改名之後就能測試，而且過關
+    page.click(".ws-pane.st .cm-content")
+    page.keyboard.press("Control+a")
+    page.keyboard.insert_text(reference)
+    wait_st(page, "step_no : INT")
+    page.wait_for_selector(".ws-diag", state="detached", timeout=10000)
+    page.click(".ws-test")
+    page.wait_for_selector(".sh-head:has-text('測試通過')", timeout=15000)
+    page.click(".ws-sheet .sh-close")
+    print("A program that lacks an exercise point is told which one, and passes once it is renamed!")
+
+
 def run_rigs(page, url: str) -> None:
     """閉迴路機台的自動／手動感測器、計時顯示與測試按鈕。"""
     status = lambda text, ms=10000: wait_status(page, text, ms)
@@ -1141,7 +1176,7 @@ def run_english(page, url: str) -> None:
 
 
 PARTS = {
-    "workspace": (run_desktop, run_rigs, run_phone),
+    "workspace": (run_desktop, run_missing_point, run_rigs, run_phone),
     "machines": (run_machines,),
     "sandbox": (run_sandbox,),
     "drills": (run_drills,),

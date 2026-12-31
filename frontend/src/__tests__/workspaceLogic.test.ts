@@ -156,6 +156,11 @@ describe('測試失敗說明', () => {
     expect(explainFailure(run({ steps: inv }))).toContain('違反了規則「停止按下時馬達不得運轉」');
     expect(explainFailure(run({ error: '第 3 行少了分號' }))).toBe('程式還不能執行：第 3 行少了分號');
   });
+
+  it('少了題目的點位：程式能跑，不說「程式還不能執行」', () => {
+    const error = '你的程式裡沒有點位 `step_no`，測試要用到它。你宣告了 `step`；如果是同一個點位，把程式裡的 `step` 都改成 `step_no`。';
+    expect(explainFailure(run({ ok: false, error, missingPoint: 'step_no' }))).toBe(error);
+  });
 });
 
 describe('題目描述排版', () => {

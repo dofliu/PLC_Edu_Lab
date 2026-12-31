@@ -197,7 +197,22 @@ describe('第一個提示：從測試結果推出要看哪裡', () => {
     const double = { code: 'LD-W01', severity: 'warning', msg: '' };
     expect(stuck(buildReport(pack('G0-03'), run(ok, program, { diagnostics: [double] }))).hints[0]).toContain('寫了 2 次');
     const slip = { severity: 'error', msg: 'x', zh_msg: '缺少分號 `;`。', line: 4 };
-    expect(buildReport(pack('B-01'), run([], program, { result: null, diagnostics: [slip] }))).toMatchObject({ state: 'broken', text: '缺少分號 `;`。', target: { line: 4 } });
+    expect(buildReport(pack('B-01'), run([], program, { result: null, diagnostics: [slip] }))).toMatchObject({ state: 'broken', text: '缺少分號 `;`。', target: { line: 4 }, untestable: false });
+  });
+
+  it('測試跑不下去時說的是停下來的原因，不是剛好也在的提醒', () => {
+    const program = { mode: 'ST' as const, st: '', ld: null };
+    const keyword = { severity: 'warning', msg: 'dialect: variable step is an IEC 61131-3 keyword', zh_msg: 'dialect: variable step is an IEC 61131-3 keyword', line: 15 };
+    const error = '你的程式裡沒有點位 `step_no`，測試要用到它。你宣告了 `step`；如果是同一個點位，把程式裡的 `step` 都改成 `step_no`。';
+    const missing = { ok: false, passed: false, issues: [keyword], steps: [], error, missingPoint: 'step_no' };
+    expect(buildReport(pack('L-13'), run([], program, { result: missing }))).toMatchObject({ state: 'broken', text: error, tip: '', target: null, untestable: true });
+    // 其他執行時的錯誤一樣以 error 為準，但程式確實跑不了
+    const loop = { ok: false, passed: false, issues: [keyword], steps: [], error: 'exceeded iteration limit' };
+    expect(buildReport(pack('L-13'), run([], program, { result: loop }))).toMatchObject({ state: 'broken', text: 'exceeded iteration limit', untestable: false });
+    // 編譯錯誤排在最前面
+    const slip = { severity: 'error', msg: 'x', zh_msg: '缺少分號 `;`。', line: 4 };
+    const broken = { ok: false, passed: false, issues: [keyword, slip], steps: [], error: '編譯錯誤，無法執行情境測試。' };
+    expect(buildReport(pack('L-13'), run([], program, { result: broken }))).toMatchObject({ state: 'broken', text: '缺少分號 `;`。', target: { line: 4 }, untestable: false });
   });
 });
 

@@ -26,6 +26,8 @@ EN: dict[str, str] = {
     "看看這一行和上一行有沒有漏打。": "Check whether something was left out on this line or the line above.",
     "型別不同：{0} 不能放進 {1}。": "Type mismatch: {0} cannot be put into {1}.",
     "是不是想打 `{0}`？如果是新變數，先在 VAR 區宣告。": "Did you mean `{0}`? If it is a new variable, declare it in the VAR section first.",
+    "你的程式裡沒有點位 `{0}`，測試要用到它。你宣告了 `{1}`；如果是同一個點位，把程式裡的 `{1}` 都改成 `{0}`。": "Your program has no I/O point `{0}`, and the test needs it. You declared `{1}`. If it is the same point, change every `{1}` in the program to `{0}`.",
+    "你的程式裡沒有點位 `{0}`，測試要用到它。照點位表在 VAR 區宣告它，名稱要一模一樣。": "Your program has no I/O point `{0}`, and the test needs it. Declare it in the VAR section as in the I/O table. The name must be exactly the same.",
     "多了一個右括號 `)`。": "There is one extra closing parenthesis `)`.",
     "左括號和右括號的數量要一樣。": "The number of opening parentheses and closing parentheses must be the same.",
     "這裡不能用 `=`。": "You cannot use `=` here.",
