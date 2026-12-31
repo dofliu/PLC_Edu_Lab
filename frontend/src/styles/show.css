@@ -195,6 +195,11 @@
   font-family: var(--font-code);
   font-size: 0.86em;
 }
+/* 同一句話英文比較長：字小一點、行距緊一點，才放得下 */
+.show .show-say:lang(en) {
+  font-size: 18px;
+  line-height: 1.4;
+}
 .show-acts {
   flex: none;
   display: flex;
@@ -231,6 +236,22 @@
   background: transparent;
   color: #8c9a9f;
   cursor: not-allowed;
+}
+
+/* 控制台窄的時候（平板橫放、小筆電），三顆按鈕還是要排成一排，高度才留得給旁白 */
+@media (max-width: 1320px) {
+  .show .show-say {
+    font-size: 20px;
+  }
+  .show .show-say:lang(en) {
+    font-size: 17px;
+  }
+  .show-acts {
+    gap: 6px;
+  }
+  .show-acts button {
+    padding: 0 8px;
+  }
 }
 
 /* ----- 時序圖 ----- */
@@ -430,6 +451,11 @@
     height: 3em;
     font-size: 17px;
   }
+  /* 英文最長三行 */
+  .show .show-say:lang(en) {
+    height: 4.2em;
+    font-size: 15px;
+  }
   .show-trace {
     padding: 4px var(--pad) 8px;
   }
@@ -455,6 +481,10 @@
     flex: none;
     height: 3em;
     font-size: 16px;
+  }
+  .show .show-say:lang(en) {
+    height: 4.2em;
+    font-size: 15px;
   }
   .show-acts button {
     min-height: 44px;

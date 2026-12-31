@@ -9,6 +9,7 @@ import functools
 import http.server
 import json
 import pathlib
+import re
 import socketserver
 import sys
 import threading
@@ -1317,14 +1318,56 @@ def run_english(page, url: str) -> None:
     print("English screens hold no Chinese, fit 360x640, and the language switch sticks!")
 
 
+CAPTIONS = """(says) => {
+  const box = document.querySelector('.show-say');
+  const keep = box.innerHTML;
+  const cut = says.filter((s) => {
+    box.innerHTML = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    return box.scrollHeight - box.clientHeight > 1;
+  });
+  box.innerHTML = keep;
+  const tops = new Set([...document.querySelectorAll('.show-acts button')].map((b) => Math.round(b.getBoundingClientRect().top)));
+  return { cut, rows: tops.size, overflow: document.documentElement.scrollWidth - innerWidth };
+}"""
+
+
+def run_captions(page, url: str) -> None:
+    """過關動畫的旁白會自己往下播，來不及捲動：每一題的每一句在每種畫面都要整句看得到。語言跟著瀏覽器。"""
+    source = (REPO_ROOT / "frontend" / "src" / "iso" / "shows.ts").read_text(encoding="utf-8")
+    says = re.findall(r"say: tr\('((?:[^'\\]|\\.)*)'\)", source)
+    assert says and len(says) == source.count("say: "), "every caption must be found in shows.ts"
+    page.set_viewport_size({"width": 1440, "height": 900})
+    open_exercise(page, url, "D-01")
+    en = page.evaluate("document.documentElement.lang") == "en"
+    if en:
+        english = json.loads((REPO_ROOT / "frontend" / "src" / "i18n" / "en.json").read_text(encoding="utf-8"))
+        says = [english[s] for s in says]
+    page.click("button:has-text('Load reference')" if en else "button:has-text('載入參考解')")
+    wait_st(page, "start OR fan")
+    page.click(".ws-test")
+    page.click(".sh-actions button:has-text('Watch')" if en else ".sh-actions button:has-text('看過關動畫')", timeout=30000)
+    page.wait_for_selector(".show-steps i.now", timeout=30000)
+    page.click(".show-acts button.main")  # 暫停，量播放中的版面
+    for w, h in ((360, 640), (390, 844), (740, 360), (844, 390), (768, 1024), (1024, 768), (1280, 720), (1366, 768), (1440, 900)):
+        page.set_viewport_size({"width": w, "height": h})
+        page.wait_for_timeout(200)
+        m = page.evaluate(CAPTIONS, says)
+        assert not m["cut"], f"{w}x{h}: {len(m['cut'])} captions are cut off: {m['cut'][:3]}"
+        assert m["rows"] == 1, f"{w}x{h}: the playback buttons wrap onto {m['rows']} rows"
+        assert m["overflow"] <= 0, f"{w}x{h}: page scrolls sideways"
+        shot(page, f"captions_{'en' if en else 'zh'}_{w}")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    print(f"{len(says)} {'English' if en else 'Chinese'} captions fit on 9 screen sizes!")
+
+
 PARTS = {
     "workspace": (run_desktop, run_missing_point, run_rigs, run_phone),
     "machines": (run_machines,),
     "sandbox": (run_sandbox,),
     "drills": (run_drills,),
-    "repairs": (run_repairs,),
+    "repairs": (run_repairs, run_captions),
     "teacher": (run_teacher,),
-    "english": (run_english,),
+    "english": (run_english, run_captions),
 }
 # 沒選過語言的人看瀏覽器的語言：中文的段落用中文瀏覽器跑，english 段用英文瀏覽器
 LOCALE = {"english": "en-US"}

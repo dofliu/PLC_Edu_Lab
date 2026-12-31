@@ -317,7 +317,7 @@ export const SHOWS: Record<string, ShowStep[]> = {
   ],
   'D-03': [
     { say: tr('按住 `up_pb`，吊鉤上升'), set: { up_pb: true }, until: '吊鉤上升中', hold: 0.8 },
-    { say: tr('報修單說的情況：上升的時候又按到 `down_pb`。這次 `k_down` 被擋住，沒有跳電'), set: { down_pb: true }, until: '這時候按下降沒有作用', hold: 1, rate: 0.5 },
+    { say: tr('上升的時候又按到 `down_pb`：這次 `k_down` 被擋住，沒有跳電'), set: { down_pb: true }, until: '這時候按下降沒有作用', hold: 1, rate: 0.5 },
     { say: tr('兩顆都放開，吊鉤停住'), set: { up_pb: false, down_pb: false }, until: '吊鉤停著' },
     { say: tr('反過來，下降的時候按到 `up_pb`，一樣沒有作用'), set: { down_pb: true }, until: '吊鉤下降中', hold: 0.6 },
     { say: tr('`k_up` 和 `k_down` 不會同時吸合'), set: { up_pb: true }, until: '這時候按上升沒有作用', hold: 1, rate: 0.5 },
@@ -351,7 +351,7 @@ export const SHOWS: Record<string, ShowStep[]> = {
     { say: tr('滿 400 公斤，`fill_valve` 關閉'), until: '滿 400 公斤', hold: 0.8 },
     { say: tr('料放到車上，`weight` 回到 0'), until: '料斗是空的' },
     { say: tr('再進一次料，這次訊號線會被扯斷'), press: 'start', until: '訊號不見了' },
-    { say: tr('`raw` 低於 3600 滿 0.5 秒，`wire_break` 亮，閥馬上關。`weight` 停在斷線前的數字'), until: '斷線警報', hold: 2 },
+    { say: tr('`raw` 低於 3600 滿 0.5 秒：`wire_break` 亮、閥關上，`weight` 停在斷線前'), until: '斷線警報', hold: 2 },
     { say: tr('線接好了，警報還記著'), until: '線接好了', hold: 1 },
     { say: tr('按 `reset` 解除，閥不會自己打開'), press: 'reset', until: '按 start 繼續進料', hold: 0.8 },
     { say: tr('重新按 `start`，把剩下的料進完'), press: 'start', until: '滿 400 公斤', hold: 1 },
