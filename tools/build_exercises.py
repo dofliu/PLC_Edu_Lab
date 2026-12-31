@@ -1437,11 +1437,27 @@ def _pick_widget(slug: str) -> str:
     return "io_panel"
 
 
+def opening_diagnostics(ex: dict[str, Any]) -> list[str]:
+    """參考解和起始程式一載入就會讓診斷列跳出來的訊息，錯誤和提醒都算。
+
+    學生載入參考解卻看到提醒，會以為是程式有問題。變數取了 IEC 61131-3 的關鍵字（`step`、`action`…）就會這樣。
+    用的是工作台編譯時的同一個檢查；呼叫前 plc_st 要已經在 sys.path 上。
+    """
+    from plc_st.checker import check as check_st
+
+    return [
+        f"{name}第 {issue.line} 行（{issue.severity}）：{issue.msg}"
+        for key, name in (("reference_st", "參考解"), ("starter_st", "起始程式"))
+        if ex.get(key)
+        for issue in check_st(ex[key], profile="iec")
+    ]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--plc-st-root", type=pathlib.Path, default=REPO_ROOT.parent / "PLC_ST_Auto")
     ap.add_argument("--out", type=pathlib.Path, default=REPO_ROOT / "frontend" / "public" / "exercises")
-    ap.add_argument("--verify", action="store_true", help="Verify all reference solutions against scenarios")
+    ap.add_argument("--verify", action="store_true", help="Verify all reference solutions against scenarios, and that reference and starter programs open without diagnostics")
     args = ap.parse_args()
 
     out_dir = args.out
@@ -1581,7 +1597,11 @@ def main() -> None:
                 steps = res.get("steps") or []
                 if not all(s.get("passed") for s in steps):
                     raise RuntimeError(f"Reference failed for {ex['exercise_id']}{label}: {[s for s in steps if not s.get('passed')]}")
+                noisy = opening_diagnostics(ex)
+                if noisy:
+                    raise RuntimeError(f"{ex['exercise_id']}{label} 一載入診斷列就有訊息，參考解和起始程式都不能有：{'；'.join(noisy)}")
         print(f"Verified all {len(exercises)} reference solutions PASS 100%!")
+        print("參考解和起始程式載入時都沒有診斷訊息。")
     elif missing:
         print(f"注意：{len(missing)} 句題庫文字還沒有英文，英文版會顯示中文。")
 
