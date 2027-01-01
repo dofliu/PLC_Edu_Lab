@@ -37,7 +37,7 @@
       "id": "s1",
       "title": "Step 1: Draw a rung: contact on the left, coil on the right",
       "concept": "Read a rung from left to right: the contact on the left is the condition, and the coil on the right is the result. A normally open contact lets power through only when the signal it watches is TRUE.",
-      "instruction_ld": "Click \"+ Add rung\". The editor places a normally open contact and a coil for you. Make sure the contact is `pb` and the coil is `lamp`. Click \"Run\", then hold down `pb` on the control box and see what happens.",
+      "instruction_ld": "Press [[RUNG]]. A normally open contact and a coil are placed for you. Make sure the contact is `pb` and the coil is `lamp`, then hold down `pb` on the control box and see what happens.",
       "instruction_st": "Write `lamp := pb;`.",
       "check_scenario": {
         "scan_ms": 100,

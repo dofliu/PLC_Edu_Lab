@@ -67,7 +67,7 @@
       "id": "s1",
       "title": "Step 1: Add the interlock for player 1",
       "concept": "An interlock puts the normally closed contacts of the other outputs in series with your own start condition: once another lamp is on, your button cannot pass power. The interlock blocks only the button. It must not block the seal-in path, or your own lamp would be cut off after it turns on.",
-      "instruction_ld": "Select the `p1` contact and click \"+ Series NC\" twice. Set the new contacts to `lamp2` and `lamp3`. They must be in the same branch as `p1`.",
+      "instruction_ld": "Click the `p1` contact and press [[NC]] twice. Set the new contacts to `lamp2` and `lamp3`. They must be in the same branch as `p1`.",
       "instruction_st": "Make `lamp1` true when \"`p1` is pressed and `lamp2` and `lamp3` are both off\" or \"`lamp1` is already on\". Then block it with `host_reset` at the end.",
       "check_scenario": {
         "scan_ms": 100,
@@ -106,7 +106,7 @@
       "id": "s2",
       "title": "Step 2: Build players 2 and 3 the same way",
       "concept": "The three rungs look the same, only the names change. The PLC scans from top to bottom. When two players press at the same moment, the rung written higher is evaluated first, so the lower number wins.",
-      "instruction_ld": "Click \"+ Add rung\" twice, and complete `lamp2` and `lamp3` in the same way as rung 1.",
+      "instruction_ld": "Click an empty area of R01 and press [[COPY]] twice. Change one copy to `p2` and `lamp2`, and the other to `p3` and `lamp3`. The normally closed contacts are the other two lamps.",
       "instruction_st": "Complete `lamp2` and `lamp3` in the same way as `lamp1`.",
       "check_scenario": {
         "scan_ms": 100,

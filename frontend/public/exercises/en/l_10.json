@@ -68,7 +68,7 @@
       "id": "s1",
       "title": "Step 1: Stop at the upper limit",
       "concept": "A limit switch is a sensor that the shutter itself trips. Put its normally closed contact in series in the rung, and the power is cut as soon as the shutter is in position.",
-      "instruction_ld": "Select rung 1 and click \"+ Series NC\". Set the new contact to `top_ls`.",
+      "instruction_ld": "Click an empty area of R01, press [[NC]], and set the new contact to `top_ls`.",
       "instruction_st": "Make `motor_up` true when \"`up_pb` is pressed or the shutter is already going up\", and stop is not pressed, and `top_ls` is not reached yet.",
       "check_scenario": {
         "scan_ms": 100,
@@ -110,7 +110,7 @@
       "id": "s2",
       "title": "Step 2: Build the rung for going down",
       "concept": "Going down mirrors going up: use `down_pb`, `motor_down`, and `bottom_ls` instead.",
-      "instruction_ld": "Click \"+ Add rung\" and complete `motor_down` in the same way as rung 1.",
+      "instruction_ld": "Click an empty area of R01 and press [[COPY]]. Change the copy to the signals for going down: `down_pb`, `motor_down` and `bottom_ls`.",
       "instruction_st": "Complete `motor_down` in the same way.",
       "check_scenario": {
         "scan_ms": 100,
@@ -172,7 +172,7 @@
       "id": "s3",
       "title": "Step 3: Interlock the two directions",
       "concept": "If the up and down contactors close at the same time, there is a short circuit. Put the normally closed contact of the other output in series in each rung, and the two can never be true at the same time.",
-      "instruction_ld": "Add a normally closed `motor_down` contact in series in the up rung, and a normally closed `motor_up` contact in series in the down rung.",
+      "instruction_ld": "Click an empty area of R01, press [[NC]], and set the new contact to `motor_down`. Do the same in R02 and set it to `motor_up`.",
       "instruction_st": "Add \"the other output is not on\" to the condition of each output.",
       "check_scenario": {
         "scan_ms": 100,

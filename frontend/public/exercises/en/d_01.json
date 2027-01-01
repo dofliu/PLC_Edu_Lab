@@ -42,7 +42,7 @@
       "id": "s1",
       "title": "Step 1: Find the path that is missing after you let go",
       "concept": "Watch the colors in the ladder while it runs. Hold `start` and power reaches the coil. Let go and power breaks at the `start` contact, with no other path to take.",
-      "instruction_ld": "Select the `start` contact, click \"+ Parallel with \"start\"\", and set the new contact to `fan` (normally open). Keep `stop` outside the parallel branch.",
+      "instruction_ld": "Click the `start` contact, press [[OR]], and set the new contact to `fan`. Keep `stop` outside the parallel branch.",
       "instruction_st": "Add `OR fan` next to `start` and put parentheses around both: `fan := (start OR fan) AND NOT stop;`.",
       "check_scenario": {
         "scan_ms": 100,

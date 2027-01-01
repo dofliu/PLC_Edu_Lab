@@ -29,6 +29,13 @@
 .ld-rung.active {
   border-color: var(--fg);
 }
+/* 快捷元件會加在這一條 */
+.ld-rung.active .ld-no {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--ac);
+  color: var(--ac-fg);
+}
 .ld-rung.has-warn {
   border-color: var(--er);
 }
@@ -63,39 +70,6 @@ input.ld-note:focus {
   border-color: var(--bd-strong);
   background: var(--surface-2);
 }
-.ld-head-acts {
-  display: flex;
-  visibility: hidden;
-}
-.ld-rung.active .ld-head-acts,
-.ld-rung:focus-within .ld-head-acts {
-  visibility: visible;
-}
-@media (hover: hover) {
-  .ld-rung:hover .ld-head-acts {
-    visibility: visible;
-  }
-}
-.ld-head-acts button {
-  min-width: 34px;
-  height: 34px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  font-weight: 700;
-  font-size: 14px;
-}
-.ld-head-acts button:hover:not(:disabled) {
-  background: var(--surface-3);
-}
-.ld-head-acts button:disabled {
-  opacity: 0.3;
-}
-.ld-head-acts .del {
-  color: var(--er);
-}
-
 /* ----- 迴路本體 ----- */
 .ld-grid {
   overflow-x: auto;
@@ -327,44 +301,6 @@ select.ld-name:hover {
 .ld-val.on {
   color: var(--ok);
 }
-.ld-mini {
-  position: absolute;
-  z-index: 2;
-  top: -12px;
-  right: -2px;
-  display: none;
-  border: 1px solid var(--bd-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-  overflow: hidden;
-}
-.ld-node.selected .ld-mini,
-.ld-node:focus-within .ld-mini {
-  display: flex;
-}
-@media (hover: hover) {
-  .ld-node:hover .ld-mini {
-    display: flex;
-  }
-}
-.ld-mini button {
-  width: 30px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-weight: 700;
-  font-size: 15px;
-  line-height: 1;
-}
-.ld-mini button:hover {
-  background: var(--surface-3);
-}
-.ld-mini .del {
-  color: var(--er);
-}
-
 /* ----- 輸出：多個輸出以左側直線接在同一條迴路上 ----- */
 .ld-outputs {
   flex: 0 0 auto;
@@ -526,76 +462,170 @@ select.ld-name:hover {
 }
 
 /* ----- 新增迴路與元件工具列 ----- */
+/* ----- 常用迴路：縮小的階梯圖 ----- */
 .ld-add {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
+  gap: 8px;
 }
-.ld-add > div {
+.ld-add button {
+  flex: 0 1 124px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 62px;
+  padding: 8px 6px 6px;
+  border: 1px dashed var(--bd-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-muted);
+}
+.ld-add button:hover {
+  border-style: solid;
+  background: var(--surface);
+  color: var(--fg);
+}
+.ld-add svg {
+  width: 84px;
+  height: 34px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.ld-add small {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+/* ===== 快捷元件（階梯圖與 ST 共用） ===== */
+.ld-tools,
+.st-tools {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  color: var(--fg-muted);
-  font-size: 14px;
+  gap: 4px 12px;
+  padding: 8px var(--pad);
+  border-bottom: 1px solid var(--bd-strong);
+  background: var(--surface-2);
 }
-.ld-add button,
-.ld-tools > button {
-  min-height: 44px;
-  padding: 0 14px;
+.ld-tools > div,
+.st-tools > div {
+  display: flex;
+  gap: 3px;
+}
+.pk {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 40px;
+  height: 42px;
+  padding: 2px 3px;
   border: 1px solid var(--bd-strong);
   border-radius: 6px;
   background: var(--surface);
   color: var(--fg);
-  font-weight: 700;
-  font-size: 14px;
-  white-space: nowrap;
 }
-.ld-add button:hover,
-.ld-tools > button:hover {
+.pk:hover:not(:disabled) {
+  border-color: var(--fg);
   background: var(--surface-3);
 }
-.ld-tools {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 8px var(--pad);
-  border-top: 1px solid var(--bd-strong);
-  background: var(--surface-2);
+.pk:active:not(:disabled) {
+  background: var(--ac-bg);
 }
-.ld-target {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin-right: 4px;
+.pk:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.pk small,
+.pk-chip small {
+  font-family: var(--font-code);
   font-weight: 700;
-  font-size: 14px;
+  font-size: 10.5px;
+  line-height: 1.2;
   white-space: nowrap;
 }
-.ld-target button {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
+.pk.txt {
+  min-width: 44px;
+  padding: 0 8px;
+  font-family: var(--font-code);
   font-weight: 700;
+  font-size: 13px;
 }
-.ld-target button:hover {
-  background: var(--surface-3);
-}
-.ld-tools > .hot {
+.pk.hot {
   border-color: var(--ac);
   background: var(--ac);
   color: var(--ac-fg);
 }
-.ld-tools > .hot:hover {
+.pk.hot:hover {
   background: var(--ac-hover);
 }
-.ld-tools > .del {
+.pk.del {
   color: var(--er);
+}
+.pk-svg {
+  flex: none;
+  width: 30px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.pk-svg .thin {
+  stroke-width: 1.6;
+}
+.pk-svg .dim {
+  stroke-width: 1.4;
+  opacity: 0.45;
+}
+.pk-svg text {
+  fill: currentColor;
+  stroke: none;
+  text-anchor: middle;
+  font-family: var(--font-code);
+  font-weight: 700;
+  font-size: 11px;
+}
+.pk-svg text.big {
+  font-size: 15px;
+}
+/* 點位選單：整顆都是原生選單，手機會跳出系統的選擇器 */
+.pk-vars {
+  position: relative;
+  min-width: 52px;
+  font-family: var(--font-code);
+  font-weight: 700;
+  font-size: 14px;
+}
+.pk-vars select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.pk-vars:focus-within {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+/* 步驟說明裡的按鈕圖示 */
+.pk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 2px;
+  padding: 1px 6px;
+  border: 1px solid var(--bd-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--fg);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.pk-chip .pk-svg {
+  width: 26px;
+  height: 17px;
 }
 
 /* ===== ST 編輯器 ===== */
@@ -639,29 +669,6 @@ select.ld-name:hover {
 .st-editor-host .cm-live-true * {
   color: var(--ok) !important;
 }
-.st-snippets {
-  flex: none;
-  display: flex;
-  gap: 6px;
-  padding: 8px var(--pad);
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-top: 1px solid var(--bd-strong);
-  background: var(--surface-2);
-}
-.st-snippets button {
-  flex: none;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--bd-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  font-family: var(--font-code);
-  font-weight: 700;
-  font-size: 14px;
-}
-
 @media (max-width: 719px) {
   .ld-scroll {
     padding: 10px 10px 14px;
@@ -679,27 +686,24 @@ select.ld-name:hover {
     padding: 0;
     font-size: 13px;
   }
-  .ld-mini button {
-    width: 36px;
-    height: 30px;
-  }
-  .ld-tools {
+  /* 手機排成一列，左右滑；右邊淡出表示後面還有 */
+  .ld-tools,
+  .st-tools {
     flex-wrap: nowrap;
+    gap: 10px;
     padding: 6px 10px;
+    padding-right: 34px;
     overflow-x: auto;
     scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 34px), transparent);
   }
-  .ld-tools > * {
-    flex: none;
-  }
-  .ld-tools > .hot {
-    order: -1;
-  }
-  .ld-tools > .ld-target {
-    order: -2;
+  .pk {
+    min-width: 44px;
+    height: 44px;
   }
   .ld-add button {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    min-width: 0;
   }
 }
 

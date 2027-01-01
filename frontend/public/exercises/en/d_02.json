@@ -49,7 +49,7 @@
       "id": "s1",
       "title": "Step 1: Choose the contact from the normal value of the signal",
       "concept": "When nobody touches the stop button, `stop_nc` is TRUE. A normally open contact conducts on TRUE; a normally closed contact breaks on TRUE. Compare it with `ol_ok` next to it: the wiring is the same, but the program uses a different contact.",
-      "instruction_ld": "Select the `stop_nc` contact and click it once more to switch it to normally open (the slash in the middle disappears). On the control box, `stop_nc` must be ON; that means stop is not pressed.",
+      "instruction_ld": "Click the `stop_nc` contact and press [[SWAP]]. The slash in the middle disappears. On the control box, `stop_nc` must be ON; that means stop is not pressed.",
       "instruction_st": "Remove the `NOT` in `NOT stop_nc`: `pump := (start OR pump) AND stop_nc AND ol_ok;`.",
       "check_scenario": {
         "scan_ms": 100,

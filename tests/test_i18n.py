@@ -146,6 +146,8 @@ class ExerciseTable(unittest.TestCase):
                 ascii_spans = lambda s: sorted(x for x in re.findall(r"`([^`]*)`", s) if not HAN.search(x))  # noqa: E731
                 self.assertEqual(ascii_spans(zh), ascii_spans(en))
                 self.assertEqual(zh.count("\n"), en.count("\n"))
+                keys = lambda s: sorted(re.findall(r"\[\[\w+\]\]", s))  # noqa: E731
+                self.assertEqual(keys(zh), keys(en), "步驟說明的按鈕圖示要一樣")
 
 
 if __name__ == "__main__":

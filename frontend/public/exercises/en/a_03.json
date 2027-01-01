@@ -45,7 +45,7 @@
       "id": "s1",
       "title": "Step 1: High level: trigger at 800, clear at 750",
       "concept": "A normal coil follows its condition on every scan, so it flickers along with the ripples. With SET, reaching 800 is remembered, and another number clears it.",
-      "instruction_ld": "Click the `hi_alarm` coil and switch it to SET (an S appears between the parentheses). Then press \"Copy\" on this rung. In the copy, click the compare sign until it is ≤, change the number to 750, and switch the coil to RESET (an R appears).",
+      "instruction_ld": "Click the `hi_alarm` coil until an S appears in it. Press [[COPY]]. In the copy, click the compare sign until it is ≤, change the number to 750, and click the coil until an R appears.",
       "instruction_st": "Use `IF level >= 800 THEN … ELSIF level <= 750 THEN … END_IF;`. Write nothing for the range in between, and the alarm keeps its state.",
       "check_scenario": {
         "scan_ms": 100,
@@ -147,7 +147,7 @@
       "id": "s2",
       "title": "Step 2: Low level: trigger at 200, clear at 250",
       "concept": "The low level works in the opposite direction: it triggers going down and clears going up. The clearing number must always be on the side away from the danger.",
-      "instruction_ld": "Do the same with the `lo_alarm` rung: switch the coil to SET, copy the rung, change the copy to `level >= 250`, and switch its coil to RESET.",
+      "instruction_ld": "Do the same with the `lo_alarm` rung: click the coil until an S appears, press [[COPY]], change the copy to `level >= 250`, and click its coil until an R appears.",
       "instruction_st": "Write one more block like the one for high level, with the direction and the numbers changed.",
       "check_scenario": {
         "scan_ms": 100,

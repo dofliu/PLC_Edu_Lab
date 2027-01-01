@@ -137,7 +137,7 @@
       "id": "s1",
       "title": "Step 1: Complete the motor seal-in",
       "concept": "After the start button is pressed once and released, the output motor must keep itself on through its own parallel contact.",
-      "instruction_ld": "Click the `start` contact in Rung 1, then click \"+ Parallel with \"start\"\" (or click the `∥` at the top right of the contact), and set the new contact to `motor` (NO).",
+      "instruction_ld": "Click the `start` contact, press [[OR]], and set the new contact to `motor`.",
       "instruction_st": "Write `motor := start OR motor;`.",
       "check_scenario": {
         "scan_ms": 100,
@@ -168,7 +168,7 @@
       "id": "s2",
       "title": "Step 2: Make sure stop has priority",
       "concept": "The normally closed stop contact must be in series outside the seal-in group. Only then does the motor stop at once when start and stop are pressed together.",
-      "instruction_ld": "First make sure the target is \"whole rung\" (click an empty area of Rung 1). Click \"+ Series NC\" and set the new contact to `stop`.",
+      "instruction_ld": "Click an empty area of R01, press [[NC]], and set the new contact to `stop`.",
       "instruction_st": "Write `motor := (start OR motor) AND NOT stop;`.",
       "check_scenario": {
         "scan_ms": 100,
@@ -205,8 +205,8 @@
       "id": "s3",
       "title": "Step 3: Add the overload latch (SET / RESET)",
       "concept": "When the overload trips, fault_lamp must be latched, and pressing reset must have no effect while the overload is still present.",
-      "instruction_ld": "Add a rung: overload(NO) → SET fault_lamp. Then add another rung: reset(NO) + overload(NC) → RESET fault_lamp.",
-      "instruction_st": "Write `IF overload THEN fault_lamp := TRUE; ELSIF reset THEN fault_lamp := FALSE; END_IF;`.",
+      "instruction_ld": "Press [[RUNG]]. Set the contact to `overload` and the coil to `fault_lamp`, and click the coil until an S appears. Press [[RUNG]] again. Set the contact to `reset`, press [[NC]] to add `overload`, set the coil to `fault_lamp`, and click it until an R appears.",
+      "instruction_st": "Before the motor line, write `IF overload THEN fault_lamp := TRUE; ELSIF reset THEN fault_lamp := FALSE; END_IF;`.",
       "check_scenario": {
         "scan_ms": 100,
         "steps": [
@@ -244,8 +244,8 @@
     {
       "id": "s4",
       "title": "Step 4: Fault interlock cuts off the motor",
-      "concept": "Put a normally closed contact of fault_lamp in series in the motor rung to complete the protection.",
-      "instruction_ld": "In the motor rung, add a normally closed contact (NC) of fault_lamp in series.",
+      "concept": "Put a normally closed contact of `fault_lamp` in the motor rung, so the motor cannot run during a fault. The PLC works from top to bottom, so the fault lamp must come before the motor. Then the motor stops in the same scan as the overload.",
+      "instruction_ld": "Click an empty area of R01, press [[NC]], and set the new contact to `fault_lamp`. Then press [[DOWN]] twice to move the motor rung to the bottom.",
       "instruction_st": "Add `AND NOT fault_lamp` to the motor condition (or first write `IF stop OR fault_lamp THEN motor := FALSE;`).",
       "check_scenario": {
         "scan_ms": 100,

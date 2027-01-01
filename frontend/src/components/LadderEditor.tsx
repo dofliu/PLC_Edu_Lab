@@ -2,6 +2,27 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Diagnostic, LdIr, LogicNode, OutputNode, PlcVariable, Rung, SimFbState, SimState } from '../types/plc';
 import { conducts, outputActive, readOperand, rungPower } from '../utils/powerFlow';
 import { coilDrives, drivenOutput, type SignalColors } from '../utils/signalColor';
+import {
+  addCoil,
+  addFb,
+  claimInstance,
+  contactOperands,
+  duplicateRungAt,
+  fbParams,
+  insertParallelAt,
+  insertSeriesAfter,
+  mapFbs,
+  mapOutputs,
+  newCompare,
+  numericOperands,
+  outputLabel,
+  removeOutput,
+  uid,
+  type CmpOp,
+  type FbNode,
+  type FbType,
+} from '../utils/ladderEdit';
+import { PaletteButton, type PaletteKey } from './PaletteKeys';
 import { tr } from '../i18n';
 
 interface Props {
@@ -21,9 +42,6 @@ interface Selection {
   rungId: string;
   nodeId: string; // 'ROOT' or specific LogicNode.id
 }
-
-let seq = 100;
-const uid = (p: string) => `${p}${Date.now().toString(36).slice(-3)}${++seq}`;
 
 const CONTACT_NAME = { NO: tr('常開'), NC: tr('常閉'), P: tr('正緣'), N: tr('負緣') } as const;
 const COIL_NAME = { NORMAL: tr('一般線圈'), NEG: tr('反相線圈'), SET: tr('置位線圈（SET）'), RESET: tr('復位線圈（RESET）') } as const;
@@ -49,11 +67,9 @@ const CMP_SYM: Record<string, string> = {
   LT: '<',
   LE: '≤',
 };
-type CmpOp = Extract<LogicNode, { kind: 'compare' }>['op'];
 const CMP_NAME: Record<CmpOp, string> = { GT: tr('大於'), GE: tr('大於等於'), LT: tr('小於'), LE: tr('小於等於'), EQ: tr('等於'), NE: tr('不等於') };
 const NEXT_CMP_OP: Record<CmpOp, CmpOp> = { GT: 'GE', GE: 'LT', LT: 'LE', LE: 'EQ', EQ: 'NE', NE: 'GT' };
 
-type FbNode = Extract<OutputNode, { kind: 'fb' }>;
 /** 同一類的功能方塊可以直接換種類：計時器三種、計數器兩種 */
 const NEXT_FB_TYPE: Partial<Record<FbNode['fb_type'], FbNode['fb_type']>> = { TON: 'TOF', TOF: 'TP', TP: 'TON', CTU: 'CTD', CTD: 'CTU' };
 /** 上數的歸零腳和下數的載入腳位置相同，換種類時把填好的訊號帶過去 */
@@ -88,54 +104,37 @@ function findNodeLabel(node: LogicNode, targetId: string): string | null {
   return null;
 }
 
-function insertSeriesAfter(root: LogicNode, targetId: string, newNode: LogicNode): LogicNode {
-  if (targetId === 'ROOT' || root.kind === 'true') {
-    if (root.kind === 'true') return newNode;
-    if (root.kind === 'series') return { ...root, items: [...root.items, newNode] };
-    return { kind: 'series', id: uid('s'), items: [root, newNode] };
-  }
-  if (root.id === targetId) {
-    if (root.kind === 'series') return { ...root, items: [...root.items, newNode] };
-    return { kind: 'series', id: uid('s'), items: [root, newNode] };
-  }
-  if (root.kind === 'series') {
-    const idx = root.items.findIndex((it) => it.id === targetId);
-    if (idx !== -1) {
-      const next = [...root.items];
-      next.splice(idx + 1, 0, newNode);
-      return { ...root, items: next };
-    }
-    return { ...root, items: root.items.map((it) => insertSeriesAfter(it, targetId, newNode)) };
-  }
-  if (root.kind === 'parallel') {
-    return { ...root, branches: root.branches.map((br) => insertSeriesAfter(br, targetId, newNode)) };
-  }
-  return root;
-}
+/** 工具列的分組；沒有數字點位的題目不顯示比較 */
+const GROUPS: { name: string; keys: PaletteKey[] }[] = [
+  { name: tr('接點'), keys: ['NO', 'NC', 'P', 'N', 'SWAP'] },
+  { name: tr('並聯'), keys: ['OR', 'ORALL'] },
+  { name: tr('線圈'), keys: ['COIL', 'SET', 'RESET', 'NCOIL'] },
+  { name: tr('計時與計數'), keys: ['TON', 'TOF', 'TP', 'CTU', 'CTD'] },
+  { name: tr('比較'), keys: ['EQ', 'NE', 'GT', 'GE', 'LT', 'LE'] },
+  { name: tr('迴路'), keys: ['RUNG', 'UP', 'DOWN', 'COPY', 'DEL'] },
+];
 
-function insertParallelAt(root: LogicNode, targetId: string, newNode: LogicNode): LogicNode {
-  if (targetId === 'ROOT' || root.kind === 'true') {
-    if (root.kind === 'true') return newNode;
-    if (root.kind === 'parallel') return { ...root, branches: [...root.branches, newNode] };
-    return { kind: 'parallel', id: uid('p'), branches: [root, newNode] };
-  }
-  if (root.id === targetId) {
-    if (root.kind === 'parallel') return { ...root, branches: [...root.branches, newNode] };
-    return { kind: 'parallel', id: uid('p'), branches: [root, newNode] };
-  }
-  if (root.kind === 'parallel') {
-    // Clicking a direct branch inside a parallel block adds a sibling branch right inside it
-    const directHit = root.branches.some((br) => br.id === targetId);
-    if (directHit) {
-      return { ...root, branches: [...root.branches, newNode] };
-    }
-    return { ...root, branches: root.branches.map((br) => insertParallelAt(br, targetId, newNode)) };
-  }
-  if (root.kind === 'series') {
-    return { ...root, items: root.items.map((it) => insertParallelAt(it, targetId, newNode)) };
-  }
-  return root;
-}
+/** 整條做好的迴路，用縮小的階梯圖當按鈕 */
+const TEMPLATES: { key: 'latch' | 'ton' | 'ctu'; name: string; text: string; icon: React.ReactNode }[] = [
+  {
+    key: 'latch',
+    name: tr('自保持'),
+    text: tr('啟動並聯輸出，再串聯停止常閉'),
+    icon: <path d="M3 2v30M81 2v30M3 10h12M21 10h17M44 10h16M15 5v10M21 5v10M38 5v10M44 5v10M36 15L46 5M9 10v16h6M21 26h8V10M15 21v10M21 21v10M62 5q-4 5 0 10M68 5q4 5 0 10M70 10h11" />,
+  },
+  {
+    key: 'ton',
+    name: tr('延時'),
+    text: tr('接點成立 2 秒後才輸出'),
+    icon: <path d="M3 2v30M81 2v30M3 10h10M19 10h9M13 5v10M19 5v10M28 4h24v24H28zM52 10h8M62 5q-4 5 0 10M68 5q4 5 0 10M70 10h11M40 10v6l4 3M40 9a8 8 0 1 0 .1 0" />,
+  },
+  {
+    key: 'ctu',
+    name: tr('計數'),
+    text: tr('正緣計數，滿 3 次輸出'),
+    icon: <path d="M3 2v30M81 2v30M3 10h10M19 10h9M13 5v10M19 5v10M28 4h24v24H28zM52 10h8M62 5q-4 5 0 10M68 5q4 5 0 10M70 10h11M33 23h4v-4h4v-4h4v-4h3" />,
+  },
+];
 
 /** 計時器走了幾成、計數器數了幾成（0–100）；沒有設定值時不畫進度條 */
 const meter = (fb: SimFbState): number | null => {
@@ -169,7 +168,8 @@ export const LadderEditor: React.FC<Props> = ({
   const boolVars = ldIr.variables.filter((v) => v.type.toUpperCase() === 'BOOL');
   const inputBoolVars = boolVars.filter((v) => v.dir === 'VAR_INPUT');
   const writableBoolVars = boolVars.filter((v) => v.dir !== 'VAR_INPUT' && v.dir !== 'VAR_CONSTANT');
-  const fbVars = ldIr.variables.filter((v) => ['TON', 'TOF', 'TP', 'CTU', 'CTD', 'CTUD', 'RS', 'SR'].includes(v.type.toUpperCase()));
+  const contactVars = contactOperands(ldIr.variables);
+  const numericVars = numericOperands(ldIr.variables);
 
   const warnRungs = new Set(diagnostics.filter((d) => d.rung_id).map((d) => d.rung_id!));
 
@@ -234,38 +234,19 @@ export const LadderEditor: React.FC<Props> = ({
     setSelected({ rungId: rung.id, nodeId: newBranch.id });
   };
 
-  const addTimerOutput = (rid: string, ftype: 'TON' | 'CTU') => {
-    if (!onChange || readOnly) return;
-    let inst = fbVars.find((v) => v.type.toUpperCase() === ftype)?.name;
-    let nextVars: PlcVariable[] = ldIr.variables;
-    if (!inst) {
-      inst = ftype === 'TON' ? `t_${uid('')}` : `c_${uid('')}`;
-      nextVars = [...ldIr.variables, { name: inst, type: ftype, dir: 'VAR', comment: tr('{0} 實例', ftype) }];
-    }
-    const fbOut: OutputNode =
-      ftype === 'TON'
-        ? { kind: 'fb', id: uid('fb'), fb_type: 'TON', instance: inst, params: { PT: 'T#2s' }, eno_outputs: [] }
-        : { kind: 'fb', id: uid('fb'), fb_type: 'CTU', instance: inst, params: { PV: '3' }, eno_outputs: [] };
-    onChange({
-      ...ldIr,
-      variables: nextVars,
-      rungs: ldIr.rungs.map((r) => (r.id === rid ? { ...r, outputs: [...r.outputs, fbOut] } : r)),
-    });
-  };
-
   /** 換功能方塊的種類，點位表裡的實例型別要跟著改，不然編譯會對不上 */
   const switchFbType = (out: FbNode) => {
     const next = NEXT_FB_TYPE[out.fb_type];
     if (!onChange || readOnly || !next) return;
     const rename = FB_PIN_RENAME[out.fb_type] ?? {};
-    const retype = (o: OutputNode): OutputNode =>
-      o.kind === 'fb' && o.instance === out.instance
-        ? { ...o, fb_type: next, params: Object.fromEntries(Object.entries(o.params).map(([k, v]) => [rename[k] ?? k, v])) }
-        : o;
+    const retype = (fb: FbNode): FbNode =>
+      fb.instance === out.instance
+        ? { ...fb, fb_type: next, params: Object.fromEntries(Object.entries(fb.params).map(([k, v]) => [rename[k] ?? k, v])) }
+        : fb;
     onChange({
       ...ldIr,
       variables: ldIr.variables.map((v) => (v.name === out.instance ? { ...v, type: next } : v)),
-      rungs: ldIr.rungs.map((r) => ({ ...r, outputs: r.outputs.map(retype) })),
+      rungs: ldIr.rungs.map((r) => ({ ...r, outputs: mapFbs(r.outputs, retype) })),
     });
   };
 
@@ -289,39 +270,6 @@ export const LadderEditor: React.FC<Props> = ({
     setSelected({ rungId: rid, nodeId: 'ROOT' });
   };
 
-  const cloneLogicFresh = (node: LogicNode): LogicNode => {
-    if (node.kind === 'series') {
-      return { ...node, id: uid('s'), items: node.items.map(cloneLogicFresh) };
-    }
-    if (node.kind === 'parallel') {
-      return { ...node, id: uid('p'), branches: node.branches.map(cloneLogicFresh) };
-    }
-    if (node.kind === 'contact') return { ...node, id: uid('n') };
-    if (node.kind === 'compare') return { ...node, id: uid('cmp') };
-    return { kind: 'true', id: uid('t') };
-  };
-
-  const cloneOutputFresh = (out: OutputNode): OutputNode => {
-    if (out.kind === 'coil') return { ...out, id: uid('c') };
-    if (out.kind === 'fb') {
-      return {
-        ...out,
-        id: uid('fb'),
-        params: { ...out.params },
-        eno_outputs: out.eno_outputs?.map(cloneOutputFresh),
-      };
-    }
-    if (out.kind === 'box') {
-      return {
-        ...out,
-        id: uid('bx'),
-        inputs: { ...out.inputs },
-        eno_outputs: out.eno_outputs?.map(cloneOutputFresh),
-      };
-    }
-    return { ...out, id: uid('st') };
-  };
-
   const moveRung = (idx: number, delta: -1 | 1) => {
     if (!onChange || readOnly) return;
     const target = idx + delta;
@@ -334,18 +282,9 @@ export const LadderEditor: React.FC<Props> = ({
 
   const duplicateRung = (idx: number) => {
     if (!onChange || readOnly) return;
-    const src = ldIr.rungs[idx];
-    const rid = uid('r');
-    const copy: Rung = {
-      id: rid,
-      comment: src.comment ? tr('{0}（複本）', src.comment) : tr('複製的迴路'),
-      logic: cloneLogicFresh(src.logic),
-      outputs: src.outputs.map(cloneOutputFresh),
-    };
-    const next = [...ldIr.rungs];
-    next.splice(idx + 1, 0, copy);
-    onChange({ ...ldIr, rungs: next });
-    setSelected({ rungId: rid, nodeId: 'ROOT' });
+    const next = duplicateRungAt(ldIr, idx);
+    onChange(next);
+    setSelected({ rungId: next.rungs[idx + 1].id, nodeId: 'ROOT' });
   };
 
   const addTemplateRung = (tpl: 'latch' | 'ton' | 'ctu') => {
@@ -381,31 +320,16 @@ export const LadderEditor: React.FC<Props> = ({
       return;
     }
 
-    const ftype = tpl === 'ton' ? 'TON' : 'CTU';
-    let inst = fbVars.find((v) => v.type.toUpperCase() === ftype)?.name;
-    let nextVars: PlcVariable[] = ldIr.variables;
-    if (!inst) {
-      inst = ftype === 'TON' ? `t_${uid('')}` : `c_${uid('')}`;
-      nextVars = [...ldIr.variables, { name: inst, type: ftype, dir: 'VAR', comment: tr('{0} 實例', ftype) }];
-    }
-    const fbOut: OutputNode =
-      ftype === 'TON'
-        ? {
-            kind: 'fb',
-            id: uid('fb'),
-            fb_type: 'TON',
-            instance: inst,
-            params: { PT: 'T#2s' },
-            eno_outputs: [{ kind: 'coil', id: uid('c'), op: 'NORMAL', var: out1 }],
-          }
-        : {
-            kind: 'fb',
-            id: uid('fb'),
-            fb_type: 'CTU',
-            instance: inst,
-            params: { PV: '3' },
-            eno_outputs: [{ kind: 'coil', id: uid('c'), op: 'NORMAL', var: out1 }],
-          };
+    const ftype: FbType = tpl === 'ton' ? 'TON' : 'CTU';
+    const { name: inst, variables: nextVars } = claimInstance(ldIr, ftype);
+    const fbOut: OutputNode = {
+      kind: 'fb',
+      id: uid('fb'),
+      fb_type: ftype,
+      instance: inst,
+      params: fbParams(ftype),
+      eno_outputs: [{ kind: 'coil', id: uid('c'), op: 'NORMAL', var: out1 }],
+    };
     const rung: Rung = {
       id: rid,
       comment: ftype === 'TON' ? tr('成立 2 秒後才輸出') : tr('計滿 3 次輸出'),
@@ -507,7 +431,7 @@ export const LadderEditor: React.FC<Props> = ({
               </span>
             ) : (
               <span className="ld-cmp">
-                {node.left}
+                {renderVarPicker(node.left, numericVars, tr('要比較的點位'), (name) => change({ left: name }))}
                 <button
                   type="button"
                   aria-label={tr('比較方式：{0}，點一下切換', CMP_NAME[node.op])}
@@ -536,35 +460,7 @@ export const LadderEditor: React.FC<Props> = ({
 
     return (
       <div className={`ld-node ${isSel ? 'selected' : ''}`} onClick={select}>
-        {!readOnly && (
-          <div className="ld-mini">
-            <button
-              type="button"
-              title={tr('與「{0}」並聯（OR）', node.var)}
-              aria-label={tr('與「{0}」並聯', node.var)}
-              onClick={(e) => {
-                e.stopPropagation();
-                addParallelBranch(rung, node.id);
-              }}
-            >
-              ∥
-            </button>
-            <button
-              type="button"
-              className="del"
-              title={tr('刪除此接點')}
-              aria-label={tr('刪除接點「{0}」', node.var)}
-              onClick={(e) => {
-                e.stopPropagation();
-                updateRung(rid, (r) => ({ ...r, logic: mapLogic(r.logic, (n) => (n.id === node.id ? null : n)) }));
-                if (selected?.nodeId === node.id) setSelected({ rungId: rid, nodeId: 'ROOT' });
-              }}
-            >
-              ×
-            </button>
-          </div>
-        )}
-        {renderVarPicker(node.var, boolVars, tr('接點變數'), (name) =>
+        {renderVarPicker(node.var, contactVars, tr('接點變數'), (name) =>
           updateRung(rid, (r) => ({
             ...r,
             logic: mapLogic(r.logic, (n) => (n.id === node.id && n.kind === 'contact' ? { ...n, var: name } : n)),
@@ -614,19 +510,17 @@ export const LadderEditor: React.FC<Props> = ({
   const renderCoil = (
     out: Extract<OutputNode, { kind: 'coil' }>,
     live: boolean,
-    edit: { change: (patch: Partial<typeof out>) => void; remove: () => void } | null
+    edit: { change: (patch: Partial<typeof out>) => void; selected: boolean; select: () => void } | null
   ) => (
     <div
-      className={`ld-node coil ${colors?.has(out.var) ? 'out' : ''} ${colors?.has(out.var) && coilDrives(out, live, sim) ? 'sig' : ''}`}
+      className={`ld-node coil ${edit?.selected ? 'selected' : ''} ${colors?.has(out.var) ? 'out' : ''} ${colors?.has(out.var) && coilDrives(out, live, sim) ? 'sig' : ''}`}
       style={colors?.has(out.var) ? ({ '--sig': colors.get(out.var) } as React.CSSProperties) : undefined}
+      onClick={(e) => {
+        if (!edit) return;
+        e.stopPropagation();
+        edit.select();
+      }}
     >
-      {edit && (
-        <div className="ld-mini">
-          <button type="button" className="del" title={tr('刪除此輸出')} aria-label={tr('刪除線圈「{0}」', out.var)} onClick={edit.remove}>
-            ×
-          </button>
-        </div>
-      )}
       {edit ? (
         renderVarPicker(out.var, writableBoolVars, tr('線圈變數'), (name) => edit.change({ var: name }))
       ) : (
@@ -641,8 +535,13 @@ export const LadderEditor: React.FC<Props> = ({
           className={`ld-sym coil ${live ? 'on' : ''}`}
           disabled={!edit}
           aria-label={`${out.var} ${COIL_NAME[out.op]}`}
-          title={edit ? tr('{0}，點一下切換一般／SET／RESET／反相', COIL_NAME[out.op]) : COIL_NAME[out.op]}
-          onClick={() => edit?.change({ op: NEXT_COIL_OP[out.op] })}
+          title={edit ? tr('{0}，先點選，再點一下切換一般／SET／RESET／反相', COIL_NAME[out.op]) : COIL_NAME[out.op]}
+          onClick={(e) => {
+            e.stopPropagation();
+            // 和接點一樣：第一下選取，再點才換種類
+            if (edit?.selected) edit.change({ op: NEXT_COIL_OP[out.op] });
+            else edit?.select();
+          }}
         >
           <svg width="40" height="34" viewBox="0 0 40 34" aria-hidden="true">
             <path d="M11 1a20 20 0 0 0 0 32M29 1a20 20 0 0 1 0 32" />
@@ -657,16 +556,20 @@ export const LadderEditor: React.FC<Props> = ({
     </div>
   );
 
-  const renderOutput = (out: OutputNode, rid: string, live: boolean, nested = false): React.ReactNode => {
+  const renderOutput = (out: OutputNode, rid: string, live: boolean): React.ReactNode => {
     const patch = (next: Partial<OutputNode>) =>
       updateRung(rid, (r) => ({
         ...r,
-        outputs: r.outputs.map((o) => (o.id === out.id ? ({ ...o, ...next } as OutputNode) : o)),
+        outputs: mapOutputs(r.outputs, out.id, (o) => [{ ...o, ...next } as OutputNode]),
       }));
-    const remove = () => updateRung(rid, (r) => ({ ...r, outputs: r.outputs.filter((o) => o.id !== out.id) }));
-    const editable = !readOnly && !nested;
+    const remove = () => updateRung(rid, (r) => ({ ...r, outputs: removeOutput(r.outputs, out.id) }));
+    const editable = !readOnly;
 
-    if (out.kind === 'coil') return renderCoil(out, live, editable ? { change: patch, remove } : null);
+    if (out.kind === 'coil') return renderCoil(
+        out,
+        live,
+        editable ? { change: patch, selected: selected?.nodeId === out.id, select: () => setSelected({ rungId: rid, nodeId: out.id }) } : null
+      );
 
     if (out.kind === 'st_block') {
       return (
@@ -710,7 +613,21 @@ export const LadderEditor: React.FC<Props> = ({
           {pins.map(([k, v]) => (
             <label key={k}>
               {k}
-              {out.kind === 'fb' && editable ? (
+              {out.kind === 'fb' && editable && (k === 'R' || k === 'LD') ? (
+                <select
+                  value={v}
+                  aria-label={tr('{0} 的 {1}', out.instance, k)}
+                  onChange={(e) => patch({ params: { ...out.params, [k]: e.target.value } })}
+                >
+                  <option value="">—</option>
+                  {v && !boolVars.some((b) => b.name === v) && <option value={v}>{v}</option>}
+                  {boolVars.map((b) => (
+                    <option key={b.name} value={b.name}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              ) : out.kind === 'fb' && editable ? (
                 <input
                   value={v}
                   aria-label={tr('{0} 的 {1}', out.instance, k)}
@@ -738,7 +655,7 @@ export const LadderEditor: React.FC<Props> = ({
           <div className="ld-outputs">
             {out.eno_outputs.map((sub, i) => (
               <div key={sub.id || i} className={`ld-out ${active ? 'on' : ''}`}>
-                {renderOutput(sub, rid, active, true)}
+                {renderOutput(sub, rid, active)}
               </div>
             ))}
           </div>
@@ -749,7 +666,7 @@ export const LadderEditor: React.FC<Props> = ({
     );
   };
 
-  // 工具列固定在面板底部，永遠作用在「目前這條」迴路：選到的那條，沒選時是第一條
+  // 工具列固定在階梯圖上方，永遠作用在「目前這條」迴路：選到的那條，沒選時是第一條
   const activeRung = readOnly ? null : ldIr.rungs.find((r) => r.id === selected?.rungId) || ldIr.rungs[0] || null;
   const target = activeRung ? getActiveTarget(activeRung) : null;
   const isNodeTarget = Boolean(target && target.nodeId !== 'ROOT');
@@ -763,11 +680,111 @@ export const LadderEditor: React.FC<Props> = ({
     return null;
   };
   const activeContact = isNodeTarget && activeRung ? findContact(activeRung.logic) : null;
+  const activeOutput = activeRung && selected ? outputLabel(activeRung.outputs, selected.nodeId) : null;
   const activeNo = activeRung ? `R${String(ldIr.rungs.indexOf(activeRung) + 1).padStart(2, '0')}` : '';
+
+  const pick = (k: PaletteKey) => {
+    if (k === 'RUNG') return addRung();
+    if (!activeRung || !target) return;
+    const idx = ldIr.rungs.indexOf(activeRung);
+    switch (k) {
+      case 'NO':
+      case 'NC':
+      case 'P':
+      case 'N':
+        return addSeriesContact(activeRung, k);
+      case 'SWAP':
+        if (!activeContact) return;
+        return updateRung(activeRung.id, (r) => ({
+          ...r,
+          logic: mapLogic(r.logic, (n) => (n.id === activeContact.id && n.kind === 'contact' ? { ...n, op: n.op === 'NO' ? 'NC' : 'NO' } : n)),
+        }));
+      case 'OR':
+        return addParallelBranch(activeRung, target.nodeId);
+      case 'ORALL':
+        return addParallelBranch(activeRung, 'ROOT');
+      case 'COIL':
+        return onChange?.(addCoil(ldIr, activeRung.id, 'NORMAL'));
+      case 'NCOIL':
+        return onChange?.(addCoil(ldIr, activeRung.id, 'NEG'));
+      case 'SET':
+      case 'RESET':
+        return onChange?.(addCoil(ldIr, activeRung.id, k));
+      case 'TON':
+      case 'TOF':
+      case 'TP':
+      case 'CTU':
+      case 'CTD':
+        return onChange?.(addFb(ldIr, activeRung.id, k));
+      case 'EQ':
+      case 'NE':
+      case 'GT':
+      case 'GE':
+      case 'LT':
+      case 'LE': {
+        const node = newCompare(ldIr.variables, k);
+        if (!node) return;
+        updateRung(activeRung.id, (r) => ({ ...r, logic: insertSeriesAfter(r.logic, target.nodeId, node) }));
+        return setSelected({ rungId: activeRung.id, nodeId: node.id! });
+      }
+      case 'UP':
+        return moveRung(idx, -1);
+      case 'DOWN':
+        return moveRung(idx, 1);
+      case 'COPY':
+        return duplicateRung(idx);
+      case 'DEL':
+        if (activeOutput && selected) {
+          updateRung(activeRung.id, (r) => ({ ...r, outputs: removeOutput(r.outputs, selected.nodeId) }));
+          return setSelected({ rungId: activeRung.id, nodeId: 'ROOT' });
+        }
+        if (isNodeTarget) {
+          updateRung(activeRung.id, (r) => ({ ...r, logic: mapLogic(r.logic, (n) => (n.id === target.nodeId ? null : n)) }));
+          return setSelected({ rungId: activeRung.id, nodeId: 'ROOT' });
+        }
+        onChange?.({ ...ldIr, rungs: ldIr.rungs.filter((r) => r !== activeRung) });
+        return setSelected(ldIr.rungs[idx - 1] ? { rungId: ldIr.rungs[idx - 1].id, nodeId: 'ROOT' } : null);
+    }
+  };
+  const activeIdx = activeRung ? ldIr.rungs.indexOf(activeRung) : -1;
+  const blocked = (k: PaletteKey): boolean => {
+    if (k === 'RUNG') return false;
+    if (!activeRung) return true;
+    if (k === 'SWAP') return !activeContact;
+    if (k === 'OR') return !isNodeTarget;
+    if (k === 'UP') return activeIdx <= 0;
+    if (k === 'DOWN') return activeIdx >= ldIr.rungs.length - 1;
+    // 還沒點過任何一條時不給刪整條，免得刪錯
+    if (k === 'DEL') return !selected || (!isNodeTarget && !activeOutput && ldIr.rungs.length < 2);
+    return false;
+  };
+  const groups = numericVars.length ? GROUPS : GROUPS.filter((g) => g.keys[0] !== 'EQ');
 
   return (
     <div className="ld-editor">
-      <div ref={containerRef} className="ld-scroll" onClick={() => setSelected(null)}>
+      {!readOnly && (
+        <div
+          className="ld-tools"
+          role="toolbar"
+          aria-label={activeRung && target ? tr('階梯圖快捷元件，會加在 {0} 的「{1}」', activeNo, target.label) : tr('階梯圖快捷元件')}
+        >
+          {groups.map((g) => (
+            <div key={g.name} role="group" aria-label={g.name}>
+              {g.keys.map((k) => (
+                <PaletteButton
+                  key={k}
+                  k={k}
+                  disabled={blocked(k)}
+                  tone={k === 'DEL' ? 'del' : k === 'RUNG' && !activeRung ? 'hot' : undefined}
+                  label={k === 'DEL' && target ? tr('刪除「{0}」', activeOutput ?? (isNodeTarget ? target.label : activeNo)) : undefined}
+                  onPick={() => pick(k)}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      <div ref={containerRef} className="ld-scroll" onClick={() => setSelected((s) => s && { ...s, nodeId: 'ROOT' })}>
         {ldIr.rungs.map((rung, idx) => {
           const power = rungPower(rung, sim);
           const isActive = activeRung?.id === rung.id;
@@ -776,7 +793,7 @@ export const LadderEditor: React.FC<Props> = ({
             <div
               key={rung.id}
               className={`ld-rung ${highlightedRungId === rung.id ? 'highlighted' : ''} ${warnRungs.has(rung.id) ? 'has-warn' : ''} ${
-                isActive && selected ? 'active' : ''
+                isActive ? 'active' : ''
               } ${driven ? 'sig' : ''}`}
               style={driven ? ({ '--sig': colors?.get(driven) } as React.CSSProperties) : undefined}
               data-rung={rung.id}
@@ -807,38 +824,6 @@ export const LadderEditor: React.FC<Props> = ({
                     {driven}
                   </span>
                 )}
-                {!readOnly && (
-                  <div className="ld-head-acts" onClick={(e) => e.stopPropagation()}>
-                    {ldIr.rungs.length > 1 && (
-                      <>
-                        <button type="button" disabled={idx === 0} title={tr('上移此迴路')} aria-label={tr('上移此迴路')} onClick={() => moveRung(idx, -1)}>
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === ldIr.rungs.length - 1}
-                          title={tr('下移此迴路')}
-                          aria-label={tr('下移此迴路')}
-                          onClick={() => moveRung(idx, 1)}
-                        >
-                          ↓
-                        </button>
-                      </>
-                    )}
-                    <button type="button" className="txt" onClick={() => duplicateRung(idx)}>
-                      {tr('複製')}
-                    </button>
-                    {ldIr.rungs.length > 1 && (
-                      <button
-                        type="button"
-                        className="txt del"
-                        onClick={() => onChange?.({ ...ldIr, rungs: ldIr.rungs.filter((r) => r.id !== rung.id) })}
-                      >
-                        {tr('刪除')}
-                      </button>
-                    )}
-                  </div>
-                )}
               </div>
               <div className="ld-grid">
                 <div className="ld-body">
@@ -861,116 +846,18 @@ export const LadderEditor: React.FC<Props> = ({
           <p className="ld-empty">{tr('還沒有迴路。在 ST 寫下第一行邏輯，這裡就會畫出對應的階梯圖。')}</p>
         )}
         {!readOnly && (
-          <div className="ld-add" onClick={(e) => e.stopPropagation()}>
-            <button type="button" onClick={addRung}>
-              {tr('＋ 新增階梯迴路')}
-            </button>
-            <div role="group" aria-label={tr('常用迴路模板')}>
-              <span>{tr('套用模板')}</span>
-              <button type="button" onClick={() => addTemplateRung('latch')} title={tr('啟動並聯輸出，再串聯停止常閉')}>
-                {tr('自保持')}
+          <div className="ld-add" role="group" aria-label={tr('常用迴路模板')} onClick={(e) => e.stopPropagation()}>
+            {TEMPLATES.map((t) => (
+              <button key={t.key} type="button" aria-label={tr('加一條「{0}」迴路：{1}', t.name, t.text)} title={t.text} onClick={() => addTemplateRung(t.key)}>
+                <svg viewBox="0 0 84 34" aria-hidden="true">
+                  {t.icon}
+                </svg>
+                <small>{t.name}</small>
               </button>
-              <button type="button" onClick={() => addTemplateRung('ton')} title={tr('接點成立 2 秒後才輸出')}>
-                {tr('TON 延時')}
-              </button>
-              <button type="button" onClick={() => addTemplateRung('ctu')} title={tr('正緣計數，滿 3 次輸出')}>
-                {tr('CTU 計數')}
-              </button>
-            </div>
+            ))}
           </div>
         )}
       </div>
-
-      {activeRung && target && (
-        <div className="ld-tools" role="toolbar" aria-label={tr('階梯圖元件工具列')}>
-          <span className="ld-target">
-            {activeNo}{tr('　目標：')}{target.label}
-            {isNodeTarget && (
-              <button
-                type="button"
-                aria-label={tr('改回整條迴路')}
-                title={tr('改回整條迴路')}
-                onClick={() => setSelected({ rungId: activeRung.id, nodeId: 'ROOT' })}
-              >
-                ×
-              </button>
-            )}
-          </span>
-          {isNodeTarget && (
-            <button
-              type="button"
-              className="hot"
-              onClick={() => addParallelBranch(activeRung, target.nodeId)}
-              title={tr('只針對「{0}」建立並聯分支', target.label)}
-            >
-              {tr('＋與「{0}」並聯', target.label)}
-            </button>
-          )}
-          {activeContact && (activeContact.op === 'NO' || activeContact.op === 'NC') && (
-            <button
-              type="button"
-              onClick={() => {
-                const op = activeContact.op === 'NO' ? 'NC' : 'NO';
-                updateRung(activeRung.id, (r) => ({
-                  ...r,
-                  logic: mapLogic(r.logic, (n) => (n.id === activeContact.id && n.kind === 'contact' ? { ...n, op } : n)),
-                }));
-              }}
-            >
-              {activeContact.op === 'NO' ? tr('改成常閉 NC') : tr('改成常開 NO')}
-            </button>
-          )}
-          <button type="button" onClick={() => addSeriesContact(activeRung, 'NO')}>
-            {tr('＋串聯 NO')}
-          </button>
-          <button type="button" onClick={() => addSeriesContact(activeRung, 'NC')}>
-            {tr('＋串聯 NC')}
-          </button>
-          <button
-            type="button"
-            className={isNodeTarget ? '' : 'hot'}
-            onClick={() => addParallelBranch(activeRung, 'ROOT')}
-            title={tr('在整條迴路的條件外層加上 OR 分支')}
-          >
-            {tr('＋並聯整條 (OR)')}
-          </button>
-          <button type="button" onClick={() => addSeriesContact(activeRung, 'P')}>
-            {tr('＋正緣 P')}
-          </button>
-          <button type="button" onClick={() => addTimerOutput(activeRung.id, 'TON')}>
-            {tr('＋TON')}
-          </button>
-          <button type="button" onClick={() => addTimerOutput(activeRung.id, 'CTU')}>
-            {tr('＋CTU')}
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              updateRung(activeRung.id, (r) => ({
-                ...r,
-                outputs: [...r.outputs, { kind: 'coil', id: uid('c'), op: 'SET', var: writableBoolVars[0]?.name || 'motor' }],
-              }))
-            }
-          >
-            {tr('＋線圈')}
-          </button>
-          {isNodeTarget && (
-            <button
-              type="button"
-              className="del"
-              onClick={() => {
-                updateRung(activeRung.id, (r) => ({
-                  ...r,
-                  logic: mapLogic(r.logic, (n) => (n.id === target.nodeId ? null : n)),
-                }));
-                setSelected({ rungId: activeRung.id, nodeId: 'ROOT' });
-              }}
-            >
-              {tr('刪除「{0}」', target.label)}
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 };

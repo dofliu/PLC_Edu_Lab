@@ -43,7 +43,7 @@
       "id": "s1",
       "title": "第 1 步：補上「亮著、而且沒有按」的那條路",
       "concept": "燈要亮有兩種情形：原本熄著、剛好按了一下；或是原本亮著、這次沒有按。兩種情形並聯起來，就是「按一下就換成相反的狀態」。",
-      "instruction_ld": "選第 2 條迴路，按「＋並聯整條 (OR)」，新接點選成 `lamp`；接著按「＋串聯 NC」，選成 `pulse`。",
+      "instruction_ld": "點 R02 的空白處，按 [[ORALL]]，新接點選成 `lamp`。接著按 [[NC]]，選成 `pulse`。",
       "instruction_st": "宣告一個 `R_TRIG` 抓 `pb` 的上升緣。上升緣成立的那一次掃描，把 `lamp` 改成 `NOT lamp`。",
       "check_scenario": {
         "scan_ms": 100,

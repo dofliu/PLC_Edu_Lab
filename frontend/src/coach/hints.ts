@@ -17,7 +17,7 @@ export const COACH_HINTS: Record<string, Record<string, HintPair>> = {
   'E-02': {
     '*': [
       tr('常閉接點和常開相反：訊號是 FALSE 的時候導通，訊號變成 TRUE 就斷開。ST 用 `NOT` 表示。'),
-      tr('門關著的時候 `door_closed` 是 TRUE，燈卻要熄，所以接點要改成常閉。先點選接點，再按工具列的「改成常閉 NC」。'),
+      tr('門關著的時候 `door_closed` 是 TRUE，燈卻要熄，所以接點要改成常閉。點選接點，再按 [[SWAP]]。'),
     ],
   },
   'E-03': {

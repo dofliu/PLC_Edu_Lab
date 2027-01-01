@@ -5,6 +5,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { StreamLanguage, HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import type { Diagnostic } from '../types/plc';
+import { insertName, insertSt, type StEdit, type StKey } from '../utils/stSnippets';
 
 const ST_KEYWORDS = new Set([
   'PROGRAM', 'END_PROGRAM', 'FUNCTION', 'END_FUNCTION', 'FUNCTION_BLOCK', 'END_FUNCTION_BLOCK',
@@ -161,7 +162,9 @@ const liveField = StateField.define<{ live: Set<string>; decos: DecorationSet }>
 });
 
 export interface StEditorHandle {
-  insertSnippet: (text: string) => void;
+  /** 快捷列：插入一段語法，或一個點位名稱 */
+  insertKey: (key: StKey) => void;
+  insertName: (name: string) => void;
   goToLine: (line: number) => void;
 }
 
@@ -192,17 +195,18 @@ export const StEditor = React.forwardRef<StEditorHandle, Props>(({
   onChangeRef.current = onChange;
   onCursorRef.current = onCursorLine;
 
+  const apply = (make: (doc: string, from: number, to: number) => StEdit) => {
+    const view = viewRef.current;
+    if (!view || view.state.readOnly) return;
+    const { from, to } = view.state.selection.main;
+    const { changes, caret } = make(view.state.doc.toString(), from, to);
+    view.dispatch({ changes, selection: { anchor: caret }, scrollIntoView: true });
+    view.focus();
+  };
+
   useImperativeHandle(ref, () => ({
-    insertSnippet: (text: string) => {
-      const view = viewRef.current;
-      if (!view || view.state.readOnly) return;
-      const { from, to } = view.state.selection.main;
-      view.dispatch({
-        changes: { from, to, insert: text },
-        selection: { anchor: from + text.length },
-      });
-      view.focus();
-    },
+    insertKey: (key: StKey) => apply((doc, from, to) => insertSt(doc, from, to, key)),
+    insertName: (name: string) => apply((doc, from, to) => insertName(doc, from, to, name)),
     goToLine: (line: number) => {
       const view = viewRef.current;
       if (!view) return;

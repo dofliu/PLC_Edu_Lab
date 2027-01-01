@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { collectKeys } from '../../scripts/i18n-keys.mjs';
 import { inSource, tr, useLang } from '../i18n';
 import en from '../i18n/en.json';
+import { isPaletteKey } from '../components/PaletteKeys';
 import { describeDevice } from '../utils/ioDevice';
 import { describeControl } from '../utils/ioStation';
 import { stepTitle } from '../utils/testText';
@@ -105,5 +106,27 @@ describe('題庫的英文版', () => {
       if (c.kind !== d.kind || c.color !== d.color || c.dir !== d.dir) differ.push(`${v.name}：「${v.comment}」是 ${c.kind} ${c.color}，"${w.comment}" 卻是 ${d.kind} ${d.color}`);
     });
     expect(differ).toEqual([]);
+  });
+});
+
+describe('步驟說明裡的按鈕圖示', () => {
+  it('[[NC]] 這種寫法都對得到工具列上的按鈕，也沒有留下舊按鈕的文字', () => {
+    const bad = [];
+    let found = 0;
+    for (const sub of ['', 'en/']) {
+      for (const { file } of read('catalog.json')) {
+        for (const s of read(sub + file).guided_steps ?? []) {
+          for (const t of [s.instruction_ld, s.instruction_st]) {
+            for (const [whole, key] of t.matchAll(/\[\[(.*?)\]\]/g)) {
+              found += 1;
+              if (!isPaletteKey(key)) bad.push(`${sub}${file}: ${whole}`);
+            }
+            if (/「＋|工具列|"\+ |toolbar/.test(t)) bad.push(`${sub}${file}: ${t}`);
+          }
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(found).toBeGreaterThan(60);
   });
 });

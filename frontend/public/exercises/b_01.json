@@ -137,7 +137,7 @@
       "id": "s1",
       "title": "第 1 步：完成馬達自保持",
       "concept": "按一下啟動按鈕後放開，輸出 motor 要靠自己並聯維持導通。",
-      "instruction_ld": "點擊 Rung 1 的 `start` 接點後按「＋與「start」並聯」（或點接點右上角的 `∥`），將新接點改選為 `motor`（NO）。",
+      "instruction_ld": "點 `start` 接點，按 [[OR]]，新接點選成 `motor`。",
       "instruction_st": "寫成 `motor := start OR motor;`。",
       "check_scenario": {
         "scan_ms": 100,
@@ -168,7 +168,7 @@
       "id": "s2",
       "title": "第 2 步：加入停止優先",
       "concept": "停止常閉接點必須串聯在自保持群組外側，同時按啟動與停止時才會立即停止。",
-      "instruction_ld": "先確認目標是「整條迴路」（點擊 Rung 1 空白處），按「＋串聯 NC」，將新接點改選為 `stop`。",
+      "instruction_ld": "點 R01 的空白處，按 [[NC]]，新接點選成 `stop`。",
       "instruction_st": "寫成 `motor := (start OR motor) AND NOT stop;`。",
       "check_scenario": {
         "scan_ms": 100,
@@ -205,8 +205,8 @@
       "id": "s3",
       "title": "第 3 步：加入過載栓鎖（SET / RESET）",
       "concept": "過載跳脫時必須鎖住 fault_lamp，且過載仍存在時按下 reset 無效。",
-      "instruction_ld": "新增 Rung：overload(NO) → SET fault_lamp；再新增 Rung：reset(NO) + overload(NC) → RESET fault_lamp。",
-      "instruction_st": "寫 `IF overload THEN fault_lamp := TRUE; ELSIF reset THEN fault_lamp := FALSE; END_IF;`。",
+      "instruction_ld": "按 [[RUNG]]，接點選成 `overload`，線圈選成 `fault_lamp`，線圈點到出現 S。再按一次 [[RUNG]]，接點選成 `reset`，按 [[NC]] 加上 `overload`，線圈選成 `fault_lamp`，點到出現 R。",
+      "instruction_st": "在馬達那一行的前面寫 `IF overload THEN fault_lamp := TRUE; ELSIF reset THEN fault_lamp := FALSE; END_IF;`。",
       "check_scenario": {
         "scan_ms": 100,
         "steps": [
@@ -244,8 +244,8 @@
     {
       "id": "s4",
       "title": "第 4 步：故障聯鎖切斷馬達",
-      "concept": "將 fault_lamp 的常閉接點串聯進馬達迴路，完成完整保護。",
-      "instruction_ld": "在馬達 Rung 串聯 fault_lamp 常閉接點（NC）。",
+      "concept": "把 `fault_lamp` 的常閉接點串進馬達迴路，故障時馬達就轉不起來。PLC 由上往下算，所以故障燈要排在馬達前面，過載的那一次掃描馬達才會馬上停。",
+      "instruction_ld": "點 R01 的空白處，按 [[NC]]，新接點選成 `fault_lamp`。再按兩次 [[DOWN]]，把馬達這一條移到最下面。",
       "instruction_st": "在馬達條件補上 `AND NOT fault_lamp`（或先 `IF stop OR fault_lamp THEN motor := FALSE;`）。",
       "check_scenario": {
         "scan_ms": 100,

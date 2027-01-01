@@ -43,7 +43,7 @@
       "id": "s1",
       "title": "第 1 步：把線圈改成 SET",
       "concept": "SET 線圈在條件成立時把訊號設成 TRUE，條件不成立時什麼都不做，所以訊號會留著。",
-      "instruction_ld": "點一下 `alarm_lamp` 這個線圈，切換到 SET（括號中間出現 S）。",
+      "instruction_ld": "點 `alarm_lamp` 線圈兩下：第一下選取，第二下換成 SET，中間出現 S。",
       "instruction_st": "寫成 `IF sensor THEN alarm_lamp := TRUE; END_IF;`。",
       "check_scenario": {
         "scan_ms": 100,
@@ -83,7 +83,7 @@
       "id": "s2",
       "title": "第 2 步：加一條 RESET 把它清掉",
       "concept": "有 SET 就要有 RESET，不然設定之後永遠不會熄。",
-      "instruction_ld": "按「＋ 新增階梯迴路」，接點選成 `ack`，線圈選成 `alarm_lamp` 並切換到 RESET（括號中間出現 R）。",
+      "instruction_ld": "按 [[RUNG]]，接點選成 `ack`，線圈選成 `alarm_lamp`，線圈點到出現 R（RESET）。",
       "instruction_st": "再加一段 `IF ack THEN alarm_lamp := FALSE; END_IF;`。",
       "check_scenario": {
         "scan_ms": 100,

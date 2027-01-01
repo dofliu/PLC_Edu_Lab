@@ -95,7 +95,7 @@
       "id": "s1",
       "title": "Step 1: Add a normally closed contact (NC) for stop_btn in series",
       "concept": "An NC contact conducts when the variable is FALSE and cuts off when it is TRUE (like a gate that blocks the power flow).",
-      "instruction_ld": "Add an NC contact in series to the right of run_req and select stop_btn.",
+      "instruction_ld": "Click the `run_req` contact, press [[NC]], and set the new contact to `stop_btn`.",
       "instruction_st": "Change it to `valve := run_req AND NOT stop_btn;`.",
       "check_scenario": {
         "scan_ms": 100,
@@ -135,7 +135,7 @@
       "id": "s2",
       "title": "Step 2: Add the fault cutoff (NC fault)",
       "concept": "Always put multiple inhibit conditions in series. As soon as any one abnormal condition occurs, the output turns off at once.",
-      "instruction_ld": "Add one more NC contact in series and select fault.",
+      "instruction_ld": "Press [[NC]] again and set the new contact to `fault`.",
       "instruction_st": "Add `AND NOT fault`.",
       "check_scenario": {
         "scan_ms": 100,

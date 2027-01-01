@@ -43,7 +43,7 @@
       "id": "s1",
       "title": "Step 1: Add a second contact in series",
       "concept": "Contacts in series sit one after another on the same line. If one of them is open, there is no power after it.",
-      "instruction_ld": "Click \"+ Series NO\" on the toolbar and set the new contact to `guard_ok`.",
+      "instruction_ld": "Press [[NO]] and set the new contact to `guard_ok`.",
       "instruction_st": "Write `motor := run_sw AND guard_ok;`.",
       "check_scenario": {
         "scan_ms": 100,

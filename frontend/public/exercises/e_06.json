@@ -37,7 +37,7 @@
       "id": "s1",
       "title": "第 1 步：把常開接點換成正緣接點",
       "concept": "正緣是「剛按下去的那一瞬間」。接點中間有 P 的，只在訊號由斷變通的那一次掃描讓電通過。",
-      "instruction_ld": "先執行，按住 `pb`，看 `count` 一直往上衝。接著點選 `pb` 接點再多點幾下，切換到正緣（中間出現 P）。",
+      "instruction_ld": "先按住 `pb`，看 `count` 一直往上衝。接著點 `pb` 接點，點到中間出現 P（正緣）。",
       "instruction_st": "宣告一個 `R_TRIG`，例如 `edge`。先呼叫 `edge(CLK := pb);`，再用 `edge.Q` 當作加 1 的條件。",
       "check_scenario": {
         "scan_ms": 100,

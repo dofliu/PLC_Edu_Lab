@@ -49,7 +49,7 @@
       "id": "s1",
       "title": "第 1 步：用訊號平常的值來選接點",
       "concept": "沒有人碰停止按鈕的時候，`stop_nc` 就是 TRUE。常開接點遇到 TRUE 會導通，常閉接點遇到 TRUE 會斷開。跟旁邊的 `ol_ok` 比一比：接線方式一樣，程式裡用的接點卻不一樣。",
-      "instruction_ld": "點選 `stop_nc` 接點，再點一下切換成常開（中間的斜線消失）。操作盒的 `stop_nc` 要在 ON 的位置，才是沒有按停止。",
+      "instruction_ld": "點 `stop_nc` 接點，按 [[SWAP]]，中間的斜線會消失。操作盒的 `stop_nc` 要在 ON 的位置，才是沒有按停止。",
       "instruction_st": "把 `NOT stop_nc` 的 `NOT` 拿掉，寫成 `pump := (start OR pump) AND stop_nc AND ol_ok;`。",
       "check_scenario": {
         "scan_ms": 100,

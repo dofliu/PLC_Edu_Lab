@@ -43,7 +43,7 @@
       "id": "s1",
       "title": "第 1 步：串上第二個接點",
       "concept": "串聯的接點一個接一個排在同一條線上，其中一個斷開，後面就沒有電。",
-      "instruction_ld": "按工具列的「＋串聯 NO」，把新接點選成 `guard_ok`。",
+      "instruction_ld": "按 [[NO]]，新接點選成 `guard_ok`。",
       "instruction_st": "寫成 `motor := run_sw AND guard_ok;`。",
       "check_scenario": {
         "scan_ms": 100,

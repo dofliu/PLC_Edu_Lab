@@ -42,7 +42,7 @@
       "id": "s1",
       "title": "第 1 步：找出放開之後少了哪一條路",
       "concept": "執行的時候看階梯圖的顏色：按住 `start`，電一路通到線圈；放開之後，電在 `start` 這個接點就斷了，沒有別的路可以走。",
-      "instruction_ld": "選取 `start` 接點，按「＋與「start」並聯」，把新接點選成 `fan`（常開）。`stop` 要留在並聯的外面。",
+      "instruction_ld": "點 `start` 接點，按 [[OR]]，新接點選成 `fan`。`stop` 要留在並聯的外面。",
       "instruction_st": "在 `start` 旁邊補上 `OR fan`，並且用括號包起來，寫成 `fan := (start OR fan) AND NOT stop;`。",
       "check_scenario": {
         "scan_ms": 100,

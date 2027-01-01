@@ -68,7 +68,7 @@
       "id": "s1",
       "title": "第 1 步：碰到上限就停",
       "concept": "極限開關是門自己踩到的感測器。把它的常閉接點串進迴路，門一到位，電就斷了。",
-      "instruction_ld": "選第 1 條迴路，按「＋串聯 NC」，新接點選成 `top_ls`。",
+      "instruction_ld": "點 R01 的空白處，按 [[NC]]，新接點選成 `top_ls`。",
       "instruction_st": "讓 `motor_up` 在「按了 `up_pb` 或已經在上升」，而且沒有按停止、也還沒碰到 `top_ls` 時成立。",
       "check_scenario": {
         "scan_ms": 100,
@@ -110,7 +110,7 @@
       "id": "s2",
       "title": "第 2 步：做出下降的迴路",
       "concept": "下降和上升是對稱的：換成 `down_pb`、`motor_down` 和 `bottom_ls`。",
-      "instruction_ld": "按「＋ 新增階梯迴路」，照第 1 條的樣子完成 `motor_down`。",
+      "instruction_ld": "點 R01 的空白處，按 [[COPY]]，把複本的點位換成往下的：`down_pb`、`motor_down`、`bottom_ls`。",
       "instruction_st": "照同樣的寫法完成 `motor_down`。",
       "check_scenario": {
         "scan_ms": 100,
@@ -172,7 +172,7 @@
       "id": "s3",
       "title": "第 3 步：兩個方向互鎖",
       "concept": "上捲和下放的接觸器同時吸合會短路。把對方輸出的常閉接點串進自己的迴路，兩邊就不可能同時成立。",
-      "instruction_ld": "在上升的迴路串一個 `motor_down` 的常閉接點，在下降的迴路串一個 `motor_up` 的常閉接點。",
+      "instruction_ld": "點 R01 的空白處，按 [[NC]]，新接點選成 `motor_down`。R02 也一樣，選成 `motor_up`。",
       "instruction_st": "兩個輸出的條件各自再加上「對方沒有動作」。",
       "check_scenario": {
         "scan_ms": 100,

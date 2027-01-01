@@ -42,7 +42,7 @@
       "id": "s1",
       "title": "Step 1: Add a second contact in parallel",
       "concept": "Parallel means opening one more path. When any one path conducts, the coil on the right turns on.",
-      "instruction_ld": "Click \"+ Parallel branch (OR)\" on the toolbar and set the new contact that appears to `pb_back`.",
+      "instruction_ld": "Press [[ORALL]] and set the new contact to `pb_back`.",
       "instruction_st": "Write `bell := pb_front OR pb_back;`.",
       "check_scenario": {
         "scan_ms": 100,

@@ -37,7 +37,7 @@
       "id": "s1",
       "title": "Step 1: Change the normally open contact to normally closed",
       "concept": "A normally closed contact conducts when the signal is FALSE. `door_closed` is FALSE when the door is open, and that is when the lamp must be on, so use a normally closed contact.",
-      "instruction_ld": "Select the `door_closed` contact, then click \"Change to NC\" on the toolbar. A slash appears in the middle of the contact.",
+      "instruction_ld": "Click the `door_closed` contact and press [[SWAP]]. A slash appears in the middle of the contact.",
       "instruction_st": "Write `lamp := NOT door_closed;`.",
       "check_scenario": {
         "scan_ms": 100,
