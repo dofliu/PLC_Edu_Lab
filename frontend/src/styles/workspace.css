@@ -226,8 +226,13 @@
   display: flex;
   flex-direction: column;
 }
-.ws-pane.ld:not(:only-child) {
+/* 雙視圖：正在編輯的那一邊拿比較多高度，另一邊只是對照 */
+.ws-pane.ld:not(:only-child),
+.ws-panes.by-st .ws-pane.st:not(:only-child) {
   flex-grow: 1.5;
+}
+.ws-panes.by-st .ws-pane.ld:not(:only-child) {
+  flex-grow: 1;
 }
 .ws-pane.st {
   background: var(--surface);
@@ -1216,6 +1221,32 @@
     padding: 3px 10px;
     font-size: 13px;
   }
+  /* 機台收起來：剩一行狀態文字，下面接輸出燈號 */
+  .ws-stage.slim {
+    height: 30px;
+    background: #14191d;
+  }
+  .ws-stage.slim .ws-status {
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 0;
+    display: block;
+    line-height: 30px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ws-stage.slim .ws-status[hidden] {
+    display: none;
+  }
+  .ws-stage.slim .ws-status i {
+    display: inline-block;
+    margin-right: 8px;
+  }
   .ws-bar {
     padding: 0;
     gap: 0;
@@ -1230,37 +1261,6 @@
   }
   .ws-undo button {
     width: 40px;
-  }
-  .ws-dock {
-    padding: 8px var(--pad);
-    gap: 4px;
-  }
-  .cs-pad {
-    gap: 4px;
-  }
-  .cs-sensors ul {
-    gap: 4px;
-  }
-  .cs-sensors li {
-    gap: 5px;
-    padding: 3px 7px;
-    font-size: 12px;
-  }
-  .cs-pad.many {
-    display: flex;
-    max-height: none;
-    overflow: auto hidden;
-    scrollbar-width: none;
-  }
-  /* 一次露出四個半，看得出來可以往左滑 */
-  .cs-pad.many > * {
-    flex: 0 0 calc((100% - 16px) / 4.5);
-  }
-  .cs-pad.many strong {
-    font-size: 13px;
-  }
-  .cs-ring {
-    margin-bottom: 4px;
   }
   .wv-head h2 {
     flex-basis: 100%;
@@ -1292,6 +1292,186 @@
 @media (prefers-reduced-motion: reduce) {
   .cs-ring i {
     transition: none !important;
+  }
+}
+
+/* ----- 手機（直拿、橫拿都算）的操作盒 ----- */
+@media (max-width: 719px), (max-height: 519px) {
+  /* 操作盒壓成一排扁的按鍵，高度固定，題目按鈕再多也不會吃掉程式的空間。
+     放不下就左右滑；兩側的陰影只在那一邊還有東西時出現 */
+  .ws-dock {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+    background:
+      linear-gradient(to right, #f4b720 40%, transparent) left / 34px 100% no-repeat local,
+      linear-gradient(to left, #f4b720 40%, transparent) right / 34px 100% no-repeat local,
+      linear-gradient(to right, rgba(20, 25, 29, 0.45), transparent) left / 14px 100% no-repeat scroll,
+      linear-gradient(to left, rgba(20, 25, 29, 0.45), transparent) right / 14px 100% no-repeat scroll,
+      #f4b720;
+  }
+  .cs-pad,
+  .cs-pad.many {
+    flex: 1 0 auto;
+    display: flex;
+    gap: 6px;
+    max-height: none;
+    overflow: visible;
+  }
+  .ws-dock .cs-btn {
+    --key: #46545a;
+    flex: 1 0 auto;
+    display: grid;
+    grid-template-columns: auto;
+    justify-items: center;
+    align-content: center;
+    min-height: 44px;
+    min-width: 52px;
+    padding: 0 8px;
+    border: 2px solid #14191d;
+    border-radius: 8px;
+    background: var(--key);
+    color: #ffffff;
+    line-height: 1.25;
+  }
+  .ws-dock .cs-btn.go { --key: #0d7547; }
+  .ws-dock .cs-btn.stop { --key: #c22f1d; }
+  .ws-dock .cs-btn.reset { --key: #2862c4; }
+  .ws-dock .cs-btn.trip { --key: #f7f3e4; color: #14191d; }
+  /* 按著：內凹加白框，不靠顏色也看得出來 */
+  .ws-dock .cs-btn.on {
+    border-color: #ffffff;
+    box-shadow: inset 0 3px 0 rgba(10, 20, 28, 0.5), 0 0 0 2px #14191d;
+  }
+  .ws-dock .cs-btn .cs-ring {
+    display: none;
+  }
+  /* 選擇開關留著旋鈕，才看得到現在轉到哪一邊 */
+  .ws-dock .cs-btn.knob {
+    grid-template-columns: auto auto;
+    column-gap: 7px;
+    justify-content: center;
+    justify-items: start;
+    text-align: left;
+    padding-left: 6px;
+  }
+  .ws-dock .cs-btn.knob .cs-ring {
+    grid-row: 1 / span 2;
+    align-self: center;
+    display: flex;
+    width: 26px;
+    height: 26px;
+    margin: 0;
+  }
+  .ws-dock .cs-btn.knob .cs-ring i {
+    width: 22px;
+    height: 22px;
+  }
+  .ws-dock .cs-btn.knob .cs-ring i::after {
+    top: 1px;
+    width: 5px;
+    height: 20px;
+    margin-left: -2.5px;
+  }
+  .ws-dock .cs-btn strong,
+  .ws-dock .cs-num strong {
+    max-width: none;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .ws-dock .cs-label {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .cs-num {
+    flex: 1 0 auto;
+    display: grid;
+    grid-template-columns: 72px auto;
+    column-gap: 7px;
+    justify-content: center;
+    align-content: center;
+    padding: 0;
+    text-align: left;
+    line-height: 1.25;
+  }
+  .cs-num input {
+    grid-row: 1 / span 2;
+    margin: 0;
+  }
+  /* 感測器排在按鈕後面；標題留給讀屏，畫面上只留讀值和切換鍵 */
+  .cs-sensors {
+    order: 1;
+    flex: 0 0 auto;
+    display: flex;
+    gap: 6px;
+  }
+  .cs-sensors p {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .cs-sensors ul {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .cs-sensors li {
+    position: relative;
+    gap: 5px;
+    padding: 5px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .cs-sensors button {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
+
+/* 燈號列：燈號在左，手機上右邊是收起機台的按鈕，收不收都在同一個位置 */
+.ws-lamps {
+  flex: none;
+  min-width: 0;
+  display: flex;
+  background: #14191d;
+}
+.ws-lamps .outs {
+  flex: 1 1 0;
+}
+.ws-fold {
+  flex: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 44px;
+  margin: -3px 0 -3px auto;
+  padding: 0 12px 0 8px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ws-fold:focus-visible {
+  outline-color: #ffffff;
+  outline-offset: -4px;
+}
+/* 手機鍵盤打開時高度只剩一半：打程式的時候先收掉燈號和操作盒，打完就回來 */
+@media (max-width: 719px) and (max-height: 479px) {
+  .ws-fold {
+    display: none;
+  }
+  .ws-main.typing :is(.ws-machine, .ws-dock) {
+    display: none;
   }
 }
 
@@ -1375,8 +1555,8 @@
 .outs li.on span {
   opacity: 1;
 }
-@media (max-width: 719px) {
-  /* 手機直向的高度很珍貴：只排一列，放不下就左右滑 */
+@media (max-width: 719px), (max-height: 519px) {
+  /* 手機的高度很珍貴：只排一列，放不下就左右滑 */
   .outs {
     padding: 5px 10px;
     flex-wrap: nowrap;

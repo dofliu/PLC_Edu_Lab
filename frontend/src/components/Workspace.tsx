@@ -12,10 +12,11 @@ import type {
 } from '../types/plc';
 import type { CoachRun, CoachTarget } from '../coach/coach';
 import type { PlcSim } from '../hooks/usePlcSim';
+import { useFold, useTyping } from '../hooks/useFold';
 import { useViewport } from '../hooks/useViewport';
 import { ControlStation } from './ControlStation';
 import { DiagnosticsBar } from './DiagnosticsBar';
-import { BackIcon, LockIcon, RedoIcon, TutorIcon, UndoIcon } from './Icons';
+import { BackIcon, FoldIcon, LockIcon, RedoIcon, TutorIcon, UndoIcon, UnfoldIcon } from './Icons';
 import { LadderEditor } from './LadderEditor';
 import { MachineStage } from './MachineStage';
 import { MoreMenu, type MenuItem } from './MoreMenu';
@@ -101,6 +102,8 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
   const phone = vp === 'phone';
   const stRef = useRef<StEditorHandle | null>(null);
   const [latch, setLatch] = useState(false);
+  const { folded, toggle } = useFold();
+  const { typing, ...watchTyping } = useTyping();
   const { exercise, sim, authorMode } = p;
 
   const steps = exercise?.guided_steps ?? [];
@@ -228,8 +231,8 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
         <MoreMenu groups={p.menu} />
       </header>
 
-      <main className="ws-main" aria-busy={p.loading}>
-        <section className="ws-edit" aria-label={tr('程式與步驟')}>
+      <main className={`ws-main ${typing ? 'typing' : ''}`} aria-busy={p.loading}>
+        <section className="ws-edit" aria-label={tr('程式與步驟')} {...watchTyping}>
           {p.tutorAsk.n > 0 && (
             <Suspense fallback={null}>
               <TutorPanel
@@ -280,7 +283,7 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
             {(showLd || showSt) && <DiagnosticsBar diagnostics={p.diagnostics} onJump={jump} />}
 
             {(showLd || showSt) && (
-              <div className="ws-panes">
+              <div className={`ws-panes ${authorMode === 'ST' ? 'by-st' : ''}`}>
                 {showLd && (
                   <div className="ws-pane ld">
                     {authorMode === 'ST' && (
@@ -365,11 +368,20 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
           colors={colors}
           loading={p.loading}
           covered={p.covered}
+          folded={phone && folded}
           enginePhase={p.engine.phase}
           engineMsg={p.engine.msg}
           onRestartEngine={p.engine.restart}
         />
-        <OutputStrip variables={p.variables} colors={colors} state={sim.state} onPick={pickOutput} />
+        <div className="ws-lamps">
+          <OutputStrip variables={p.variables} colors={colors} state={sim.state} onPick={pickOutput} />
+          {phone && (
+            <button type="button" className="ws-fold" onClick={toggle} aria-expanded={!folded} title={folded ? tr('展開機台') : tr('收起機台，程式看得比較多')}>
+              {folded ? <UnfoldIcon size={18} /> : <FoldIcon size={18} />}
+              {tr('機台')}
+            </button>
+          )}
+        </div>
         </div>
 
         <ControlStation sim={sim} variables={p.variables} latch={latch} />

@@ -12,6 +12,8 @@ interface Props {
   /** 題目還在載入：先不畫機台，免得閃過一座不相干的 */
   loading?: boolean;
   covered?: boolean;
+  /** 收成一行，只留狀態文字；引擎還沒好的時候照樣攤開，訊息才看得到 */
+  folded?: boolean;
   enginePhase: string;
   engineMsg: string;
   onRestartEngine: () => void;
@@ -19,10 +21,12 @@ interface Props {
   colors?: ReadonlyMap<string, string>;
 }
 
-export const MachineStage: React.FC<Props> = ({ exercise, sim, loading = false, covered = false, enginePhase, engineMsg, onRestartEngine, colors }) => {
+export const MachineStage: React.FC<Props> = ({ exercise, sim, loading = false, covered = false, folded = false, enginePhase, engineMsg, onRestartEngine, colors }) => {
   const rig = rigFor(exercise?.exercise_id);
   // 換題的瞬間，掃描迴圈手上可能還是上一題的機台
   const frame = !loading && sim.frame?.machine === rig.machine ? sim.frame : null;
+
+  const slim = folded && enginePhase === 'ready';
 
   let status: StageStatus | null = null;
   if (sim.error) {
@@ -33,8 +37,8 @@ export const MachineStage: React.FC<Props> = ({ exercise, sim, loading = false, 
   }
 
   return (
-    <section className="ws-stage" aria-label={tr('機台實景')}>
-      {!covered && !loading && <IsoStage key={exercise?.exercise_id ?? 'sandbox'} rig={rig} frame={frame} tint={colors} />}
+    <section className={`ws-stage ${slim ? 'slim' : ''}`} aria-label={tr('機台實景')}>
+      {!covered && !loading && !slim && <IsoStage key={exercise?.exercise_id ?? 'sandbox'} rig={rig} frame={frame} tint={colors} />}
 
       <p className={`ws-status ${status?.tone ?? 'off'}`} role="status" hidden={!status}>
         <i aria-hidden="true" />

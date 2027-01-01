@@ -25,7 +25,15 @@ interface Props {
 
 /** ST 快捷列：點位名稱用選的，語法用按的，手機上也不用一個字一個字打 */
 export const StPalette: React.FC<Props> = ({ variables, onKey, onName }) => (
-  <div className="st-tools" role="toolbar" aria-label={tr('ST 快捷元件')}>
+  <div
+    className="st-tools"
+    role="toolbar"
+    aria-label={tr('ST 快捷元件')}
+    // 焦點留在編輯器，手機鍵盤才不會每按一下就收起來又打開；點位選單要能打開，不擋
+    onMouseDown={(e) => {
+      if ((e.target as Element).closest('button')) e.preventDefault();
+    }}
+  >
     <label className="pk pk-vars" title={tr('插入點位名稱')}>
       <span aria-hidden="true">x ▾</span>
       <select value="" aria-label={tr('插入點位名稱')} onChange={(e) => e.target.value && onName(e.target.value)}>
