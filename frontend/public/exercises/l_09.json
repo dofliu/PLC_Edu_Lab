@@ -67,7 +67,7 @@
       "id": "s1",
       "title": "第 1 步：幫 1 號加上互鎖",
       "concept": "互鎖是把別人的輸出的常閉接點串進自己的啟動條件：別人亮了，自己的按鈕就送不出電。互鎖只擋按鈕，不能擋住自保持的那條路，不然自己亮了之後會被擋掉。",
-      "instruction_ld": "點選 `p1` 接點，按兩次「＋串聯 NC」，新接點分別選成 `lamp2` 和 `lamp3`。它們要和 `p1` 在同一條分支裡。",
+      "instruction_ld": "點 `p1` 接點，按兩次 [[NC]]，新接點分別選成 `lamp2` 和 `lamp3`。它們要和 `p1` 在同一條分支裡。",
       "instruction_st": "讓 `lamp1` 在「`p1` 按下，而且 `lamp2`、`lamp3` 都沒亮」或「`lamp1` 已經亮著」時成立，最後再用 `host_reset` 擋掉。",
       "check_scenario": {
         "scan_ms": 100,
@@ -106,7 +106,7 @@
       "id": "s2",
       "title": "第 2 步：照樣做出 2 號和 3 號",
       "concept": "三條迴路長得一樣，只是換了名字。PLC 由上往下掃描，同一瞬間兩個人一起按的時候，寫在上面的那一條先算，所以號碼小的贏。",
-      "instruction_ld": "按兩次「＋ 新增階梯迴路」，照第 1 條的樣子完成 `lamp2`、`lamp3`。",
+      "instruction_ld": "點 R01 的空白處，按兩次 [[COPY]]。一條換成 `p2` 和 `lamp2`，另一條換成 `p3` 和 `lamp3`，常閉接點放另外兩盞燈。",
       "instruction_st": "照 `lamp1` 的寫法完成 `lamp2`、`lamp3`。",
       "check_scenario": {
         "scan_ms": 100,

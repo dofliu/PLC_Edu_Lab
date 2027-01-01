@@ -43,7 +43,7 @@
       "id": "s1",
       "title": "Step 1: Add the path for \"on, and not pressed\"",
       "concept": "The lamp should be on in two cases: it was off and the button was pressed at that moment, or it was on and the button was not pressed this time. Put the two cases in parallel and you get \"each press switches to the opposite state\".",
-      "instruction_ld": "Select rung 2 and click \"+ Parallel branch (OR)\". Set the new contact to `lamp`. Then click \"+ Series NC\" and set it to `pulse`.",
+      "instruction_ld": "Click an empty area of R02, press [[ORALL]], and set the new contact to `lamp`. Then press [[NC]] and set that contact to `pulse`.",
       "instruction_st": "Declare an `R_TRIG` to catch the rising edge of `pb`. In the scan where the rising edge is true, change `lamp` to `NOT lamp`.",
       "check_scenario": {
         "scan_ms": 100,

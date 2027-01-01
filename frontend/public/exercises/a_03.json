@@ -45,7 +45,7 @@
       "id": "s1",
       "title": "第 1 步：高水位：800 觸發，750 解除",
       "concept": "一般線圈每次掃描都跟著條件變，水面一晃它就跟著晃。改成 SET 之後，到過 800 就會記住，再用另一個數字來清除。",
-      "instruction_ld": "點 `hi_alarm` 線圈，切換成 SET（括號中間出現 S）。再按這條迴路的「複製」，把複本的比較符號點成 ≤、數字改成 750，線圈切換成 RESET（出現 R）。",
+      "instruction_ld": "點 `hi_alarm` 線圈，點到中間出現 S。按 [[COPY]]，把複本的比較符號點成 ≤、數字改成 750，線圈點到出現 R。",
       "instruction_st": "用 `IF level >= 800 THEN … ELSIF level <= 750 THEN … END_IF;`。中間那一段什麼都不寫，警報就會維持原樣。",
       "check_scenario": {
         "scan_ms": 100,
@@ -147,7 +147,7 @@
       "id": "s2",
       "title": "第 2 步：低水位：200 觸發，250 解除",
       "concept": "低水位的方向相反：往下觸發，往上解除。解除的數字一定要在離開危險的那一邊。",
-      "instruction_ld": "`lo_alarm` 那一條照做：線圈切換成 SET，複製一條，改成 `level >= 250`，線圈切換成 RESET。",
+      "instruction_ld": "`lo_alarm` 那一條照做：線圈點到出現 S，按 [[COPY]]，複本改成 `level >= 250`，線圈點到出現 R。",
       "instruction_st": "照高水位的寫法再寫一段，把方向和數字換掉。",
       "check_scenario": {
         "scan_ms": 100,

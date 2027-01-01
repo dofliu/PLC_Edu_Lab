@@ -95,7 +95,7 @@
       "id": "s1",
       "title": "第 1 步：串聯 stop_btn 常閉接點（NC）",
       "concept": "NC 接點在變數為 FALSE 時導通、為 TRUE 時切斷（如同閘門攔住能流）。",
-      "instruction_ld": "在 run_req 右側串聯一個 NC 接點並選擇 stop_btn。",
+      "instruction_ld": "點 `run_req` 接點，按 [[NC]]，新接點選成 `stop_btn`。",
       "instruction_st": "改成 `valve := run_req AND NOT stop_btn;`。",
       "check_scenario": {
         "scan_ms": 100,
@@ -135,7 +135,7 @@
       "id": "s2",
       "title": "第 2 步：補上故障阻斷（NC fault）",
       "concept": "多個抑制條件一律串聯，只要其中任一異常發生，輸出立刻關閉。",
-      "instruction_ld": "再串聯一個 NC 接點並選擇 fault。",
+      "instruction_ld": "再按一次 [[NC]]，新接點選成 `fault`。",
       "instruction_st": "補上 `AND NOT fault`。",
       "check_scenario": {
         "scan_ms": 100,

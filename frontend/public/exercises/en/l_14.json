@@ -110,7 +110,7 @@
       "id": "s1",
       "title": "Step 1: Lamp 2 must go off after 1 second",
       "concept": "Each lamp sits between two timers: it turns on when the earlier one is done and turns off when its own is done. \"On when done\" uses a normally open contact, and \"off when done\" uses a normally closed contact.",
-      "instruction_ld": "Run it first and see that lamp 2 never goes off once it is on. Then select the `lamp2` rung, press \"+ Series NC\", and set the new contact to `m2`.",
+      "instruction_ld": "First see that lamp 2 never goes off once it is on. Then click an empty area of the `lamp2` rung, press [[NC]], and set the new contact to `m2`.",
       "instruction_st": "`lamp1` is on while `run` is TRUE and `m1` is not yet TRUE; `lamp2` is on while `m1` is TRUE and `m2` is not yet TRUE.",
       "check_scenario": {
         "scan_ms": 100,
@@ -151,7 +151,7 @@
       "id": "s2",
       "title": "Step 2: Build lamps 3 and 4 the same way",
       "concept": "Lamp 3 sits between `m2` and `m3`. Lamp 4 is the last one: it turns on when `m3` is TRUE and stays on until this round ends.",
-      "instruction_ld": "Press \"+ Add rung\" twice. In the first rung, put a normally open contact of `m2` in series with a normally closed contact of `m3`, with output `lamp3`. In the second rung, put only a normally open contact of `m3`, with output `lamp4`.",
+      "instruction_ld": "Press [[RUNG]]. Set the contact to `m2`, press [[NC]] to add `m3`, and set the coil to `lamp3`. Press [[RUNG]] again, set the contact to `m3`, and set the coil to `lamp4`.",
       "instruction_st": "`lamp3` is on while `m2` is TRUE and `m3` is not yet TRUE; `lamp4` follows `m3` directly.",
       "check_scenario": {
         "scan_ms": 100,
@@ -209,7 +209,7 @@
       "id": "s3",
       "title": "Step 3: After one round, start over",
       "concept": "All four timers are driven by `go`. On the scan after `done` turns TRUE, `go` drops out for a moment and the four timers reset to zero together. On the scan after that, `go` is TRUE again and a new round starts. This is the same trick as in \"Flashing warning lamp\".",
-      "instruction_ld": "Select rung 1, press \"+ Series NC\", and set the new contact to `done`.",
+      "instruction_ld": "Click an empty area of R01, press [[NC]], and set the new contact to `done`.",
       "instruction_st": "`go` is TRUE while `run` is TRUE and `done` is not yet TRUE. The IN of all four timers is connected to `go`.",
       "check_scenario": {
         "scan_ms": 100,

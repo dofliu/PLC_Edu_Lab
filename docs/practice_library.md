@@ -116,6 +116,8 @@
 
 ## 3. 導引式分步練習格式（`exercise.json` 含 `guided_steps[]`）
 
+步驟說明提到工具列按鈕時，寫 `[[NC]]` 這種記號，畫面上會換成同一顆按鈕的圖示，例如「點 `start` 接點，按 `[[OR]]`，新接點選成 `motor`。」可用的名稱是 `frontend/src/components/PaletteKeys.tsx` 的 `PALETTE`（`NO`、`NC`、`SWAP`、`OR`、`ORALL`、`RUNG`、`COPY`、`DEL`…）；寫了不存在的名稱，或中英文的按鈕對不上，測試會失敗。線圈要先點選，再點才會換成 SET、RESET、反相。
+
 ```json
 {
   "exercise_id": "B-01",

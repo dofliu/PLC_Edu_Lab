@@ -61,7 +61,7 @@
       "id": "s1",
       "title": "Step 1: Make the lamp go off in the second half",
       "concept": "`m_on` becomes TRUE after the lamp has been on for a full 1 second, and it stays TRUE until the whole cycle ends. The lamp only needs to be on during the half where that signal is still FALSE.",
-      "instruction_ld": "First run the program and watch how the two timers hand over to each other. Then select rung 3, click \"+ Series NC\", and set the new contact to `m_on`.",
+      "instruction_ld": "First watch how the two timers hand over to each other. Then click an empty area of R03, press [[NC]], and set the new contact to `m_on`.",
       "instruction_st": "The first timer runs while `run` is true and `m_off` is not yet true. The second timer runs while `m_on` is true. `lamp` is on while `run` is true and `m_on` is not yet true.",
       "check_scenario": {
         "scan_ms": 100,

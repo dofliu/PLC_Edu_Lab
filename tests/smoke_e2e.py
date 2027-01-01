@@ -44,8 +44,14 @@ def go(page, url: str, route: str) -> None:
     page.goto(f"{url}#/{route}")
 
 
-def ladder_tool(page, text: str) -> None:
-    page.click(f".ld-tools button:has-text('{text}')")
+def ladder_tool(page, key: str) -> None:
+    """按階梯圖上方的快捷元件，key 是 PaletteKeys.tsx 裡的名稱（NO、OR、TON…）。"""
+    page.click(f".ld-tools [data-key='{key}']")
+
+
+def pick_var(page, name: str) -> None:
+    """剛加進來的元件會被選取，把它改成 name。"""
+    page.locator(".ld-node.selected select.ld-name").select_option(name)
 
 
 def check_step(page, index: int) -> None:
@@ -191,7 +197,7 @@ def run_desktop(page, url: str) -> None:
     page.wait_for_selector(".tu", state="hidden", timeout=5000)
     page.click(".ld-sym[aria-label^='start']")
     assert page.locator(".ld-sym[aria-label='start 常開接點']").count() == 1, "first click must only select"
-    ladder_tool(page, "＋與「start」並聯")
+    ladder_tool(page, "OR")
     page.locator(".ld-branch").nth(1).locator("select.ld-name").select_option("motor")
     wait_st(page, "motor := start OR motor;")
     check_step(page, 1)
@@ -268,11 +274,11 @@ def run_desktop(page, url: str) -> None:
     go(page, url, "x/G0-01")
     page.wait_for_selector(".ws-top h1:has-text('G0-01')", timeout=10000)
     wait_st(page, "sw1")
-    ladder_tool(page, "＋串聯 NO")
+    ladder_tool(page, "NO")
     wait_st(page, "sw1 AND sw2")
     check_step(page, 1)
     page.click(".ld-no")
-    ladder_tool(page, "＋並聯整條 (OR)")
+    ladder_tool(page, "ORALL")
     wait_st(page, "(sw1 AND sw2) OR override")
     check_step(page, 2)
     shot(page, "g001")
@@ -605,7 +611,7 @@ def run_drills(page, url: str) -> None:
     open_exercise(page, url, "E-01")
     assert page.locator(".ld-node").count() == 0, "E-01 starts with an empty ladder"
     page.wait_for_selector(".ws-stage canvas[aria-label*='實習台']", timeout=5000)
-    page.click("button:has-text('＋ 新增階梯迴路')")
+    ladder_tool(page, "RUNG")
     wait_st(page, "lamp := pb")
     check_step(page, 1)
     hold_control(page, "pb")
@@ -618,30 +624,31 @@ def run_drills(page, url: str) -> None:
     open_exercise(page, url, "E-02")
     status("門關著，燈卻亮著")
     page.click(CONTACT)
-    ladder_tool(page, "改成常閉 NC")
+    ladder_tool(page, "SWAP")
     wait_st(page, "NOT door_closed")
     check_step(page, 1)
     status("門關著，常閉接點斷開，燈熄")
 
     # E-03、E-04 串聯與並聯
     open_exercise(page, url, "E-03")
-    ladder_tool(page, "＋串聯 NO")
+    ladder_tool(page, "NO")
     wait_st(page, "run_sw AND guard_ok")
     check_step(page, 1)
     open_exercise(page, url, "E-04")
-    ladder_tool(page, "＋並聯整條 (OR)")
+    ladder_tool(page, "ORALL")
     wait_st(page, "pb_front OR pb_back")
     check_step(page, 1)
 
     # E-05 SET 與 RESET 線圈
     open_exercise(page, url, "E-05")
+    page.click(COIL)  # 第一下只是選取
     page.click(COIL)
     check_step(page, 1)
-    page.click("button:has-text('＋ 新增階梯迴路')")
+    ladder_tool(page, "RUNG")
     page.locator(".ld-node:not(.coil) select.ld-name").last.select_option("ack")
     page.locator(".ld-node.coil select.ld-name").last.select_option("alarm_lamp")
-    page.locator(COIL).last.click()
-    page.locator(COIL).last.click()
+    for _ in range(3):  # 選取，接著 SET、RESET
+        page.locator(COIL).last.click()
     check_step(page, 2)
     press_control(page, "sensor")  # 感測器是扳過去就停住的開關
     status("感測器觸發，警報燈亮")
@@ -686,11 +693,11 @@ def run_drills(page, url: str) -> None:
     open_exercise(page, url, "E-10")
     page.fill(pin("c1", "PV"), "5")
     check_step(page, 1)
-    page.fill(pin("c1", "R"), "rst")
+    page.select_option("select[aria-label='c1 的 R']", "rst")
     check_step(page, 2)
     open_exercise(page, url, "E-11")
     page.fill(pin("c1", "PV"), "5")
-    page.fill(pin("c1", "LD"), "refill")
+    page.select_option("select[aria-label='c1 的 LD']", "refill")
     check_step(page, 1)
     press_control(page, "refill")
     status("還剩 5 個")
@@ -803,6 +810,205 @@ def run_guides(page, url: str) -> None:
     print(f"Guided steps of {len(GUIDES)} advanced exercises unlock one by one and fit a phone!")
 
 
+def assert_palette(page, bar: str, label: str) -> None:
+    """手機上快捷元件排成一列：每顆都夠大、都有名稱，滑到底看得到最後一顆，整頁不能跟著左右捲。"""
+    m = page.evaluate("""(bar) => {
+      const box = document.querySelector(bar);
+      const keys = [...box.querySelectorAll('.pk')];
+      box.scrollLeft = box.scrollWidth;
+      const edge = box.getBoundingClientRect().right;
+      const last = keys[keys.length - 1].getBoundingClientRect();
+      box.scrollLeft = 0;
+      return {
+        small: keys.map((k) => k.getBoundingClientRect()).filter((r) => r.width < 43.5 || r.height < 43.5).length,
+        rows: new Set(keys.map((k) => Math.round(k.getBoundingClientRect().top))).size,
+        nameless: keys.filter((k) => !(k.getAttribute('aria-label') || k.title || k.textContent.trim())).length,
+        last: Math.round(edge - last.right),
+        page: document.documentElement.scrollWidth - innerWidth,
+      };
+    }""", bar)
+    assert m["small"] == 0 and m["nameless"] == 0 and m["rows"] == 1 and m["last"] >= 0 and m["page"] <= 0, f"{label}: {m}"
+
+
+def run_palette(page, url: str) -> None:
+    """快捷元件：照步驟說明一個按鈕一個按鈕地按，每一步都要過；再檢查計時器、比較、刪除和 ST 快捷列。"""
+    key = lambda k: ladder_tool(page, k)
+    blank = lambda n: page.click(f".ld-rung:nth-of-type({n}) .ld-no")
+    contact = lambda n, name: page.click(f".ld-rung:nth-of-type({n}) .ld-node:not(.coil):has(option:checked[value='{name}']) .ld-sym")
+    names = lambda n: page.locator(f".ld-rung:nth-of-type({n}) select.ld-name")
+    coil = lambda n: page.locator(f".ld-rung:nth-of-type({n}) {COIL}")
+
+    def add(k: str, name: str) -> None:
+        key(k)
+        pick_var(page, name)
+
+    def coil_until(n: int, times: int) -> None:
+        for _ in range(times):
+            coil(n).click()
+
+    def rename(n: int, *new: str) -> None:
+        for i, name in enumerate(new):
+            names(n).nth(i).select_option(name)
+
+    page.set_viewport_size({"width": 1440, "height": 900})
+
+    open_exercise(page, url, "B-01")
+    assert page.locator(".ld-tools [data-key='OR']").is_disabled(), "OR needs a selected contact"
+    assert page.locator(".ld-tools [data-key='DEL']").is_disabled(), "nothing is selected yet"
+    assert page.locator(".ld-tools [data-key='EQ']").count() == 0, "B-01 has no numbers to compare"
+    assert page.locator(".st-how .pk-chip").count() == 1, "the step shows the button as a picture"
+    contact(1, "start")
+    add("OR", "motor")
+    check_step(page, 1)
+    blank(1)
+    add("NC", "stop")
+    check_step(page, 2)
+    key("RUNG")
+    rename(2, "overload", "fault_lamp")
+    coil_until(2, 2)
+    key("RUNG")
+    rename(3, "reset", "fault_lamp")
+    add("NC", "overload")
+    coil_until(3, 3)
+    check_step(page, 3)
+    blank(1)
+    add("NC", "fault_lamp")
+    key("DOWN")
+    key("DOWN")
+    check_step(page, 4)
+    page.click(".ws-test")
+    page.wait_for_selector(".sh-head:has-text('測試通過')", timeout=15000)
+    page.keyboard.press("Escape")
+    shot(page, "palette_b01")
+
+    open_exercise(page, url, "B-06")
+    check_step(page, 1)
+    blank(1)
+    add("ORALL", "sw_down")
+    key("SWAP")
+    add("NO", "sw_up")
+    check_step(page, 2)
+
+    open_exercise(page, url, "B-07")
+    blank(2)
+    add("ORALL", "lamp")
+    add("NC", "pulse")
+    check_step(page, 1)
+
+    open_exercise(page, url, "G0-02")
+    contact(1, "run_req")
+    add("NC", "stop_btn")
+    check_step(page, 1)
+    add("NC", "fault")
+    check_step(page, 2)
+
+    open_exercise(page, url, "G0-03")
+    blank(2)
+    key("DEL")
+    contact(1, "btn_a")
+    add("OR", "btn_b")
+    check_step(page, 1)
+
+    open_exercise(page, url, "G0-04")
+    contact(2, "btn_latch")
+    add("OR", "lamp_latch")
+    check_step(page, 1)
+    blank(2)
+    add("NC", "btn_off")
+    check_step(page, 2)
+
+    open_exercise(page, url, "G0-07")
+    blank(3)
+    add("NC", "m_on")
+    check_step(page, 1)
+
+    open_exercise(page, url, "L-09")
+    contact(1, "p1")
+    add("NC", "lamp2")
+    add("NC", "lamp3")
+    check_step(page, 1)
+    blank(1)
+    key("COPY")
+    key("COPY")
+    rename(2, "p2", "lamp1", "lamp3", "lamp2", "host_reset", "lamp2")
+    rename(3, "p3", "lamp1", "lamp2", "lamp3", "host_reset", "lamp3")
+    check_step(page, 2)
+
+    open_exercise(page, url, "L-10")
+    blank(1)
+    add("NC", "top_ls")
+    check_step(page, 1)
+    blank(1)
+    key("COPY")
+    rename(2, "down_pb", "motor_down", "stop_pb", "bottom_ls", "motor_down")
+    check_step(page, 2)
+    blank(1)
+    add("NC", "motor_down")
+    blank(2)
+    add("NC", "motor_up")
+    check_step(page, 3)
+
+    open_exercise(page, url, "L-14")
+    blank(7)
+    add("NC", "m2")
+    check_step(page, 1)
+    key("RUNG")
+    rename(8, "m2", "lamp3")
+    add("NC", "m3")
+    key("RUNG")
+    rename(9, "m3", "lamp4")
+    check_step(page, 2)
+    blank(1)
+    add("NC", "done")
+    check_step(page, 3)
+    print("Every rewritten ladder instruction passes when followed button by button!")
+
+    # 計時器放在線圈前面；線圈點選後可以刪；計時器刪掉線圈還在；復原
+    open_exercise(page, url, "B-01")
+    page.click("button:has-text('還原預設範本')")
+    page.click("button:has-text('確認還原')")
+    page.wait_for_function("document.querySelectorAll('.ld-rung').length === 1")
+    blank(1)
+    key("TON")
+    wait_st(page, "t1(IN := start, PT := T#2s);")
+    wait_st(page, "motor := t1.Q;")
+    key("COPY")
+    wait_st(page, "t2(IN := start, PT := T#2s);")
+    page.click(".ld-rung:nth-of-type(2) .ld-box-del")
+    page.wait_for_function("!document.querySelector('.cm-content').innerText.includes('t2(')")
+    assert coil(2).count() == 1, "the coil stays when its timer is removed"
+    key("UP")
+    page.wait_for_function("document.querySelector('.ld-rung:nth-of-type(2) .ld-box') !== null")
+    key("DEL")
+    page.wait_for_function("document.querySelectorAll('.ld-rung').length === 1")
+    coil(1).click()
+    assert page.locator(".ld-tools [data-key='DEL']").get_attribute("aria-label") == "刪除「motor」"
+    key("DEL")
+    page.wait_for_function("document.querySelectorAll('.ld-node.coil').length === 0")
+    page.click("button[aria-label='復原']")
+    page.wait_for_function("document.querySelectorAll('.ld-node.coil').length === 1")
+
+    # 比較接點：點位、符號、數字都能改
+    open_exercise(page, url, "E-12")
+    key("LE")
+    page.select_option(".ld-cell.selected select.ld-name", "temp")
+    page.fill(".ld-cell.selected .ld-cmp input", "90")
+    wait_st(page, "temp <= 90")
+
+    # ST 快捷列：點位用選的，計時器連宣告一起加
+    page.click(".ws-strip button:has-text('改用 ST 編輯')")
+    page.click(".st-tools [data-key='TON']")
+    page.select_option(".st-tools select", "fan")
+    wait_st(page, "t1 : TON;")
+    wait_st(page, "t1(IN := fan, PT := T#2s);")
+    page.wait_for_selector(DOCK_READY, timeout=10000)
+    assert page.locator(".cm-err-line").count() == 0, "the inserted timer call must compile"
+    shot(page, "palette_st")
+    page.click("button:has-text('還原預設範本')")
+    page.click("button:has-text('確認還原')")
+    print("Timers, compares, delete, undo and the ST quick keys work from the palette!")
+
+
 def run_repairs(page, url: str) -> None:
     """除錯練習：先照報修單重現問題，再照步驟說明改一個地方。類比題：寫錯時機台要說出兩邊的數字。"""
     status = lambda text, ms=10000: wait_status(page, text, ms)
@@ -818,7 +1024,7 @@ def run_repairs(page, url: str) -> None:
     press_control(page, "start")
     status("放開 start，風機就停了，沒有保持住")
     page.click(f"{rung(1)} {CONTACT} >> nth=0")
-    ladder_tool(page, "＋與「start」並聯")
+    ladder_tool(page, "OR")
     wait_st(page, "start OR fan")
     check_step(page, 1)
     press_control(page, "start")
@@ -830,7 +1036,7 @@ def run_repairs(page, url: str) -> None:
     press_control(page, "start")
     status("按過 start 了，泵浦沒有反應")
     page.click(f"{CONTACT} >> nth=2")
-    ladder_tool(page, "改成常開 NO")
+    ladder_tool(page, "SWAP")
     page.wait_for_function("() => !document.querySelector('.cm-content').innerText.includes('NOT stop_nc')", timeout=10000)
     check_step(page, 1)
     press_control(page, "start")
@@ -847,7 +1053,7 @@ def run_repairs(page, url: str) -> None:
     press_control(page, "up_pb")
     press_control(page, "down_pb")
     page.click(f"{rung(2)} {CONTACT} >> nth=1")
-    ladder_tool(page, "＋串聯 NC")
+    ladder_tool(page, "NC")
     page.locator(f"{rung(2)} .ld-node:not(.coil) select.ld-name").last.select_option("k_up")
     wait_st(page, "NOT k_up")
     check_step(page, 1)
@@ -910,11 +1116,13 @@ def run_repairs(page, url: str) -> None:
     shot(page, "a03_bug")
     for step, i, sign, op, limit in ((1, 1, "≤", "<=", "750"), (2, 3, "≥", ">=", "250")):
         page.click(f"{rung(i)} {COIL}")
-        page.click(f"{rung(i)} .ld-head-acts button:has-text('複製')")
+        page.click(f"{rung(i)} {COIL}")
+        ladder_tool(page, "COPY")
         compare = page.locator(f"{rung(i + 1)} .ld-cmp button")
         while compare.inner_text() != sign:
             compare.click()
         page.fill(f"{rung(i + 1)} .ld-cmp input", limit)
+        page.click(f"{rung(i + 1)} {COIL}")
         page.click(f"{rung(i + 1)} {COIL}")
         wait_st(page, f"level {op} {limit}")
         check_step(page, step)
@@ -961,11 +1169,12 @@ def run_phone(page, url: str) -> None:
 
     # 編輯階梯圖時機台與按鈕都還在；三個元件不用左右捲
     tab("階梯圖")
-    ladder_tool(page, "＋串聯 NO")
+    ladder_tool(page, "NO")
     page.wait_for_function("document.querySelectorAll('.ld-node').length === 3")
     grid = page.evaluate("(() => { const e = document.querySelector('.ld-grid'); return [e.scrollWidth, e.clientWidth]; })()")
     assert grid[0] <= grid[1], f"ladder needs sideways scrolling with 2 contacts at 360: {grid}"
     assert_layout(page, "360x640-ladder")
+    assert_palette(page, ".ld-tools", "360x640-ladder")
     shot(page, "360_ladder")
 
     # 輸出燈號緊貼在機台下面；點一下帶到控制它的迴路，整頁不能被推走
@@ -1046,8 +1255,9 @@ def run_phone(page, url: str) -> None:
 
     tab("ST")
     before = page.locator(".cm-content").inner_text()
-    page.click(".st-snippets button >> nth=0")
+    page.click(".st-tools [data-key='TON']")
     page.wait_for_function("t => document.querySelector('.cm-content').innerText !== t", arg=before)
+    assert_palette(page, ".st-tools", "390x844-st")
     assert_layout(page, "390x844-st")
     shot(page, "390_st")
     print("Phone layouts 360x640, 360x740 and 390x844 verified!")
@@ -1257,7 +1467,7 @@ def run_english(page, url: str) -> None:
     assert not page.inner_text(".st-step.now .st-title").startswith("Step"), "the rail already shows the number; the title must not repeat it"
     wait_status(page, "Door is closed, but the lamp is on")
     page.click(CONTACT)
-    ladder_tool(page, "Change to NC")
+    ladder_tool(page, "SWAP")
     wait_st(page, "NOT door_closed")
     wait_status(page, "normally closed contact open, lamp off")
     page.click(".ws-steps button:has-text('Check this step')")
@@ -1436,6 +1646,7 @@ PARTS = {
     "machines": (run_machines,),
     "sandbox": (run_sandbox,),
     "drills": (run_drills, run_guides),
+    "palette": (run_palette,),
     "repairs": (run_repairs, run_captions),
     "teacher": (run_teacher,),
     "english": (run_english, run_captions),

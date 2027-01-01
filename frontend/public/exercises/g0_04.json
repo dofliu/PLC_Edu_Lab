@@ -129,7 +129,7 @@
       "id": "s1",
       "title": "第 1 步：完成自保持分支",
       "concept": "點動只需直接連線；自保持要把輸出線圈自己並聯回啟動鍵。",
-      "instruction_ld": "點擊 Rung 2 的 `btn_latch` 後按「＋與「btn_latch」並聯」，將新接點選為 `lamp_latch`（NO）。",
+      "instruction_ld": "點 R02 的 `btn_latch`，按 [[OR]]，新接點選成 `lamp_latch`。",
       "instruction_st": "寫成 `lamp_latch := btn_latch OR lamp_latch;`。",
       "check_scenario": {
         "scan_ms": 100,
@@ -160,7 +160,7 @@
       "id": "s2",
       "title": "第 2 步：加入停止鍵（停止優先）",
       "concept": "停止鍵 NC 放在自保持並聯組的外側，確保按下就能切斷。",
-      "instruction_ld": "點擊 Rung 2 空白處確認目標為「整條迴路」，按「＋串聯 NC」選擇 `btn_off`。",
+      "instruction_ld": "點 R02 的空白處，按 [[NC]]，新接點選成 `btn_off`。",
       "instruction_st": "補上 `AND NOT btn_off`。",
       "check_scenario": {
         "scan_ms": 100,

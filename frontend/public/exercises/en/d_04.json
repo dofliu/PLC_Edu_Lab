@@ -55,7 +55,7 @@
       "id": "s1",
       "title": "Step 1: Compare it with the rung that works",
       "concept": "NT$10 works and NT$50 does not, so the addition itself is fine. The difference is the contact in front of it. A coin takes about 0.3 seconds to pass, and in that time the PLC has scanned several times.",
-      "instruction_ld": "Compare the contacts of rung 1 and rung 2, then switch `coin_50` to rising edge as well (a P appears in the middle).",
+      "instruction_ld": "Compare the contacts of R01 and R02, then click `coin_50` until a P (rising edge) appears in it as well.",
       "instruction_st": "Declare another `R_TRIG`, for example `e50`, call `e50(CLK := coin_50);`, and use `e50.Q` as the condition for adding 50.",
       "check_scenario": {
         "scan_ms": 100,

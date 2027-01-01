@@ -61,7 +61,7 @@
       "id": "s1",
       "title": "第 1 步：讓燈在後半段熄掉",
       "concept": "`m_on` 在亮滿 1 秒之後變成 TRUE，一直到整個循環結束。燈只要在它還是 FALSE 的那一半亮著就行。",
-      "instruction_ld": "先執行，看兩個計時器怎麼接力。然後選第 3 條迴路，按「＋串聯 NC」，把新接點選成 `m_on`。",
+      "instruction_ld": "先看兩個計時器怎麼接力。然後點 R03 的空白處，按 [[NC]]，新接點選成 `m_on`。",
       "instruction_st": "第一個計時器在 `run` 成立、而且 `m_off` 還沒成立時計時，第二個計時器在 `m_on` 成立時計時；`lamp` 在 `run` 成立、而且 `m_on` 還沒成立時亮。",
       "check_scenario": {
         "scan_ms": 100,

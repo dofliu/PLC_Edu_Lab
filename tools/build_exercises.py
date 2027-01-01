@@ -97,7 +97,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     "id": "s1",
                     "title": "第 1 步：完成串聯（AND）條件",
                     "concept": "兩個接點串聯在同一條線上，代表兩者必須同時為 TRUE 能流才會通過。",
-                    "instruction_ld": "按下階梯圖下方工具列的「＋串聯 NO」，將新接點選為 `sw2`。",
+                    "instruction_ld": "按 [[NO]]，新接點選成 `sw2`。",
                     "instruction_st": "寫成 `lamp := sw1 AND sw2;`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -112,7 +112,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     "id": "s2",
                     "title": "第 2 步：加入並聯（OR）強制點燈",
                     "concept": "並聯分支提供另一條通電路徑，只要任一分支導通，右側線圈就會激磁。",
-                    "instruction_ld": "先確認目標是「整條迴路」，按下階梯圖下方工具列的「＋並聯整條 (OR)」，再將新出現的接點選為 `override`（NO）。",
+                    "instruction_ld": "按 [[ORALL]]，新接點選成 `override`。",
                     "instruction_st": "改成 `lamp := (sw1 AND sw2) OR override;`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -185,7 +185,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     "id": "s1",
                     "title": "第 1 步：串聯 stop_btn 常閉接點（NC）",
                     "concept": "NC 接點在變數為 FALSE 時導通、為 TRUE 時切斷（如同閘門攔住能流）。",
-                    "instruction_ld": "在 run_req 右側串聯一個 NC 接點並選擇 stop_btn。",
+                    "instruction_ld": "點 `run_req` 接點，按 [[NC]]，新接點選成 `stop_btn`。",
                     "instruction_st": "改成 `valve := run_req AND NOT stop_btn;`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -200,7 +200,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     "id": "s2",
                     "title": "第 2 步：補上故障阻斷（NC fault）",
                     "concept": "多個抑制條件一律串聯，只要其中任一異常發生，輸出立刻關閉。",
-                    "instruction_ld": "再串聯一個 NC 接點並選擇 fault。",
+                    "instruction_ld": "再按一次 [[NC]]，新接點選成 `fault`。",
                     "instruction_st": "補上 `AND NOT fault`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -282,7 +282,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     "id": "s1",
                     "title": "第 1 步：合併雙線圈成並聯分支",
                     "concept": "同一個輸出變數只應由一個一般線圈驅動！多個觸發條件請並聯在同一個 Rung。",
-                    "instruction_ld": "刪除 Rung 2，回到 Rung 1 點擊 `btn_a` 後按「＋與「btn_a」並聯」（或直接按「＋並聯整條 (OR)」），將新接點選為 `btn_b`（NO）。",
+                    "instruction_ld": "點 R02 的空白處，按 [[DEL]] 刪掉整條。回到 R01 點 `btn_a`，按 [[OR]]，新接點選成 `btn_b`。",
                     "instruction_st": "合併成 `motor := btn_a OR btn_b;`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -361,7 +361,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     "id": "s1",
                     "title": "第 1 步：完成自保持分支",
                     "concept": "點動只需直接連線；自保持要把輸出線圈自己並聯回啟動鍵。",
-                    "instruction_ld": "點擊 Rung 2 的 `btn_latch` 後按「＋與「btn_latch」並聯」，將新接點選為 `lamp_latch`（NO）。",
+                    "instruction_ld": "點 R02 的 `btn_latch`，按 [[OR]]，新接點選成 `lamp_latch`。",
                     "instruction_st": "寫成 `lamp_latch := btn_latch OR lamp_latch;`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -375,7 +375,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     "id": "s2",
                     "title": "第 2 步：加入停止鍵（停止優先）",
                     "concept": "停止鍵 NC 放在自保持並聯組的外側，確保按下就能切斷。",
-                    "instruction_ld": "點擊 Rung 2 空白處確認目標為「整條迴路」，按「＋串聯 NC」選擇 `btn_off`。",
+                    "instruction_ld": "點 R02 的空白處，按 [[NC]]，新接點選成 `btn_off`。",
                     "instruction_st": "補上 `AND NOT btn_off`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -591,7 +591,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     "id": "s1",
                     "title": "第 1 步：樓下開關獨立亮燈（sw_down = TRUE）",
                     "concept": "當兩顆開關一開一關時，走廊燈必須導通；先確認樓下單獨開啟會亮燈。",
-                    "instruction_ld": "檢視 Rung 1 既有的 `sw_down(NO)` 串聯 `sw_up(NC)`，確認樓下切開時能流直通 `hall_lamp`。",
+                    "instruction_ld": "看 R01 的 `sw_down` 常開接點和 `sw_up` 常閉接點：只切樓下的開關時，電直接通到 `hall_lamp`。",
                     "instruction_st": "先寫 `hall_lamp := sw_down AND NOT sw_up;` 並測試樓下開關。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -606,7 +606,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
                     "id": "s2",
                     "title": "第 2 步：並聯互補分支完成完整 XOR 雙控",
                     "concept": "雙控（XOR）在階梯圖中有兩條並聯路徑：「樓下ON＋樓上OFF」或「樓下OFF＋樓上ON」。",
-                    "instruction_ld": "點擊 Rung 1 空白處確認目標為「整條迴路」，按「＋並聯整條 (OR)」，做出 `sw_down(NC)` 串聯 `sw_up(NO)`。",
+                    "instruction_ld": "點 R01 的空白處，按 [[ORALL]]，新接點選成 `sw_down`，按 [[SWAP]] 改成常閉。再按 [[NO]]，選成 `sw_up`。",
                     "instruction_st": "補齊為 `hall_lamp := sw_down XOR sw_up;`（或 `(sw_down AND NOT sw_up) OR (NOT sw_down AND sw_up)`）。",
                     "check_scenario": "full",
                 },
@@ -1319,7 +1319,7 @@ def _bm_overrides() -> dict[str, dict[str, Any]]:
                     "id": "s1",
                     "title": "第 1 步：完成馬達自保持",
                     "concept": "按一下啟動按鈕後放開，輸出 motor 要靠自己並聯維持導通。",
-                    "instruction_ld": "點擊 Rung 1 的 `start` 接點後按「＋與「start」並聯」（或點接點右上角的 `∥`），將新接點改選為 `motor`（NO）。",
+                    "instruction_ld": "點 `start` 接點，按 [[OR]]，新接點選成 `motor`。",
                     "instruction_st": "寫成 `motor := start OR motor;`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -1333,7 +1333,7 @@ def _bm_overrides() -> dict[str, dict[str, Any]]:
                     "id": "s2",
                     "title": "第 2 步：加入停止優先",
                     "concept": "停止常閉接點必須串聯在自保持群組外側，同時按啟動與停止時才會立即停止。",
-                    "instruction_ld": "先確認目標是「整條迴路」（點擊 Rung 1 空白處），按「＋串聯 NC」，將新接點改選為 `stop`。",
+                    "instruction_ld": "點 R01 的空白處，按 [[NC]]，新接點選成 `stop`。",
                     "instruction_st": "寫成 `motor := (start OR motor) AND NOT stop;`。",
                     "check_scenario": {
                         "scan_ms": 100,
@@ -1348,8 +1348,8 @@ def _bm_overrides() -> dict[str, dict[str, Any]]:
                     "id": "s3",
                     "title": "第 3 步：加入過載栓鎖（SET / RESET）",
                     "concept": "過載跳脫時必須鎖住 fault_lamp，且過載仍存在時按下 reset 無效。",
-                    "instruction_ld": "新增 Rung：overload(NO) → SET fault_lamp；再新增 Rung：reset(NO) + overload(NC) → RESET fault_lamp。",
-                    "instruction_st": "寫 `IF overload THEN fault_lamp := TRUE; ELSIF reset THEN fault_lamp := FALSE; END_IF;`。",
+                    "instruction_ld": "按 [[RUNG]]，接點選成 `overload`，線圈選成 `fault_lamp`，線圈點到出現 S。再按一次 [[RUNG]]，接點選成 `reset`，按 [[NC]] 加上 `overload`，線圈選成 `fault_lamp`，點到出現 R。",
+                    "instruction_st": "在馬達那一行的前面寫 `IF overload THEN fault_lamp := TRUE; ELSIF reset THEN fault_lamp := FALSE; END_IF;`。",
                     "check_scenario": {
                         "scan_ms": 100,
                         "steps": [
@@ -1362,8 +1362,8 @@ def _bm_overrides() -> dict[str, dict[str, Any]]:
                 {
                     "id": "s4",
                     "title": "第 4 步：故障聯鎖切斷馬達",
-                    "concept": "將 fault_lamp 的常閉接點串聯進馬達迴路，完成完整保護。",
-                    "instruction_ld": "在馬達 Rung 串聯 fault_lamp 常閉接點（NC）。",
+                    "concept": "把 `fault_lamp` 的常閉接點串進馬達迴路，故障時馬達就轉不起來。PLC 由上往下算，所以故障燈要排在馬達前面，過載的那一次掃描馬達才會馬上停。",
+                    "instruction_ld": "點 R01 的空白處，按 [[NC]]，新接點選成 `fault_lamp`。再按兩次 [[DOWN]]，把馬達這一條移到最下面。",
                     "instruction_st": "在馬達條件補上 `AND NOT fault_lamp`（或先 `IF stop OR fault_lamp THEN motor := FALSE;`）。",
                     "check_scenario": "full",
                 },

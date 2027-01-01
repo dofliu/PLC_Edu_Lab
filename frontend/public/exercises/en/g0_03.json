@@ -105,7 +105,7 @@
       "id": "s1",
       "title": "Step 1: Merge the double coil into a parallel branch",
       "concept": "One output variable should be driven by only one normal coil. Put multiple trigger conditions in parallel in the same rung.",
-      "instruction_ld": "Delete Rung 2. Go back to Rung 1, click `btn_a`, then click \"+ Parallel with \"btn_a\"\" (or click \"+ Parallel branch (OR)\" directly), and set the new contact to `btn_b` (NO).",
+      "instruction_ld": "Click an empty area of R02 and press [[DEL]] to delete the whole rung. Back in R01, click `btn_a`, press [[OR]], and set the new contact to `btn_b`.",
       "instruction_st": "Merge them into `motor := btn_a OR btn_b;`.",
       "check_scenario": {
         "scan_ms": 100,

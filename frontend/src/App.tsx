@@ -740,23 +740,23 @@ export default function App() {
 
   /**
    * 測試一律針對畫面上這一版程式。
-   * 階梯圖剛改完就按測試時，自動編譯可能還沒跑完，所以這裡重編一次。
+   * 階梯圖剛改完就按測試時，自動編譯可能還沒跑完，所以這裡重編一次；診斷訊息也用這次的。
    */
-  const compileCurrent = async (): Promise<string | null> => {
+  const compileCurrent = async (): Promise<{ code: string | null; found: Diagnostic[] }> => {
     const client = clientRef.current;
-    if (!client) return null;
-    if (authorModeRef.current === 'ST') return stCodeRef.current;
+    if (!client) return { code: null, found: [] };
+    if (authorModeRef.current === 'ST') return { code: stCodeRef.current, found: diagnostics };
     const res = await client.compileLd(ldIrRef.current);
-    if (res.ok) return res.displaySt;
-    setDiagnostics([...(res.diagnostics || []), ...(res.issues || [])]);
-    return null;
+    const found = [...(res.diagnostics || []), ...(res.issues || [])];
+    setDiagnostics(found);
+    return { code: res.ok ? res.displaySt : null, found };
   };
 
   const handleRunTest = async () => {
     if (!exercise || !clientRef.current || testing || enginePhase !== 'ready') return;
     setTesting(true);
     try {
-      const codeToRun = await compileCurrent();
+      const { code: codeToRun } = await compileCurrent();
       if (codeToRun === null) {
         showToast(tr('階梯圖還有錯誤，先修正再測試'));
         return;
@@ -856,14 +856,14 @@ export default function App() {
       scheduleDraftSave();
     };
     try {
-      const code = await compileCurrent();
+      const { code, found } = await compileCurrent();
       if (code === null) {
         setStepFailure({ id: stepId, text: tr('階梯圖還有錯誤，先依編輯器上方的提示修正。') });
         return;
       }
       const res = await clientRef.current.runTest(code, scenario, pointNames(exercise));
       setTestResult(res);
-      const hasDoubleCoil = diagnostics.some((d) => d.code === 'LD-W01');
+      const hasDoubleCoil = found.some((d) => d.code === 'LD-W01');
       if (!res.passed) {
         mark(false);
         setStepFailure({ id: stepId, text: explainFailure(res) || tr('這一步還沒有通過。') });

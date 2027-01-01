@@ -37,7 +37,7 @@
       "id": "s1",
       "title": "第 1 步：把常開接點改成常閉",
       "concept": "常閉接點在訊號是 FALSE 的時候導通。`door_closed` 是 FALSE 代表門開著，這時候燈要亮，所以用常閉。",
-      "instruction_ld": "點選 `door_closed` 這個接點，再按工具列的「改成常閉 NC」，接點中間會多一條斜線。",
+      "instruction_ld": "點 `door_closed` 接點，按 [[SWAP]]，接點中間會多一條斜線。",
       "instruction_st": "寫成 `lamp := NOT door_closed;`。",
       "check_scenario": {
         "scan_ms": 100,

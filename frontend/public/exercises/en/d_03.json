@@ -61,7 +61,7 @@
       "id": "s1",
       "title": "Step 1: Compare the two rungs side by side",
       "concept": "Up and down should look exactly the same with the names swapped. When a problem appears only now and then, often one of two symmetric rungs is missing something: pressing up while going down is fine, but pressing down while going up trips the breaker.",
-      "instruction_ld": "Add a contact in series in rung 2, set it to `k_up`, and switch it to normally closed. Then down cannot switch on while the up contactor is closed.",
+      "instruction_ld": "Click an empty area of R02, press [[NC]], and set the new contact to `k_up`. Then down cannot switch on while the up contactor is closed.",
       "instruction_st": "Add `AND NOT k_up` to the second line.",
       "check_scenario": {
         "scan_ms": 100,

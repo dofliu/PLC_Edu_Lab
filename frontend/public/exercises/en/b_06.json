@@ -99,7 +99,7 @@
       "id": "s1",
       "title": "Step 1: Downstairs switch alone turns the lamp on (sw_down = TRUE)",
       "concept": "When one switch is on and the other is off, the hall lamp must be on. First check that turning on the downstairs switch alone lights the lamp.",
-      "instruction_ld": "Look at the existing `sw_down(NO)` in series with `sw_up(NC)` in Rung 1, and check that power flows straight to `hall_lamp` when the downstairs switch is turned on.",
+      "instruction_ld": "Look at R01: `sw_down` is normally open and `sw_up` is normally closed. When only the downstairs switch is turned on, power flows straight to `hall_lamp`.",
       "instruction_st": "First write `hall_lamp := sw_down AND NOT sw_up;` and test the downstairs switch.",
       "check_scenario": {
         "scan_ms": 100,
@@ -141,7 +141,7 @@
       "id": "s2",
       "title": "Step 2: Add the complementary parallel branch to complete the XOR two-way control",
       "concept": "In a ladder diagram, two-way control (XOR) has two parallel paths: \"downstairs ON + upstairs OFF\" or \"downstairs OFF + upstairs ON\".",
-      "instruction_ld": "Click an empty area of Rung 1 to make sure the target is \"whole rung\", click \"+ Parallel branch (OR)\", and build `sw_down(NC)` in series with `sw_up(NO)`.",
+      "instruction_ld": "Click an empty area of R01 and press [[ORALL]]. Set the new contact to `sw_down` and press [[SWAP]] to make it normally closed. Then press [[NO]] and set that contact to `sw_up`.",
       "instruction_st": "Complete it as `hall_lamp := sw_down XOR sw_up;` (or `(sw_down AND NOT sw_up) OR (NOT sw_down AND sw_up)`).",
       "check_scenario": {
         "scan_ms": 100,

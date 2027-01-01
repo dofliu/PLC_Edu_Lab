@@ -129,7 +129,7 @@
       "id": "s1",
       "title": "Step 1: Complete the seal-in branch",
       "concept": "Jog only needs a direct connection. Seal-in needs the output coil itself connected back in parallel with the start button.",
-      "instruction_ld": "Click `btn_latch` in Rung 2, then click \"+ Parallel with \"btn_latch\"\", and set the new contact to `lamp_latch` (NO).",
+      "instruction_ld": "Click `btn_latch` in R02, press [[OR]], and set the new contact to `lamp_latch`.",
       "instruction_st": "Write `lamp_latch := btn_latch OR lamp_latch;`.",
       "check_scenario": {
         "scan_ms": 100,
@@ -160,7 +160,7 @@
       "id": "s2",
       "title": "Step 2: Add the stop button (stop has priority)",
       "concept": "Put the stop button's NC contact outside the seal-in parallel group, so that pressing it is sure to cut the power.",
-      "instruction_ld": "Click an empty area of Rung 2 to make sure the target is \"whole rung\", then click \"+ Series NC\" and select `btn_off`.",
+      "instruction_ld": "Click an empty area of R02, press [[NC]], and set the new contact to `btn_off`.",
       "instruction_st": "Add `AND NOT btn_off`.",
       "check_scenario": {
         "scan_ms": 100,

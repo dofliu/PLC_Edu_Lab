@@ -1,8 +1,9 @@
 import React from 'react';
+import { isPaletteKey, PaletteChip } from '../components/PaletteKeys';
 
-/** 題目文字裡的 `code` 與 **粗體** */
+/** 題目文字裡的 `code`、**粗體**，還有 [[NC]] 這種工具列按鈕的圖示 */
 export function renderInline(text: string): React.ReactNode {
-  return text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g).map((p, i) => {
+  return text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[\[\w+\]\])/g).map((p, i) => {
     if (p.startsWith('`') && p.endsWith('`') && p.length > 2) {
       return (
         <code key={i} className="inline-code">
@@ -11,6 +12,8 @@ export function renderInline(text: string): React.ReactNode {
       );
     }
     if (p.startsWith('**') && p.endsWith('**') && p.length > 4) return <strong key={i}>{p.slice(2, -2)}</strong>;
+    const key = /^\[\[(\w+)\]\]$/.exec(p)?.[1];
+    if (key && isPaletteKey(key)) return <PaletteChip key={i} k={key} />;
     return <React.Fragment key={i}>{p}</React.Fragment>;
   });
 }

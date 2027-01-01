@@ -21,6 +21,7 @@ import { MachineStage } from './MachineStage';
 import { MoreMenu, type MenuItem } from './MoreMenu';
 import { OutputStrip } from './OutputStrip';
 import { StEditor, type StEditorHandle } from './StEditor';
+import { StPalette } from './StPalette';
 import { StepsPanel } from './StepsPanel';
 import { TestSheet } from './TestSheet';
 import type { TutorAsk } from './TutorPanel';
@@ -93,8 +94,6 @@ export interface WorkspaceProps {
   onCloseTutor: () => void;
   onCoachCheck: (full: boolean) => Promise<CoachRun>;
 }
-
-const ST_SNIPPETS = [':= ', 'AND ', 'OR ', 'NOT ', ';', '(', ')', 'IF ', 'THEN\n  ', 'ELSE\n  ', 'END_IF;', 'TRUE', 'FALSE', 'T#1s'];
 
 export const Workspace: React.FC<WorkspaceProps> = (p) => {
   const vp = useViewport();
@@ -334,6 +333,9 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
                         )}
                       </div>
                     )}
+                    {authorMode === 'ST' && (
+                      <StPalette variables={p.variables} onKey={(k) => stRef.current?.insertKey(k)} onName={(n) => stRef.current?.insertName(n)} />
+                    )}
                     <StEditor
                       ref={stRef}
                       value={p.stCode}
@@ -344,15 +346,6 @@ export const Workspace: React.FC<WorkspaceProps> = (p) => {
                       liveTrue={liveTrue}
                       onCursorLine={p.onCursorLine}
                     />
-                    {authorMode === 'ST' && !wide && (
-                      <div className="st-snippets" role="group" aria-label={tr('快速插入 ST 語法')}>
-                        {ST_SNIPPETS.map((sn) => (
-                          <button key={sn} type="button" onClick={() => stRef.current?.insertSnippet(sn)}>
-                            {sn.trim()}
-                          </button>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 )}
               </div>

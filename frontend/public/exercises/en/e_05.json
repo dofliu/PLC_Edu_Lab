@@ -43,7 +43,7 @@
       "id": "s1",
       "title": "Step 1: Change the coil to SET",
       "concept": "A SET coil sets the signal to TRUE when its condition is true and does nothing when the condition is not true, so the signal stays.",
-      "instruction_ld": "Click the `alarm_lamp` coil to switch it to SET (an S appears between the parentheses).",
+      "instruction_ld": "Click the `alarm_lamp` coil twice: the first click selects it, the second changes it to SET, and an S appears in it.",
       "instruction_st": "Write `IF sensor THEN alarm_lamp := TRUE; END_IF;`.",
       "check_scenario": {
         "scan_ms": 100,
@@ -83,7 +83,7 @@
       "id": "s2",
       "title": "Step 2: Add a RESET rung to clear it",
       "concept": "Where there is a SET, there must be a RESET. Otherwise, once set, the lamp never goes off.",
-      "instruction_ld": "Click \"+ Add rung\". Set the contact to `ack`, set the coil to `alarm_lamp`, and switch the coil to RESET (an R appears between the parentheses).",
+      "instruction_ld": "Press [[RUNG]]. Set the contact to `ack` and the coil to `alarm_lamp`, then click the coil until an R (RESET) appears.",
       "instruction_st": "Then add `IF ack THEN alarm_lamp := FALSE; END_IF;`.",
       "check_scenario": {
         "scan_ms": 100,

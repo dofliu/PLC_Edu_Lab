@@ -100,7 +100,7 @@
       "id": "s1",
       "title": "Step 1: Complete the series (AND) condition",
       "concept": "Two contacts in series on the same line mean that both must be TRUE at the same time for power flow to pass.",
-      "instruction_ld": "Click \"+ Series NO\" on the toolbar below the ladder diagram and set the new contact to `sw2`.",
+      "instruction_ld": "Press [[NO]] and set the new contact to `sw2`.",
       "instruction_st": "Write `lamp := sw1 AND sw2;`.",
       "check_scenario": {
         "scan_ms": 100,
@@ -145,7 +145,7 @@
       "id": "s2",
       "title": "Step 2: Add a parallel (OR) branch to force the lamp on",
       "concept": "A parallel branch gives power another path. When any one branch conducts, the coil on the right is energized.",
-      "instruction_ld": "First make sure the target is \"whole rung\". Click \"+ Parallel branch (OR)\" on the toolbar below the ladder diagram, then set the new contact that appears to `override` (NO).",
+      "instruction_ld": "Press [[ORALL]] and set the new contact to `override`.",
       "instruction_st": "Change it to `lamp := (sw1 AND sw2) OR override;`.",
       "check_scenario": {
         "scan_ms": 100,

@@ -37,7 +37,7 @@
       "id": "s1",
       "title": "Step 1: Replace the normally open contact with a rising edge contact",
       "concept": "A rising edge is \"the moment the button is first pressed\". A contact with a P in the middle lets power through only in the one scan where the signal goes from off to on.",
-      "instruction_ld": "First run the program, hold down `pb`, and watch `count` shoot up. Then select the `pb` contact and click it a few more times to switch it to rising edge (a P appears in the middle).",
+      "instruction_ld": "First hold down `pb` and watch `count` shoot up. Then click the `pb` contact until a P (rising edge) appears in it.",
       "instruction_st": "Declare an `R_TRIG`, for example `edge`. First call `edge(CLK := pb);`, then use `edge.Q` as the condition for adding 1.",
       "check_scenario": {
         "scan_ms": 100,
