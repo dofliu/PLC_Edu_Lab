@@ -129,7 +129,576 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_13\nVAR_INPUT\n  call1 : BOOL;  (* 1 樓呼叫 *)\n  call2 : BOOL;  (* 2 樓呼叫 *)\n  call3 : BOOL;  (* 3 樓呼叫 *)\n  at1 : BOOL;  (* 1 樓位置 *)\n  at2 : BOOL;  (* 2 樓位置 *)\n  at3 : BOOL;  (* 3 樓位置 *)\nEND_VAR\nVAR_OUTPUT\n  up : BOOL;  (* 上行 *)\n  down : BOOL;  (* 下行 *)\n  door_open : BOOL;  (* 開門 *)\n  cur_floor : INT;  (* 目前樓層 *)\n  lamp1 : BOOL;  (* 1 樓登記燈 *)\n  lamp2 : BOOL;  (* 2 樓登記燈 *)\n  lamp3 : BOOL;  (* 3 樓登記燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM Elevator3F\nVAR_INPUT\n  call1 : BOOL;\n  call2 : BOOL;\n  call3 : BOOL;\n  at1 : BOOL;\n  at2 : BOOL;\n  at3 : BOOL;\nEND_VAR\nVAR_OUTPUT\n  up : BOOL;\n  down : BOOL;\n  door_open : BOOL;\n  cur_floor : INT;\n  lamp1 : BOOL;\n  lamp2 : BOOL;\n  lamp3 : BOOL;\nEND_VAR\nVAR\n  state : INT;     (* 0 停止門關 1 上行 2 下行 3 開門 *)\n  req1 : BOOL;\n  req2 : BOOL;\n  req3 : BOOL;\n  door_t : TON;\nEND_VAR\n\nIF at1 THEN\n  cur_floor := 1;\nELSIF at2 THEN\n  cur_floor := 2;\nELSIF at3 THEN\n  cur_floor := 3;\nEND_IF;\n\nIF call1 THEN req1 := TRUE; END_IF;\nIF call2 THEN req2 := TRUE; END_IF;\nIF call3 THEN req3 := TRUE; END_IF;\n\ndoor_t(IN := state = 3, PT := T#3s);\n\nCASE state OF\n  0:\n    IF (at1 AND req1) OR (at2 AND req2) OR (at3 AND req3) THEN\n      state := 3;\n    ELSIF (cur_floor = 1 AND (req2 OR req3)) OR (cur_floor = 2 AND req3) THEN\n      state := 1;\n    ELSIF (cur_floor = 3 AND (req1 OR req2)) OR (cur_floor = 2 AND req1) THEN\n      state := 2;\n    END_IF;\n  1:\n    IF at3 OR (at2 AND req2) THEN\n      state := 3;\n    END_IF;\n  2:\n    IF at1 OR (at2 AND req2) THEN\n      state := 3;\n    END_IF;\n  3:\n    IF door_t.Q THEN\n      state := 0;\n    END_IF;\nEND_CASE;\n\nIF state = 3 THEN\n  IF at1 THEN req1 := FALSE; END_IF;\n  IF at2 THEN req2 := FALSE; END_IF;\n  IF at3 THEN req3 := FALSE; END_IF;\nEND_IF;\n\nup := state = 1;\ndown := state = 2;\ndoor_open := state = 3;\nlamp1 := req1;\nlamp2 := req2;\nlamp3 := req3;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：記住誰按了，記住在幾樓",
+      "concept": "按鈕放開之後還要記得有人在等，所以每一層要有自己的記憶。樓層開關只在車廂剛好到位時接通，走到一半三個都是 FALSE，所以樓層也要記住。",
+      "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
+      "instruction_st": "宣告 `req1`、`req2`、`req3`，都是 `BOOL`。\n`call1` 是 TRUE 就把 `req1` 設成 TRUE，另外兩層一樣。\n`at1`、`at2`、`at3` 哪一個是 TRUE，就把 `cur_floor` 改成那一層；都不是就不要動它。\n程式的最後面寫 `lamp1 := req1;`，另外兩盞燈一樣。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "上下行不同時",
+            "expr": "NOT (up AND down)"
+          },
+          {
+            "name": "門開不得運行",
+            "expr": "NOT (door_open AND (up OR down))"
+          },
+          {
+            "name": "3 樓不得上行",
+            "expr": "NOT (up AND at3)"
+          },
+          {
+            "name": "1 樓不得下行",
+            "expr": "NOT (down AND at1)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電在 1 樓",
+            "set": {
+              "at1": true
+            },
+            "cycles": 2,
+            "expect": {
+              "cur_floor": 1
+            }
+          },
+          {
+            "name": "2 樓、3 樓都按一下",
+            "set": {
+              "call2": true,
+              "call3": true
+            },
+            "expect": {
+              "lamp2": true,
+              "lamp3": true
+            }
+          },
+          {
+            "name": "放開按鈕，燈要繼續亮",
+            "set": {
+              "call2": false,
+              "call3": false
+            },
+            "cycles": 3,
+            "expect": {
+              "lamp2": true,
+              "lamp3": true
+            }
+          },
+          {
+            "name": "離開 1 樓，三個樓層開關都沒接通",
+            "set": {
+              "at1": false
+            },
+            "cycles": 3,
+            "expect": {
+              "cur_floor": 1,
+              "lamp2": true,
+              "lamp3": true
+            }
+          },
+          {
+            "name": "到達 2 樓",
+            "set": {
+              "at2": true
+            },
+            "expect": {
+              "cur_floor": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：在同一層按，開門 3 秒",
+      "concept": "把電梯分成四種狀態：0 停著、1 上行、2 下行、3 開門。先做停著和開門。門一開，那一層的登記就完成了，燈要熄。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `state : INT`。\n宣告一個 `TON`，寫在 `CASE` 前面，`IN` 是 `state = 3`，`PT` 給 `T#3s`。\n`CASE state OF`：\n0：所在的樓層有登記就到 3。\n3：時間到就回 0。\n`CASE` 後面寫：`state = 3` 時清掉所在那一層的 `req`，別層的要留著；再寫 `door_open := state = 3;`。\n三盞燈留在最後面，這樣門一開，燈就在同一次掃描熄掉。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "上下行不同時",
+            "expr": "NOT (up AND down)"
+          },
+          {
+            "name": "門開不得運行",
+            "expr": "NOT (door_open AND (up OR down))"
+          },
+          {
+            "name": "3 樓不得上行",
+            "expr": "NOT (up AND at3)"
+          },
+          {
+            "name": "1 樓不得下行",
+            "expr": "NOT (down AND at1)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電在 1 樓",
+            "set": {
+              "at1": true
+            },
+            "cycles": 2,
+            "expect": {
+              "cur_floor": 1,
+              "up": false,
+              "down": false,
+              "door_open": false
+            }
+          },
+          {
+            "name": "1 樓呼叫 → 開門",
+            "set": {
+              "call1": true
+            },
+            "expect": {
+              "door_open": true,
+              "lamp1": false
+            }
+          },
+          {
+            "name": "第 2 秒，門還開著",
+            "set": {
+              "call1": false
+            },
+            "ms": 2000,
+            "expect": {
+              "door_open": true
+            }
+          },
+          {
+            "name": "3 秒後關門",
+            "set": {
+              "call1": false
+            },
+            "ms": 1500,
+            "expect": {
+              "door_open": false,
+              "up": false
+            }
+          },
+          {
+            "name": "1 樓、2 樓一起按，只有 1 樓的燈熄掉",
+            "set": {
+              "call1": true,
+              "call2": true
+            },
+            "expect": {
+              "door_open": true,
+              "lamp1": false,
+              "lamp2": true
+            }
+          },
+          {
+            "name": "第二次開門，一樣要開 3 秒",
+            "set": {
+              "call1": false,
+              "call2": false
+            },
+            "ms": 2000,
+            "expect": {
+              "door_open": true,
+              "lamp2": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：往上走，有登記的樓層才停",
+      "concept": "停著的時候才決定方向，走到一半不改。先看這一層要不要開門，再看上面有沒有人叫。經過 2 樓時，有登記才停；到 3 樓一定要停。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "0：這一層沒有登記，但是上面有，就到 1。\n1：`at3` 是 TRUE，或 `at2` 是 TRUE 而且有 `req2`，就到 3。\n`CASE` 後面寫 `up := state = 1;`，到站的同一次掃描馬達就會停。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "上下行不同時",
+            "expr": "NOT (up AND down)"
+          },
+          {
+            "name": "門開不得運行",
+            "expr": "NOT (door_open AND (up OR down))"
+          },
+          {
+            "name": "3 樓不得上行",
+            "expr": "NOT (up AND at3)"
+          },
+          {
+            "name": "1 樓不得下行",
+            "expr": "NOT (down AND at1)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電在 1 樓",
+            "set": {
+              "at1": true
+            },
+            "cycles": 2,
+            "expect": {
+              "cur_floor": 1,
+              "up": false,
+              "down": false,
+              "door_open": false
+            }
+          },
+          {
+            "name": "1 樓呼叫 → 開門",
+            "set": {
+              "call1": true
+            },
+            "expect": {
+              "door_open": true,
+              "lamp1": false
+            }
+          },
+          {
+            "name": "3 秒後關門",
+            "set": {
+              "call1": false
+            },
+            "ms": 3500,
+            "expect": {
+              "door_open": false,
+              "up": false
+            }
+          },
+          {
+            "name": "3 樓呼叫 → 上行",
+            "set": {
+              "call3": true
+            },
+            "expect": {
+              "up": true,
+              "lamp3": true,
+              "door_open": false
+            }
+          },
+          {
+            "name": "離開 1 樓",
+            "set": {
+              "call3": false,
+              "at1": false
+            },
+            "cycles": 5,
+            "expect": {
+              "up": true,
+              "cur_floor": 1
+            }
+          },
+          {
+            "name": "經過 2 樓不停",
+            "set": {
+              "at2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "up": true,
+              "cur_floor": 2,
+              "door_open": false
+            }
+          },
+          {
+            "name": "離開 2 樓",
+            "set": {
+              "at2": false
+            },
+            "cycles": 3,
+            "expect": {
+              "up": true
+            }
+          },
+          {
+            "name": "到達 3 樓 → 停止開門",
+            "set": {
+              "at3": true
+            },
+            "expect": {
+              "up": false,
+              "door_open": true,
+              "cur_floor": 3,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "門關上，把車廂移回 1 樓重來",
+            "set": {
+              "at3": false,
+              "at1": true
+            },
+            "ms": 3500,
+            "expect": {
+              "door_open": false,
+              "up": false,
+              "cur_floor": 1
+            }
+          },
+          {
+            "name": "2 樓、3 樓都有人叫，上行",
+            "set": {
+              "call2": true,
+              "call3": true
+            },
+            "expect": {
+              "up": true
+            }
+          },
+          {
+            "name": "離開 1 樓",
+            "set": {
+              "call2": false,
+              "call3": false,
+              "at1": false
+            },
+            "cycles": 3,
+            "expect": {
+              "up": true
+            }
+          },
+          {
+            "name": "2 樓有登記，停下來開門",
+            "set": {
+              "at2": true
+            },
+            "expect": {
+              "up": false,
+              "door_open": true,
+              "lamp2": false,
+              "lamp3": true
+            }
+          },
+          {
+            "name": "關門之後繼續往 3 樓",
+            "set": {},
+            "ms": 3500,
+            "expect": {
+              "up": true,
+              "door_open": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：往下走",
+      "concept": "下行和上行是對稱的。題目規定同時有上下的登記時先上行，所以下行的條件要寫在上行的後面。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "0：再加一個 `ELSIF`，下面的樓層有登記就到 2。\n2：`at1` 是 TRUE，或 `at2` 是 TRUE 而且有 `req2`，就到 3。\n`CASE` 後面寫 `down := state = 2;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "上下行不同時",
+            "expr": "NOT (up AND down)"
+          },
+          {
+            "name": "門開不得運行",
+            "expr": "NOT (door_open AND (up OR down))"
+          },
+          {
+            "name": "3 樓不得上行",
+            "expr": "NOT (up AND at3)"
+          },
+          {
+            "name": "1 樓不得下行",
+            "expr": "NOT (down AND at1)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電在 1 樓",
+            "set": {
+              "at1": true
+            },
+            "cycles": 2,
+            "expect": {
+              "cur_floor": 1,
+              "up": false,
+              "down": false,
+              "door_open": false
+            }
+          },
+          {
+            "name": "1 樓呼叫 → 開門",
+            "set": {
+              "call1": true
+            },
+            "expect": {
+              "door_open": true,
+              "lamp1": false
+            }
+          },
+          {
+            "name": "3 秒後關門",
+            "set": {
+              "call1": false
+            },
+            "ms": 3500,
+            "expect": {
+              "door_open": false,
+              "up": false
+            }
+          },
+          {
+            "name": "3 樓呼叫 → 上行",
+            "set": {
+              "call3": true
+            },
+            "expect": {
+              "up": true,
+              "lamp3": true,
+              "door_open": false
+            }
+          },
+          {
+            "name": "離開 1 樓",
+            "set": {
+              "call3": false,
+              "at1": false
+            },
+            "cycles": 5,
+            "expect": {
+              "up": true,
+              "cur_floor": 1
+            }
+          },
+          {
+            "name": "經過 2 樓不停",
+            "set": {
+              "at2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "up": true,
+              "cur_floor": 2,
+              "door_open": false
+            }
+          },
+          {
+            "name": "離開 2 樓",
+            "set": {
+              "at2": false
+            },
+            "cycles": 3,
+            "expect": {
+              "up": true
+            }
+          },
+          {
+            "name": "到達 3 樓 → 停止開門",
+            "set": {
+              "at3": true
+            },
+            "expect": {
+              "up": false,
+              "door_open": true,
+              "cur_floor": 3,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "開門中 1、2 樓呼叫",
+            "set": {
+              "call1": true,
+              "call2": true
+            },
+            "cycles": 2,
+            "expect": {
+              "door_open": true,
+              "down": false,
+              "lamp1": true,
+              "lamp2": true
+            }
+          },
+          {
+            "name": "關門後下行",
+            "set": {
+              "call1": false,
+              "call2": false
+            },
+            "ms": 3000,
+            "expect": {
+              "down": true,
+              "door_open": false
+            }
+          },
+          {
+            "name": "離開 3 樓",
+            "set": {
+              "at3": false
+            },
+            "cycles": 3,
+            "expect": {
+              "down": true
+            }
+          },
+          {
+            "name": "到達 2 樓(有登記)停靠",
+            "set": {
+              "at2": true
+            },
+            "expect": {
+              "down": false,
+              "door_open": true,
+              "lamp2": false,
+              "lamp1": true,
+              "cur_floor": 2
+            }
+          },
+          {
+            "name": "關門後續往 1 樓",
+            "ms": 3500,
+            "expect": {
+              "down": true,
+              "door_open": false
+            }
+          },
+          {
+            "name": "離開 2 樓",
+            "set": {
+              "at2": false
+            },
+            "cycles": 2,
+            "expect": {
+              "down": true
+            }
+          },
+          {
+            "name": "到達 1 樓",
+            "set": {
+              "at1": true
+            },
+            "expect": {
+              "down": false,
+              "door_open": true,
+              "lamp1": false,
+              "cur_floor": 1
+            }
+          },
+          {
+            "name": "關門待機",
+            "ms": 3500,
+            "expect": {
+              "up": false,
+              "down": false,
+              "door_open": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

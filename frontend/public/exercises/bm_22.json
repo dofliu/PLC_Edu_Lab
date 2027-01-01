@@ -122,7 +122,694 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_22\nVAR_INPUT\n  at_scale : BOOL;  (* 產品到秤台光電 *)\n  weight : INT;  (* 秤重值 g *)\n  run : BOOL;  (* 線路運轉 *)\n  reset_cnt : BOOL;  (* 計數歸零 *)\nEND_VAR\nVAR_OUTPUT\n  gate_ok : BOOL;  (* 合格分流閘 *)\n  gate_reject : BOOL;  (* 剔除分流閘 *)\n  n_ok : INT;  (* 合格件數 *)\n  n_under : INT;  (* 過輕件數 *)\n  n_over : INT;  (* 過重件數 *)\n  last_class : INT;  (* 最近判定 0 無/1 合格/2 過輕/3 過重 *)\nEND_VAR\nVAR CONSTANT\n  lo_limit : INT := 480;  (* 合格下限 g *)\n  hi_limit : INT := 520;  (* 合格上限 g *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM WeightGrading\nVAR_INPUT\n  at_scale : BOOL;\n  weight : INT;\n  run : BOOL;\n  reset_cnt : BOOL;\nEND_VAR\nVAR_OUTPUT\n  gate_ok : BOOL;\n  gate_reject : BOOL;\n  n_ok : INT;\n  n_under : INT;\n  n_over : INT;\n  last_class : INT;\nEND_VAR\nVAR CONSTANT\n  lo_limit : INT := 480;\n  hi_limit : INT := 520;\nEND_VAR\nVAR\n  settle : TON;      (* 穩定延時 *)\n  judged : BOOL;     (* 這一件已判定 *)\n  ok_trig : BOOL;\n  rej_trig : BOOL;\n  ok_pulse : TP;\n  rej_pulse : TP;\nEND_VAR\n\nsettle(IN := at_scale AND run AND NOT judged, PT := T#300ms);\nok_trig := FALSE;\nrej_trig := FALSE;\nIF settle.Q THEN\n  judged := TRUE;\n  IF weight < lo_limit THEN\n    n_under := n_under + 1;\n    last_class := 2;\n    rej_trig := TRUE;\n  ELSIF weight > hi_limit THEN\n    n_over := n_over + 1;\n    last_class := 3;\n    rej_trig := TRUE;\n  ELSE\n    n_ok := n_ok + 1;\n    last_class := 1;\n    ok_trig := TRUE;\n  END_IF;\nEND_IF;\nIF NOT at_scale THEN\n  judged := FALSE;\nEND_IF;\n\nIF reset_cnt THEN\n  n_ok := 0;\n  n_under := 0;\n  n_over := 0;\n  last_class := 0;\nEND_IF;\n\nok_pulse(IN := ok_trig, PT := T#500ms);\nrej_pulse(IN := rej_trig, PT := T#500ms);\ngate_ok := ok_pulse.Q AND last_class = 1;\ngate_reject := rej_pulse.Q AND last_class >= 2;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：放穩 0.3 秒，每件只算一次",
+      "concept": "產品剛到秤台會晃，重量不準，要等 0.3 秒。判定完要記住「這一件算過了」，不然它停在秤上，每次掃描都會再算一次。",
+      "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
+      "instruction_st": "宣告 `judged : BOOL` 和一個 `TON`。\n`IN` 寫 `at_scale AND run AND NOT judged`，`PT` 給 `T#300ms`。\n`Q` 接通的那次掃描，把 `judged` 設成 TRUE，`n_ok` 加 1。\n`at_scale` 不成立時，把 `judged` 設回 FALSE。\n這一步先不看重量，每件都當成合格。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "分流閘不同時",
+            "expr": "NOT (gate_ok AND gate_reject)"
+          },
+          {
+            "name": "合格閘只給合格品",
+            "expr": "NOT gate_ok OR last_class = 1"
+          },
+          {
+            "name": "剔除閘只給不合格品",
+            "expr": "NOT gate_reject OR last_class >= 2"
+          },
+          {
+            "name": "計數非負",
+            "expr": "n_ok >= 0 AND n_under >= 0 AND n_over >= 0"
+          }
+        ],
+        "steps": [
+          {
+            "name": "停線時產品不判定",
+            "set": {
+              "at_scale": true,
+              "weight": 500
+            },
+            "cycles": 6,
+            "expect": {
+              "n_ok": 0
+            }
+          },
+          {
+            "name": "產品離開、線路運轉",
+            "set": {
+              "at_scale": false,
+              "run": true
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "第 1 件:到秤台衝擊 900 g",
+            "set": {
+              "at_scale": true,
+              "weight": 900
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "第 1 件:穩定 500 g → 判定",
+            "set": {
+              "weight": 500
+            },
+            "cycles": 3,
+            "expect": {
+              "n_ok": 1
+            }
+          },
+          {
+            "name": "第 1 件:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {}
+          },
+          {
+            "name": "停留不足 300 ms 就離開",
+            "set": {
+              "at_scale": true,
+              "weight": 470
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "已離開:不判定、不計數",
+            "set": {
+              "at_scale": false
+            },
+            "cycles": 4,
+            "expect": {
+              "n_ok": 1
+            }
+          },
+          {
+            "name": "下限 480:480 g 穩定 → 判定",
+            "set": {
+              "at_scale": true,
+              "weight": 480
+            },
+            "cycles": 5,
+            "expect": {
+              "n_ok": 2
+            }
+          },
+          {
+            "name": "下限 480:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {}
+          },
+          {
+            "name": "產品停在秤台 2 秒只判定一次",
+            "set": {
+              "at_scale": true,
+              "weight": 505
+            },
+            "ms": 2000,
+            "expect": {
+              "n_ok": 3
+            }
+          },
+          {
+            "name": "離開",
+            "set": {
+              "at_scale": false
+            },
+            "cycles": 2,
+            "expect": {
+              "n_ok": 3
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：分成合格、過輕、過重",
+      "concept": "剛好 480 和剛好 520 都算合格，所以比較的時候要用「小於」和「大於」，不包含等於。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "在判定的那一段裡寫一個 `IF`：`weight < lo_limit` 就讓 `n_under` 加 1、`last_class` 給 2；`ELSIF weight > hi_limit` 就讓 `n_over` 加 1、給 3；`ELSE` 才是 `n_ok` 加 1、給 1。\n最後加上 `reset_cnt`，把三個計數和 `last_class` 歸零。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "分流閘不同時",
+            "expr": "NOT (gate_ok AND gate_reject)"
+          },
+          {
+            "name": "合格閘只給合格品",
+            "expr": "NOT gate_ok OR last_class = 1"
+          },
+          {
+            "name": "剔除閘只給不合格品",
+            "expr": "NOT gate_reject OR last_class >= 2"
+          },
+          {
+            "name": "計數非負",
+            "expr": "n_ok >= 0 AND n_under >= 0 AND n_over >= 0"
+          }
+        ],
+        "steps": [
+          {
+            "name": "停線時產品不判定",
+            "set": {
+              "at_scale": true,
+              "weight": 500
+            },
+            "cycles": 6,
+            "expect": {
+              "n_ok": 0,
+              "last_class": 0
+            }
+          },
+          {
+            "name": "產品離開、線路運轉",
+            "set": {
+              "at_scale": false,
+              "run": true
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "第 1 件:到秤台衝擊 900 g",
+            "set": {
+              "at_scale": true,
+              "weight": 900
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "第 1 件:穩定 500 g → 判定",
+            "set": {
+              "weight": 500
+            },
+            "cycles": 3,
+            "expect": {
+              "n_ok": 1,
+              "last_class": 1
+            }
+          },
+          {
+            "name": "第 1 件:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {}
+          },
+          {
+            "name": "停留不足 300 ms 就離開",
+            "set": {
+              "at_scale": true,
+              "weight": 470
+            },
+            "cycles": 2,
+            "expect": {
+              "n_under": 0
+            }
+          },
+          {
+            "name": "已離開:不判定、不計數",
+            "set": {
+              "at_scale": false
+            },
+            "cycles": 4,
+            "expect": {
+              "n_under": 0,
+              "n_ok": 1
+            }
+          },
+          {
+            "name": "下限 480:480 g 穩定 → 判定",
+            "set": {
+              "at_scale": true,
+              "weight": 480
+            },
+            "cycles": 5,
+            "expect": {
+              "n_ok": 2,
+              "last_class": 1
+            }
+          },
+          {
+            "name": "下限 480:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {}
+          },
+          {
+            "name": "479:479 g 穩定 → 判定",
+            "set": {
+              "at_scale": true,
+              "weight": 479
+            },
+            "cycles": 5,
+            "expect": {
+              "n_under": 1,
+              "last_class": 2
+            }
+          },
+          {
+            "name": "479:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {}
+          },
+          {
+            "name": "上限 520:520 g 穩定 → 判定",
+            "set": {
+              "at_scale": true,
+              "weight": 520
+            },
+            "cycles": 5,
+            "expect": {
+              "n_ok": 3,
+              "last_class": 1
+            }
+          },
+          {
+            "name": "上限 520:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {}
+          },
+          {
+            "name": "521:521 g 穩定 → 判定",
+            "set": {
+              "at_scale": true,
+              "weight": 521
+            },
+            "cycles": 5,
+            "expect": {
+              "n_over": 1,
+              "last_class": 3
+            }
+          },
+          {
+            "name": "521:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {}
+          },
+          {
+            "name": "過重件到秤時衝擊偏輕:到秤台衝擊 200 g",
+            "set": {
+              "at_scale": true,
+              "weight": 200
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "過重件到秤時衝擊偏輕:穩定 600 g → 判定",
+            "set": {
+              "weight": 600
+            },
+            "cycles": 3,
+            "expect": {
+              "n_over": 2,
+              "n_under": 1,
+              "last_class": 3
+            }
+          },
+          {
+            "name": "過重件到秤時衝擊偏輕:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {}
+          },
+          {
+            "name": "產品停在秤台 2 秒只判定一次",
+            "set": {
+              "at_scale": true,
+              "weight": 505
+            },
+            "ms": 2000,
+            "expect": {
+              "n_ok": 4
+            }
+          },
+          {
+            "name": "離開",
+            "set": {
+              "at_scale": false
+            },
+            "cycles": 2,
+            "expect": {
+              "n_ok": 4
+            }
+          },
+          {
+            "name": "計數歸零",
+            "set": {
+              "reset_cnt": true
+            },
+            "expect": {
+              "n_ok": 0,
+              "n_under": 0,
+              "n_over": 0,
+              "last_class": 0
+            }
+          },
+          {
+            "name": "放開歸零後下一件照常判定",
+            "set": {
+              "reset_cnt": false,
+              "at_scale": true,
+              "weight": 490
+            },
+            "cycles": 5,
+            "expect": {
+              "n_ok": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：分流閘動作 0.5 秒",
+      "concept": "閘門要動作固定的時間，用 `TP`。合格和不合格各用一個，只在判定的那一次掃描觸發。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `ok_trig`、`rej_trig`，都是 `BOOL`，再宣告兩個 `TP`。\n每次掃描先把這兩個變數設成 FALSE，判定時才把對的那一個設成 TRUE。\n兩個 `TP` 寫在判定的後面，每次掃描都要執行。\n`IN` 各接一個，`PT` 給 `T#500ms`。\n`gate_ok` 是合格那個的 `Q`，而且 `last_class = 1`。\n`gate_reject` 是另一個的 `Q`，而且 `last_class >= 2`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "分流閘不同時",
+            "expr": "NOT (gate_ok AND gate_reject)"
+          },
+          {
+            "name": "合格閘只給合格品",
+            "expr": "NOT gate_ok OR last_class = 1"
+          },
+          {
+            "name": "剔除閘只給不合格品",
+            "expr": "NOT gate_reject OR last_class >= 2"
+          },
+          {
+            "name": "計數非負",
+            "expr": "n_ok >= 0 AND n_under >= 0 AND n_over >= 0"
+          }
+        ],
+        "steps": [
+          {
+            "name": "停線時產品不判定",
+            "set": {
+              "at_scale": true,
+              "weight": 500
+            },
+            "cycles": 6,
+            "expect": {
+              "n_ok": 0,
+              "gate_ok": false,
+              "last_class": 0
+            }
+          },
+          {
+            "name": "產品離開、線路運轉",
+            "set": {
+              "at_scale": false,
+              "run": true
+            },
+            "cycles": 1
+          },
+          {
+            "name": "第 1 件:到秤台衝擊 900 g",
+            "set": {
+              "at_scale": true,
+              "weight": 900
+            },
+            "cycles": 2,
+            "expect": {
+              "gate_ok": false,
+              "gate_reject": false
+            }
+          },
+          {
+            "name": "第 1 件:穩定 500 g → 判定",
+            "set": {
+              "weight": 500
+            },
+            "cycles": 3,
+            "expect": {
+              "n_ok": 1,
+              "gate_ok": true,
+              "gate_reject": false,
+              "last_class": 1
+            }
+          },
+          {
+            "name": "第 1 件:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {
+              "gate_ok": false,
+              "gate_reject": false
+            }
+          },
+          {
+            "name": "停留不足 300 ms 就離開",
+            "set": {
+              "at_scale": true,
+              "weight": 470
+            },
+            "cycles": 2,
+            "expect": {
+              "n_under": 0
+            }
+          },
+          {
+            "name": "已離開:不判定、不計數",
+            "set": {
+              "at_scale": false
+            },
+            "cycles": 4,
+            "expect": {
+              "n_under": 0,
+              "n_ok": 1,
+              "gate_reject": false
+            }
+          },
+          {
+            "name": "下限 480:480 g 穩定 → 判定",
+            "set": {
+              "at_scale": true,
+              "weight": 480
+            },
+            "cycles": 5,
+            "expect": {
+              "n_ok": 2,
+              "gate_ok": true,
+              "last_class": 1
+            }
+          },
+          {
+            "name": "下限 480:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {
+              "gate_ok": false,
+              "gate_reject": false
+            }
+          },
+          {
+            "name": "479:479 g 穩定 → 判定",
+            "set": {
+              "at_scale": true,
+              "weight": 479
+            },
+            "cycles": 5,
+            "expect": {
+              "n_under": 1,
+              "gate_reject": true,
+              "gate_ok": false,
+              "last_class": 2
+            }
+          },
+          {
+            "name": "479:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {
+              "gate_ok": false,
+              "gate_reject": false
+            }
+          },
+          {
+            "name": "上限 520:520 g 穩定 → 判定",
+            "set": {
+              "at_scale": true,
+              "weight": 520
+            },
+            "cycles": 5,
+            "expect": {
+              "n_ok": 3,
+              "gate_ok": true,
+              "last_class": 1
+            }
+          },
+          {
+            "name": "上限 520:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {
+              "gate_ok": false,
+              "gate_reject": false
+            }
+          },
+          {
+            "name": "521:521 g 穩定 → 判定",
+            "set": {
+              "at_scale": true,
+              "weight": 521
+            },
+            "cycles": 5,
+            "expect": {
+              "n_over": 1,
+              "gate_reject": true,
+              "last_class": 3
+            }
+          },
+          {
+            "name": "521:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {
+              "gate_ok": false,
+              "gate_reject": false
+            }
+          },
+          {
+            "name": "過重件到秤時衝擊偏輕:到秤台衝擊 200 g",
+            "set": {
+              "at_scale": true,
+              "weight": 200
+            },
+            "cycles": 2,
+            "expect": {
+              "gate_ok": false,
+              "gate_reject": false
+            }
+          },
+          {
+            "name": "過重件到秤時衝擊偏輕:穩定 600 g → 判定",
+            "set": {
+              "weight": 600
+            },
+            "cycles": 3,
+            "expect": {
+              "n_over": 2,
+              "n_under": 1,
+              "gate_reject": true,
+              "last_class": 3
+            }
+          },
+          {
+            "name": "過重件到秤時衝擊偏輕:離開、閘門動作結束",
+            "set": {
+              "at_scale": false
+            },
+            "ms": 600,
+            "expect": {
+              "gate_ok": false,
+              "gate_reject": false
+            }
+          },
+          {
+            "name": "產品停在秤台 2 秒只判定一次",
+            "set": {
+              "at_scale": true,
+              "weight": 505
+            },
+            "ms": 2000,
+            "expect": {
+              "n_ok": 4
+            },
+            "observe": {
+              "gate_ok": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "離開",
+            "set": {
+              "at_scale": false
+            },
+            "cycles": 2,
+            "expect": {
+              "n_ok": 4
+            }
+          },
+          {
+            "name": "計數歸零",
+            "set": {
+              "reset_cnt": true
+            },
+            "expect": {
+              "n_ok": 0,
+              "n_under": 0,
+              "n_over": 0,
+              "last_class": 0
+            }
+          },
+          {
+            "name": "放開歸零後下一件照常判定",
+            "set": {
+              "reset_cnt": false,
+              "at_scale": true,
+              "weight": 490
+            },
+            "cycles": 5,
+            "expect": {
+              "n_ok": 1,
+              "gate_ok": true
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

@@ -121,7 +121,638 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_11\nVAR_INPUT\n  start : BOOL;  (* 啟動按鈕 *)\n  stop : BOOL;  (* 停止按鈕 *)\n  weight : INT;  (* 秤重 0.1 kg *)\nEND_VAR\nVAR_OUTPUT\n  valve_a : BOOL;  (* A 料進料閥 *)\n  valve_b : BOOL;  (* B 料進料閥 *)\n  mixer : BOOL;  (* 攪拌機 *)\n  discharge : BOOL;  (* 排料閥 *)\n  done_lamp : BOOL;  (* 完成燈 *)\n  seq_step : INT;  (* 目前步驟 *)\nEND_VAR\nVAR CONSTANT\n  target_a : INT := 300;  (* A 料目標累計重量 *)\n  target_b : INT := 500;  (* B 料目標累計重量 *)\n  empty_level : INT := 5;  (* 排空判定重量 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM BatchDosing\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\n  weight : INT;\nEND_VAR\nVAR_OUTPUT\n  valve_a : BOOL;\n  valve_b : BOOL;\n  mixer : BOOL;\n  discharge : BOOL;\n  done_lamp : BOOL;\n  seq_step : INT;\nEND_VAR\nVAR CONSTANT\n  target_a : INT := 300;\n  target_b : INT := 500;\n  empty_level : INT := 5;\nEND_VAR\nVAR\n  start_edge : R_TRIG;\n  mix_timer : TON;\nEND_VAR\n\nstart_edge(CLK := start);\nmix_timer(IN := seq_step = 3, PT := T#5s);\n\nIF stop THEN\n  seq_step := 0;\nELSE\n  CASE seq_step OF\n    0, 5:\n      IF start_edge.Q AND weight <= empty_level THEN\n        seq_step := 1;\n      END_IF;\n    1:\n      IF weight >= target_a THEN\n        seq_step := 2;\n      END_IF;\n    2:\n      IF weight >= target_b THEN\n        seq_step := 3;\n      END_IF;\n    3:\n      IF mix_timer.Q THEN\n        seq_step := 4;\n      END_IF;\n    4:\n      IF weight <= empty_level THEN\n        seq_step := 5;\n      END_IF;\n  END_CASE;\nEND_IF;\n\n(* 閥門輸出再以重量把關:兩次掃描之間重量跳過目標時(例如 A 料進太快直接超過 B 目標)也不會多開一個週期 *)\nvalve_a := seq_step = 1 AND weight < target_a;\nvalve_b := seq_step = 2 AND weight < target_b;\nmixer := seq_step = 3;\ndischarge := seq_step = 4;\ndone_lamp := seq_step = 5;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：加 A 料，再加 B 料",
+      "concept": "配料是固定的順序，每一步只等一個條件。用 `seq_step` 記住做到第幾步，輸出只看 `seq_step` 決定，就不會兩個閥一起開。",
+      "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
+      "instruction_st": "宣告一個 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。\n`CASE seq_step OF`：\n0 和 5：有上升緣而且 `weight <= empty_level` 就到 1。\n1：`weight >= target_a` 就到 2。\n2：`weight >= target_b` 就到 3。\n`CASE` 後面再寫 `valve_a := seq_step = 1;` 和 `valve_b := seq_step = 2;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "A/B 閥不同時",
+            "expr": "NOT (valve_a AND valve_b)"
+          },
+          {
+            "name": "排料時不加料",
+            "expr": "NOT (discharge AND (valve_a OR valve_b))"
+          },
+          {
+            "name": "停止時全部關閉",
+            "expr": "NOT (stop AND (valve_a OR valve_b OR mixer OR discharge))"
+          },
+          {
+            "name": "A 料不超量",
+            "expr": "NOT (valve_a AND weight >= 300)"
+          },
+          {
+            "name": "B 料不超量",
+            "expr": "NOT (valve_b AND weight >= 500)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false
+            }
+          },
+          {
+            "name": "槽內有料不得啟動",
+            "set": {
+              "weight": 50,
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false
+            }
+          },
+          {
+            "name": "放開並排空",
+            "set": {
+              "start": false,
+              "weight": 0
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "valve_a": true
+            }
+          },
+          {
+            "name": "加 A 料中",
+            "set": {
+              "start": false,
+              "weight": 200
+            },
+            "cycles": 3,
+            "expect": {
+              "valve_a": true,
+              "valve_b": false
+            }
+          },
+          {
+            "name": "A 料到量",
+            "set": {
+              "weight": 300
+            },
+            "expect": {
+              "seq_step": 2,
+              "valve_a": false,
+              "valve_b": true
+            }
+          },
+          {
+            "name": "加 B 料中",
+            "set": {
+              "weight": 450
+            },
+            "cycles": 3,
+            "expect": {
+              "valve_b": true
+            }
+          },
+          {
+            "name": "B 料到量",
+            "set": {
+              "weight": 500
+            },
+            "expect": {
+              "seq_step": 3,
+              "valve_b": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：攪拌 5 秒，排料，完成",
+      "concept": "攪拌等的是時間，排料等的是重量。計時器要寫在 `CASE` 前面，每次掃描都執行到。如果寫在 `CASE` 裡面，離開那一步之後就不會再執行，時間也就不會歸零。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告一個 `TON`，`IN` 寫 `seq_step = 3`，`PT` 給 `T#5s`。\n3：時間到就到 4。\n4：`weight <= empty_level` 就到 5。\n`CASE` 後面再補上 `mixer`、`discharge`、`done_lamp` 三個輸出。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "A/B 閥不同時",
+            "expr": "NOT (valve_a AND valve_b)"
+          },
+          {
+            "name": "排料時不加料",
+            "expr": "NOT (discharge AND (valve_a OR valve_b))"
+          },
+          {
+            "name": "停止時全部關閉",
+            "expr": "NOT (stop AND (valve_a OR valve_b OR mixer OR discharge))"
+          },
+          {
+            "name": "A 料不超量",
+            "expr": "NOT (valve_a AND weight >= 300)"
+          },
+          {
+            "name": "B 料不超量",
+            "expr": "NOT (valve_b AND weight >= 500)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false,
+              "done_lamp": false
+            }
+          },
+          {
+            "name": "槽內有料不得啟動",
+            "set": {
+              "weight": 50,
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false
+            }
+          },
+          {
+            "name": "放開並排空",
+            "set": {
+              "start": false,
+              "weight": 0
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "valve_a": true
+            }
+          },
+          {
+            "name": "加 A 料中",
+            "set": {
+              "start": false,
+              "weight": 200
+            },
+            "cycles": 3,
+            "expect": {
+              "valve_a": true,
+              "valve_b": false
+            }
+          },
+          {
+            "name": "A 料到量",
+            "set": {
+              "weight": 300
+            },
+            "expect": {
+              "seq_step": 2,
+              "valve_a": false,
+              "valve_b": true
+            }
+          },
+          {
+            "name": "加 B 料中",
+            "set": {
+              "weight": 450
+            },
+            "cycles": 3,
+            "expect": {
+              "valve_b": true
+            }
+          },
+          {
+            "name": "B 料到量",
+            "set": {
+              "weight": 500
+            },
+            "expect": {
+              "seq_step": 3,
+              "valve_b": false,
+              "mixer": true
+            }
+          },
+          {
+            "name": "攪拌中",
+            "ms": 4000,
+            "expect": {
+              "mixer": true,
+              "discharge": false
+            }
+          },
+          {
+            "name": "攪拌 5 秒後排料",
+            "ms": 1500,
+            "expect": {
+              "seq_step": 4,
+              "mixer": false,
+              "discharge": true
+            }
+          },
+          {
+            "name": "排料中",
+            "set": {
+              "weight": 200
+            },
+            "cycles": 2,
+            "expect": {
+              "discharge": true
+            }
+          },
+          {
+            "name": "排空 → 完成",
+            "set": {
+              "weight": 3
+            },
+            "expect": {
+              "seq_step": 5,
+              "discharge": false,
+              "done_lamp": true
+            }
+          },
+          {
+            "name": "完成後再次啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "valve_a": true,
+              "done_lamp": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：停止優先",
+      "concept": "停止按鈕在任何一步都要有用，所以要寫在 `CASE` 的外面，而且先判斷。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "把整個 `CASE` 包進 `IF stop THEN seq_step := 0; ELSE … END_IF;`。\n`R_TRIG` 要留在最外面，每次掃描都執行，這樣放開停止的時候，一直按著的 `start` 就不會被當成剛按下。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "A/B 閥不同時",
+            "expr": "NOT (valve_a AND valve_b)"
+          },
+          {
+            "name": "排料時不加料",
+            "expr": "NOT (discharge AND (valve_a OR valve_b))"
+          },
+          {
+            "name": "停止時全部關閉",
+            "expr": "NOT (stop AND (valve_a OR valve_b OR mixer OR discharge))"
+          },
+          {
+            "name": "A 料不超量",
+            "expr": "NOT (valve_a AND weight >= 300)"
+          },
+          {
+            "name": "B 料不超量",
+            "expr": "NOT (valve_b AND weight >= 500)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false,
+              "done_lamp": false
+            }
+          },
+          {
+            "name": "槽內有料不得啟動",
+            "set": {
+              "weight": 50,
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false
+            }
+          },
+          {
+            "name": "放開並排空",
+            "set": {
+              "start": false,
+              "weight": 0
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "valve_a": true
+            }
+          },
+          {
+            "name": "加 A 料中",
+            "set": {
+              "start": false,
+              "weight": 200
+            },
+            "cycles": 3,
+            "expect": {
+              "valve_a": true,
+              "valve_b": false
+            }
+          },
+          {
+            "name": "中途停止",
+            "set": {
+              "start": false,
+              "stop": true,
+              "weight": 100
+            },
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false
+            }
+          },
+          {
+            "name": "停止中按啟動無效",
+            "set": {
+              "start": true,
+              "weight": 0
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false
+            }
+          },
+          {
+            "name": "放開停止、啟動仍按著不得自行啟動",
+            "set": {
+              "stop": false
+            },
+            "cycles": 3,
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：閥門再用重量把關一次",
+      "concept": "兩次掃描之間，重量可能一下子跳過目標。這時候才剛換到第 2 步，`valve_b` 卻已經不該開了。只看步驟不夠，還要看重量。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "`valve_a` 加上 `AND weight < target_a`，`valve_b` 加上 `AND weight < target_b`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "A/B 閥不同時",
+            "expr": "NOT (valve_a AND valve_b)"
+          },
+          {
+            "name": "排料時不加料",
+            "expr": "NOT (discharge AND (valve_a OR valve_b))"
+          },
+          {
+            "name": "停止時全部關閉",
+            "expr": "NOT (stop AND (valve_a OR valve_b OR mixer OR discharge))"
+          },
+          {
+            "name": "A 料不超量",
+            "expr": "NOT (valve_a AND weight >= 300)"
+          },
+          {
+            "name": "B 料不超量",
+            "expr": "NOT (valve_b AND weight >= 500)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false,
+              "done_lamp": false
+            }
+          },
+          {
+            "name": "槽內有料不得啟動",
+            "set": {
+              "weight": 50,
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false
+            }
+          },
+          {
+            "name": "放開並排空",
+            "set": {
+              "start": false,
+              "weight": 0
+            },
+            "cycles": 1
+          },
+          {
+            "name": "啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "valve_a": true
+            }
+          },
+          {
+            "name": "加 A 料中",
+            "set": {
+              "start": false,
+              "weight": 200
+            },
+            "cycles": 3,
+            "expect": {
+              "valve_a": true,
+              "valve_b": false
+            }
+          },
+          {
+            "name": "A 料到量",
+            "set": {
+              "weight": 300
+            },
+            "expect": {
+              "seq_step": 2,
+              "valve_a": false,
+              "valve_b": true
+            }
+          },
+          {
+            "name": "加 B 料中",
+            "set": {
+              "weight": 450
+            },
+            "cycles": 3,
+            "expect": {
+              "valve_b": true
+            }
+          },
+          {
+            "name": "B 料到量",
+            "set": {
+              "weight": 500
+            },
+            "expect": {
+              "seq_step": 3,
+              "valve_b": false,
+              "mixer": true
+            }
+          },
+          {
+            "name": "攪拌中",
+            "ms": 4000,
+            "expect": {
+              "mixer": true,
+              "discharge": false
+            }
+          },
+          {
+            "name": "攪拌 5 秒後排料",
+            "ms": 1500,
+            "expect": {
+              "seq_step": 4,
+              "mixer": false,
+              "discharge": true
+            }
+          },
+          {
+            "name": "排料中",
+            "set": {
+              "weight": 200
+            },
+            "cycles": 2,
+            "expect": {
+              "discharge": true
+            }
+          },
+          {
+            "name": "排空 → 完成",
+            "set": {
+              "weight": 3
+            },
+            "expect": {
+              "seq_step": 5,
+              "discharge": false,
+              "done_lamp": true
+            }
+          },
+          {
+            "name": "完成後再次啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "valve_a": true,
+              "done_lamp": false
+            }
+          },
+          {
+            "name": "加 A 料時重量跳過 B 目標:B 閥不得開",
+            "set": {
+              "weight": 520
+            },
+            "expect": {
+              "valve_a": false,
+              "valve_b": false
+            },
+            "invariants": [
+              {
+                "name": "B 閥未開",
+                "expr": "NOT valve_b"
+              }
+            ]
+          },
+          {
+            "name": "直接進入攪拌",
+            "cycles": 1,
+            "expect": {
+              "seq_step": 3,
+              "mixer": true,
+              "valve_b": false
+            }
+          },
+          {
+            "name": "中途停止",
+            "set": {
+              "start": false,
+              "stop": true,
+              "weight": 100
+            },
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false
+            }
+          },
+          {
+            "name": "停止中按啟動無效",
+            "set": {
+              "start": true,
+              "weight": 0
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false
+            }
+          },
+          {
+            "name": "放開停止、啟動仍按著不得自行啟動",
+            "set": {
+              "stop": false
+            },
+            "cycles": 3,
+            "expect": {
+              "seq_step": 0,
+              "valve_a": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

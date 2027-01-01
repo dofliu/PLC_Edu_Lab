@@ -97,7 +97,405 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_15\nVAR_INPUT\n  auto : BOOL;  (* Auto mode *)\n  sp : REAL;  (* Setpoint *)\n  pv : REAL;  (* Measured value *)\n  man_out : REAL;  (* Manual output % *)\nEND_VAR\nVAR_OUTPUT\n  out : REAL;  (* Valve opening % *)\n  at_limit : BOOL;  (* Output at upper or lower limit *)\nEND_VAR\nVAR CONSTANT\n  kp : REAL := 2.0;  (* Proportional gain *)\n  ti : REAL := 5.0;  (* Integral time s *)\n  ts : REAL := 0.1;  (* Sample time s *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM FlowPI\nVAR_INPUT\n  auto : BOOL;\n  sp : REAL;\n  pv : REAL;\n  man_out : REAL;\nEND_VAR\nVAR_OUTPUT\n  out : REAL;\n  at_limit : BOOL;\nEND_VAR\nVAR CONSTANT\n  kp : REAL := 2.0;\n  ti : REAL := 5.0;\n  ts : REAL := 0.1;\nEND_VAR\nVAR\n  err : REAL;\n  i_term : REAL;\n  raw : REAL;\nEND_VAR\n\nerr := sp - pv;\nIF auto THEN\n  i_term := i_term + kp * err * ts / ti;\n  raw := kp * err + i_term;\n  out := LIMIT(0.0, raw, 100.0);\n  IF raw <> out THEN\n    i_term := out - kp * err;   (* Back-calculation anti-windup *)\n  END_IF;\nELSE\n  out := LIMIT(0.0, man_out, 100.0);\n  i_term := out - kp * err;     (* Tracking, so switching back to auto is bumpless *)\nEND_IF;\n\nat_limit := out <= 0.0 OR out >= 100.0;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Start with manual, and limit the output to 0–100",
+      "concept": "The valve can only open from 0 to 100 %, so a number outside that range means nothing to it. Do the limit first; both manual and auto will use it later.",
+      "instruction_ld": "This exercise needs arithmetic, and the ladder editor has no blocks for that. Switch to ST to write it.",
+      "instruction_st": "Write `out := LIMIT(0.0, man_out, 100.0);`.\nOn the last line, write `at_limit`: it is TRUE when `out <= 0.0` or `out >= 100.0`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Output range",
+            "expr": "out >= 0.0 AND out <= 100.0"
+          },
+          {
+            "name": "Upper and lower limit flag",
+            "expr": "at_limit = (out <= 0.0 OR out >= 100.0)"
+          },
+          {
+            "name": "In manual, output = manual value",
+            "expr": "auto OR out = LIMIT(0.0, man_out, 100.0)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Manual",
+            "set": {
+              "sp": 50.0,
+              "pv": 40.0,
+              "man_out": 30.0
+            },
+            "cycles": 2,
+            "expect": {
+              "out": 30.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "Manual value above the upper limit",
+            "set": {
+              "man_out": 120.0
+            },
+            "expect": {
+              "out": 100.0,
+              "at_limit": true
+            }
+          },
+          {
+            "name": "Manual 30%, error 0",
+            "set": {
+              "man_out": 30.0,
+              "pv": 50.0
+            },
+            "cycles": 2,
+            "expect": {
+              "out": 30.0
+            }
+          },
+          {
+            "name": "Switch to manual",
+            "set": {
+              "auto": false,
+              "man_out": 45.0
+            },
+            "expect": {
+              "out": 45.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "Negative manual value is limited to 0",
+            "set": {
+              "man_out": -5.0
+            },
+            "expect": {
+              "out": 0.0,
+              "at_limit": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Auto: proportional plus integral",
+      "concept": "The error is the setpoint minus the measured value. The proportional part looks at how big the error is now and reacts at once. The integral part adds up the error of every scan and slowly closes the gap that is left.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare `err`, `i_term` and `raw`, all `REAL`.\n`err := sp - pv;`.\nWhen `auto` is TRUE: add `kp * err * ts / ti` to `i_term` in every scan, then `raw := kp * err + i_term;`, then limit it with `LIMIT` and give it to `out`.\nWhen `auto` is FALSE, keep the manual part from step 1.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Output range",
+            "expr": "out >= 0.0 AND out <= 100.0"
+          },
+          {
+            "name": "Upper and lower limit flag",
+            "expr": "at_limit = (out <= 0.0 OR out >= 100.0)"
+          },
+          {
+            "name": "In manual, output = manual value",
+            "expr": "auto OR out = LIMIT(0.0, man_out, 100.0)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Auto from the beginning, error 5",
+            "set": {
+              "auto": true,
+              "sp": 50.0,
+              "pv": 45.0
+            },
+            "cycles": 1,
+            "invariants": [
+              {
+                "name": "About 10%",
+                "expr": "out > 9.9 AND out < 10.5"
+              }
+            ],
+            "expect": {
+              "at_limit": false
+            }
+          },
+          {
+            "name": "Error stays the same, the integral adds up slowly",
+            "set": {},
+            "cycles": 8,
+            "expect": {
+              "at_limit": false
+            }
+          },
+          {
+            "name": "At 1 second, the output has risen to about 12%",
+            "set": {},
+            "cycles": 1,
+            "invariants": [
+              {
+                "name": "About 12%",
+                "expr": "out > 11.7 AND out < 12.3"
+              }
+            ],
+            "expect": {
+              "at_limit": false
+            }
+          },
+          {
+            "name": "Measured value far above the setpoint, output drops to 0",
+            "set": {
+              "pv": 100.0
+            },
+            "expect": {
+              "out": 0.0,
+              "at_limit": true
+            }
+          },
+          {
+            "name": "Switch to manual 40%",
+            "set": {
+              "auto": false,
+              "man_out": 40.0
+            },
+            "expect": {
+              "out": 40.0,
+              "at_limit": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Going from manual back to auto must not make the output jump",
+      "concept": "If the integral term still holds an old number at the moment of switching, the output jumps and the valve opens or closes suddenly. So the integral term must already follow the output while you are in manual.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "When `auto` is FALSE, add one line after you calculate `out`: `i_term := out - kp * err;`.\nThen, in the scan that goes back to auto, proportional plus integral is very close to the present `out`.\nWhen the error is 0, they are exactly equal.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Output range",
+            "expr": "out >= 0.0 AND out <= 100.0"
+          },
+          {
+            "name": "Upper and lower limit flag",
+            "expr": "at_limit = (out <= 0.0 OR out >= 100.0)"
+          },
+          {
+            "name": "In manual, output = manual value",
+            "expr": "auto OR out = LIMIT(0.0, man_out, 100.0)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Manual",
+            "set": {
+              "sp": 50.0,
+              "pv": 40.0,
+              "man_out": 30.0
+            },
+            "cycles": 2,
+            "expect": {
+              "out": 30.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "Manual value above the upper limit",
+            "set": {
+              "man_out": 120.0
+            },
+            "expect": {
+              "out": 100.0,
+              "at_limit": true
+            }
+          },
+          {
+            "name": "Manual 30%, error 0",
+            "set": {
+              "man_out": 30.0,
+              "pv": 50.0
+            },
+            "cycles": 2,
+            "expect": {
+              "out": 30.0
+            }
+          },
+          {
+            "name": "Bumpless switch to auto",
+            "set": {
+              "auto": true
+            },
+            "cycles": 5,
+            "expect": {
+              "out": 30.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "Positive error for one cycle → proportional jump",
+            "set": {
+              "pv": 45.0
+            },
+            "cycles": 1,
+            "invariants": [
+              {
+                "name": "About 40%",
+                "expr": "out > 39.9 AND out < 40.5"
+              }
+            ],
+            "expect": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "Step 4: At a limit, the integral must stop building up",
+      "concept": "If the output is already 100 and the integral keeps growing, it takes a long time to come down after the error reverses. This is called integral windup.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "In auto, compare `raw` with `out`: if they are not equal, the output is being limited.\nIn that case write `i_term := out - kp * err;` to pull the integral term back.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Output range",
+            "expr": "out >= 0.0 AND out <= 100.0"
+          },
+          {
+            "name": "Upper and lower limit flag",
+            "expr": "at_limit = (out <= 0.0 OR out >= 100.0)"
+          },
+          {
+            "name": "In manual, output = manual value",
+            "expr": "auto OR out = LIMIT(0.0, man_out, 100.0)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Manual",
+            "set": {
+              "sp": 50.0,
+              "pv": 40.0,
+              "man_out": 30.0
+            },
+            "cycles": 2,
+            "expect": {
+              "out": 30.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "Manual value above the upper limit",
+            "set": {
+              "man_out": 120.0
+            },
+            "expect": {
+              "out": 100.0,
+              "at_limit": true
+            }
+          },
+          {
+            "name": "Manual 30%, error 0",
+            "set": {
+              "man_out": 30.0,
+              "pv": 50.0
+            },
+            "cycles": 2,
+            "expect": {
+              "out": 30.0
+            }
+          },
+          {
+            "name": "Bumpless switch to auto",
+            "set": {
+              "auto": true
+            },
+            "cycles": 5,
+            "expect": {
+              "out": 30.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "Positive error for one cycle → proportional jump",
+            "set": {
+              "pv": 45.0
+            },
+            "cycles": 1,
+            "invariants": [
+              {
+                "name": "About 40%",
+                "expr": "out > 39.9 AND out < 40.5"
+              }
+            ]
+          },
+          {
+            "name": "Large error held for 10 seconds → saturation",
+            "set": {
+              "pv": 0.0
+            },
+            "ms": 10000,
+            "expect": {
+              "out": 100.0,
+              "at_limit": true
+            }
+          },
+          {
+            "name": "Error reverses",
+            "set": {
+              "pv": 52.0
+            },
+            "ms": 1000
+          },
+          {
+            "name": "Leaves saturation within 1 second",
+            "cycles": 1,
+            "invariants": [
+              {
+                "name": "Has left 100%",
+                "expr": "out < 99.0"
+              }
+            ]
+          },
+          {
+            "name": "Negative error → lower limit",
+            "set": {
+              "pv": 100.0
+            },
+            "ms": 3000,
+            "expect": {
+              "out": 0.0,
+              "at_limit": true
+            }
+          },
+          {
+            "name": "Switch to manual",
+            "set": {
+              "auto": false,
+              "man_out": 45.0
+            },
+            "expect": {
+              "out": 45.0,
+              "at_limit": false
+            }
+          },
+          {
+            "name": "Negative manual value is limited to 0",
+            "set": {
+              "man_out": -5.0
+            },
+            "expect": {
+              "out": 0.0,
+              "at_limit": true
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

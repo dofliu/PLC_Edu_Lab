@@ -1051,7 +1051,7 @@
       "TP"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 3,
     "widget": "conveyor",
     "source_task": "BM-06"
   },
@@ -1070,7 +1070,7 @@
       "Overfeed prevention"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "water_tank",
     "source_task": "BM-11"
   },
@@ -1089,7 +1089,7 @@
       "Safety interlock"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "water_tank",
     "source_task": "BM-12"
   },
@@ -1108,7 +1108,7 @@
       "Safety interlock"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "elevator",
     "source_task": "BM-13"
   },
@@ -1127,7 +1127,7 @@
       "Mode switching"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "water_tank",
     "source_task": "BM-15"
   },
@@ -1146,7 +1146,7 @@
       "Emergency stop"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 3,
     "widget": "car_wash",
     "source_task": "BM-17"
   },
@@ -1164,7 +1164,7 @@
       "Analog compare"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "motor_panel",
     "source_task": "BM-19"
   },
@@ -1182,7 +1182,7 @@
       "Dry-run protection"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "water_tank",
     "source_task": "BM-21"
   },
@@ -1202,7 +1202,7 @@
       "CONSTANT"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 3,
     "widget": "conveyor",
     "source_task": "BM-22"
   },
@@ -1222,7 +1222,7 @@
       "Latch"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "motor_panel",
     "source_task": "BM-25"
   },
@@ -1242,7 +1242,7 @@
       "CONSTANT"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "water_tank",
     "source_task": "BM-26"
   },
@@ -1262,7 +1262,7 @@
       "Safety interlock"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "water_tank",
     "source_task": "BM-27"
   },
@@ -1283,7 +1283,7 @@
       "Safety interlock"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "motor_panel",
     "source_task": "BM-28"
   },
@@ -1303,7 +1303,7 @@
       "R_TRIG"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "io_panel",
     "source_task": "BM-29"
   },
@@ -1323,7 +1323,7 @@
       "Maintenance"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "io_panel",
     "source_task": "BM-30"
   },

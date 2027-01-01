@@ -121,7 +121,715 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_12\nVAR_INPUT\n  start : BOOL;  (* 啟動按鈕 *)\n  stop : BOOL;  (* 停止按鈕 *)\n  ls_low : BOOL;  (* 低液位開關(液面高於低液位為 TRUE) *)\n  ls_high : BOOL;  (* 高液位開關 *)\n  temp : INT;  (* 溫度 0.1 °C *)\nEND_VAR\nVAR_OUTPUT\n  inlet : BOOL;  (* 進液閥 *)\n  agitator : BOOL;  (* 攪拌機 *)\n  heater : BOOL;  (* 加熱器 *)\n  drain : BOOL;  (* 排液閥 *)\n  busy : BOOL;  (* 運轉中 *)\n  batch_count : INT;  (* 已完成批數 *)\nEND_VAR\nVAR CONSTANT\n  batches : INT := 2;  (* 每次啟動的批數 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM MixingTank\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\n  ls_low : BOOL;\n  ls_high : BOOL;\n  temp : INT;\nEND_VAR\nVAR_OUTPUT\n  inlet : BOOL;\n  agitator : BOOL;\n  heater : BOOL;\n  drain : BOOL;\n  busy : BOOL;\n  batch_count : INT;\nEND_VAR\nVAR CONSTANT\n  batches : INT := 2;\nEND_VAR\nVAR\n  seq_step : INT;          (* 0 待機 1 進液 2 加熱攪拌 3 排液 *)\n  start_edge : R_TRIG;\n  mix_t : TON;\n  drain_t : TON;\nEND_VAR\n\nstart_edge(CLK := start);\nmix_t(IN := seq_step = 2, PT := T#5s);\ndrain_t(IN := seq_step = 3 AND NOT ls_low, PT := T#2s);\n\nIF stop THEN\n  seq_step := 0;\nELSE\n  CASE seq_step OF\n    0:\n      IF start_edge.Q THEN\n        batch_count := 0;\n        seq_step := 1;\n      END_IF;\n    1:\n      IF ls_high THEN\n        seq_step := 2;\n      END_IF;\n    2:\n      IF mix_t.Q AND temp >= 600 THEN\n        seq_step := 3;\n      END_IF;\n    3:\n      IF drain_t.Q THEN\n        batch_count := batch_count + 1;\n        IF batch_count >= batches THEN\n          seq_step := 0;\n        ELSE\n          seq_step := 1;\n        END_IF;\n      END_IF;\n  END_CASE;\nEND_IF;\n\ninlet := seq_step = 1 AND NOT ls_high;\nagitator := seq_step = 2;\nheater := seq_step = 2 AND temp < 600 AND ls_low;\ndrain := seq_step = 3;\nbusy := seq_step <> 0;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：按啟動就進液，到高液位停",
+      "concept": "先把整個流程分成四個步驟：0 待機、1 進液、2 加熱攪拌、3 排液。這一步先做前兩個。",
+      "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
+      "instruction_st": "宣告 `seq_step : INT`。\n宣告一個 `R_TRIG` 抓 `start` 的上升緣，寫在 `CASE` 前面。\n`CASE seq_step OF`：\n0：有上升緣就到 1。\n1：`ls_high` 是 TRUE 就到 2。\n`CASE` 後面寫 `inlet := seq_step = 1 AND NOT ls_high;` 和 `busy := seq_step <> 0;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "進排液不同時",
+            "expr": "NOT (inlet AND drain)"
+          },
+          {
+            "name": "高液位不進液",
+            "expr": "NOT (inlet AND ls_high)"
+          },
+          {
+            "name": "加熱器須浸液",
+            "expr": "NOT heater OR ls_low"
+          },
+          {
+            "name": "加熱須攪拌",
+            "expr": "NOT heater OR agitator"
+          },
+          {
+            "name": "停止時全部關閉",
+            "expr": "NOT (stop AND (inlet OR agitator OR heater OR drain))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "busy": false,
+              "inlet": false
+            }
+          },
+          {
+            "name": "啟動 → 進液",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "busy": true,
+              "inlet": true
+            }
+          },
+          {
+            "name": "進液中",
+            "set": {
+              "start": false,
+              "ls_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "inlet": true
+            }
+          },
+          {
+            "name": "高液位 → 加熱攪拌",
+            "set": {
+              "ls_high": true,
+              "temp": 250
+            },
+            "expect": {
+              "inlet": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：加熱攪拌，兩個條件都到才往下",
+      "concept": "加熱器沒有泡在液體裡會燒壞，所以液位低的時候一定要關。離開這一步要同時滿足兩件事：攪拌滿 5 秒，而且溫度到 600（60.0 °C）。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告一個 `TON`，寫在 `CASE` 前面，`IN` 是 `seq_step = 2`，`PT` 給 `T#5s`。\n2：時間到，而且 `temp >= 600`，就到 3。\n`CASE` 後面寫 `agitator := seq_step = 2;`。\n`heater` 也寫在那裡，條件是 `seq_step = 2`、`temp < 600`、`ls_low` 三個都成立。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "進排液不同時",
+            "expr": "NOT (inlet AND drain)"
+          },
+          {
+            "name": "高液位不進液",
+            "expr": "NOT (inlet AND ls_high)"
+          },
+          {
+            "name": "加熱器須浸液",
+            "expr": "NOT heater OR ls_low"
+          },
+          {
+            "name": "加熱須攪拌",
+            "expr": "NOT heater OR agitator"
+          },
+          {
+            "name": "停止時全部關閉",
+            "expr": "NOT (stop AND (inlet OR agitator OR heater OR drain))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "busy": false,
+              "inlet": false
+            }
+          },
+          {
+            "name": "啟動 → 進液",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "busy": true,
+              "inlet": true
+            }
+          },
+          {
+            "name": "進液中",
+            "set": {
+              "start": false,
+              "ls_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "inlet": true,
+              "heater": false
+            }
+          },
+          {
+            "name": "高液位 → 加熱攪拌",
+            "set": {
+              "ls_high": true,
+              "temp": 250
+            },
+            "expect": {
+              "inlet": false,
+              "agitator": true,
+              "heater": true
+            }
+          },
+          {
+            "name": "加熱中",
+            "ms": 3000,
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "溫度到達但攪拌未滿 5 秒",
+            "set": {
+              "temp": 610
+            },
+            "ms": 1000,
+            "expect": {
+              "heater": false,
+              "agitator": true
+            }
+          },
+          {
+            "name": "溫度回落再加熱",
+            "set": {
+              "temp": 595
+            },
+            "cycles": 1,
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "加熱中液位異常下降 → 停止加熱",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "cycles": 2,
+            "expect": {
+              "heater": false,
+              "agitator": true
+            }
+          },
+          {
+            "name": "液位恢復",
+            "set": {
+              "ls_high": true,
+              "ls_low": true
+            },
+            "cycles": 1,
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "溫度到達且攪拌滿 5 秒 → 排液",
+            "set": {
+              "temp": 605
+            },
+            "ms": 1500,
+            "expect": {
+              "agitator": false,
+              "heater": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：排液、計批數，沒做完就再來一批",
+      "concept": "低液位開關斷開時，槽底還有剩，要再多排 2 秒。排空的那一刻算一批，同時決定要再做一批，還是結束。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "`CASE` 後面寫 `drain := seq_step = 3;`。\n再宣告一個 `TON`，寫在 `CASE` 前面，`IN` 是 `seq_step = 3 AND NOT ls_low`，`PT` 給 `T#2s`。\n3：時間到就把 `batch_count` 加 1，還沒到 `batches` 就回到 1，到了就回到 0。\n0：按啟動的時候，先把 `batch_count` 歸零。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "進排液不同時",
+            "expr": "NOT (inlet AND drain)"
+          },
+          {
+            "name": "高液位不進液",
+            "expr": "NOT (inlet AND ls_high)"
+          },
+          {
+            "name": "加熱器須浸液",
+            "expr": "NOT heater OR ls_low"
+          },
+          {
+            "name": "加熱須攪拌",
+            "expr": "NOT heater OR agitator"
+          },
+          {
+            "name": "停止時全部關閉",
+            "expr": "NOT (stop AND (inlet OR agitator OR heater OR drain))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "busy": false,
+              "inlet": false,
+              "batch_count": 0
+            }
+          },
+          {
+            "name": "啟動 → 進液",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "busy": true,
+              "inlet": true
+            }
+          },
+          {
+            "name": "進液中",
+            "set": {
+              "start": false,
+              "ls_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "inlet": true,
+              "heater": false
+            }
+          },
+          {
+            "name": "高液位 → 加熱攪拌",
+            "set": {
+              "ls_high": true,
+              "temp": 250
+            },
+            "expect": {
+              "inlet": false,
+              "agitator": true,
+              "heater": true
+            }
+          },
+          {
+            "name": "加熱中",
+            "ms": 3000,
+            "expect": {
+              "heater": true,
+              "drain": false
+            }
+          },
+          {
+            "name": "溫度到達但攪拌未滿 5 秒",
+            "set": {
+              "temp": 610
+            },
+            "ms": 1000,
+            "expect": {
+              "heater": false,
+              "agitator": true,
+              "drain": false
+            }
+          },
+          {
+            "name": "溫度回落再加熱",
+            "set": {
+              "temp": 595
+            },
+            "cycles": 1,
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "溫度到達且攪拌滿 5 秒 → 排液",
+            "set": {
+              "temp": 605
+            },
+            "ms": 1500,
+            "expect": {
+              "drain": true,
+              "agitator": false,
+              "heater": false
+            }
+          },
+          {
+            "name": "排液中液位下降",
+            "set": {
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "drain": true,
+              "inlet": false
+            }
+          },
+          {
+            "name": "低液位消失,延遲排空中",
+            "set": {
+              "ls_low": false
+            },
+            "ms": 1000,
+            "expect": {
+              "drain": true,
+              "batch_count": 0
+            }
+          },
+          {
+            "name": "排空 → 第 2 批進液",
+            "ms": 1500,
+            "expect": {
+              "drain": false,
+              "inlet": true,
+              "batch_count": 1
+            }
+          },
+          {
+            "name": "第 2 批進液",
+            "set": {
+              "ls_low": true,
+              "temp": 300
+            },
+            "cycles": 2,
+            "expect": {
+              "inlet": true
+            }
+          },
+          {
+            "name": "第 2 批高液位",
+            "set": {
+              "ls_high": true
+            },
+            "expect": {
+              "heater": true,
+              "agitator": true
+            }
+          },
+          {
+            "name": "加熱中液位異常下降 → 停止加熱",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "cycles": 2,
+            "expect": {
+              "heater": false,
+              "agitator": true
+            }
+          },
+          {
+            "name": "液位恢復",
+            "set": {
+              "ls_high": true,
+              "ls_low": true
+            },
+            "cycles": 1,
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "升溫並攪拌滿 5 秒 → 排液",
+            "set": {
+              "temp": 650
+            },
+            "ms": 5500,
+            "expect": {
+              "drain": true
+            }
+          },
+          {
+            "name": "排空 2 批完成 → 停止",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "ms": 2500,
+            "expect": {
+              "drain": false,
+              "inlet": false,
+              "busy": false,
+              "batch_count": 2
+            }
+          },
+          {
+            "name": "完成後保持待機",
+            "cycles": 3,
+            "expect": {
+              "busy": false,
+              "inlet": false
+            }
+          },
+          {
+            "name": "再次啟動,批數歸零",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "inlet": true,
+              "batch_count": 0,
+              "busy": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：停止優先",
+      "concept": "停止寫在 `CASE` 外面、最先判斷，任何一步都能馬上停。輸出都是看 `seq_step`，所以把它歸零，全部輸出就跟著關。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "把 `CASE` 包進 `IF stop THEN seq_step := 0; ELSE … END_IF;`。\n不要動 `batch_count`，題目要求停止之後批數要留著。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "進排液不同時",
+            "expr": "NOT (inlet AND drain)"
+          },
+          {
+            "name": "高液位不進液",
+            "expr": "NOT (inlet AND ls_high)"
+          },
+          {
+            "name": "加熱器須浸液",
+            "expr": "NOT heater OR ls_low"
+          },
+          {
+            "name": "加熱須攪拌",
+            "expr": "NOT heater OR agitator"
+          },
+          {
+            "name": "停止時全部關閉",
+            "expr": "NOT (stop AND (inlet OR agitator OR heater OR drain))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "busy": false,
+              "inlet": false,
+              "batch_count": 0
+            }
+          },
+          {
+            "name": "啟動 → 進液",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "busy": true,
+              "inlet": true
+            }
+          },
+          {
+            "name": "進液中",
+            "set": {
+              "start": false,
+              "ls_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "inlet": true,
+              "heater": false
+            }
+          },
+          {
+            "name": "高液位 → 加熱攪拌",
+            "set": {
+              "ls_high": true,
+              "temp": 250
+            },
+            "expect": {
+              "inlet": false,
+              "agitator": true,
+              "heater": true
+            }
+          },
+          {
+            "name": "加熱中",
+            "ms": 3000,
+            "expect": {
+              "heater": true,
+              "drain": false
+            }
+          },
+          {
+            "name": "溫度到達但攪拌未滿 5 秒",
+            "set": {
+              "temp": 610
+            },
+            "ms": 1000,
+            "expect": {
+              "heater": false,
+              "agitator": true,
+              "drain": false
+            }
+          },
+          {
+            "name": "溫度回落再加熱",
+            "set": {
+              "temp": 595
+            },
+            "cycles": 1,
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "溫度到達且攪拌滿 5 秒 → 排液",
+            "set": {
+              "temp": 605
+            },
+            "ms": 1500,
+            "expect": {
+              "drain": true,
+              "agitator": false,
+              "heater": false
+            }
+          },
+          {
+            "name": "排液中液位下降",
+            "set": {
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "drain": true,
+              "inlet": false
+            }
+          },
+          {
+            "name": "低液位消失,延遲排空中",
+            "set": {
+              "ls_low": false
+            },
+            "ms": 1000,
+            "expect": {
+              "drain": true,
+              "batch_count": 0
+            }
+          },
+          {
+            "name": "排空 → 第 2 批進液",
+            "ms": 1500,
+            "expect": {
+              "drain": false,
+              "inlet": true,
+              "batch_count": 1
+            }
+          },
+          {
+            "name": "第 2 批進液",
+            "set": {
+              "ls_low": true,
+              "temp": 300
+            },
+            "cycles": 2,
+            "expect": {
+              "inlet": true
+            }
+          },
+          {
+            "name": "第 2 批高液位",
+            "set": {
+              "ls_high": true
+            },
+            "expect": {
+              "heater": true,
+              "agitator": true
+            }
+          },
+          {
+            "name": "加熱中液位異常下降 → 停止加熱",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "cycles": 2,
+            "expect": {
+              "heater": false,
+              "agitator": true
+            }
+          },
+          {
+            "name": "液位恢復",
+            "set": {
+              "ls_high": true,
+              "ls_low": true
+            },
+            "cycles": 1,
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "升溫並攪拌滿 5 秒 → 排液",
+            "set": {
+              "temp": 650
+            },
+            "ms": 5500,
+            "expect": {
+              "drain": true
+            }
+          },
+          {
+            "name": "排空 2 批完成 → 停止",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "ms": 2500,
+            "expect": {
+              "drain": false,
+              "inlet": false,
+              "busy": false,
+              "batch_count": 2
+            }
+          },
+          {
+            "name": "完成後保持待機",
+            "cycles": 3,
+            "expect": {
+              "busy": false,
+              "inlet": false
+            }
+          },
+          {
+            "name": "再次啟動,批數歸零",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "inlet": true,
+              "batch_count": 0,
+              "busy": true
+            }
+          },
+          {
+            "name": "停止",
+            "set": {
+              "start": false,
+              "stop": true
+            },
+            "expect": {
+              "inlet": false,
+              "busy": false
+            }
+          },
+          {
+            "name": "放開停止不得自行啟動",
+            "set": {
+              "stop": false
+            },
+            "cycles": 3,
+            "expect": {
+              "busy": false,
+              "inlet": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

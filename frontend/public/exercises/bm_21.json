@@ -96,7 +96,607 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_21\nVAR_INPUT\n  ls_low : BOOL;  (* 低液位浮球(高於低點 TRUE) *)\n  ls_high : BOOL;  (* 高液位浮球 *)\n  ls_hh : BOOL;  (* 高高液位浮球 *)\n  ol1 : BOOL;  (* 1 號泵熱過載 *)\n  ol2 : BOOL;  (* 2 號泵熱過載 *)\nEND_VAR\nVAR_OUTPUT\n  p1 : BOOL;  (* 1 號泵運轉 *)\n  p2 : BOOL;  (* 2 號泵運轉 *)\n  next_pump : INT := 1;  (* 下一個抽水週期的主泵編號 *)\n  hh_alarm : BOOL;  (* 高高液位警報 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM SumpPumps\nVAR_INPUT\n  ls_low : BOOL;\n  ls_high : BOOL;\n  ls_hh : BOOL;\n  ol1 : BOOL;\n  ol2 : BOOL;\nEND_VAR\nVAR_OUTPUT\n  p1 : BOOL;\n  p2 : BOOL;\n  next_pump : INT := 1;\n  hh_alarm : BOOL;\nEND_VAR\nVAR\n  cycle_on : BOOL;   (* 抽水週期進行中 *)\n  both : BOOL;       (* 高高液位:雙泵 *)\n  want1 : BOOL;\n  want2 : BOOL;\nEND_VAR\n\nIF NOT ls_low THEN\n  IF cycle_on THEN\n    (* 週期結束 → 交替;另一台過載時不交替 *)\n    IF next_pump = 1 AND NOT ol2 THEN\n      next_pump := 2;\n    ELSIF next_pump = 2 AND NOT ol1 THEN\n      next_pump := 1;\n    END_IF;\n  END_IF;\n  cycle_on := FALSE;\n  both := FALSE;\n  hh_alarm := FALSE;\nELSE\n  IF ls_high OR ls_hh THEN\n    cycle_on := TRUE;\n  END_IF;\n  IF ls_hh THEN\n    both := TRUE;\n    hh_alarm := TRUE;\n  END_IF;\nEND_IF;\n\n(* 主泵過載時由另一台接手 *)\nwant1 := cycle_on AND (next_pump = 1 OR both OR (next_pump = 2 AND ol2));\nwant2 := cycle_on AND (next_pump = 2 OR both OR (next_pump = 1 AND ol1));\np1 := want1 AND NOT ol1 AND ls_low;\np2 := want2 AND NOT ol2 AND ls_low;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：到高點開始抽，抽到低點才停",
+      "concept": "水位在高點和低點之間時，要保持原來的狀態：正在抽就繼續抽，沒在抽就繼續等。所以要記住「現在是不是在抽水」。",
+      "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
+      "instruction_st": "宣告 `cycle_on : BOOL`。\n寫一個 `IF`：`ls_low` 不成立就設成 FALSE；`ELSIF ls_high` 就設成 TRUE；都不是就不要動它。\n程式的最後面先寫 `p1 := cycle_on;`，只用 1 號泵。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "乾轉保護",
+            "expr": "NOT ((p1 OR p2) AND NOT ls_low)"
+          },
+          {
+            "name": "1 號過載不運轉",
+            "expr": "NOT (p1 AND ol1)"
+          },
+          {
+            "name": "2 號過載不運轉",
+            "expr": "NOT (p2 AND ol2)"
+          },
+          {
+            "name": "高高液位雙泵",
+            "expr": "NOT (ls_hh AND ls_low AND NOT ol1 AND NOT ol2) OR (p1 AND p2)"
+          },
+          {
+            "name": "主泵編號",
+            "expr": "next_pump = 1 OR next_pump = 2"
+          }
+        ],
+        "steps": [
+          {
+            "name": "空井",
+            "cycles": 2,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          },
+          {
+            "name": "液位過低點,未到高點不抽",
+            "set": {
+              "ls_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          },
+          {
+            "name": "到高點 → 1 號泵抽水",
+            "set": {
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "液位下降(回差區)持續抽",
+            "set": {
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "低於低點 → 停止並交替",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：抽完一次，換另一台",
+      "concept": "兩台輪流抽，磨耗才會平均。要在「剛才在抽、現在低於低點」的那一刻換，沒有在抽的時候不能換。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "`ls_low` 不成立的那一段，在 `cycle_on := FALSE;` 的前面加一個 `IF`：`cycle_on` 還是 TRUE，就把 `next_pump` 在 1 和 2 之間對調。\n`cycle_on := FALSE;` 要留在這個 `IF` 的外面，每次都會執行到。\n`p1` 改成 `cycle_on AND next_pump = 1`，`p2` 一樣，換成 `next_pump = 2`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "乾轉保護",
+            "expr": "NOT ((p1 OR p2) AND NOT ls_low)"
+          },
+          {
+            "name": "1 號過載不運轉",
+            "expr": "NOT (p1 AND ol1)"
+          },
+          {
+            "name": "2 號過載不運轉",
+            "expr": "NOT (p2 AND ol2)"
+          },
+          {
+            "name": "高高液位雙泵",
+            "expr": "NOT (ls_hh AND ls_low AND NOT ol1 AND NOT ol2) OR (p1 AND p2)"
+          },
+          {
+            "name": "主泵編號",
+            "expr": "next_pump = 1 OR next_pump = 2"
+          }
+        ],
+        "steps": [
+          {
+            "name": "空井",
+            "cycles": 2,
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 1
+            }
+          },
+          {
+            "name": "液位過低點,未到高點不抽",
+            "set": {
+              "ls_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          },
+          {
+            "name": "到高點 → 1 號泵抽水",
+            "set": {
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "液位下降(回差區)持續抽",
+            "set": {
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "低於低點 → 停止並交替",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 2
+            }
+          },
+          {
+            "name": "再次到高點 → 2 號泵抽水",
+            "set": {
+              "ls_low": true,
+              "ls_high": true
+            },
+            "expect": {
+              "p1": false,
+              "p2": true
+            }
+          },
+          {
+            "name": "抽乾 → 交替回 1 號",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "expect": {
+              "p2": false,
+              "next_pump": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：高高液位：兩台一起抽",
+      "concept": "水來得太快，一台抽不完。兩台一起抽要持續到低於低點，不是水位降一點就只剩一台，警報也一樣。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "在原來那個 `IF` 的 `END_IF;` 後面，另外寫一個 `IF ls_low AND ls_hh THEN`，把 `cycle_on` 和 `hh_alarm` 都設成 TRUE。\n不要接成 `ELSIF`，因為 `ls_high` 那一段會先成立，就輪不到它。\n`ls_low` 不成立的那一段，也要把 `hh_alarm` 設成 FALSE。\n`p1` 改成 `cycle_on AND (next_pump = 1 OR hh_alarm)`，`p2` 一樣，換成 `next_pump = 2`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "乾轉保護",
+            "expr": "NOT ((p1 OR p2) AND NOT ls_low)"
+          },
+          {
+            "name": "1 號過載不運轉",
+            "expr": "NOT (p1 AND ol1)"
+          },
+          {
+            "name": "2 號過載不運轉",
+            "expr": "NOT (p2 AND ol2)"
+          },
+          {
+            "name": "高高液位雙泵",
+            "expr": "NOT (ls_hh AND ls_low AND NOT ol1 AND NOT ol2) OR (p1 AND p2)"
+          },
+          {
+            "name": "主泵編號",
+            "expr": "next_pump = 1 OR next_pump = 2"
+          }
+        ],
+        "steps": [
+          {
+            "name": "空井",
+            "cycles": 2,
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 1,
+              "hh_alarm": false
+            }
+          },
+          {
+            "name": "液位過低點,未到高點不抽",
+            "set": {
+              "ls_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          },
+          {
+            "name": "到高點 → 1 號泵抽水",
+            "set": {
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "液位下降(回差區)持續抽",
+            "set": {
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "低於低點 → 停止並交替",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 2
+            }
+          },
+          {
+            "name": "再次到高點 → 2 號泵抽水",
+            "set": {
+              "ls_low": true,
+              "ls_high": true
+            },
+            "expect": {
+              "p1": false,
+              "p2": true
+            }
+          },
+          {
+            "name": "抽乾 → 交替回 1 號",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "expect": {
+              "p2": false,
+              "next_pump": 1
+            }
+          },
+          {
+            "name": "暴雨高高液位 → 雙泵 + 警報",
+            "set": {
+              "ls_low": true,
+              "ls_high": true,
+              "ls_hh": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": true,
+              "hh_alarm": true
+            }
+          },
+          {
+            "name": "液位回落,雙泵與警報持續到低點",
+            "set": {
+              "ls_hh": false,
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": true,
+              "p2": true,
+              "hh_alarm": true
+            }
+          },
+          {
+            "name": "低於低點 → 全停、警報解除",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "hh_alarm": false,
+              "next_pump": 2
+            }
+          },
+          {
+            "name": "低液位浮球失效時高高液位也不得乾轉",
+            "set": {
+              "ol1": false,
+              "ls_hh": true,
+              "ls_high": true
+            },
+            "cycles": 2,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：過載就由另一台接手",
+      "concept": "過載的泵一定要停，但是水還是要有人抽。抽完要換泵的時候，也不能換到過載的那一台。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "`p1` 的括號裡面再加 `OR ol2`，括號的後面接 `AND NOT ol1`；`p2` 反過來。\n對調 `next_pump` 的條件再加上「另一台沒有過載」。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "乾轉保護",
+            "expr": "NOT ((p1 OR p2) AND NOT ls_low)"
+          },
+          {
+            "name": "1 號過載不運轉",
+            "expr": "NOT (p1 AND ol1)"
+          },
+          {
+            "name": "2 號過載不運轉",
+            "expr": "NOT (p2 AND ol2)"
+          },
+          {
+            "name": "高高液位雙泵",
+            "expr": "NOT (ls_hh AND ls_low AND NOT ol1 AND NOT ol2) OR (p1 AND p2)"
+          },
+          {
+            "name": "主泵編號",
+            "expr": "next_pump = 1 OR next_pump = 2"
+          }
+        ],
+        "steps": [
+          {
+            "name": "空井",
+            "cycles": 2,
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 1,
+              "hh_alarm": false
+            }
+          },
+          {
+            "name": "液位過低點,未到高點不抽",
+            "set": {
+              "ls_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          },
+          {
+            "name": "到高點 → 1 號泵抽水",
+            "set": {
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "液位下降(回差區)持續抽",
+            "set": {
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "低於低點 → 停止並交替",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 2
+            }
+          },
+          {
+            "name": "再次到高點 → 2 號泵抽水",
+            "set": {
+              "ls_low": true,
+              "ls_high": true
+            },
+            "expect": {
+              "p1": false,
+              "p2": true
+            }
+          },
+          {
+            "name": "抽乾 → 交替回 1 號",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "expect": {
+              "p2": false,
+              "next_pump": 1
+            }
+          },
+          {
+            "name": "暴雨高高液位 → 雙泵 + 警報",
+            "set": {
+              "ls_low": true,
+              "ls_high": true,
+              "ls_hh": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": true,
+              "hh_alarm": true
+            }
+          },
+          {
+            "name": "液位回落,雙泵與警報持續到低點",
+            "set": {
+              "ls_hh": false,
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": true,
+              "p2": true,
+              "hh_alarm": true
+            }
+          },
+          {
+            "name": "低於低點 → 全停、警報解除",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "hh_alarm": false,
+              "next_pump": 2
+            }
+          },
+          {
+            "name": "2 號過載中到高點 → 1 號代抽",
+            "set": {
+              "ol2": true,
+              "ls_low": true,
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "抽乾 → 主泵換成健康的 1 號",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "next_pump": 1
+            }
+          },
+          {
+            "name": "2 號仍過載:1 號再抽一次",
+            "set": {
+              "ls_low": true,
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "抽乾,2 號過載不交替",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "next_pump": 1
+            }
+          },
+          {
+            "name": "2 號過載排除,1 號主泵抽水",
+            "set": {
+              "ol2": false,
+              "ls_low": true,
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "抽水中 1 號過載 → 2 號立即接手",
+            "set": {
+              "ol1": true,
+              "ls_high": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": true
+            }
+          },
+          {
+            "name": "接手後持續抽",
+            "cycles": 3,
+            "expect": {
+              "p1": false,
+              "p2": true
+            }
+          },
+          {
+            "name": "抽乾 → 主泵換成 2 號",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 2
+            }
+          },
+          {
+            "name": "低液位浮球失效時高高液位也不得乾轉",
+            "set": {
+              "ol1": false,
+              "ls_hh": true,
+              "ls_high": true
+            },
+            "cycles": 2,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

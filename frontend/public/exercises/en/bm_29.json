@@ -74,7 +74,627 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_29\nVAR_INPUT\n  rtc_tod : TOD;  (* Real-time clock current time *)\n  workday : BOOL;  (* Today is a workday *)\n  lux_low : BOOL;  (* Daylight sensor: too dark *)\n  manual : BOOL;  (* Manual extension button *)\nEND_VAR\nVAR_OUTPUT\n  light_main : BOOL;  (* Main lighting *)\n  light_night : BOOL;  (* Night security light *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM LightingSchedule\nVAR_INPUT\n  rtc_tod : TOD;\n  workday : BOOL;\n  lux_low : BOOL;\n  manual : BOOL;\nEND_VAR\nVAR_OUTPUT\n  light_main : BOOL;\n  light_night : BOOL;\nEND_VAR\nVAR\n  dark_on_t : TON;    (* Active after a full 60 s of dark *)\n  dark_off_t : TON;   (* Cleared after a full 60 s of bright *)\n  dark : BOOL;\n  man_edge : R_TRIG;\n  man_t : TOF;        (* Manual extension of 30 minutes, pressing again restarts the timing *)\n  in_work : BOOL;\nEND_VAR\n\ndark_on_t(IN := lux_low AND NOT dark, PT := T#60s);\ndark_off_t(IN := NOT lux_low AND dark, PT := T#60s);\nIF dark_on_t.Q THEN\n  dark := TRUE;\nELSIF dark_off_t.Q THEN\n  dark := FALSE;\nEND_IF;\n\nman_edge(CLK := manual);\nman_t(IN := man_edge.Q, PT := T#30m);\n\nin_work := workday AND rtc_tod >= TOD#07:30:00 AND rtc_tod < TOD#18:00:00;\nlight_main := (in_work AND dark) OR man_t.Q;\nlight_night := rtc_tod >= TOD#18:00:00 OR rtc_tod < TOD#06:00:00;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Night light: a time period that crosses midnight",
+      "concept": "From 18:00 to 06:00 the next day, the period passes 0:00. No time of day is both later than 18:00 and earlier than 06:00, so you cannot use `AND`; you need `OR`.",
+      "instruction_ld": "This exercise has many steps, so it is better to switch to ST to write it.",
+      "instruction_st": "`light_night` is on when `rtc_tod` is at or after `TOD#18:00:00`, or before `TOD#06:00:00`.\nIt must be on at exactly 18:00 and off at exactly 06:00.",
+      "check_scenario": {
+        "scan_ms": 1000,
+        "invariants": [
+          {
+            "name": "Night light decided by the time period",
+            "expr": "light_night = (rtc_tod >= TOD#18:00:00 OR rtc_tod < TOD#06:00:00)"
+          },
+          {
+            "name": "Night light off in the daytime",
+            "expr": "NOT (light_night AND rtc_tod >= TOD#06:00:00 AND rtc_tod < TOD#18:00:00)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "05:59:59 night light on",
+            "set": {
+              "rtc_tod": "TOD#05:59:59",
+              "workday": true
+            },
+            "cycles": 2,
+            "expect": {
+              "light_night": true
+            }
+          },
+          {
+            "name": "06:00:00 night light off",
+            "set": {
+              "rtc_tod": "TOD#06:00:00"
+            },
+            "expect": {
+              "light_night": false
+            }
+          },
+          {
+            "name": "17:59:59, not time yet, night light off",
+            "set": {
+              "rtc_tod": "TOD#17:59:59"
+            },
+            "expect": {
+              "light_night": false
+            }
+          },
+          {
+            "name": "18:00:00 main lighting off, night light on",
+            "set": {
+              "rtc_tod": "TOD#18:00:00"
+            },
+            "expect": {
+              "light_night": true
+            }
+          },
+          {
+            "name": "23:59:59 night light on",
+            "set": {
+              "rtc_tod": "TOD#23:59:59"
+            },
+            "expect": {
+              "light_night": true
+            }
+          },
+          {
+            "name": "00:00:00 still on across midnight",
+            "set": {
+              "rtc_tod": "TOD#00:00:00"
+            },
+            "expect": {
+              "light_night": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Main lighting: working hours, and dark outside",
+      "concept": "It must be dark for 60 seconds without a break to count as dark, so the lighting does not turn on when a cloud passes. Do this check all day; do not start timing only when work begins.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare `dark : BOOL` and a `TON`. Connect its `IN` to `lux_low`, give `T#60s` to `PT`, and for now let `dark` equal its `Q`.\nThe conditions for `light_main` are: `workday` is TRUE, the time is from `TOD#07:30:00` (included) to `TOD#18:00:00` (not included), and `dark` is TRUE.",
+      "check_scenario": {
+        "scan_ms": 1000,
+        "invariants": [
+          {
+            "name": "Night light decided by the time period",
+            "expr": "light_night = (rtc_tod >= TOD#18:00:00 OR rtc_tod < TOD#06:00:00)"
+          },
+          {
+            "name": "Night light off in the daytime",
+            "expr": "NOT (light_night AND rtc_tod >= TOD#06:00:00 AND rtc_tod < TOD#18:00:00)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "05:59:59 night light on",
+            "set": {
+              "rtc_tod": "TOD#05:59:59",
+              "workday": true
+            },
+            "cycles": 2,
+            "expect": {
+              "light_night": true,
+              "light_main": false
+            }
+          },
+          {
+            "name": "06:00:00 night light off",
+            "set": {
+              "rtc_tod": "TOD#06:00:00"
+            },
+            "expect": {
+              "light_night": false
+            }
+          },
+          {
+            "name": "07:00 dark for 70 seconds (before work)",
+            "set": {
+              "rtc_tod": "TOD#07:00:00",
+              "lux_low": true
+            },
+            "ms": 70000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "07:29:59 time period not reached yet",
+            "set": {
+              "rtc_tod": "TOD#07:29:59"
+            },
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "07:30:00 → main lighting on (low light state already active)",
+            "set": {
+              "rtc_tod": "TOD#07:30:00"
+            },
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "17:59:59 still on",
+            "set": {
+              "rtc_tod": "TOD#17:59:59"
+            },
+            "expect": {
+              "light_main": true,
+              "light_night": false
+            }
+          },
+          {
+            "name": "18:00:00 main lighting off, night light on",
+            "set": {
+              "rtc_tod": "TOD#18:00:00"
+            },
+            "expect": {
+              "light_main": false,
+              "light_night": true
+            }
+          },
+          {
+            "name": "Non-workday 10:00, stays off even when dark",
+            "set": {
+              "rtc_tod": "TOD#10:00:00",
+              "workday": false
+            },
+            "cycles": 3,
+            "expect": {
+              "light_main": false,
+              "light_night": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: It must be bright for 60 seconds to count as bright",
+      "concept": "Right now the lighting turns off as soon as the light sensor switch turns off. To make both \"getting dark\" and \"getting bright\" wait 60 seconds, `dark` must remember its own state, and two timers change it.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Delete the line from step 2 that makes `dark` equal to `Q`.\nChange the `IN` of the first `TON` to `lux_low AND NOT dark`; when the time is up, set `dark` to TRUE.\nDeclare another `TON` and write `NOT lux_low AND dark` for its `IN`, also 60 seconds; when the time is up, set `dark` to FALSE.",
+      "check_scenario": {
+        "scan_ms": 1000,
+        "invariants": [
+          {
+            "name": "Night light decided by the time period",
+            "expr": "light_night = (rtc_tod >= TOD#18:00:00 OR rtc_tod < TOD#06:00:00)"
+          },
+          {
+            "name": "Night light off in the daytime",
+            "expr": "NOT (light_night AND rtc_tod >= TOD#06:00:00 AND rtc_tod < TOD#18:00:00)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "05:59:59 night light on",
+            "set": {
+              "rtc_tod": "TOD#05:59:59",
+              "workday": true
+            },
+            "cycles": 2,
+            "expect": {
+              "light_night": true,
+              "light_main": false
+            }
+          },
+          {
+            "name": "06:00:00 night light off",
+            "set": {
+              "rtc_tod": "TOD#06:00:00"
+            },
+            "expect": {
+              "light_night": false
+            }
+          },
+          {
+            "name": "07:00 dark for 70 seconds (before work)",
+            "set": {
+              "rtc_tod": "TOD#07:00:00",
+              "lux_low": true
+            },
+            "ms": 70000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "07:29:59 time period not reached yet",
+            "set": {
+              "rtc_tod": "TOD#07:29:59"
+            },
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "07:30:00 → main lighting on (low light state already active)",
+            "set": {
+              "rtc_tod": "TOD#07:30:00"
+            },
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "10:00 clouds clear, bright for 30 seconds, still on",
+            "set": {
+              "rtc_tod": "TOD#10:00:00",
+              "lux_low": false
+            },
+            "ms": 30000,
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "Bright for a full 60 seconds → off",
+            "ms": 32000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "Cloud shadow for 40 seconds, lighting stays off",
+            "set": {
+              "lux_low": true
+            },
+            "ms": 40000,
+            "expect": {
+              "light_main": false
+            },
+            "invariants": [
+              {
+                "name": "Less than 60 seconds, stays off",
+                "expr": "NOT light_main"
+              }
+            ]
+          },
+          {
+            "name": "Clouds clear for 20 seconds",
+            "set": {
+              "lux_low": false
+            },
+            "ms": 20000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "Dark again for 61 seconds → on (timing restarts)",
+            "set": {
+              "lux_low": true
+            },
+            "ms": 50000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "Dark for a full 60 seconds",
+            "ms": 12000,
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "17:59:59 still on",
+            "set": {
+              "rtc_tod": "TOD#17:59:59"
+            },
+            "expect": {
+              "light_main": true,
+              "light_night": false
+            }
+          },
+          {
+            "name": "18:00:00 main lighting off, night light on",
+            "set": {
+              "rtc_tod": "TOD#18:00:00"
+            },
+            "expect": {
+              "light_main": false,
+              "light_night": true
+            }
+          },
+          {
+            "name": "23:59:59 night light on",
+            "set": {
+              "rtc_tod": "TOD#23:59:59"
+            },
+            "expect": {
+              "light_night": true
+            }
+          },
+          {
+            "name": "00:00:00 still on across midnight",
+            "set": {
+              "rtc_tod": "TOD#00:00:00"
+            },
+            "expect": {
+              "light_night": true,
+              "light_main": false
+            }
+          },
+          {
+            "name": "Non-workday 10:00, stays off even when dark",
+            "set": {
+              "rtc_tod": "TOD#10:00:00",
+              "workday": false
+            },
+            "cycles": 3,
+            "expect": {
+              "light_main": false,
+              "light_night": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "Step 4: Manual extension for 30 minutes, and a new press starts again",
+      "concept": "The off-delay timer `TOF` starts timing only after its `IN` turns off, and it starts over when `IN` turns on again. That is exactly \"press again to count 30 minutes again\".",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare an `R_TRIG` to catch the rising edge of `manual`, then declare a `TOF`.\nConnect the `Q` of the `R_TRIG` to the `IN` of the `TOF`, and give `T#30m` to `PT`.\nThen holding the button down still counts as one press.\nAdd \"or the `Q` of the `TOF` is TRUE\" to `light_main`.\nManual extension is not limited by working hours.",
+      "check_scenario": {
+        "scan_ms": 1000,
+        "invariants": [
+          {
+            "name": "Night light decided by the time period",
+            "expr": "light_night = (rtc_tod >= TOD#18:00:00 OR rtc_tod < TOD#06:00:00)"
+          },
+          {
+            "name": "Night light off in the daytime",
+            "expr": "NOT (light_night AND rtc_tod >= TOD#06:00:00 AND rtc_tod < TOD#18:00:00)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "05:59:59 night light on",
+            "set": {
+              "rtc_tod": "TOD#05:59:59",
+              "workday": true
+            },
+            "cycles": 2,
+            "expect": {
+              "light_night": true,
+              "light_main": false
+            }
+          },
+          {
+            "name": "06:00:00 night light off",
+            "set": {
+              "rtc_tod": "TOD#06:00:00"
+            },
+            "expect": {
+              "light_night": false
+            }
+          },
+          {
+            "name": "07:00 dark for 70 seconds (before work)",
+            "set": {
+              "rtc_tod": "TOD#07:00:00",
+              "lux_low": true
+            },
+            "ms": 70000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "07:29:59 time period not reached yet",
+            "set": {
+              "rtc_tod": "TOD#07:29:59"
+            },
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "07:30:00 → main lighting on (low light state already active)",
+            "set": {
+              "rtc_tod": "TOD#07:30:00"
+            },
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "10:00 clouds clear, bright for 30 seconds, still on",
+            "set": {
+              "rtc_tod": "TOD#10:00:00",
+              "lux_low": false
+            },
+            "ms": 30000,
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "Bright for a full 60 seconds → off",
+            "ms": 32000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "Cloud shadow for 40 seconds, lighting stays off",
+            "set": {
+              "lux_low": true
+            },
+            "ms": 40000,
+            "expect": {
+              "light_main": false
+            },
+            "invariants": [
+              {
+                "name": "Less than 60 seconds, stays off",
+                "expr": "NOT light_main"
+              }
+            ]
+          },
+          {
+            "name": "Clouds clear for 20 seconds",
+            "set": {
+              "lux_low": false
+            },
+            "ms": 20000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "Dark again for 61 seconds → on (timing restarts)",
+            "set": {
+              "lux_low": true
+            },
+            "ms": 50000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "Dark for a full 60 seconds",
+            "ms": 12000,
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "17:59:59 still on",
+            "set": {
+              "rtc_tod": "TOD#17:59:59"
+            },
+            "expect": {
+              "light_main": true,
+              "light_night": false
+            }
+          },
+          {
+            "name": "18:00:00 main lighting off, night light on",
+            "set": {
+              "rtc_tod": "TOD#18:00:00"
+            },
+            "expect": {
+              "light_main": false,
+              "light_night": true
+            }
+          },
+          {
+            "name": "23:59:59 night light on",
+            "set": {
+              "rtc_tod": "TOD#23:59:59"
+            },
+            "expect": {
+              "light_night": true
+            }
+          },
+          {
+            "name": "00:00:00 still on across midnight",
+            "set": {
+              "rtc_tod": "TOD#00:00:00"
+            },
+            "expect": {
+              "light_night": true,
+              "light_main": false
+            }
+          },
+          {
+            "name": "Non-workday 10:00, stays off even when dark",
+            "set": {
+              "rtc_tod": "TOD#10:00:00",
+              "workday": false
+            },
+            "cycles": 3,
+            "expect": {
+              "light_main": false,
+              "light_night": false
+            }
+          },
+          {
+            "name": "Manual extension pressed → on",
+            "set": {
+              "manual": true
+            },
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "Released, still on after 20 minutes",
+            "set": {
+              "manual": false
+            },
+            "ms": 1200000,
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "Pressed again (30 minutes counted again)",
+            "set": {
+              "manual": true
+            },
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "Released, still on after 29 more minutes",
+            "set": {
+              "manual": false
+            },
+            "ms": 1740000,
+            "expect": {
+              "light_main": true
+            },
+            "invariants": [
+              {
+                "name": "Always on during manual extension",
+                "expr": "light_main"
+              }
+            ]
+          },
+          {
+            "name": "Full 30 minutes → off",
+            "ms": 62000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "Late night 22:00, manual extension also turns it on",
+            "set": {
+              "rtc_tod": "TOD#22:00:00",
+              "manual": true
+            },
+            "expect": {
+              "light_main": true,
+              "light_night": true
+            }
+          },
+          {
+            "name": "Button held down: counts only once, off after 30 minutes",
+            "ms": 1860000,
+            "expect": {
+              "light_main": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 1000,
     "invariants": [

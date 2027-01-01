@@ -107,7 +107,1137 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_28\nVAR_INPUT\n  start : BOOL;  (* Start continuous cycle *)\n  stop : BOOL;  (* Cycle stop *)\n  index_sw : BOOL;  (* Index position switch (TRUE at a station) *)\n  clamped : BOOL;  (* Clamped in position *)\n  reset : BOOL;  (* Fault reset *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;  (* Indexing motor *)\n  clamp : BOOL;  (* Clamp valve *)\n  drill : BOOL;  (* Drill *)\n  station : INT;  (* Current station 0–7 *)\n  fault : BOOL;  (* Timeout fault *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM RotaryIndexer\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\n  index_sw : BOOL;\n  clamped : BOOL;\n  reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;\n  clamp : BOOL;\n  drill : BOOL;\n  station : INT;\n  fault : BOOL;\nEND_VAR\nVAR\n  state : INT;        (* 0 standby, 1 leave station, 2 find station, 3 clamping, 4 machining, 5 unclamping, 9 fault *)\n  start_edge : R_TRIG;\n  reset_edge : R_TRIG;\n  stop_req : BOOL;\n  idx_t : TON;        (* Indexing timeout 3 s *)\n  cl_t : TON;         (* Clamping/unclamping timeout 2 s *)\n  drill_t : TON;      (* Machining 1 s *)\nEND_VAR\n\nstart_edge(CLK := start);\nreset_edge(CLK := reset);\nidx_t(IN := state = 1 OR state = 2, PT := T#3s);\ncl_t(IN := state = 3 OR state = 5, PT := T#2s);\ndrill_t(IN := state = 4, PT := T#1s);\n\nIF stop THEN\n  stop_req := TRUE;\nEND_IF;\nIF (idx_t.Q OR cl_t.Q) AND state <> 9 THEN\n  state := 9;\n  fault := TRUE;\nEND_IF;\n\nCASE state OF\n  0:\n    motor := FALSE;\n    clamp := FALSE;\n    drill := FALSE;\n    IF start_edge.Q THEN\n      stop_req := FALSE;\n      state := 1;\n    END_IF;\n  1:\n    motor := TRUE;\n    IF NOT index_sw THEN\n      state := 2;\n    END_IF;\n  2:\n    motor := TRUE;\n    IF index_sw THEN\n      motor := FALSE;\n      station := (station + 1) MOD 8;\n      state := 3;\n    END_IF;\n  3:\n    clamp := TRUE;\n    IF clamped THEN\n      state := 4;\n    END_IF;\n  4:\n    drill := TRUE;\n    IF drill_t.Q THEN\n      drill := FALSE;\n      state := 5;\n    END_IF;\n  5:\n    clamp := FALSE;\n    IF NOT clamped THEN\n      IF stop_req THEN\n        state := 0;\n      ELSE\n        state := 1;\n      END_IF;\n    END_IF;\n  9:\n    motor := FALSE;\n    drill := FALSE;   (* Clamp valve keeps the state it had at the fault *)\n    IF reset_edge.Q THEN\n      fault := FALSE;\n      clamp := FALSE;\n      state := 0;\n    END_IF;\nEND_CASE;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Turn to the next station and stop",
+      "concept": "When the table starts to turn, the position switch is still on at the current station. So first wait for it to turn off, then wait for it to turn on again: two states. Otherwise the program thinks it has arrived before the motor has even moved.",
+      "instruction_ld": "This exercise has many steps, so it is better to switch to ST to write it.",
+      "instruction_st": "Declare `state : INT`.\nDeclare an `R_TRIG` to catch the rising edge of `start`, and write it before the `CASE`.\n`CASE state OF`:\n0: on a rising edge, go to 1.\n1: if `index_sw` is FALSE, go to 2.\n2: if `index_sw` is TRUE, change `station` to `(station + 1) MOD 8` and go to 3.\nAfter the `CASE`, write `motor := state = 1 OR state = 2;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "No clamping while turning",
+            "expr": "NOT (motor AND clamp)"
+          },
+          {
+            "name": "Drill only when clamped in position",
+            "expr": "NOT drill OR clamped"
+          },
+          {
+            "name": "Actions stop during a fault",
+            "expr": "NOT (fault AND (motor OR drill))"
+          },
+          {
+            "name": "Station range",
+            "expr": "station >= 0 AND station <= 7"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Standby at a station",
+            "set": {
+              "index_sw": true
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "station": 0
+            }
+          },
+          {
+            "name": "Start → indexing",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Station 1: leaves the position switch",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 1: in position → motor stops in the same scan cycle",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Clamp, machine, unclamp, then go to the next station",
+      "concept": "Every action must be confirmed by a sensor; do not guess from time alone. The drill must also check `clamped` once more: never drill a workpiece that is not clamped.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare a `TON` and write it before the `CASE`, with `state = 4` for its `IN` and `T#1s` for `PT`.\n3: set `clamp` to TRUE; if `clamped` is TRUE, go to 4.\n4: when the time is up, go to 5.\n5: set `clamp` to FALSE; if `clamped` is FALSE, go back to 1.\nAfter the `CASE`, write `drill := state = 4 AND clamped;`.\nIn this step, change `clamp` only in 3 and 5.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "No clamping while turning",
+            "expr": "NOT (motor AND clamp)"
+          },
+          {
+            "name": "Drill only when clamped in position",
+            "expr": "NOT drill OR clamped"
+          },
+          {
+            "name": "Actions stop during a fault",
+            "expr": "NOT (fault AND (motor OR drill))"
+          },
+          {
+            "name": "Station range",
+            "expr": "station >= 0 AND station <= 7"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Standby at a station",
+            "set": {
+              "index_sw": true
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "station": 0,
+              "fault": false
+            }
+          },
+          {
+            "name": "Start → indexing",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true,
+              "clamp": false
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Station 1: leaves the position switch",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 1: in position → motor stops in the same scan cycle",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 1
+            }
+          },
+          {
+            "name": "Station 1: clamping",
+            "cycles": 3,
+            "expect": {
+              "clamp": true,
+              "drill": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "Station 1: clamped in position → machining",
+            "set": {
+              "clamped": true
+            },
+            "cycles": 3,
+            "expect": {
+              "drill": true,
+              "clamp": true
+            }
+          },
+          {
+            "name": "Station 1: machining ends after 1 second → unclamping",
+            "ms": 1300,
+            "expect": {
+              "drill": false,
+              "clamp": false
+            }
+          },
+          {
+            "name": "Station 1: fully unclamped",
+            "set": {
+              "clamped": false
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 2: leaves the position switch",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 2: in position → motor stops in the same scan cycle",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 2
+            }
+          },
+          {
+            "name": "Station 2: clamping",
+            "cycles": 3,
+            "expect": {
+              "clamp": true,
+              "drill": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "Station 2: clamped in position → machining",
+            "set": {
+              "clamped": true
+            },
+            "cycles": 3,
+            "expect": {
+              "drill": true,
+              "clamp": true
+            }
+          },
+          {
+            "name": "Station 2: machining ends after 1 second → unclamping",
+            "ms": 1300,
+            "expect": {
+              "drill": false,
+              "clamp": false
+            }
+          },
+          {
+            "name": "Station 2: fully unclamped",
+            "set": {
+              "clamped": false
+            },
+            "cycles": 2,
+            "expect": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: On stop, finish this station first",
+      "concept": "The machine must not stop in the middle of machining. So first remember that someone pressed stop, and look at it again after unclamping.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare `stop_req : BOOL`; if `stop` is TRUE, set it to TRUE.\n5: when `clamped` is FALSE, go back to 0 if `stop_req` is TRUE, and go back to 1 only if it is FALSE.\n0: when there is a rising edge and you go to 1, clear `stop_req`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "No clamping while turning",
+            "expr": "NOT (motor AND clamp)"
+          },
+          {
+            "name": "Drill only when clamped in position",
+            "expr": "NOT drill OR clamped"
+          },
+          {
+            "name": "Actions stop during a fault",
+            "expr": "NOT (fault AND (motor OR drill))"
+          },
+          {
+            "name": "Station range",
+            "expr": "station >= 0 AND station <= 7"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Standby at a station",
+            "set": {
+              "index_sw": true
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "station": 0,
+              "fault": false
+            }
+          },
+          {
+            "name": "Start → indexing",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true,
+              "clamp": false
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Station 1: leaves the position switch",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 1: in position → motor stops in the same scan cycle",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 1
+            }
+          },
+          {
+            "name": "Station 1: clamping",
+            "cycles": 3,
+            "expect": {
+              "clamp": true,
+              "drill": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "Station 1: clamped in position → machining",
+            "set": {
+              "clamped": true
+            },
+            "cycles": 3,
+            "expect": {
+              "drill": true,
+              "clamp": true
+            }
+          },
+          {
+            "name": "Station 1: machining ends after 1 second → unclamping",
+            "ms": 1300,
+            "expect": {
+              "drill": false,
+              "clamp": false
+            }
+          },
+          {
+            "name": "Station 1: fully unclamped",
+            "set": {
+              "clamped": false
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 2: leaves the position switch",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 2: in position → motor stops in the same scan cycle",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 2
+            }
+          },
+          {
+            "name": "Station 2: clamping",
+            "cycles": 3,
+            "expect": {
+              "clamp": true,
+              "drill": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "Station 2: clamped in position → machining",
+            "set": {
+              "clamped": true
+            },
+            "cycles": 3,
+            "expect": {
+              "drill": true,
+              "clamp": true
+            }
+          },
+          {
+            "name": "Station 2: machining ends after 1 second → unclamping",
+            "ms": 1300,
+            "expect": {
+              "drill": false,
+              "clamp": false
+            }
+          },
+          {
+            "name": "Station 2: fully unclamped",
+            "set": {
+              "clamped": false
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "Stop pressed while indexing to the next station",
+            "set": {
+              "stop": true
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Release stop",
+            "set": {
+              "stop": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Station 3: leaves the position switch",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 3: in position → motor stops in the same scan cycle",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 3
+            }
+          },
+          {
+            "name": "Station 3: clamping",
+            "cycles": 3,
+            "expect": {
+              "clamp": true,
+              "drill": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "Station 3: clamped in position → machining",
+            "set": {
+              "clamped": true
+            },
+            "cycles": 3,
+            "expect": {
+              "drill": true,
+              "clamp": true
+            }
+          },
+          {
+            "name": "Station 3: machining ends after 1 second → unclamping",
+            "ms": 1300,
+            "expect": {
+              "drill": false,
+              "clamp": false
+            }
+          },
+          {
+            "name": "Station 3: fully unclamped",
+            "set": {
+              "clamped": false
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "clamp": false,
+              "station": 3
+            }
+          },
+          {
+            "name": "Stops in standby",
+            "cycles": 5,
+            "expect": {
+              "motor": false,
+              "station": 3
+            }
+          },
+          {
+            "name": "Start again",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true
+            },
+            "cycles": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "Step 4: Waiting too long is a fault",
+      "concept": "If a switch breaks or the mechanism jams, the sensor signal never comes and the program waits forever. So every wait needs a time limit.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare two more `TON`s and an `R_TRIG` that catches `reset`, and write them all before the `CASE`.\nOne `TON` has `state = 1 OR state = 2` for its `IN`, for 3 seconds, and the other has `state = 3 OR state = 5`, for 2 seconds.\nThen, also before the `CASE`, write: when either time is up, set `fault` to TRUE and change `state` to 9.\n9: only a rising edge of `reset` clears `fault` and `clamp` and goes back to 0.\nDuring a fault, leave `clamp` alone, so that the workpiece does not come loose.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "No clamping while turning",
+            "expr": "NOT (motor AND clamp)"
+          },
+          {
+            "name": "Drill only when clamped in position",
+            "expr": "NOT drill OR clamped"
+          },
+          {
+            "name": "Actions stop during a fault",
+            "expr": "NOT (fault AND (motor OR drill))"
+          },
+          {
+            "name": "Station range",
+            "expr": "station >= 0 AND station <= 7"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Standby at a station",
+            "set": {
+              "index_sw": true
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "station": 0,
+              "fault": false
+            }
+          },
+          {
+            "name": "Start → indexing",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true,
+              "clamp": false
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Station 1: leaves the position switch",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 1: in position → motor stops in the same scan cycle",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 1
+            }
+          },
+          {
+            "name": "Station 1: clamping",
+            "cycles": 3,
+            "expect": {
+              "clamp": true,
+              "drill": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "Station 1: clamped in position → machining",
+            "set": {
+              "clamped": true
+            },
+            "cycles": 3,
+            "expect": {
+              "drill": true,
+              "clamp": true
+            }
+          },
+          {
+            "name": "Station 1: machining ends after 1 second → unclamping",
+            "ms": 1300,
+            "expect": {
+              "drill": false,
+              "clamp": false
+            }
+          },
+          {
+            "name": "Station 1: fully unclamped",
+            "set": {
+              "clamped": false
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 2: leaves the position switch",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 2: in position → motor stops in the same scan cycle",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 2
+            }
+          },
+          {
+            "name": "Station 2: clamping",
+            "cycles": 3,
+            "expect": {
+              "clamp": true,
+              "drill": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "Station 2: clamped in position → machining",
+            "set": {
+              "clamped": true
+            },
+            "cycles": 3,
+            "expect": {
+              "drill": true,
+              "clamp": true
+            }
+          },
+          {
+            "name": "Station 2: machining ends after 1 second → unclamping",
+            "ms": 1300,
+            "expect": {
+              "drill": false,
+              "clamp": false
+            }
+          },
+          {
+            "name": "Station 2: fully unclamped",
+            "set": {
+              "clamped": false
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Stop pressed while indexing to the next station",
+            "set": {
+              "stop": true
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Release stop",
+            "set": {
+              "stop": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Station 3: leaves the position switch",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 3: in position → motor stops in the same scan cycle",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 3
+            }
+          },
+          {
+            "name": "Station 3: clamping",
+            "cycles": 3,
+            "expect": {
+              "clamp": true,
+              "drill": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "Station 3: clamped in position → machining",
+            "set": {
+              "clamped": true
+            },
+            "cycles": 3,
+            "expect": {
+              "drill": true,
+              "clamp": true
+            }
+          },
+          {
+            "name": "Station 3: machining ends after 1 second → unclamping",
+            "ms": 1300,
+            "expect": {
+              "drill": false,
+              "clamp": false
+            }
+          },
+          {
+            "name": "Station 3: fully unclamped",
+            "set": {
+              "clamped": false
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "clamp": false,
+              "station": 3
+            }
+          },
+          {
+            "name": "Stops in standby",
+            "cycles": 5,
+            "expect": {
+              "motor": false,
+              "station": 3
+            }
+          },
+          {
+            "name": "Start again",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Leaves the station",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 3
+          },
+          {
+            "name": "Position switch failure: no station found within 3 seconds → fault",
+            "ms": 3200,
+            "expect": {
+              "fault": true,
+              "motor": false
+            }
+          },
+          {
+            "name": "Start has no effect during a fault",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "fault": true
+            }
+          },
+          {
+            "name": "Reset → standby, station kept",
+            "set": {
+              "start": false,
+              "reset": true,
+              "index_sw": true
+            },
+            "expect": {
+              "fault": false,
+              "motor": false,
+              "station": 3
+            }
+          },
+          {
+            "name": "Release reset",
+            "set": {
+              "reset": false
+            },
+            "cycles": 2,
+            "expect": {
+              "fault": false
+            }
+          },
+          {
+            "name": "Start over",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Leaves the station",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 3
+          },
+          {
+            "name": "Reaches station 4",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 4
+            }
+          },
+          {
+            "name": "No clamped in position signal, 2-second timeout → fault",
+            "ms": 2500,
+            "expect": {
+              "fault": true,
+              "drill": false,
+              "motor": false,
+              "clamp": true
+            },
+            "invariants": [
+              {
+                "name": "No machining when not clamped",
+                "expr": "NOT drill"
+              }
+            ]
+          },
+          {
+            "name": "Clamp valve keeps its state during the fault",
+            "ms": 1000,
+            "expect": {
+              "clamp": true,
+              "fault": true
+            }
+          },
+          {
+            "name": "Reset → clamp released",
+            "set": {
+              "reset": true
+            },
+            "expect": {
+              "fault": false,
+              "clamp": false,
+              "station": 4
+            }
+          },
+          {
+            "name": "Release reset, run to station 7",
+            "set": {
+              "reset": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Start",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "motor": true
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Station 5: leaves the position switch",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 5: in position → motor stops in the same scan cycle",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 5
+            }
+          },
+          {
+            "name": "Station 5: clamping",
+            "cycles": 3,
+            "expect": {
+              "clamp": true,
+              "drill": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "Station 5: clamped in position → machining",
+            "set": {
+              "clamped": true
+            },
+            "cycles": 3,
+            "expect": {
+              "drill": true,
+              "clamp": true
+            }
+          },
+          {
+            "name": "Station 5: machining ends after 1 second → unclamping",
+            "ms": 1300,
+            "expect": {
+              "drill": false,
+              "clamp": false
+            }
+          },
+          {
+            "name": "Station 5: fully unclamped",
+            "set": {
+              "clamped": false
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Station 6: leaves the position switch",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 6: in position → motor stops in the same scan cycle",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 6
+            }
+          },
+          {
+            "name": "Station 6: clamping",
+            "cycles": 3,
+            "expect": {
+              "clamp": true,
+              "drill": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "Station 6: clamped in position → machining",
+            "set": {
+              "clamped": true
+            },
+            "cycles": 3,
+            "expect": {
+              "drill": true,
+              "clamp": true
+            }
+          },
+          {
+            "name": "Station 6: machining ends after 1 second → unclamping",
+            "ms": 1300,
+            "expect": {
+              "drill": false,
+              "clamp": false
+            }
+          },
+          {
+            "name": "Station 6: fully unclamped",
+            "set": {
+              "clamped": false
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Station 7: leaves the position switch",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 7: in position → motor stops in the same scan cycle",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 7
+            }
+          },
+          {
+            "name": "Station 7: clamping",
+            "cycles": 3,
+            "expect": {
+              "clamp": true,
+              "drill": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "Station 7: clamped in position → machining",
+            "set": {
+              "clamped": true
+            },
+            "cycles": 3,
+            "expect": {
+              "drill": true,
+              "clamp": true
+            }
+          },
+          {
+            "name": "Station 7: machining ends after 1 second → unclamping",
+            "ms": 1300,
+            "expect": {
+              "drill": false,
+              "clamp": false
+            }
+          },
+          {
+            "name": "Station 7: fully unclamped",
+            "set": {
+              "clamped": false
+            },
+            "cycles": 2
+          },
+          {
+            "name": "Station 0: leaves the position switch",
+            "set": {
+              "start": false,
+              "index_sw": false
+            },
+            "cycles": 5,
+            "expect": {
+              "motor": true
+            }
+          },
+          {
+            "name": "Station 0: in position → motor stops in the same scan cycle",
+            "set": {
+              "index_sw": true
+            },
+            "expect": {
+              "motor": false,
+              "station": 0
+            }
+          },
+          {
+            "name": "Station 0: clamping",
+            "cycles": 3,
+            "expect": {
+              "clamp": true,
+              "drill": false,
+              "motor": false
+            }
+          },
+          {
+            "name": "Station 0: clamped in position → machining",
+            "set": {
+              "clamped": true
+            },
+            "cycles": 3,
+            "expect": {
+              "drill": true,
+              "clamp": true
+            }
+          },
+          {
+            "name": "Station 0: machining ends after 1 second → unclamping",
+            "ms": 1300,
+            "expect": {
+              "drill": false,
+              "clamp": false
+            }
+          },
+          {
+            "name": "Station 0: fully unclamped",
+            "set": {
+              "clamped": false
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": true,
+              "station": 0
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

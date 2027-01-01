@@ -15,6 +15,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from exercises_extra import build_extra  # noqa: E402
+from exercises_guides import GUIDES, check_guide  # noqa: E402
 from i18n_exercises import CODE_KEYS, HAN, load_table, strip_comments, translate, units
 
 
@@ -1443,14 +1444,18 @@ def opening_diagnostics(ex: dict[str, Any]) -> list[str]:
     學生載入參考解卻看到提醒，會以為是程式有問題。變數取了 IEC 61131-3 的關鍵字（`step`、`action`…）就會這樣。
     用的是工作台編譯時的同一個檢查；呼叫前 plc_st 要已經在 sys.path 上。
     """
-    from plc_st.checker import check as check_st
-
     return [
-        f"{name}第 {issue.line} 行（{issue.severity}）：{issue.msg}"
+        f"{name}{text}"
         for key, name in (("reference_st", "參考解"), ("starter_st", "起始程式"))
         if ex.get(key)
-        for issue in check_st(ex[key], profile="iec")
+        for text in code_diagnostics(ex[key])
     ]
+
+
+def code_diagnostics(code: str) -> list[str]:
+    from plc_st.checker import check as check_st
+
+    return [f"第 {issue.line} 行（{issue.severity}）：{issue.msg}" for issue in check_st(code, profile="iec")]
 
 
 def main() -> None:
@@ -1530,7 +1535,7 @@ def main() -> None:
             "starter_ld": ov.get("starter_ld"),
             "starter_st": starter_st,
             "reference_st": ref_st,
-            "guided_steps": ov.get("guided_steps", []),
+            "guided_steps": GUIDES[ex_id].build(scen) if ex_id in GUIDES else ov.get("guided_steps", []),
             "scenario": scen,
         }
         # Resolve "full" shortcut in guided_steps
@@ -1580,6 +1585,10 @@ def main() -> None:
         sys.path.insert(0, str(args.plc_st_root))
         from plc_st.scenario import run_scenario_full
 
+        def passes(code: str, scenario: dict[str, Any]) -> bool:
+            ran = run_scenario_full(code, scenario, profile="iec", budget_s=3.0).get("steps")
+            return bool(ran) and all(s.get("passed") for s in ran)
+
         if missing:
             raise RuntimeError(f"{len(missing)} 句題庫文字還沒有英文，補到 tools/i18n/exercises_en.json：{missing[:5]}")
         if unused:
@@ -1597,14 +1606,18 @@ def main() -> None:
                 steps = res.get("steps") or []
                 if not all(s.get("passed") for s in steps):
                     raise RuntimeError(f"Reference failed for {ex['exercise_id']}{label}: {[s for s in steps if not s.get('passed')]}")
-                broken = ex["tier"] == "debug" and run_scenario_full(ex["starter_st"], ex["scenario"], profile="iec", budget_s=3.0)
-                if broken and all(s.get("passed") for s in broken.get("steps") or []):
+                if ex["tier"] == "debug" and passes(ex["starter_st"], ex["scenario"]):
                     raise RuntimeError(f"{ex['exercise_id']}{label} 是除錯練習，但附的程式沒有錯（情境直接通過），學生沒有東西可以修")
+                if ex["exercise_id"] in GUIDES:
+                    odd = check_guide(ex, passes, code_diagnostics)
+                    if odd:
+                        raise RuntimeError(f"{ex['exercise_id']}{label} 的分步引導走不通：{'；'.join(odd)}")
                 noisy = opening_diagnostics(ex)
                 if noisy:
                     raise RuntimeError(f"{ex['exercise_id']}{label} 一載入診斷列就有訊息，參考解和起始程式都不能有：{'；'.join(noisy)}")
         print(f"Verified all {len(exercises)} reference solutions PASS 100%!")
         print("參考解和起始程式載入時都沒有診斷訊息。")
+        print(f"{len(GUIDES)} 題實戰挑戰的分步引導：照著做到哪一步，就剛好通過到哪一步。")
     elif missing:
         print(f"注意：{len(missing)} 句題庫文字還沒有英文，英文版會顯示中文。")
 

@@ -129,7 +129,576 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_13\nVAR_INPUT\n  call1 : BOOL;  (* Floor 1 call *)\n  call2 : BOOL;  (* Floor 2 call *)\n  call3 : BOOL;  (* Floor 3 call *)\n  at1 : BOOL;  (* Floor 1 position *)\n  at2 : BOOL;  (* Floor 2 position *)\n  at3 : BOOL;  (* Floor 3 position *)\nEND_VAR\nVAR_OUTPUT\n  up : BOOL;  (* Going up *)\n  down : BOOL;  (* Going down *)\n  door_open : BOOL;  (* Open door *)\n  cur_floor : INT;  (* Current floor *)\n  lamp1 : BOOL;  (* Floor 1 registration lamp *)\n  lamp2 : BOOL;  (* Floor 2 registration lamp *)\n  lamp3 : BOOL;  (* Floor 3 registration lamp *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM Elevator3F\nVAR_INPUT\n  call1 : BOOL;\n  call2 : BOOL;\n  call3 : BOOL;\n  at1 : BOOL;\n  at2 : BOOL;\n  at3 : BOOL;\nEND_VAR\nVAR_OUTPUT\n  up : BOOL;\n  down : BOOL;\n  door_open : BOOL;\n  cur_floor : INT;\n  lamp1 : BOOL;\n  lamp2 : BOOL;\n  lamp3 : BOOL;\nEND_VAR\nVAR\n  state : INT;     (* 0 stopped with door closed 1 going up 2 going down 3 door open *)\n  req1 : BOOL;\n  req2 : BOOL;\n  req3 : BOOL;\n  door_t : TON;\nEND_VAR\n\nIF at1 THEN\n  cur_floor := 1;\nELSIF at2 THEN\n  cur_floor := 2;\nELSIF at3 THEN\n  cur_floor := 3;\nEND_IF;\n\nIF call1 THEN req1 := TRUE; END_IF;\nIF call2 THEN req2 := TRUE; END_IF;\nIF call3 THEN req3 := TRUE; END_IF;\n\ndoor_t(IN := state = 3, PT := T#3s);\n\nCASE state OF\n  0:\n    IF (at1 AND req1) OR (at2 AND req2) OR (at3 AND req3) THEN\n      state := 3;\n    ELSIF (cur_floor = 1 AND (req2 OR req3)) OR (cur_floor = 2 AND req3) THEN\n      state := 1;\n    ELSIF (cur_floor = 3 AND (req1 OR req2)) OR (cur_floor = 2 AND req1) THEN\n      state := 2;\n    END_IF;\n  1:\n    IF at3 OR (at2 AND req2) THEN\n      state := 3;\n    END_IF;\n  2:\n    IF at1 OR (at2 AND req2) THEN\n      state := 3;\n    END_IF;\n  3:\n    IF door_t.Q THEN\n      state := 0;\n    END_IF;\nEND_CASE;\n\nIF state = 3 THEN\n  IF at1 THEN req1 := FALSE; END_IF;\n  IF at2 THEN req2 := FALSE; END_IF;\n  IF at3 THEN req3 := FALSE; END_IF;\nEND_IF;\n\nup := state = 1;\ndown := state = 2;\ndoor_open := state = 3;\nlamp1 := req1;\nlamp2 := req2;\nlamp3 := req3;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Remember who pressed, and remember the floor",
+      "concept": "After a button is released, you still need to know that someone is waiting, so each floor needs its own memory. A floor switch is TRUE only when the car is exactly at that floor. Between floors all three are FALSE, so you must remember the floor too.",
+      "instruction_ld": "This exercise has many steps, so it is better to switch to ST to write it.",
+      "instruction_st": "Declare `req1`, `req2` and `req3`, all `BOOL`.\nIf `call1` is TRUE, set `req1` to TRUE; do the same for the other two floors.\nIf one of `at1`, `at2` and `at3` is TRUE, change `cur_floor` to that floor. If none of them is TRUE, leave it alone.\nAt the very end of the program, write `lamp1 := req1;`, and do the same for the other two lamps.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Up and down never together",
+            "expr": "NOT (up AND down)"
+          },
+          {
+            "name": "No travel with the door open",
+            "expr": "NOT (door_open AND (up OR down))"
+          },
+          {
+            "name": "No going up at floor 3",
+            "expr": "NOT (up AND at3)"
+          },
+          {
+            "name": "No going down at floor 1",
+            "expr": "NOT (down AND at1)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-on at floor 1",
+            "set": {
+              "at1": true
+            },
+            "cycles": 2,
+            "expect": {
+              "cur_floor": 1
+            }
+          },
+          {
+            "name": "Press the calls for floors 2 and 3 once",
+            "set": {
+              "call2": true,
+              "call3": true
+            },
+            "expect": {
+              "lamp2": true,
+              "lamp3": true
+            }
+          },
+          {
+            "name": "Release the buttons, the lamps must stay on",
+            "set": {
+              "call2": false,
+              "call3": false
+            },
+            "cycles": 3,
+            "expect": {
+              "lamp2": true,
+              "lamp3": true
+            }
+          },
+          {
+            "name": "Leaves floor 1, all three floor switches are off",
+            "set": {
+              "at1": false
+            },
+            "cycles": 3,
+            "expect": {
+              "cur_floor": 1,
+              "lamp2": true,
+              "lamp3": true
+            }
+          },
+          {
+            "name": "Reaches floor 2",
+            "set": {
+              "at2": true
+            },
+            "expect": {
+              "cur_floor": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: A call on the same floor opens the door for 3 seconds",
+      "concept": "Divide the elevator into four states: 0 stopped, 1 going up, 2 going down, 3 door open. Do stopped and door open first. As soon as the door opens, the call for that floor is done, so its lamp must turn off.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare `state : INT`.\nDeclare a `TON` and write it before the `CASE`, with `state = 3` for its `IN` and `T#3s` for `PT`.\n`CASE state OF`:\n0: if the current floor has a registered call, go to 3.\n3: when the time is up, go back to 0.\nAfter the `CASE`: while `state = 3`, clear the `req` of the current floor and keep the others; then write `door_open := state = 3;`.\nKeep the three lamps at the very end, so that the lamp turns off in the same scan in which the door opens.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Up and down never together",
+            "expr": "NOT (up AND down)"
+          },
+          {
+            "name": "No travel with the door open",
+            "expr": "NOT (door_open AND (up OR down))"
+          },
+          {
+            "name": "No going up at floor 3",
+            "expr": "NOT (up AND at3)"
+          },
+          {
+            "name": "No going down at floor 1",
+            "expr": "NOT (down AND at1)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-on at floor 1",
+            "set": {
+              "at1": true
+            },
+            "cycles": 2,
+            "expect": {
+              "cur_floor": 1,
+              "up": false,
+              "down": false,
+              "door_open": false
+            }
+          },
+          {
+            "name": "Floor 1 call → door opens",
+            "set": {
+              "call1": true
+            },
+            "expect": {
+              "door_open": true,
+              "lamp1": false
+            }
+          },
+          {
+            "name": "At 2 seconds, the door is still open",
+            "set": {
+              "call1": false
+            },
+            "ms": 2000,
+            "expect": {
+              "door_open": true
+            }
+          },
+          {
+            "name": "Door closes after 3 seconds",
+            "set": {
+              "call1": false
+            },
+            "ms": 1500,
+            "expect": {
+              "door_open": false,
+              "up": false
+            }
+          },
+          {
+            "name": "Floors 1 and 2 pressed together, only the floor 1 lamp turns off",
+            "set": {
+              "call1": true,
+              "call2": true
+            },
+            "expect": {
+              "door_open": true,
+              "lamp1": false,
+              "lamp2": true
+            }
+          },
+          {
+            "name": "The door opens a second time, and again stays open for 3 seconds",
+            "set": {
+              "call1": false,
+              "call2": false
+            },
+            "ms": 2000,
+            "expect": {
+              "door_open": true,
+              "lamp2": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Going up, stop only at floors with a call",
+      "concept": "Decide the direction only when the car is stopped, and do not change it on the way. First check whether to open the door at this floor, then check whether anyone is calling from above. When passing floor 2, stop only if it has a call; always stop at floor 3.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "0: if this floor has no call but a floor above does, go to 1.\n1: if `at3` is TRUE, or `at2` is TRUE and there is a `req2`, go to 3.\nAfter the `CASE`, write `up := state = 1;`, so the motor stops in the same scan in which the car arrives.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Up and down never together",
+            "expr": "NOT (up AND down)"
+          },
+          {
+            "name": "No travel with the door open",
+            "expr": "NOT (door_open AND (up OR down))"
+          },
+          {
+            "name": "No going up at floor 3",
+            "expr": "NOT (up AND at3)"
+          },
+          {
+            "name": "No going down at floor 1",
+            "expr": "NOT (down AND at1)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-on at floor 1",
+            "set": {
+              "at1": true
+            },
+            "cycles": 2,
+            "expect": {
+              "cur_floor": 1,
+              "up": false,
+              "down": false,
+              "door_open": false
+            }
+          },
+          {
+            "name": "Floor 1 call → door opens",
+            "set": {
+              "call1": true
+            },
+            "expect": {
+              "door_open": true,
+              "lamp1": false
+            }
+          },
+          {
+            "name": "Door closes after 3 seconds",
+            "set": {
+              "call1": false
+            },
+            "ms": 3500,
+            "expect": {
+              "door_open": false,
+              "up": false
+            }
+          },
+          {
+            "name": "Floor 3 call → going up",
+            "set": {
+              "call3": true
+            },
+            "expect": {
+              "up": true,
+              "lamp3": true,
+              "door_open": false
+            }
+          },
+          {
+            "name": "Leaves floor 1",
+            "set": {
+              "call3": false,
+              "at1": false
+            },
+            "cycles": 5,
+            "expect": {
+              "up": true,
+              "cur_floor": 1
+            }
+          },
+          {
+            "name": "Passes floor 2 without stopping",
+            "set": {
+              "at2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "up": true,
+              "cur_floor": 2,
+              "door_open": false
+            }
+          },
+          {
+            "name": "Leaves floor 2",
+            "set": {
+              "at2": false
+            },
+            "cycles": 3,
+            "expect": {
+              "up": true
+            }
+          },
+          {
+            "name": "Reaches floor 3 → stops and opens the door",
+            "set": {
+              "at3": true
+            },
+            "expect": {
+              "up": false,
+              "door_open": true,
+              "cur_floor": 3,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "Door closes, move the car back to floor 1 and start over",
+            "set": {
+              "at3": false,
+              "at1": true
+            },
+            "ms": 3500,
+            "expect": {
+              "door_open": false,
+              "up": false,
+              "cur_floor": 1
+            }
+          },
+          {
+            "name": "Calls from floors 2 and 3, going up",
+            "set": {
+              "call2": true,
+              "call3": true
+            },
+            "expect": {
+              "up": true
+            }
+          },
+          {
+            "name": "Leaves floor 1",
+            "set": {
+              "call2": false,
+              "call3": false,
+              "at1": false
+            },
+            "cycles": 3,
+            "expect": {
+              "up": true
+            }
+          },
+          {
+            "name": "Floor 2 has a call, stops and opens the door",
+            "set": {
+              "at2": true
+            },
+            "expect": {
+              "up": false,
+              "door_open": true,
+              "lamp2": false,
+              "lamp3": true
+            }
+          },
+          {
+            "name": "After the door closes, continues to floor 3",
+            "set": {},
+            "ms": 3500,
+            "expect": {
+              "up": true,
+              "door_open": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "Step 4: Going down",
+      "concept": "Going down mirrors going up. The exercise says to go up first when there are calls both above and below, so write the condition for down after the one for up.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "0: add one more `ELSIF`: if a floor below has a call, go to 2.\n2: if `at1` is TRUE, or `at2` is TRUE and there is a `req2`, go to 3.\nAfter the `CASE`, write `down := state = 2;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Up and down never together",
+            "expr": "NOT (up AND down)"
+          },
+          {
+            "name": "No travel with the door open",
+            "expr": "NOT (door_open AND (up OR down))"
+          },
+          {
+            "name": "No going up at floor 3",
+            "expr": "NOT (up AND at3)"
+          },
+          {
+            "name": "No going down at floor 1",
+            "expr": "NOT (down AND at1)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-on at floor 1",
+            "set": {
+              "at1": true
+            },
+            "cycles": 2,
+            "expect": {
+              "cur_floor": 1,
+              "up": false,
+              "down": false,
+              "door_open": false
+            }
+          },
+          {
+            "name": "Floor 1 call → door opens",
+            "set": {
+              "call1": true
+            },
+            "expect": {
+              "door_open": true,
+              "lamp1": false
+            }
+          },
+          {
+            "name": "Door closes after 3 seconds",
+            "set": {
+              "call1": false
+            },
+            "ms": 3500,
+            "expect": {
+              "door_open": false,
+              "up": false
+            }
+          },
+          {
+            "name": "Floor 3 call → going up",
+            "set": {
+              "call3": true
+            },
+            "expect": {
+              "up": true,
+              "lamp3": true,
+              "door_open": false
+            }
+          },
+          {
+            "name": "Leaves floor 1",
+            "set": {
+              "call3": false,
+              "at1": false
+            },
+            "cycles": 5,
+            "expect": {
+              "up": true,
+              "cur_floor": 1
+            }
+          },
+          {
+            "name": "Passes floor 2 without stopping",
+            "set": {
+              "at2": true
+            },
+            "cycles": 1,
+            "expect": {
+              "up": true,
+              "cur_floor": 2,
+              "door_open": false
+            }
+          },
+          {
+            "name": "Leaves floor 2",
+            "set": {
+              "at2": false
+            },
+            "cycles": 3,
+            "expect": {
+              "up": true
+            }
+          },
+          {
+            "name": "Reaches floor 3 → stops and opens the door",
+            "set": {
+              "at3": true
+            },
+            "expect": {
+              "up": false,
+              "door_open": true,
+              "cur_floor": 3,
+              "lamp3": false
+            }
+          },
+          {
+            "name": "Calls from floors 1 and 2 while the door is open",
+            "set": {
+              "call1": true,
+              "call2": true
+            },
+            "cycles": 2,
+            "expect": {
+              "door_open": true,
+              "down": false,
+              "lamp1": true,
+              "lamp2": true
+            }
+          },
+          {
+            "name": "Goes down after the door closes",
+            "set": {
+              "call1": false,
+              "call2": false
+            },
+            "ms": 3000,
+            "expect": {
+              "down": true,
+              "door_open": false
+            }
+          },
+          {
+            "name": "Leaves floor 3",
+            "set": {
+              "at3": false
+            },
+            "cycles": 3,
+            "expect": {
+              "down": true
+            }
+          },
+          {
+            "name": "Reaches floor 2 (call registered) and stops there",
+            "set": {
+              "at2": true
+            },
+            "expect": {
+              "down": false,
+              "door_open": true,
+              "lamp2": false,
+              "lamp1": true,
+              "cur_floor": 2
+            }
+          },
+          {
+            "name": "Continues to floor 1 after the door closes",
+            "ms": 3500,
+            "expect": {
+              "down": true,
+              "door_open": false
+            }
+          },
+          {
+            "name": "Leaves floor 2",
+            "set": {
+              "at2": false
+            },
+            "cycles": 2,
+            "expect": {
+              "down": true
+            }
+          },
+          {
+            "name": "Reaches floor 1",
+            "set": {
+              "at1": true
+            },
+            "expect": {
+              "down": false,
+              "door_open": true,
+              "lamp1": false,
+              "cur_floor": 1
+            }
+          },
+          {
+            "name": "Door closed, standby",
+            "ms": 3500,
+            "expect": {
+              "up": false,
+              "down": false,
+              "door_open": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

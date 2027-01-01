@@ -327,7 +327,7 @@ export const HomePage: React.FC<Props> = ({
                       {[
                         STATUS_TEXT[detailStatus],
                         tr('難度 {0} / 4', detail.difficulty),
-                        detail.guided_count ? tr('導引 {0} 步', detail.guided_count) : tr('挑戰題，沒有分步導引'),
+                        detail.guided_count ? tr('導引 {0} 步', detail.guided_count) : tr('沒有分步導引'),
                         hist && hist.attempts > 0
                           ? tr('測試 {0} 次，最佳 {1}/{2}', hist.attempts, hist.bestStepsPassed, hist.bestStepsTotal || '-')
                           : null,

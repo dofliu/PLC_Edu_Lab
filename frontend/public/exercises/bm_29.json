@@ -74,7 +74,627 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_29\nVAR_INPUT\n  rtc_tod : TOD;  (* 即時時鐘目前時間 *)\n  workday : BOOL;  (* 今天是工作日 *)\n  lux_low : BOOL;  (* 光感:照度不足 *)\n  manual : BOOL;  (* 手動延長按鈕 *)\nEND_VAR\nVAR_OUTPUT\n  light_main : BOOL;  (* 主照明 *)\n  light_night : BOOL;  (* 夜間安全燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM LightingSchedule\nVAR_INPUT\n  rtc_tod : TOD;\n  workday : BOOL;\n  lux_low : BOOL;\n  manual : BOOL;\nEND_VAR\nVAR_OUTPUT\n  light_main : BOOL;\n  light_night : BOOL;\nEND_VAR\nVAR\n  dark_on_t : TON;    (* 暗滿 60 s 成立 *)\n  dark_off_t : TON;   (* 亮滿 60 s 解除 *)\n  dark : BOOL;\n  man_edge : R_TRIG;\n  man_t : TOF;        (* 手動延長 30 分鐘,再按重新計時 *)\n  in_work : BOOL;\nEND_VAR\n\ndark_on_t(IN := lux_low AND NOT dark, PT := T#60s);\ndark_off_t(IN := NOT lux_low AND dark, PT := T#60s);\nIF dark_on_t.Q THEN\n  dark := TRUE;\nELSIF dark_off_t.Q THEN\n  dark := FALSE;\nEND_IF;\n\nman_edge(CLK := manual);\nman_t(IN := man_edge.Q, PT := T#30m);\n\nin_work := workday AND rtc_tod >= TOD#07:30:00 AND rtc_tod < TOD#18:00:00;\nlight_main := (in_work AND dark) OR man_t.Q;\nlight_night := rtc_tod >= TOD#18:00:00 OR rtc_tod < TOD#06:00:00;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：夜間燈：跨過午夜的時段",
+      "concept": "晚上 6 點到隔天早上 6 點，中間會跨過 0 點。沒有一個時刻同時「晚於 18 點」又「早於 6 點」，所以不能用 `AND`，要用 `OR`。",
+      "instruction_ld": "這一題的步驟很多，建議切換到 ST 來寫。",
+      "instruction_st": "`rtc_tod` 在 `TOD#18:00:00` 以後（含），或在 `TOD#06:00:00` 以前（不含），`light_night` 就亮。\n18 點整要亮，6 點整要熄。",
+      "check_scenario": {
+        "scan_ms": 1000,
+        "invariants": [
+          {
+            "name": "夜間燈由時段決定",
+            "expr": "light_night = (rtc_tod >= TOD#18:00:00 OR rtc_tod < TOD#06:00:00)"
+          },
+          {
+            "name": "白天夜間燈不亮",
+            "expr": "NOT (light_night AND rtc_tod >= TOD#06:00:00 AND rtc_tod < TOD#18:00:00)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "05:59:59 夜間燈亮",
+            "set": {
+              "rtc_tod": "TOD#05:59:59",
+              "workday": true
+            },
+            "cycles": 2,
+            "expect": {
+              "light_night": true
+            }
+          },
+          {
+            "name": "06:00:00 夜間燈熄",
+            "set": {
+              "rtc_tod": "TOD#06:00:00"
+            },
+            "expect": {
+              "light_night": false
+            }
+          },
+          {
+            "name": "17:59:59 還沒到，夜間燈不亮",
+            "set": {
+              "rtc_tod": "TOD#17:59:59"
+            },
+            "expect": {
+              "light_night": false
+            }
+          },
+          {
+            "name": "18:00:00 主照明熄、夜間燈亮",
+            "set": {
+              "rtc_tod": "TOD#18:00:00"
+            },
+            "expect": {
+              "light_night": true
+            }
+          },
+          {
+            "name": "23:59:59 夜間燈亮",
+            "set": {
+              "rtc_tod": "TOD#23:59:59"
+            },
+            "expect": {
+              "light_night": true
+            }
+          },
+          {
+            "name": "00:00:00 跨午夜仍亮",
+            "set": {
+              "rtc_tod": "TOD#00:00:00"
+            },
+            "expect": {
+              "light_night": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：主照明：上班時間，而且天色暗",
+      "concept": "天色要連續暗 60 秒才算暗，烏雲飄過去燈才不會亮。這個判定一整天都要做，不能等到上班才開始計時。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `dark : BOOL` 和一個 `TON`，`IN` 接 `lux_low`，`PT` 給 `T#60s`，先讓 `dark` 等於它的 `Q`。\n`light_main` 的條件是：`workday` 成立，時間在 `TOD#07:30:00`（含）到 `TOD#18:00:00`（不含）之間，而且 `dark` 成立。",
+      "check_scenario": {
+        "scan_ms": 1000,
+        "invariants": [
+          {
+            "name": "夜間燈由時段決定",
+            "expr": "light_night = (rtc_tod >= TOD#18:00:00 OR rtc_tod < TOD#06:00:00)"
+          },
+          {
+            "name": "白天夜間燈不亮",
+            "expr": "NOT (light_night AND rtc_tod >= TOD#06:00:00 AND rtc_tod < TOD#18:00:00)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "05:59:59 夜間燈亮",
+            "set": {
+              "rtc_tod": "TOD#05:59:59",
+              "workday": true
+            },
+            "cycles": 2,
+            "expect": {
+              "light_night": true,
+              "light_main": false
+            }
+          },
+          {
+            "name": "06:00:00 夜間燈熄",
+            "set": {
+              "rtc_tod": "TOD#06:00:00"
+            },
+            "expect": {
+              "light_night": false
+            }
+          },
+          {
+            "name": "07:00 天色暗 70 秒(上班前)",
+            "set": {
+              "rtc_tod": "TOD#07:00:00",
+              "lux_low": true
+            },
+            "ms": 70000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "07:29:59 未到時段",
+            "set": {
+              "rtc_tod": "TOD#07:29:59"
+            },
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "07:30:00 → 主照明亮(照度不足已成立)",
+            "set": {
+              "rtc_tod": "TOD#07:30:00"
+            },
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "17:59:59 仍亮",
+            "set": {
+              "rtc_tod": "TOD#17:59:59"
+            },
+            "expect": {
+              "light_main": true,
+              "light_night": false
+            }
+          },
+          {
+            "name": "18:00:00 主照明熄、夜間燈亮",
+            "set": {
+              "rtc_tod": "TOD#18:00:00"
+            },
+            "expect": {
+              "light_main": false,
+              "light_night": true
+            }
+          },
+          {
+            "name": "非工作日 10:00 暗也不亮",
+            "set": {
+              "rtc_tod": "TOD#10:00:00",
+              "workday": false
+            },
+            "cycles": 3,
+            "expect": {
+              "light_main": false,
+              "light_night": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：天亮也要滿 60 秒才算亮",
+      "concept": "現在光感開關一斷，燈就馬上熄。要讓「變暗」和「變亮」各等 60 秒，`dark` 就要自己記住狀態，用兩個計時器去改它。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "刪掉第 2 步讓 `dark` 等於 `Q` 的那一行。\n第一個 `TON` 的 `IN` 改成 `lux_low AND NOT dark`，時間到把 `dark` 設成 TRUE。\n再宣告一個 `TON`，`IN` 寫 `NOT lux_low AND dark`，也是 60 秒，時間到把 `dark` 設成 FALSE。",
+      "check_scenario": {
+        "scan_ms": 1000,
+        "invariants": [
+          {
+            "name": "夜間燈由時段決定",
+            "expr": "light_night = (rtc_tod >= TOD#18:00:00 OR rtc_tod < TOD#06:00:00)"
+          },
+          {
+            "name": "白天夜間燈不亮",
+            "expr": "NOT (light_night AND rtc_tod >= TOD#06:00:00 AND rtc_tod < TOD#18:00:00)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "05:59:59 夜間燈亮",
+            "set": {
+              "rtc_tod": "TOD#05:59:59",
+              "workday": true
+            },
+            "cycles": 2,
+            "expect": {
+              "light_night": true,
+              "light_main": false
+            }
+          },
+          {
+            "name": "06:00:00 夜間燈熄",
+            "set": {
+              "rtc_tod": "TOD#06:00:00"
+            },
+            "expect": {
+              "light_night": false
+            }
+          },
+          {
+            "name": "07:00 天色暗 70 秒(上班前)",
+            "set": {
+              "rtc_tod": "TOD#07:00:00",
+              "lux_low": true
+            },
+            "ms": 70000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "07:29:59 未到時段",
+            "set": {
+              "rtc_tod": "TOD#07:29:59"
+            },
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "07:30:00 → 主照明亮(照度不足已成立)",
+            "set": {
+              "rtc_tod": "TOD#07:30:00"
+            },
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "10:00 雲散天亮 30 秒仍亮",
+            "set": {
+              "rtc_tod": "TOD#10:00:00",
+              "lux_low": false
+            },
+            "ms": 30000,
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "天亮滿 60 秒 → 熄滅",
+            "ms": 32000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "雲影 40 秒不開燈",
+            "set": {
+              "lux_low": true
+            },
+            "ms": 40000,
+            "expect": {
+              "light_main": false
+            },
+            "invariants": [
+              {
+                "name": "未滿 60 秒不開",
+                "expr": "NOT light_main"
+              }
+            ]
+          },
+          {
+            "name": "雲散 20 秒",
+            "set": {
+              "lux_low": false
+            },
+            "ms": 20000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "再暗 61 秒 → 亮(重新計時)",
+            "set": {
+              "lux_low": true
+            },
+            "ms": 50000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "暗滿 60 秒",
+            "ms": 12000,
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "17:59:59 仍亮",
+            "set": {
+              "rtc_tod": "TOD#17:59:59"
+            },
+            "expect": {
+              "light_main": true,
+              "light_night": false
+            }
+          },
+          {
+            "name": "18:00:00 主照明熄、夜間燈亮",
+            "set": {
+              "rtc_tod": "TOD#18:00:00"
+            },
+            "expect": {
+              "light_main": false,
+              "light_night": true
+            }
+          },
+          {
+            "name": "23:59:59 夜間燈亮",
+            "set": {
+              "rtc_tod": "TOD#23:59:59"
+            },
+            "expect": {
+              "light_night": true
+            }
+          },
+          {
+            "name": "00:00:00 跨午夜仍亮",
+            "set": {
+              "rtc_tod": "TOD#00:00:00"
+            },
+            "expect": {
+              "light_night": true,
+              "light_main": false
+            }
+          },
+          {
+            "name": "非工作日 10:00 暗也不亮",
+            "set": {
+              "rtc_tod": "TOD#10:00:00",
+              "workday": false
+            },
+            "cycles": 3,
+            "expect": {
+              "light_main": false,
+              "light_night": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：手動延長 30 分鐘，再按重新算",
+      "concept": "斷電延遲 `TOF` 在 `IN` 斷開之後才開始計時，`IN` 再接通一次就重新來過，剛好就是「再按一次，重新算 30 分鐘」。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告一個 `R_TRIG` 抓 `manual` 的上升緣，再宣告一個 `TOF`。\n把 `R_TRIG` 的 `Q` 接到 `TOF` 的 `IN`，`PT` 給 `T#30m`。\n這樣一直按著不放也只算一次。\n`light_main` 加上「或 `TOF` 的 `Q` 成立」。\n手動不受上班時間限制。",
+      "check_scenario": {
+        "scan_ms": 1000,
+        "invariants": [
+          {
+            "name": "夜間燈由時段決定",
+            "expr": "light_night = (rtc_tod >= TOD#18:00:00 OR rtc_tod < TOD#06:00:00)"
+          },
+          {
+            "name": "白天夜間燈不亮",
+            "expr": "NOT (light_night AND rtc_tod >= TOD#06:00:00 AND rtc_tod < TOD#18:00:00)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "05:59:59 夜間燈亮",
+            "set": {
+              "rtc_tod": "TOD#05:59:59",
+              "workday": true
+            },
+            "cycles": 2,
+            "expect": {
+              "light_night": true,
+              "light_main": false
+            }
+          },
+          {
+            "name": "06:00:00 夜間燈熄",
+            "set": {
+              "rtc_tod": "TOD#06:00:00"
+            },
+            "expect": {
+              "light_night": false
+            }
+          },
+          {
+            "name": "07:00 天色暗 70 秒(上班前)",
+            "set": {
+              "rtc_tod": "TOD#07:00:00",
+              "lux_low": true
+            },
+            "ms": 70000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "07:29:59 未到時段",
+            "set": {
+              "rtc_tod": "TOD#07:29:59"
+            },
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "07:30:00 → 主照明亮(照度不足已成立)",
+            "set": {
+              "rtc_tod": "TOD#07:30:00"
+            },
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "10:00 雲散天亮 30 秒仍亮",
+            "set": {
+              "rtc_tod": "TOD#10:00:00",
+              "lux_low": false
+            },
+            "ms": 30000,
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "天亮滿 60 秒 → 熄滅",
+            "ms": 32000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "雲影 40 秒不開燈",
+            "set": {
+              "lux_low": true
+            },
+            "ms": 40000,
+            "expect": {
+              "light_main": false
+            },
+            "invariants": [
+              {
+                "name": "未滿 60 秒不開",
+                "expr": "NOT light_main"
+              }
+            ]
+          },
+          {
+            "name": "雲散 20 秒",
+            "set": {
+              "lux_low": false
+            },
+            "ms": 20000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "再暗 61 秒 → 亮(重新計時)",
+            "set": {
+              "lux_low": true
+            },
+            "ms": 50000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "暗滿 60 秒",
+            "ms": 12000,
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "17:59:59 仍亮",
+            "set": {
+              "rtc_tod": "TOD#17:59:59"
+            },
+            "expect": {
+              "light_main": true,
+              "light_night": false
+            }
+          },
+          {
+            "name": "18:00:00 主照明熄、夜間燈亮",
+            "set": {
+              "rtc_tod": "TOD#18:00:00"
+            },
+            "expect": {
+              "light_main": false,
+              "light_night": true
+            }
+          },
+          {
+            "name": "23:59:59 夜間燈亮",
+            "set": {
+              "rtc_tod": "TOD#23:59:59"
+            },
+            "expect": {
+              "light_night": true
+            }
+          },
+          {
+            "name": "00:00:00 跨午夜仍亮",
+            "set": {
+              "rtc_tod": "TOD#00:00:00"
+            },
+            "expect": {
+              "light_night": true,
+              "light_main": false
+            }
+          },
+          {
+            "name": "非工作日 10:00 暗也不亮",
+            "set": {
+              "rtc_tod": "TOD#10:00:00",
+              "workday": false
+            },
+            "cycles": 3,
+            "expect": {
+              "light_main": false,
+              "light_night": false
+            }
+          },
+          {
+            "name": "按手動延長 → 亮",
+            "set": {
+              "manual": true
+            },
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "放開,20 分鐘後仍亮",
+            "set": {
+              "manual": false
+            },
+            "ms": 1200000,
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "再按一次(重新計 30 分鐘)",
+            "set": {
+              "manual": true
+            },
+            "expect": {
+              "light_main": true
+            }
+          },
+          {
+            "name": "放開,再過 29 分鐘仍亮",
+            "set": {
+              "manual": false
+            },
+            "ms": 1740000,
+            "expect": {
+              "light_main": true
+            },
+            "invariants": [
+              {
+                "name": "手動延長期間恆亮",
+                "expr": "light_main"
+              }
+            ]
+          },
+          {
+            "name": "滿 30 分鐘 → 熄",
+            "ms": 62000,
+            "expect": {
+              "light_main": false
+            }
+          },
+          {
+            "name": "深夜 22:00 手動也可開",
+            "set": {
+              "rtc_tod": "TOD#22:00:00",
+              "manual": true
+            },
+            "expect": {
+              "light_main": true,
+              "light_night": true
+            }
+          },
+          {
+            "name": "按住按鈕不放:只算一次,30 分鐘後熄",
+            "ms": 1860000,
+            "expect": {
+              "light_main": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 1000,
     "invariants": [

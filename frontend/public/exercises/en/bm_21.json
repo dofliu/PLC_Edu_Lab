@@ -96,7 +96,607 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_21\nVAR_INPUT\n  ls_low : BOOL;  (* Low level float (TRUE above the low point) *)\n  ls_high : BOOL;  (* High level float *)\n  ls_hh : BOOL;  (* High-high level float *)\n  ol1 : BOOL;  (* Pump 1 thermal overload *)\n  ol2 : BOOL;  (* Pump 2 thermal overload *)\nEND_VAR\nVAR_OUTPUT\n  p1 : BOOL;  (* Pump 1 running *)\n  p2 : BOOL;  (* Pump 2 running *)\n  next_pump : INT := 1;  (* Lead pump number for the next pumping cycle *)\n  hh_alarm : BOOL;  (* High-high level alarm *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM SumpPumps\nVAR_INPUT\n  ls_low : BOOL;\n  ls_high : BOOL;\n  ls_hh : BOOL;\n  ol1 : BOOL;\n  ol2 : BOOL;\nEND_VAR\nVAR_OUTPUT\n  p1 : BOOL;\n  p2 : BOOL;\n  next_pump : INT := 1;\n  hh_alarm : BOOL;\nEND_VAR\nVAR\n  cycle_on : BOOL;   (* Pumping cycle in progress *)\n  both : BOOL;       (* High-high level: both pumps *)\n  want1 : BOOL;\n  want2 : BOOL;\nEND_VAR\n\nIF NOT ls_low THEN\n  IF cycle_on THEN\n    (* Cycle ends → alternate; no alternation while the other pump is overloaded *)\n    IF next_pump = 1 AND NOT ol2 THEN\n      next_pump := 2;\n    ELSIF next_pump = 2 AND NOT ol1 THEN\n      next_pump := 1;\n    END_IF;\n  END_IF;\n  cycle_on := FALSE;\n  both := FALSE;\n  hh_alarm := FALSE;\nELSE\n  IF ls_high OR ls_hh THEN\n    cycle_on := TRUE;\n  END_IF;\n  IF ls_hh THEN\n    both := TRUE;\n    hh_alarm := TRUE;\n  END_IF;\nEND_IF;\n\n(* When the lead pump is overloaded, the other pump takes over *)\nwant1 := cycle_on AND (next_pump = 1 OR both OR (next_pump = 2 AND ol2));\nwant2 := cycle_on AND (next_pump = 2 OR both OR (next_pump = 1 AND ol1));\np1 := want1 AND NOT ol1 AND ls_low;\np2 := want2 AND NOT ol2 AND ls_low;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Start pumping at the high point, stop at the low point",
+      "concept": "While the level is between the high and low points, keep the current state: if it is pumping, keep pumping; if not, keep waiting. So you must remember whether it is pumping now.",
+      "instruction_ld": "This exercise has many steps, so it is better to switch to ST to write it.",
+      "instruction_st": "Declare `cycle_on : BOOL`.\nWrite an `IF`: if `ls_low` is FALSE, set it to FALSE; `ELSIF ls_high`, set it to TRUE; otherwise leave it alone.\nAt the very end of the program, for now write `p1 := cycle_on;` and use only pump 1.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Dry-run protection",
+            "expr": "NOT ((p1 OR p2) AND NOT ls_low)"
+          },
+          {
+            "name": "Pump 1 does not run when overloaded",
+            "expr": "NOT (p1 AND ol1)"
+          },
+          {
+            "name": "Pump 2 does not run when overloaded",
+            "expr": "NOT (p2 AND ol2)"
+          },
+          {
+            "name": "Both pumps at high-high level",
+            "expr": "NOT (ls_hh AND ls_low AND NOT ol1 AND NOT ol2) OR (p1 AND p2)"
+          },
+          {
+            "name": "Lead pump number",
+            "expr": "next_pump = 1 OR next_pump = 2"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Empty sump",
+            "cycles": 2,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          },
+          {
+            "name": "Level above the low point, no pumping before the high point",
+            "set": {
+              "ls_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          },
+          {
+            "name": "High point reached → pump 1 pumps",
+            "set": {
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "Level falls (hysteresis band), pumping continues",
+            "set": {
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "Below the low point → stop and alternate",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: After each pumping cycle, change to the other pump",
+      "concept": "The two pumps take turns so that they wear evenly. Change at the moment when it was pumping and the level is now below the low point. Do not change when it was not pumping.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "In the part where `ls_low` is FALSE, add an `IF` before `cycle_on := FALSE;`: if `cycle_on` is still TRUE, swap `next_pump` between 1 and 2.\nKeep `cycle_on := FALSE;` outside this `IF` so that it always runs.\nChange `p1` to `cycle_on AND next_pump = 1`; do the same for `p2` with `next_pump = 2`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Dry-run protection",
+            "expr": "NOT ((p1 OR p2) AND NOT ls_low)"
+          },
+          {
+            "name": "Pump 1 does not run when overloaded",
+            "expr": "NOT (p1 AND ol1)"
+          },
+          {
+            "name": "Pump 2 does not run when overloaded",
+            "expr": "NOT (p2 AND ol2)"
+          },
+          {
+            "name": "Both pumps at high-high level",
+            "expr": "NOT (ls_hh AND ls_low AND NOT ol1 AND NOT ol2) OR (p1 AND p2)"
+          },
+          {
+            "name": "Lead pump number",
+            "expr": "next_pump = 1 OR next_pump = 2"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Empty sump",
+            "cycles": 2,
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 1
+            }
+          },
+          {
+            "name": "Level above the low point, no pumping before the high point",
+            "set": {
+              "ls_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          },
+          {
+            "name": "High point reached → pump 1 pumps",
+            "set": {
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "Level falls (hysteresis band), pumping continues",
+            "set": {
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "Below the low point → stop and alternate",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 2
+            }
+          },
+          {
+            "name": "High point reached again → pump 2 pumps",
+            "set": {
+              "ls_low": true,
+              "ls_high": true
+            },
+            "expect": {
+              "p1": false,
+              "p2": true
+            }
+          },
+          {
+            "name": "Pumped dry → alternates back to pump 1",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "expect": {
+              "p2": false,
+              "next_pump": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: High-high level: both pumps run together",
+      "concept": "The water comes in too fast for one pump. Both pumps must keep running until the level is below the low point, and must not drop back to one pump when the level falls a little. The same goes for the alarm.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "After the `END_IF;` of the old `IF`, write a separate `IF ls_low AND ls_hh THEN` that sets both `cycle_on` and `hh_alarm` to TRUE.\nDo not make it an `ELSIF`: the `ls_high` part would be TRUE first, so this part would never run.\nIn the part where `ls_low` is FALSE, also set `hh_alarm` to FALSE.\nChange `p1` to `cycle_on AND (next_pump = 1 OR hh_alarm)`; do the same for `p2` with `next_pump = 2`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Dry-run protection",
+            "expr": "NOT ((p1 OR p2) AND NOT ls_low)"
+          },
+          {
+            "name": "Pump 1 does not run when overloaded",
+            "expr": "NOT (p1 AND ol1)"
+          },
+          {
+            "name": "Pump 2 does not run when overloaded",
+            "expr": "NOT (p2 AND ol2)"
+          },
+          {
+            "name": "Both pumps at high-high level",
+            "expr": "NOT (ls_hh AND ls_low AND NOT ol1 AND NOT ol2) OR (p1 AND p2)"
+          },
+          {
+            "name": "Lead pump number",
+            "expr": "next_pump = 1 OR next_pump = 2"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Empty sump",
+            "cycles": 2,
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 1,
+              "hh_alarm": false
+            }
+          },
+          {
+            "name": "Level above the low point, no pumping before the high point",
+            "set": {
+              "ls_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          },
+          {
+            "name": "High point reached → pump 1 pumps",
+            "set": {
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "Level falls (hysteresis band), pumping continues",
+            "set": {
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "Below the low point → stop and alternate",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 2
+            }
+          },
+          {
+            "name": "High point reached again → pump 2 pumps",
+            "set": {
+              "ls_low": true,
+              "ls_high": true
+            },
+            "expect": {
+              "p1": false,
+              "p2": true
+            }
+          },
+          {
+            "name": "Pumped dry → alternates back to pump 1",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "expect": {
+              "p2": false,
+              "next_pump": 1
+            }
+          },
+          {
+            "name": "Heavy rain, high-high level → both pumps + alarm",
+            "set": {
+              "ls_low": true,
+              "ls_high": true,
+              "ls_hh": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": true,
+              "hh_alarm": true
+            }
+          },
+          {
+            "name": "Level falls back, both pumps and the alarm continue until the low point",
+            "set": {
+              "ls_hh": false,
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": true,
+              "p2": true,
+              "hh_alarm": true
+            }
+          },
+          {
+            "name": "Below the low point → all stop, alarm cleared",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "hh_alarm": false,
+              "next_pump": 2
+            }
+          },
+          {
+            "name": "No dry running even at high-high level when the low level float has failed",
+            "set": {
+              "ol1": false,
+              "ls_hh": true,
+              "ls_high": true
+            },
+            "cycles": 2,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "Step 4: On an overload, the other pump takes over",
+      "concept": "An overloaded pump must stop, but someone still has to pump the water. When you change pumps at the end of a cycle, never change to the overloaded one.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Inside the brackets of `p1`, add `OR ol2`. After the brackets, add `AND NOT ol1`. `p2` is the opposite.\nAdd \"the other pump is not overloaded\" to the condition for swapping `next_pump`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Dry-run protection",
+            "expr": "NOT ((p1 OR p2) AND NOT ls_low)"
+          },
+          {
+            "name": "Pump 1 does not run when overloaded",
+            "expr": "NOT (p1 AND ol1)"
+          },
+          {
+            "name": "Pump 2 does not run when overloaded",
+            "expr": "NOT (p2 AND ol2)"
+          },
+          {
+            "name": "Both pumps at high-high level",
+            "expr": "NOT (ls_hh AND ls_low AND NOT ol1 AND NOT ol2) OR (p1 AND p2)"
+          },
+          {
+            "name": "Lead pump number",
+            "expr": "next_pump = 1 OR next_pump = 2"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Empty sump",
+            "cycles": 2,
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 1,
+              "hh_alarm": false
+            }
+          },
+          {
+            "name": "Level above the low point, no pumping before the high point",
+            "set": {
+              "ls_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          },
+          {
+            "name": "High point reached → pump 1 pumps",
+            "set": {
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "Level falls (hysteresis band), pumping continues",
+            "set": {
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "Below the low point → stop and alternate",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 2
+            }
+          },
+          {
+            "name": "High point reached again → pump 2 pumps",
+            "set": {
+              "ls_low": true,
+              "ls_high": true
+            },
+            "expect": {
+              "p1": false,
+              "p2": true
+            }
+          },
+          {
+            "name": "Pumped dry → alternates back to pump 1",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "expect": {
+              "p2": false,
+              "next_pump": 1
+            }
+          },
+          {
+            "name": "Heavy rain, high-high level → both pumps + alarm",
+            "set": {
+              "ls_low": true,
+              "ls_high": true,
+              "ls_hh": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": true,
+              "hh_alarm": true
+            }
+          },
+          {
+            "name": "Level falls back, both pumps and the alarm continue until the low point",
+            "set": {
+              "ls_hh": false,
+              "ls_high": false
+            },
+            "cycles": 3,
+            "expect": {
+              "p1": true,
+              "p2": true,
+              "hh_alarm": true
+            }
+          },
+          {
+            "name": "Below the low point → all stop, alarm cleared",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "hh_alarm": false,
+              "next_pump": 2
+            }
+          },
+          {
+            "name": "High point reached while pump 2 is overloaded → pump 1 pumps instead",
+            "set": {
+              "ol2": true,
+              "ls_low": true,
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "Pumped dry → lead pump changes to the healthy pump 1",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "next_pump": 1
+            }
+          },
+          {
+            "name": "Pump 2 still overloaded: pump 1 pumps once more",
+            "set": {
+              "ls_low": true,
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "Pumped dry, no alternation because pump 2 is overloaded",
+            "set": {
+              "ls_high": false,
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "next_pump": 1
+            }
+          },
+          {
+            "name": "Pump 2 overload cleared, lead pump 1 pumps",
+            "set": {
+              "ol2": false,
+              "ls_low": true,
+              "ls_high": true
+            },
+            "expect": {
+              "p1": true,
+              "p2": false
+            }
+          },
+          {
+            "name": "Pump 1 overloads while pumping → pump 2 takes over at once",
+            "set": {
+              "ol1": true,
+              "ls_high": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": true
+            }
+          },
+          {
+            "name": "Pumping continues after the takeover",
+            "cycles": 3,
+            "expect": {
+              "p1": false,
+              "p2": true
+            }
+          },
+          {
+            "name": "Pumped dry → lead pump changes to pump 2",
+            "set": {
+              "ls_low": false
+            },
+            "expect": {
+              "p1": false,
+              "p2": false,
+              "next_pump": 2
+            }
+          },
+          {
+            "name": "No dry running even at high-high level when the low level float has failed",
+            "set": {
+              "ol1": false,
+              "ls_hh": true,
+              "ls_high": true
+            },
+            "cycles": 2,
+            "expect": {
+              "p1": false,
+              "p2": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

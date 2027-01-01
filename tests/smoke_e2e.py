@@ -17,6 +17,10 @@ import threading
 from playwright.sync_api import sync_playwright
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "tools"))
+
+from exercises_guides import GUIDES  # noqa: E402
+
 DIST_DIR = REPO_ROOT / "frontend" / "dist"
 SHOTS = REPO_ROOT / "tests"
 
@@ -735,6 +739,70 @@ def write_st(page, code: str, done: str) -> None:
     page.wait_for_selector(DOCK_READY, timeout=10000)
 
 
+GUIDE_TEXT = """() => {
+  const box = document.querySelector('.ws-steps');
+  const edge = box.getBoundingClientRect().right;
+  const wide = [...box.querySelectorAll('.st-step p, .st-step .inline-code, .st-step button')]
+    .filter((e) => [...e.getClientRects()].some((r) => r.right > edge + 1));
+  return { side: box.scrollWidth - box.clientWidth, page: document.documentElement.scrollWidth - innerWidth, wide: wide.map((e) => e.textContent.slice(0, 40)) };
+}"""
+
+
+def assert_guide_text(page, url: str, tab: str, also=None) -> None:
+    """實戰挑戰的步驟說明比較長，還有整句的程式碼：每一題的每一步在手機上都要完整，不能左右捲。"""
+    page.set_viewport_size({"width": 360, "height": 640})
+    for eid, guide in GUIDES.items():
+        open_exercise(page, url, eid)
+        page.click(f".ws-tabs button:has-text('{tab}')")
+        page.wait_for_selector(".st-step", timeout=5000)
+        assert page.locator(".st-step").count() == len(guide.steps), f"{eid}: every step must be listed"
+        for i in range(len(guide.steps)):
+            title = page.locator(".st-step .st-title").nth(i)
+            if title.get_attribute("aria-expanded") != "true":
+                title.click()
+            page.wait_for_selector(f".st-step:nth-of-type({i + 1}) .st-how", timeout=5000)
+            seen = page.evaluate(GUIDE_TEXT)
+            assert seen["side"] <= 0 and seen["page"] <= 0 and not seen["wide"], f"{eid} step {i + 1} is cut off at 360: {seen}"
+            if also:
+                also(page, f"{eid} step {i + 1}")
+    page.set_viewport_size({"width": 1440, "height": 900})
+
+
+def run_guides(page, url: str) -> None:
+    """實戰挑戰的分步導引：還沒寫這一步時會說卡在哪裡，寫了就過；最後一步過了，完整測試也過。"""
+    page.set_viewport_size({"width": 1440, "height": 900})
+    for eid in ("BM-06", "BM-15", "BM-30"):  # 陣列、實數、斷電保持
+        starter = json.loads((DIST_DIR / "exercises" / f"{eid.lower().replace('-', '_')}.json").read_text(encoding="utf-8"))["starter_st"]
+        open_exercise(page, url, eid)
+        last = len(GUIDES[eid].steps)
+        for k in range(1, last + 1):
+            page.click(".st-step.now button:has-text('驗證此步驟')")
+            page.wait_for_selector(".st-step.now .st-fail:has-text('第一個卡住的情境是')", timeout=15000)
+            if k == last:
+                shot(page, f"guide_{eid.lower().replace('-', '')}")
+            write_st(page, GUIDES[eid].stage(starter, k), "END_PROGRAM")
+            check_step(page, k)
+        page.click(".st-finish button:has-text('執行完整測試')")
+        page.wait_for_selector(".sh-head:has-text('測試通過')", timeout=15000)
+        page.click(".ws-sheet .sh-close")
+    # 改完程式馬上按驗證：自動產生的階梯圖晚一點才更新，失敗的原因不能跟著消失
+    page.click(".ws-pane.st .cm-content")
+    page.keyboard.press("Control+a")
+    page.keyboard.insert_text(GUIDES["BM-30"].stage(starter, 3))
+    page.click(".st-step:last-child .st-title")
+    page.click(".ws-steps button:has-text('驗證')")
+    page.wait_for_selector(".st-step.now .st-fail", timeout=15000)
+    page.wait_for_timeout(1200)
+    assert "連續運轉 70 秒" in page.inner_text(".st-step.now .st-fail"), "the reason must stay on screen until the program changes"
+    page.click(".ws-pane.st .cm-content")
+    page.keyboard.press("Control+End")
+    page.keyboard.type(" ")
+    page.wait_for_selector(".st-fail", state="detached", timeout=5000)
+    assert_guide_text(page, url, "步驟")
+    shot(page, "guide_end")
+    print(f"Guided steps of {len(GUIDES)} advanced exercises unlock one by one and fit a phone!")
+
+
 def run_repairs(page, url: str) -> None:
     """除錯練習：先照報修單重現問題，再照步驟說明改一個地方。類比題：寫錯時機台要說出兩邊的數字。"""
     status = lambda text, ms=10000: wait_status(page, text, ms)
@@ -1277,6 +1345,9 @@ def run_english(page, url: str) -> None:
     open_exercise(page, url, "L-12")
     assert_layout(page, "en-390x844-L-12", safety=safety)
 
+    # 實戰挑戰的步驟說明：英文更長，一樣要完整，也不能留下中文
+    assert_guide_text(page, url, "Steps", also=assert_english)
+
     # 教師管理：四個分頁、課堂連結帶著語言
     page.set_viewport_size({"width": 360, "height": 640})
     go(page, url, "teacher")
@@ -1364,7 +1435,7 @@ PARTS = {
     "workspace": (run_desktop, run_missing_point, run_rigs, run_phone),
     "machines": (run_machines,),
     "sandbox": (run_sandbox,),
-    "drills": (run_drills,),
+    "drills": (run_drills, run_guides),
     "repairs": (run_repairs, run_captions),
     "teacher": (run_teacher,),
     "english": (run_english, run_captions),

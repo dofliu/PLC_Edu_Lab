@@ -97,6 +97,12 @@
 | 雙機輪替與長時程 | `BM-19` 雙空壓機、`BM-21` 集水井雙泵、`BM-30` 運轉時數累計 | Lead/Lag 交替、乾轉保護、快轉驗證 |
 | 陣列與類比演算法 | `BM-06` FIFO 分揀、`BM-15` 流量 PI、`BM-22` 秤重分級、`BM-25` 收捲張力、`BM-26` 加藥定比、`BM-29` 照明時段 | `ARRAY`、抗積分飽和、`LIMIT`、`TOD` 跨午夜 |
 
+這 15 題的分步引導寫在 `tools/exercises_guides.py`，每題 3–4 步。每一步的檢查大多從完整情境切一段出來，最後一步就是完整情境。
+
+同一個檔案裡還有一份「逐步長大的程式」：每一行標著第幾步才加進來。它不會放進題庫，只用來自動檢查引導走得通：做到第 k 步的程式過得了第 1 到第 k 步，還過不了第 k+1 步。改題目或改步驟時兩份要一起改，`build_exercises.py --verify` 和 `tests/test_guides.py` 會擋住對不起來的。
+
+自動檢查看不出「文字有沒有寫漏」。改完說明之後，最好找一個沒看過參考解的人，只照文字寫一次。
+
 ### Tier 4：導入 `PLC_Virtual_Factory` 現成工廠案例（Phase 2 / Phase 4）
 
 直接銜接 **[`dofliu/PLC_Virtual_Factory`](https://github.com/dofliu/PLC_Virtual_Factory)** 內建產線與 12 套已驗證 `custom_scenes/`：

@@ -122,7 +122,593 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_25\nVAR_INPUT\n  run : BOOL;  (* 收捲運轉 *)\n  tension : INT;  (* 張力 N *)\n  reset : BOOL;  (* 斷線警報復歸 *)\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;  (* 收捲馬達 *)\n  speed : INT;  (* 速度命令 ‰ *)\n  break_alarm : BOOL;  (* 斷線警報 *)\nEND_VAR\nVAR CONSTANT\n  t_low : INT := 450;  (* 張力下限 N *)\n  t_high : INT := 550;  (* 張力上限 N *)\n  v_start : INT := 300;  (* 起動速度 ‰ *)\n  v_step : INT := 10;  (* 每週期調整量 ‰ *)\n  v_min : INT := 100;  (* 運轉最低速度 ‰ *)\n  v_max : INT := 1000;  (* 最高速度 ‰ *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM WinderTension\nVAR_INPUT\n  run : BOOL;\n  tension : INT;\n  reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  motor : BOOL;\n  speed : INT;\n  break_alarm : BOOL;\nEND_VAR\nVAR CONSTANT\n  t_low : INT := 450;\n  t_high : INT := 550;\n  v_start : INT := 300;\n  v_step : INT := 10;\n  v_min : INT := 100;\n  v_max : INT := 1000;\nEND_VAR\nVAR\n  brk_t : TON;   (* 張力過低持續 1 s *)\nEND_VAR\n\nIF NOT run AND reset THEN\n  break_alarm := FALSE;\nEND_IF;\nbrk_t(IN := run AND NOT break_alarm AND tension < 50, PT := T#1s);\nIF brk_t.Q THEN\n  break_alarm := TRUE;\nEND_IF;\n\nIF run AND NOT break_alarm THEN\n  IF NOT motor THEN\n    speed := v_start;\n  ELSIF tension > t_high THEN\n    speed := MAX(speed - v_step, v_min);\n  ELSIF tension < t_low THEN\n    speed := MIN(speed + v_step, v_max);\n  END_IF;\n  motor := TRUE;\nELSE\n  motor := FALSE;\n  speed := 0;\nEND_IF;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：起動給 300，停止歸零",
+      "concept": "起動速度只在剛起動的那一次掃描給，之後就交給張力去調。怎麼知道是剛起動？`run` 已經是 TRUE，但 `motor` 還是 FALSE 的那一次就是。",
+      "instruction_ld": "這一題要做加減乘除，階梯圖編輯器沒有這些方塊，請切換到 ST 來寫。",
+      "instruction_st": "寫一個 `IF run THEN`：如果 `motor` 還是 FALSE，就把 `speed` 設成 `v_start`；接著把 `motor` 設成 TRUE。\n`ELSE` 裡面，把 `motor` 設成 FALSE，`speed` 設成 0。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "速度範圍",
+            "expr": "speed >= 0 AND speed <= 1000"
+          },
+          {
+            "name": "運轉最低速",
+            "expr": "NOT motor OR speed >= 100"
+          },
+          {
+            "name": "停止速度為 0",
+            "expr": "motor OR speed = 0"
+          },
+          {
+            "name": "斷線不運轉",
+            "expr": "NOT (motor AND break_alarm)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "停止",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "起動 → 起動速度 300",
+            "set": {
+              "run": true
+            },
+            "expect": {
+              "motor": true,
+              "speed": 300
+            }
+          },
+          {
+            "name": "張力正常(不感帶)速度不變",
+            "cycles": 5,
+            "expect": {
+              "speed": 300
+            }
+          },
+          {
+            "name": "停機速度歸 0",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：張力太高就慢一點，太低就快一點",
+      "concept": "張力在 450 到 550 之間就不要動，這一段叫不感帶，馬達才不會一直加速減速。每次掃描只改一小步，速度也不能超出上下限。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "接在「剛起動」的 `IF` 後面加兩個 `ELSIF`。\n`tension > t_high` 時，`speed` 減 `v_step`，用 `MAX` 擋在 `v_min`。\n`tension < t_low` 時，`speed` 加 `v_step`，用 `MIN` 擋在 `v_max`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "速度範圍",
+            "expr": "speed >= 0 AND speed <= 1000"
+          },
+          {
+            "name": "運轉最低速",
+            "expr": "NOT motor OR speed >= 100"
+          },
+          {
+            "name": "停止速度為 0",
+            "expr": "motor OR speed = 0"
+          },
+          {
+            "name": "斷線不運轉",
+            "expr": "NOT (motor AND break_alarm)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "停止",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "起動 → 起動速度 300",
+            "set": {
+              "run": true
+            },
+            "expect": {
+              "motor": true,
+              "speed": 300
+            }
+          },
+          {
+            "name": "張力正常(不感帶)速度不變",
+            "cycles": 5,
+            "expect": {
+              "speed": 300
+            }
+          },
+          {
+            "name": "張力過高 600 → 每週期減 10",
+            "set": {
+              "tension": 600
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "上邊界 550 不調整",
+            "set": {
+              "tension": 550
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "下邊界 450 不調整",
+            "set": {
+              "tension": 450
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "張力過低 400 → 每週期加 10",
+            "set": {
+              "tension": 400
+            },
+            "cycles": 3,
+            "expect": {
+              "speed": 280
+            }
+          },
+          {
+            "name": "持續過低 → 上限 1000",
+            "cycles": 100,
+            "expect": {
+              "speed": 1000
+            }
+          },
+          {
+            "name": "持續過高 → 下限 100",
+            "set": {
+              "tension": 700
+            },
+            "cycles": 120,
+            "expect": {
+              "speed": 100,
+              "motor": true
+            }
+          },
+          {
+            "name": "停機速度歸 0",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "再起動，還是從 300 開始",
+            "set": {
+              "run": true,
+              "tension": 500
+            },
+            "expect": {
+              "motor": true,
+              "speed": 300
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：張力掉到接近零 1 秒，就是斷線",
+      "concept": "張力偶爾會抖一下，所以要持續 1 秒才算斷線。警報成立後要記住，張力恢復也不能自己解除，因為要先有人去穿線。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告一個 `TON`，`IN` 寫 `run AND NOT break_alarm AND tension < 50`，`PT` 給 `T#1s`。\n時間到就把 `break_alarm` 設成 TRUE。\n第 1 步的 `IF run THEN` 改成 `IF run AND NOT break_alarm THEN`。\n警報這一段要寫在它的前面。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "速度範圍",
+            "expr": "speed >= 0 AND speed <= 1000"
+          },
+          {
+            "name": "運轉最低速",
+            "expr": "NOT motor OR speed >= 100"
+          },
+          {
+            "name": "停止速度為 0",
+            "expr": "motor OR speed = 0"
+          },
+          {
+            "name": "斷線不運轉",
+            "expr": "NOT (motor AND break_alarm)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "停止",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "起動 → 起動速度 300",
+            "set": {
+              "run": true
+            },
+            "expect": {
+              "motor": true,
+              "speed": 300
+            }
+          },
+          {
+            "name": "張力正常(不感帶)速度不變",
+            "cycles": 5,
+            "expect": {
+              "speed": 300
+            }
+          },
+          {
+            "name": "張力過高 600 → 每週期減 10",
+            "set": {
+              "tension": 600
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "上邊界 550 不調整",
+            "set": {
+              "tension": 550
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "下邊界 450 不調整",
+            "set": {
+              "tension": 450
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "張力過低 400 → 每週期加 10",
+            "set": {
+              "tension": 400
+            },
+            "cycles": 3,
+            "expect": {
+              "speed": 280
+            }
+          },
+          {
+            "name": "持續過低 → 上限 1000",
+            "cycles": 100,
+            "expect": {
+              "speed": 1000
+            }
+          },
+          {
+            "name": "持續過高 → 下限 100",
+            "set": {
+              "tension": 700
+            },
+            "cycles": 120,
+            "expect": {
+              "speed": 100,
+              "motor": true
+            }
+          },
+          {
+            "name": "張力掉到 30 未滿 1 秒不報警",
+            "set": {
+              "tension": 30
+            },
+            "ms": 600,
+            "expect": {
+              "break_alarm": false,
+              "motor": true
+            }
+          },
+          {
+            "name": "張力短暫恢復",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 1,
+            "expect": {
+              "break_alarm": false
+            }
+          },
+          {
+            "name": "再掉 0.8 秒仍不報警(重新計時)",
+            "set": {
+              "tension": 20
+            },
+            "ms": 800,
+            "expect": {
+              "break_alarm": false,
+              "motor": true
+            }
+          },
+          {
+            "name": "持續滿 1 秒 → 斷線警報、停機",
+            "ms": 400,
+            "expect": {
+              "break_alarm": true,
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "重新穿線張力恢復,警報仍栓鎖",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 3,
+            "expect": {
+              "break_alarm": true,
+              "motor": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：停機時才能復歸",
+      "concept": "如果運轉中也能復歸，按下去馬達會馬上轉，正在穿線的人會被捲進去。所以要先停機，再復歸。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "在最前面加：`run` 不成立而且 `reset` 成立，就把 `break_alarm` 設成 FALSE。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "速度範圍",
+            "expr": "speed >= 0 AND speed <= 1000"
+          },
+          {
+            "name": "運轉最低速",
+            "expr": "NOT motor OR speed >= 100"
+          },
+          {
+            "name": "停止速度為 0",
+            "expr": "motor OR speed = 0"
+          },
+          {
+            "name": "斷線不運轉",
+            "expr": "NOT (motor AND break_alarm)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "停止",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 2,
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "起動 → 起動速度 300",
+            "set": {
+              "run": true
+            },
+            "expect": {
+              "motor": true,
+              "speed": 300
+            }
+          },
+          {
+            "name": "張力正常(不感帶)速度不變",
+            "cycles": 5,
+            "expect": {
+              "speed": 300
+            }
+          },
+          {
+            "name": "張力過高 600 → 每週期減 10",
+            "set": {
+              "tension": 600
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "上邊界 550 不調整",
+            "set": {
+              "tension": 550
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "下邊界 450 不調整",
+            "set": {
+              "tension": 450
+            },
+            "cycles": 5,
+            "expect": {
+              "speed": 250
+            }
+          },
+          {
+            "name": "張力過低 400 → 每週期加 10",
+            "set": {
+              "tension": 400
+            },
+            "cycles": 3,
+            "expect": {
+              "speed": 280
+            }
+          },
+          {
+            "name": "持續過低 → 上限 1000",
+            "cycles": 100,
+            "expect": {
+              "speed": 1000
+            }
+          },
+          {
+            "name": "持續過高 → 下限 100",
+            "set": {
+              "tension": 700
+            },
+            "cycles": 120,
+            "expect": {
+              "speed": 100,
+              "motor": true
+            }
+          },
+          {
+            "name": "張力掉到 30 未滿 1 秒不報警",
+            "set": {
+              "tension": 30
+            },
+            "ms": 600,
+            "expect": {
+              "break_alarm": false,
+              "motor": true
+            }
+          },
+          {
+            "name": "張力短暫恢復",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 1,
+            "expect": {
+              "break_alarm": false
+            }
+          },
+          {
+            "name": "再掉 0.8 秒仍不報警(重新計時)",
+            "set": {
+              "tension": 20
+            },
+            "ms": 800,
+            "expect": {
+              "break_alarm": false,
+              "motor": true
+            }
+          },
+          {
+            "name": "持續滿 1 秒 → 斷線警報、停機",
+            "ms": 400,
+            "expect": {
+              "break_alarm": true,
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "重新穿線張力恢復,警報仍栓鎖",
+            "set": {
+              "tension": 500
+            },
+            "cycles": 3,
+            "expect": {
+              "break_alarm": true,
+              "motor": false
+            }
+          },
+          {
+            "name": "運轉中按復歸無效",
+            "set": {
+              "reset": true
+            },
+            "cycles": 2,
+            "expect": {
+              "break_alarm": true,
+              "motor": false
+            }
+          },
+          {
+            "name": "停止運轉後復歸",
+            "set": {
+              "run": false
+            },
+            "cycles": 1,
+            "expect": {
+              "break_alarm": false,
+              "motor": false,
+              "speed": 0
+            }
+          },
+          {
+            "name": "放開復歸、再起動 → 300",
+            "set": {
+              "reset": false,
+              "run": true
+            },
+            "expect": {
+              "motor": true,
+              "speed": 300
+            }
+          },
+          {
+            "name": "停機速度歸 0",
+            "set": {
+              "run": false
+            },
+            "expect": {
+              "motor": false,
+              "speed": 0
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

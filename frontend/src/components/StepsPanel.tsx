@@ -194,7 +194,11 @@ export const StepsPanel: React.FC<Props> = ({
                   {open && (
                     <>
                       <p>{renderInline(s.concept)}</p>
-                      <p className="st-how">{renderInline(authorMode === 'LD' ? s.instruction_ld : s.instruction_st)}</p>
+                      <div className="st-how">
+                        {(authorMode === 'LD' ? s.instruction_ld : s.instruction_st).split('\n').map((line, n) => (
+                          <p key={n}>{renderInline(line)}</p>
+                        ))}
+                      </div>
                       <button
                         type="button"
                         className={done ? 'btn-plain' : 'btn-ink'}

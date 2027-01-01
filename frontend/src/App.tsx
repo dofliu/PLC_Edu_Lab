@@ -578,10 +578,9 @@ export default function App() {
 
   const scanMs = exercise?.scan_ms || 100;
 
-  // 程式一改，上一次的驗證結果就不算數了
-  useEffect(() => {
-    setStepFailure(null);
-  }, [ldIr, authorMode]);
+  // 程式一改，上一次的驗證結果就不算數了。用 ST 作答時階梯圖是自動轉出來的，晚一點才更新，不能算是改了程式
+  const authored = authorMode === 'LD' ? ldIr : stCode;
+  useEffect(() => setStepFailure(null), [authored]);
 
   // 階梯圖 → ST：即時編譯，成功就換上新程式
   useEffect(() => {
@@ -698,7 +697,6 @@ export default function App() {
     (next: string) => {
       setStCode(next);
       stCodeRef.current = next;
-      setStepFailure(null);
       scheduleDraftSave();
     },
     [scheduleDraftSave]

@@ -105,7 +105,457 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_17\nVAR_INPUT\n  start : BOOL;  (* Start button *)\n  car_present : BOOL;  (* Car in position *)\n  estop : BOOL;  (* Emergency stop (TRUE = pressed) *)\nEND_VAR\nVAR_OUTPUT\n  water : BOOL;  (* Clean water *)\n  soap : BOOL;  (* Foam *)\n  brush : BOOL;  (* Brush *)\n  dryer : BOOL;  (* Dryer fan *)\n  busy : BOOL;  (* Washing *)\n  abort_lamp : BOOL;  (* Abort indicator lamp *)\n  stage : INT;  (* Current stage *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM CarWash\nVAR_INPUT\n  start : BOOL;\n  car_present : BOOL;\n  estop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  water : BOOL;\n  soap : BOOL;\n  brush : BOOL;\n  dryer : BOOL;\n  busy : BOOL;\n  abort_lamp : BOOL;\n  stage : INT;\nEND_VAR\nVAR\n  start_edge : R_TRIG;\n  stage_t : TON;\n  last_stage : INT;\n  pt : TIME;\nEND_VAR\n\nstart_edge(CLK := start);\n\nIF stage <> last_stage THEN\n  stage_t(IN := FALSE);\n  last_stage := stage;\nEND_IF;\nCASE stage OF\n  1: pt := T#3s;\n  2: pt := T#4s;\n  3: pt := T#5s;\n  4: pt := T#3s;\n  5: pt := T#4s;\nELSE\n  pt := T#0s;\nEND_CASE;\nstage_t(IN := stage <> 0, PT := pt);\n\nIF estop OR (stage <> 0 AND NOT car_present) THEN\n  stage := 0;\n  abort_lamp := TRUE;\nELSIF stage = 0 THEN\n  IF start_edge.Q AND car_present THEN\n    stage := 1;\n    abort_lamp := FALSE;\n  END_IF;\nELSIF stage_t.Q THEN\n  stage := stage + 1;\n  IF stage > 5 THEN\n    stage := 0;\n  END_IF;\nEND_IF;\n\nwater := stage = 1 OR stage = 3 OR stage = 4;\nsoap := stage = 2;\nbrush := stage = 3;\ndryer := stage = 5;\nbusy := stage <> 0;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Go through the five stages by time",
+      "concept": "Each stage waits for only one thing: its time. Use `stage` to remember the current stage; 0 is standby.",
+      "instruction_ld": "This exercise has many steps, so it is better to switch to ST to write it.",
+      "instruction_st": "Declare an `R_TRIG` to catch the rising edge of `start`.\nDeclare one `TON` for each of the five stages, for example `t1(IN := stage = 1, PT := T#3s);`.\nWrite them all before the `CASE`; each one goes back to zero by itself when you leave its stage.\n`CASE stage OF`:\n0: on a rising edge, if `car_present` is TRUE, go to 1.\n1 to 5: wait for their own timers and then go to the next stage; after stage 5, go back to 0.\nAfter the `CASE`, write `busy := stage <> 0;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Dryer and water never on together",
+            "expr": "NOT (dryer AND water)"
+          },
+          {
+            "name": "Foam and water never on together",
+            "expr": "NOT (soap AND water)"
+          },
+          {
+            "name": "Brush does not turn without a car",
+            "expr": "NOT (brush AND NOT car_present)"
+          },
+          {
+            "name": "Everything is off on E-stop",
+            "expr": "NOT (estop AND (water OR soap OR brush OR dryer))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-on standby",
+            "cycles": 2,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "Start has no effect without a car",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "Car enters",
+            "set": {
+              "start": false,
+              "car_present": true
+            },
+            "cycles": 1,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "Start → pre-wash",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "stage": 1,
+              "busy": true
+            }
+          },
+          {
+            "name": "Pre-washing",
+            "set": {
+              "start": false
+            },
+            "ms": 2000,
+            "expect": {}
+          },
+          {
+            "name": "Foam after 3 seconds",
+            "ms": 1500,
+            "expect": {
+              "stage": 2
+            }
+          },
+          {
+            "name": "Brushing after 4 seconds",
+            "ms": 4000,
+            "expect": {
+              "stage": 3
+            }
+          },
+          {
+            "name": "Rinse after 5 seconds",
+            "ms": 5000,
+            "expect": {
+              "stage": 4
+            }
+          },
+          {
+            "name": "Drying after 3 seconds",
+            "ms": 3000,
+            "expect": {
+              "stage": 5
+            }
+          },
+          {
+            "name": "Done after 4 seconds",
+            "ms": 4500,
+            "expect": {
+              "stage": 0,
+              "busy": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Decide which stages each device works in",
+      "concept": "Make a table first: water in 1, 3 and 4, foam in 2, brush in 3, dryer in 5. Write the outputs from the table, one line for each output. Then no two places can overwrite each other.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Write them after the `CASE`, for example `water := stage = 1 OR stage = 3 OR stage = 4;`.\nWrite one line each for `soap`, `brush` and `dryer` from the table.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Dryer and water never on together",
+            "expr": "NOT (dryer AND water)"
+          },
+          {
+            "name": "Foam and water never on together",
+            "expr": "NOT (soap AND water)"
+          },
+          {
+            "name": "Brush does not turn without a car",
+            "expr": "NOT (brush AND NOT car_present)"
+          },
+          {
+            "name": "Everything is off on E-stop",
+            "expr": "NOT (estop AND (water OR soap OR brush OR dryer))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-on standby",
+            "cycles": 2,
+            "expect": {
+              "busy": false,
+              "water": false
+            }
+          },
+          {
+            "name": "Start has no effect without a car",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "Car enters",
+            "set": {
+              "start": false,
+              "car_present": true
+            },
+            "cycles": 1,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "Start → pre-wash",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "stage": 1,
+              "water": true,
+              "busy": true
+            }
+          },
+          {
+            "name": "Pre-washing",
+            "set": {
+              "start": false
+            },
+            "ms": 2000,
+            "expect": {
+              "water": true,
+              "soap": false
+            }
+          },
+          {
+            "name": "Foam after 3 seconds",
+            "ms": 1500,
+            "expect": {
+              "stage": 2,
+              "soap": true,
+              "water": false
+            }
+          },
+          {
+            "name": "Brushing after 4 seconds",
+            "ms": 4000,
+            "expect": {
+              "stage": 3,
+              "brush": true,
+              "water": true
+            }
+          },
+          {
+            "name": "Rinse after 5 seconds",
+            "ms": 5000,
+            "expect": {
+              "stage": 4,
+              "brush": false,
+              "water": true
+            }
+          },
+          {
+            "name": "Drying after 3 seconds",
+            "ms": 3000,
+            "expect": {
+              "stage": 5,
+              "dryer": true,
+              "water": false
+            }
+          },
+          {
+            "name": "Done after 4 seconds",
+            "ms": 4500,
+            "expect": {
+              "stage": 0,
+              "busy": false,
+              "dryer": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Abort at once if the car leaves or the E-stop is pressed",
+      "concept": "Check for an abort before changing stages. `abort_lamp` must stay on until the next normal start, so people know that the last car was not finished.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Add an `IF` before the `CASE`: if `estop` is TRUE, or `stage` is not 0 and `car_present` is FALSE, set `stage` to zero and `abort_lamp` to TRUE.\nPut the original `CASE` inside the `ELSE`.\nAt the moment of a successful start, set `abort_lamp` back to FALSE.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Dryer and water never on together",
+            "expr": "NOT (dryer AND water)"
+          },
+          {
+            "name": "Foam and water never on together",
+            "expr": "NOT (soap AND water)"
+          },
+          {
+            "name": "Brush does not turn without a car",
+            "expr": "NOT (brush AND NOT car_present)"
+          },
+          {
+            "name": "Everything is off on E-stop",
+            "expr": "NOT (estop AND (water OR soap OR brush OR dryer))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-on standby",
+            "cycles": 2,
+            "expect": {
+              "busy": false,
+              "water": false,
+              "abort_lamp": false
+            }
+          },
+          {
+            "name": "Start has no effect without a car",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "Car enters",
+            "set": {
+              "start": false,
+              "car_present": true
+            },
+            "cycles": 1,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "Start → pre-wash",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "stage": 1,
+              "water": true,
+              "busy": true
+            }
+          },
+          {
+            "name": "Pre-washing",
+            "set": {
+              "start": false
+            },
+            "ms": 2000,
+            "expect": {
+              "water": true,
+              "soap": false
+            }
+          },
+          {
+            "name": "Foam after 3 seconds",
+            "ms": 1500,
+            "expect": {
+              "stage": 2,
+              "soap": true,
+              "water": false
+            }
+          },
+          {
+            "name": "Brushing after 4 seconds",
+            "ms": 4000,
+            "expect": {
+              "stage": 3,
+              "brush": true,
+              "water": true
+            }
+          },
+          {
+            "name": "Rinse after 5 seconds",
+            "ms": 5000,
+            "expect": {
+              "stage": 4,
+              "brush": false,
+              "water": true
+            }
+          },
+          {
+            "name": "Drying after 3 seconds",
+            "ms": 3000,
+            "expect": {
+              "stage": 5,
+              "dryer": true,
+              "water": false
+            }
+          },
+          {
+            "name": "Done after 4 seconds",
+            "ms": 4500,
+            "expect": {
+              "stage": 0,
+              "busy": false,
+              "dryer": false,
+              "abort_lamp": false
+            }
+          },
+          {
+            "name": "Second car starts",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "stage": 1
+            }
+          },
+          {
+            "name": "Enters the foam stage",
+            "set": {
+              "start": false
+            },
+            "ms": 3500,
+            "expect": {
+              "stage": 2,
+              "soap": true
+            }
+          },
+          {
+            "name": "Car leaves partway through → abort",
+            "set": {
+              "car_present": false
+            },
+            "expect": {
+              "busy": false,
+              "soap": false,
+              "abort_lamp": true
+            }
+          },
+          {
+            "name": "Abort lamp stays on",
+            "cycles": 5,
+            "expect": {
+              "abort_lamp": true,
+              "busy": false
+            }
+          },
+          {
+            "name": "Car returns and starts again → abort lamp off",
+            "set": {
+              "car_present": true,
+              "start": true
+            },
+            "expect": {
+              "stage": 1,
+              "abort_lamp": false
+            }
+          },
+          {
+            "name": "Emergency stop",
+            "set": {
+              "start": false,
+              "estop": true
+            },
+            "expect": {
+              "busy": false,
+              "water": false,
+              "abort_lamp": true
+            }
+          },
+          {
+            "name": "Start has no effect during E-stop",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "busy": false
+            }
+          },
+          {
+            "name": "E-stop released: must not start by itself",
+            "set": {
+              "estop": false
+            },
+            "cycles": 3,
+            "expect": {
+              "busy": false,
+              "abort_lamp": true
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [
