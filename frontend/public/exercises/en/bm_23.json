@@ -89,7 +89,772 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_23\nVAR_INPUT\n  running : BOOL;  (* Equipment running *)\n  warning : BOOL;  (* Warning (for example, out of material) *)\n  fault : BOOL;  (* Fault *)\n  ack : BOOL;  (* Acknowledge/mute button *)\nEND_VAR\nVAR_OUTPUT\n  green : BOOL;  (* Green light *)\n  yellow : BOOL;  (* Yellow light *)\n  red : BOOL;  (* Red light *)\n  buzzer : BOOL;  (* Buzzer *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM StackLight\nVAR_INPUT\n  running : BOOL;\n  warning : BOOL;\n  fault : BOOL;\n  ack : BOOL;\nEND_VAR\nVAR_OUTPUT\n  green : BOOL;\n  yellow : BOOL;\n  red : BOOL;\n  buzzer : BOOL;\nEND_VAR\nVAR\n  fault_trig : R_TRIG;\n  unacked : BOOL;\n  buzz : BOOL;\n  silence_t : TON;   (* Auto mute after 10 seconds *)\n  half : TON;        (* Flashing half period 0.5 s *)\n  flash : BOOL;\nEND_VAR\n\nfault_trig(CLK := fault);\nIF fault_trig.Q THEN\n  unacked := TRUE;\n  buzz := TRUE;\nEND_IF;\nIF ack OR NOT fault THEN\n  unacked := FALSE;\n  buzz := FALSE;\nEND_IF;\nsilence_t(IN := buzz, PT := T#10s);\nIF silence_t.Q THEN\n  buzz := FALSE;\nEND_IF;\n\nhalf(IN := NOT half.Q, PT := T#500ms);\nIF half.Q THEN\n  flash := NOT flash;\n  half(IN := FALSE);\nEND_IF;\n\ngreen := FALSE;\nyellow := FALSE;\nred := FALSE;\nIF fault THEN\n  red := flash OR NOT unacked;\nELSIF warning THEN\n  yellow := flash;\nELSIF running THEN\n  green := TRUE;\nELSE\n  yellow := TRUE;\nEND_IF;\nbuzzer := buzz;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Four states, show only the most important one",
+      "concept": "`IF … ELSIF` looks from top to bottom, does the first one that is TRUE, and ignores the rest. Put the most important one first and the priority is right, and two lights can never be on together.",
+      "instruction_ld": "The steps of this exercise are written for ST, so it is better to switch to ST to do it.",
+      "instruction_st": "First write three lines that set `green`, `yellow` and `red` to FALSE.\nBelow them, use one `IF … ELSIF … ELSE … END_IF;`, checking in this order.\n`fault`: set `red` to TRUE.\n`warning`: set `yellow` to TRUE.\n`running`: set `green` to TRUE.\n`ELSE`: idle, set `yellow` to TRUE.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Lights are mutually exclusive",
+            "expr": "NOT (green AND yellow) AND NOT (green AND red) AND NOT (yellow AND red)"
+          },
+          {
+            "name": "No green or yellow light during a fault",
+            "expr": "NOT (fault AND (green OR yellow))"
+          },
+          {
+            "name": "No buzzer without a fault",
+            "expr": "NOT (buzzer AND NOT fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Idle → yellow light steady on",
+            "ms": 1500,
+            "expect": {
+              "yellow": true,
+              "green": false,
+              "red": false
+            },
+            "invariants": [
+              {
+                "name": "Idle: yellow light steady on",
+                "expr": "yellow"
+              }
+            ]
+          },
+          {
+            "name": "Running → green light",
+            "set": {
+              "running": true
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "Warning → yellow light",
+            "set": {
+              "warning": true
+            },
+            "ms": 2000,
+            "observe": {
+              "yellow": [
+                true
+              ]
+            },
+            "expect": {
+              "green": false,
+              "red": false
+            }
+          },
+          {
+            "name": "Warning cleared → green light",
+            "set": {
+              "warning": false
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "Fault → red light",
+            "set": {
+              "fault": true
+            },
+            "ms": 2000,
+            "observe": {
+              "red": [
+                true
+              ]
+            },
+            "expect": {
+              "green": false,
+              "yellow": false
+            }
+          },
+          {
+            "name": "Fault gone → back to green light",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "red": false,
+              "green": true
+            }
+          },
+          {
+            "name": "All cleared, machine stopped → yellow light steady on",
+            "set": {
+              "warning": false,
+              "running": false
+            },
+            "expect": {
+              "yellow": true,
+              "green": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: A new fault sounds the buzzer, the acknowledge button stops it",
+      "concept": "The buzzer is there to call someone over. Once someone has come and pressed the acknowledge button, the sound should stop, so you need to remember that \"nobody has acknowledged this fault yet\".",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Put your own variables in a new `VAR … END_VAR` block, below the last `END_VAR`.\nDeclare `unacked : BOOL` and `fault_edge : R_TRIG`.\nBefore the `green := FALSE;` line, write `fault_edge(CLK := fault);`.\nBelow it, write: when `fault_edge.Q` is TRUE, set `unacked` to TRUE.\nBelow that, write: when `ack` is TRUE, or `fault` is not TRUE, set `unacked` to FALSE.\nAs the last line of the whole program, write `buzzer := unacked;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Lights are mutually exclusive",
+            "expr": "NOT (green AND yellow) AND NOT (green AND red) AND NOT (yellow AND red)"
+          },
+          {
+            "name": "No green or yellow light during a fault",
+            "expr": "NOT (fault AND (green OR yellow))"
+          },
+          {
+            "name": "No buzzer without a fault",
+            "expr": "NOT (buzzer AND NOT fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Idle → yellow light steady on",
+            "ms": 1500,
+            "expect": {
+              "yellow": true,
+              "green": false,
+              "red": false,
+              "buzzer": false
+            },
+            "invariants": [
+              {
+                "name": "Idle: yellow light steady on",
+                "expr": "yellow"
+              }
+            ]
+          },
+          {
+            "name": "Running → green light",
+            "set": {
+              "running": true
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "Warning → no sound",
+            "set": {
+              "warning": true
+            },
+            "ms": 2000,
+            "expect": {
+              "green": false,
+              "buzzer": false
+            }
+          },
+          {
+            "name": "Warning cleared → green light",
+            "set": {
+              "warning": false
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "Fault → red light + buzzer",
+            "set": {
+              "fault": true
+            },
+            "ms": 2000,
+            "expect": {
+              "buzzer": true,
+              "green": false
+            }
+          },
+          {
+            "name": "Acknowledge → mute",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "buzzer": false,
+              "red": true
+            }
+          },
+          {
+            "name": "Release acknowledge: red light steady on",
+            "set": {
+              "ack": false
+            },
+            "ms": 2000,
+            "expect": {
+              "red": true,
+              "buzzer": false
+            },
+            "invariants": [
+              {
+                "name": "Steady on after acknowledge",
+                "expr": "red"
+              }
+            ]
+          },
+          {
+            "name": "Fault gone → back to green light",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "red": false,
+              "green": true
+            }
+          },
+          {
+            "name": "All cleared, machine stopped → yellow light steady on",
+            "set": {
+              "warning": false,
+              "running": false
+            },
+            "expect": {
+              "yellow": true,
+              "green": false
+            }
+          },
+          {
+            "name": "A fault while idle must also alarm",
+            "set": {
+              "fault": true
+            },
+            "ms": 1000,
+            "expect": {
+              "buzzer": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "Fault gone before acknowledge → buzzer stops",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "buzzer": false,
+              "red": false,
+              "yellow": true
+            }
+          },
+          {
+            "name": "Fault occurs again → buzzer sounds again",
+            "set": {
+              "fault": true
+            },
+            "expect": {
+              "buzzer": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Flash for warnings and unacknowledged faults",
+      "concept": "Flashing is just a timer that keeps starting over: on for the first half, off for the second half. The yellow and red lights can share the same signal.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare `flash_t : TON` and `flash : BOOL`.\nAt the very top of the code, write `flash_t(IN := NOT flash_t.Q, PT := T#1s);`. When the time is up it resets itself and starts over.\nOn the next line write `flash := flash_t.ET < T#500ms;`. It is TRUE for the first 0.5 seconds.\nChange the `warning` part to `yellow := flash;`.\nChange the `fault` part to `red := flash OR NOT unacked;`. After acknowledging, `NOT unacked` is TRUE, so the light stays on.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Lights are mutually exclusive",
+            "expr": "NOT (green AND yellow) AND NOT (green AND red) AND NOT (yellow AND red)"
+          },
+          {
+            "name": "No green or yellow light during a fault",
+            "expr": "NOT (fault AND (green OR yellow))"
+          },
+          {
+            "name": "No buzzer without a fault",
+            "expr": "NOT (buzzer AND NOT fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Idle → yellow light steady on",
+            "ms": 1500,
+            "expect": {
+              "yellow": true,
+              "green": false,
+              "red": false,
+              "buzzer": false
+            },
+            "invariants": [
+              {
+                "name": "Idle: yellow light steady on",
+                "expr": "yellow"
+              }
+            ]
+          },
+          {
+            "name": "Running → green light",
+            "set": {
+              "running": true
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "Warning → yellow light flashes, no buzzer",
+            "set": {
+              "warning": true
+            },
+            "ms": 2000,
+            "expect": {
+              "green": false,
+              "buzzer": false
+            },
+            "observe": {
+              "yellow": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "Warning cleared → green light",
+            "set": {
+              "warning": false
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "Fault → red light flashes + buzzer",
+            "set": {
+              "fault": true
+            },
+            "ms": 2000,
+            "expect": {
+              "buzzer": true,
+              "green": false
+            },
+            "observe": {
+              "red": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "Acknowledge → mute",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "buzzer": false,
+              "red": true
+            }
+          },
+          {
+            "name": "Release acknowledge: red light steady on",
+            "set": {
+              "ack": false
+            },
+            "ms": 2000,
+            "expect": {
+              "red": true,
+              "buzzer": false
+            },
+            "invariants": [
+              {
+                "name": "Steady on after acknowledge",
+                "expr": "red"
+              }
+            ]
+          },
+          {
+            "name": "Fault gone → back to green light",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "red": false,
+              "green": true
+            }
+          },
+          {
+            "name": "Fault again, still sounding after 9 seconds unacknowledged",
+            "set": {
+              "fault": true
+            },
+            "ms": 9000,
+            "expect": {
+              "buzzer": true
+            }
+          },
+          {
+            "name": "Acknowledge → steady on",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "red": true
+            }
+          },
+          {
+            "name": "Warning during a fault: fault has priority",
+            "set": {
+              "ack": false,
+              "warning": true
+            },
+            "ms": 2000,
+            "expect": {
+              "red": true
+            },
+            "invariants": [
+              {
+                "name": "Fault has priority",
+                "expr": "red AND NOT yellow"
+              }
+            ]
+          },
+          {
+            "name": "Fault gone, warning still present → yellow light flashes",
+            "set": {
+              "fault": false
+            },
+            "ms": 2000,
+            "observe": {
+              "yellow": [
+                true,
+                false
+              ]
+            },
+            "expect": {}
+          },
+          {
+            "name": "All cleared, machine stopped → yellow light steady on",
+            "set": {
+              "warning": false,
+              "running": false
+            },
+            "expect": {
+              "yellow": true,
+              "green": false
+            }
+          },
+          {
+            "name": "A fault while idle must also alarm",
+            "set": {
+              "fault": true
+            },
+            "ms": 1000,
+            "expect": {
+              "buzzer": true,
+              "yellow": false
+            },
+            "observe": {
+              "red": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "Fault gone before acknowledge → buzzer stops",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "buzzer": false,
+              "red": false,
+              "yellow": true
+            }
+          },
+          {
+            "name": "Fault occurs again → buzzer sounds again",
+            "set": {
+              "fault": true
+            },
+            "expect": {
+              "buzzer": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "Step 4: Go silent after 10 seconds",
+      "concept": "Even if nobody comes, the buzzer must not go on forever. But the fault has not been acknowledged yet and the red light must keep flashing, so stop only the sound and leave `unacked` alone.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare `silence_t : TON`, and write it before the `buzzer` line, with `IN` as `unacked` and `PT` as `T#10s`.\nChange the last line to `buzzer := unacked AND NOT silence_t.Q;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Lights are mutually exclusive",
+            "expr": "NOT (green AND yellow) AND NOT (green AND red) AND NOT (yellow AND red)"
+          },
+          {
+            "name": "No green or yellow light during a fault",
+            "expr": "NOT (fault AND (green OR yellow))"
+          },
+          {
+            "name": "No buzzer without a fault",
+            "expr": "NOT (buzzer AND NOT fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Idle → yellow light steady on",
+            "ms": 1500,
+            "expect": {
+              "yellow": true,
+              "green": false,
+              "red": false,
+              "buzzer": false
+            },
+            "invariants": [
+              {
+                "name": "Idle: yellow light steady on",
+                "expr": "yellow"
+              }
+            ]
+          },
+          {
+            "name": "Running → green light",
+            "set": {
+              "running": true
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "Warning → yellow light flashes, no buzzer",
+            "set": {
+              "warning": true
+            },
+            "ms": 2000,
+            "expect": {
+              "green": false,
+              "buzzer": false
+            },
+            "observe": {
+              "yellow": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "Warning cleared → green light",
+            "set": {
+              "warning": false
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "Fault → red light flashes + buzzer",
+            "set": {
+              "fault": true
+            },
+            "ms": 2000,
+            "expect": {
+              "buzzer": true,
+              "green": false
+            },
+            "observe": {
+              "red": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "Acknowledge → mute",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "buzzer": false,
+              "red": true
+            }
+          },
+          {
+            "name": "Release acknowledge: red light steady on",
+            "set": {
+              "ack": false
+            },
+            "ms": 2000,
+            "expect": {
+              "red": true,
+              "buzzer": false
+            },
+            "invariants": [
+              {
+                "name": "Steady on after acknowledge",
+                "expr": "red"
+              }
+            ]
+          },
+          {
+            "name": "Fault gone → back to green light",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "red": false,
+              "green": true
+            }
+          },
+          {
+            "name": "Fault again, still sounding after 9 seconds unacknowledged",
+            "set": {
+              "fault": true
+            },
+            "ms": 9000,
+            "expect": {
+              "buzzer": true
+            }
+          },
+          {
+            "name": "Auto mute at 10 seconds",
+            "ms": 1500,
+            "expect": {
+              "buzzer": false
+            }
+          },
+          {
+            "name": "Red light still flashes after mute",
+            "ms": 2000,
+            "expect": {
+              "buzzer": false
+            },
+            "observe": {
+              "red": [
+                true,
+                false
+              ]
+            },
+            "invariants": [
+              {
+                "name": "No more sound after mute",
+                "expr": "NOT buzzer"
+              }
+            ]
+          },
+          {
+            "name": "Can still acknowledge after mute → steady on",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "red": true
+            }
+          },
+          {
+            "name": "Warning during a fault: fault has priority",
+            "set": {
+              "ack": false,
+              "warning": true
+            },
+            "ms": 2000,
+            "expect": {
+              "red": true
+            },
+            "invariants": [
+              {
+                "name": "Fault has priority",
+                "expr": "red AND NOT yellow"
+              }
+            ]
+          },
+          {
+            "name": "Fault gone, warning still present → yellow light flashes",
+            "set": {
+              "fault": false
+            },
+            "ms": 2000,
+            "observe": {
+              "yellow": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "All cleared, machine stopped → yellow light steady on",
+            "set": {
+              "warning": false,
+              "running": false
+            },
+            "expect": {
+              "yellow": true,
+              "green": false
+            }
+          },
+          {
+            "name": "A fault while idle must also alarm",
+            "set": {
+              "fault": true
+            },
+            "ms": 1000,
+            "expect": {
+              "buzzer": true,
+              "yellow": false
+            },
+            "observe": {
+              "red": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "Fault gone before acknowledge → buzzer stops",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "buzzer": false,
+              "red": false,
+              "yellow": true
+            }
+          },
+          {
+            "name": "Fault occurs again → buzzer sounds again",
+            "set": {
+              "fault": true
+            },
+            "expect": {
+              "buzzer": true
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

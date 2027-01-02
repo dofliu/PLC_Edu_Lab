@@ -779,9 +779,9 @@ def assert_guide_text(page, url: str, tab: str, also=None) -> None:
 
 
 def run_guides(page, url: str) -> None:
-    """實戰挑戰的分步導引：還沒寫這一步時會說卡在哪裡，寫了就過；最後一步過了，完整測試也過。"""
+    """進階控制與實戰挑戰的分步導引：還沒寫這一步時會說卡在哪裡，寫了就過；最後一步過了，完整測試也過。"""
     page.set_viewport_size({"width": 1440, "height": 900})
-    for eid in ("BM-06", "BM-15", "BM-30"):  # 陣列、實數、斷電保持
+    for eid in ("BM-06", "BM-15", "BM-16", "BM-23", "BM-30"):  # 陣列、實數、步進逾時、閃爍、斷電保持
         starter = json.loads((DIST_DIR / "exercises" / f"{eid.lower().replace('-', '_')}.json").read_text(encoding="utf-8"))["starter_st"]
         open_exercise(page, url, eid)
         last = len(GUIDES[eid].steps)
@@ -810,7 +810,7 @@ def run_guides(page, url: str) -> None:
     page.wait_for_selector(".st-fail", state="detached", timeout=5000)
     assert_guide_text(page, url, "步驟")
     shot(page, "guide_end")
-    print(f"Guided steps of {len(GUIDES)} advanced exercises unlock one by one and fit a phone!")
+    print(f"Guided steps of {len(GUIDES)} BM exercises unlock one by one and fit a phone!")
 
 
 def assert_palette(page, bar: str, label: str) -> None:

@@ -88,7 +88,482 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_08\nVAR_INPUT\n  alm1 : BOOL;  (* 警報 1(異常 TRUE) *)\n  alm2 : BOOL;  (* 警報 2(異常 TRUE) *)\n  ack : BOOL;  (* 確認按鈕 *)\n  lamp_test : BOOL;  (* 燈號測試 *)\nEND_VAR\nVAR_OUTPUT\n  horn : BOOL;  (* 蜂鳴器 *)\n  lamp : BOOL;  (* 警報燈 *)\n  unacked1 : BOOL;  (* 警報 1 未確認 *)\n  unacked2 : BOOL;  (* 警報 2 未確認 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM AlarmAck\nVAR_INPUT\n  alm1 : BOOL;\n  alm2 : BOOL;\n  ack : BOOL;\n  lamp_test : BOOL;\nEND_VAR\nVAR_OUTPUT\n  horn : BOOL;\n  lamp : BOOL;\n  unacked1 : BOOL;\n  unacked2 : BOOL;\nEND_VAR\nVAR\n  e1 : R_TRIG;\n  e2 : R_TRIG;\n  half : TON;       (* 閃爍半週期 0.5 s *)\n  flash : BOOL;\nEND_VAR\n\ne1(CLK := alm1);\ne2(CLK := alm2);\nIF e1.Q THEN unacked1 := TRUE; END_IF;\nIF e2.Q THEN unacked2 := TRUE; END_IF;\nIF ack THEN\n  unacked1 := FALSE;\n  unacked2 := FALSE;\nEND_IF;\n\nhorn := unacked1 OR unacked2;\n\nhalf(IN := NOT half.Q, PT := T#500ms);\nIF half.Q THEN\n  flash := NOT flash;\n  half(IN := FALSE);\nEND_IF;\n\nIF lamp_test THEN\n  lamp := TRUE;\nELSIF unacked1 OR unacked2 THEN\n  lamp := flash;\nELSE\n  lamp := alm1 OR alm2;\nEND_IF;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：新的警報，先記成未確認",
+      "concept": "異常可能一下子就消失，但是還沒有人看過，不能就這樣算了。所以抓住它剛發生的那一次，自己記住。",
+      "instruction_ld": "這一題的步驟說明是用 ST 寫的，建議切換到 ST 來做。",
+      "instruction_st": "要宣告的變數，寫在最後一個 `END_VAR` 的下面，另外開一段 `VAR … END_VAR`。\n宣告 `edge1`、`edge2`，都是 `R_TRIG`。\n最前面寫 `edge1(CLK := alm1);` 和 `edge2(CLK := alm2);`。\n`edge1.Q` 只有在 `alm1` 剛接通的那次掃描是 TRUE，這時候把 `unacked1` 設成 TRUE。\n`edge2.Q` 是 TRUE 時，把 `unacked2` 設成 TRUE。\n下面再寫：`ack` 成立時，兩個都設成 FALSE。\n最後一行寫 `horn := unacked1 OR unacked2;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "蜂鳴器 = 有未確認警報",
+            "expr": "horn = (unacked1 OR unacked2)"
+          },
+          {
+            "name": "已確認且有異常時燈恆亮",
+            "expr": "unacked1 OR unacked2 OR lamp_test OR lamp = (alm1 OR alm2)"
+          },
+          {
+            "name": "測試燈",
+            "expr": "NOT lamp_test OR lamp"
+          }
+        ],
+        "steps": [
+          {
+            "name": "正常",
+            "cycles": 3,
+            "expect": {
+              "horn": false
+            }
+          },
+          {
+            "name": "警報 1 發生",
+            "set": {
+              "alm1": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true,
+              "unacked2": false
+            }
+          },
+          {
+            "name": "異常先消失，還是未確認",
+            "set": {
+              "alm1": false
+            },
+            "cycles": 5,
+            "expect": {
+              "horn": true,
+              "unacked1": true,
+              "unacked2": false
+            }
+          },
+          {
+            "name": "警報 2 也發生",
+            "set": {
+              "alm2": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true,
+              "unacked2": true
+            }
+          },
+          {
+            "name": "警報 2 消失，兩個都未確認",
+            "set": {
+              "alm2": false
+            },
+            "cycles": 2,
+            "expect": {
+              "horn": true,
+              "unacked1": true,
+              "unacked2": true
+            }
+          },
+          {
+            "name": "按確認，兩個一起清掉",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "horn": false,
+              "unacked1": false,
+              "unacked2": false
+            }
+          },
+          {
+            "name": "放開確認",
+            "set": {
+              "ack": false
+            },
+            "expect": {
+              "horn": false
+            }
+          },
+          {
+            "name": "警報 1 再次發生，重新變成未確認",
+            "set": {
+              "alm1": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：沒確認就閃燈，確認後異常還在就一直亮",
+      "concept": "閃爍就是一個一直重來的計時器：前半段亮，後半段滅。有沒有未確認的警報，決定燈要閃，還是只看異常還在不在。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `flash_t : TON` 和 `flash : BOOL`。\n在最前面寫 `flash_t(IN := NOT flash_t.Q, PT := T#1s);`，時間到它會自己歸零重來。\n下一行寫 `flash := flash_t.ET < T#500ms;`，前 0.5 秒是 TRUE。\n在 `horn` 那一行的後面，用 `IF … ELSE … END_IF;` 決定 `lamp`。\n`horn` 成立時寫 `lamp := flash;`。\n不成立時寫 `lamp := alm1 OR alm2;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "蜂鳴器 = 有未確認警報",
+            "expr": "horn = (unacked1 OR unacked2)"
+          },
+          {
+            "name": "已確認且有異常時燈恆亮",
+            "expr": "unacked1 OR unacked2 OR lamp_test OR lamp = (alm1 OR alm2)"
+          },
+          {
+            "name": "測試燈",
+            "expr": "NOT lamp_test OR lamp"
+          }
+        ],
+        "steps": [
+          {
+            "name": "正常",
+            "cycles": 3,
+            "expect": {
+              "horn": false,
+              "lamp": false
+            }
+          },
+          {
+            "name": "警報 1 發生",
+            "set": {
+              "alm1": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true,
+              "unacked2": false
+            }
+          },
+          {
+            "name": "未確認期間閃爍 3 秒",
+            "ms": 3000,
+            "expect": {
+              "horn": true,
+              "unacked1": true
+            },
+            "observe": {
+              "lamp": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "確認",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "horn": false,
+              "unacked1": false,
+              "lamp": true
+            }
+          },
+          {
+            "name": "放開確認,異常仍在 → 恆亮",
+            "set": {
+              "ack": false
+            },
+            "ms": 2000,
+            "expect": {
+              "lamp": true,
+              "horn": false
+            },
+            "invariants": [
+              {
+                "name": "恆亮",
+                "expr": "lamp"
+              }
+            ]
+          },
+          {
+            "name": "警報 2 發生",
+            "set": {
+              "alm2": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked2": true,
+              "unacked1": false
+            }
+          },
+          {
+            "name": "警報 2 在確認前消失仍未確認",
+            "set": {
+              "alm2": false
+            },
+            "ms": 1500,
+            "expect": {
+              "horn": true,
+              "unacked2": true
+            },
+            "observe": {
+              "lamp": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "確認",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "horn": false,
+              "unacked2": false,
+              "lamp": true
+            }
+          },
+          {
+            "name": "放開確認",
+            "set": {
+              "ack": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "警報 1 恢復 → 熄滅",
+            "set": {
+              "alm1": false
+            },
+            "ms": 1000,
+            "expect": {
+              "lamp": false,
+              "horn": false
+            },
+            "invariants": [
+              {
+                "name": "熄滅",
+                "expr": "NOT lamp"
+              }
+            ]
+          },
+          {
+            "name": "警報 1 再次發生需重新確認",
+            "set": {
+              "alm1": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true
+            },
+            "cycles": 1
+          },
+          {
+            "name": "確認，而且全部恢復",
+            "set": {
+              "lamp_test": false,
+              "ack": true,
+              "alm1": false
+            },
+            "cycles": 2,
+            "expect": {
+              "lamp": false,
+              "horn": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：按住測試鈕，燈一定要亮",
+      "concept": "測試鈕是要看燈泡有沒有壞，所以不管現在有沒有警報，都要排在最前面判斷。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "在 `lamp` 的那一組判斷最前面加一個條件：`lamp_test` 成立就寫 `lamp := TRUE;`。\n原本的 `IF` 改成 `ELSIF`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "蜂鳴器 = 有未確認警報",
+            "expr": "horn = (unacked1 OR unacked2)"
+          },
+          {
+            "name": "已確認且有異常時燈恆亮",
+            "expr": "unacked1 OR unacked2 OR lamp_test OR lamp = (alm1 OR alm2)"
+          },
+          {
+            "name": "測試燈",
+            "expr": "NOT lamp_test OR lamp"
+          }
+        ],
+        "steps": [
+          {
+            "name": "正常",
+            "cycles": 3,
+            "expect": {
+              "horn": false,
+              "lamp": false
+            }
+          },
+          {
+            "name": "警報 1 發生",
+            "set": {
+              "alm1": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true,
+              "unacked2": false
+            }
+          },
+          {
+            "name": "未確認期間閃爍 3 秒",
+            "ms": 3000,
+            "expect": {
+              "horn": true,
+              "unacked1": true
+            },
+            "observe": {
+              "lamp": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "確認",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "horn": false,
+              "unacked1": false,
+              "lamp": true
+            }
+          },
+          {
+            "name": "放開確認,異常仍在 → 恆亮",
+            "set": {
+              "ack": false
+            },
+            "ms": 2000,
+            "expect": {
+              "lamp": true,
+              "horn": false
+            },
+            "invariants": [
+              {
+                "name": "恆亮",
+                "expr": "lamp"
+              }
+            ]
+          },
+          {
+            "name": "警報 2 發生",
+            "set": {
+              "alm2": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked2": true,
+              "unacked1": false
+            }
+          },
+          {
+            "name": "警報 2 在確認前消失仍未確認",
+            "set": {
+              "alm2": false
+            },
+            "ms": 1500,
+            "expect": {
+              "horn": true,
+              "unacked2": true
+            },
+            "observe": {
+              "lamp": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "確認",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "horn": false,
+              "unacked2": false,
+              "lamp": true
+            }
+          },
+          {
+            "name": "放開確認",
+            "set": {
+              "ack": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "警報 1 恢復 → 熄滅",
+            "set": {
+              "alm1": false
+            },
+            "ms": 1000,
+            "expect": {
+              "lamp": false,
+              "horn": false
+            },
+            "invariants": [
+              {
+                "name": "熄滅",
+                "expr": "NOT lamp"
+              }
+            ]
+          },
+          {
+            "name": "警報 1 再次發生需重新確認",
+            "set": {
+              "alm1": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true
+            },
+            "cycles": 1
+          },
+          {
+            "name": "燈號測試",
+            "set": {
+              "lamp_test": true
+            },
+            "ms": 1500,
+            "expect": {
+              "lamp": true
+            },
+            "invariants": [
+              {
+                "name": "測試時恆亮",
+                "expr": "lamp"
+              }
+            ]
+          },
+          {
+            "name": "放開燈號測試、確認、全部恢復",
+            "set": {
+              "lamp_test": false,
+              "ack": true,
+              "alm1": false
+            },
+            "cycles": 2,
+            "expect": {
+              "lamp": false,
+              "horn": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

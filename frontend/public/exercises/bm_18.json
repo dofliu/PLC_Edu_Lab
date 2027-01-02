@@ -73,7 +73,605 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_18\nVAR_INPUT\n  sensor : BOOL;  (* 人體感測器 *)\n  open_lim : BOOL;  (* 全開極限 *)\n  closed_lim : BOOL;  (* 全關極限 *)\n  lock : BOOL;  (* 夜間上鎖 *)\nEND_VAR\nVAR_OUTPUT\n  open_motor : BOOL;  (* 開門馬達 *)\n  close_motor : BOOL;  (* 關門馬達 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM AutoDoor\nVAR_INPUT\n  sensor : BOOL;\n  open_lim : BOOL;\n  closed_lim : BOOL;\n  lock : BOOL;\nEND_VAR\nVAR_OUTPUT\n  open_motor : BOOL;\n  close_motor : BOOL;\nEND_VAR\nVAR\n  state : INT;    (* 0 關閉 1 開門中 2 全開保持 3 關門中 *)\n  hold_t : TON;\nEND_VAR\n\nhold_t(IN := state = 2 AND NOT sensor, PT := T#3s);\n\nCASE state OF\n  0:\n    IF sensor AND NOT lock THEN\n      state := 1;\n    ELSIF NOT closed_lim THEN\n      state := 3;\n    END_IF;\n  1:\n    IF open_lim THEN\n      state := 2;\n    END_IF;\n  2:\n    IF hold_t.Q OR (lock AND NOT sensor) THEN\n      state := 3;\n    END_IF;\n  3:\n    IF sensor THEN\n      state := 1;\n    ELSIF closed_lim THEN\n      state := 0;\n    END_IF;\nEND_CASE;\n\nopen_motor := state = 1 AND NOT open_lim;\nclose_motor := state = 3 AND NOT closed_lim AND NOT sensor;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：有人來就開門",
+      "concept": "用 `state` 記住門在做什麼：0 關著、1 開門中、2 全開、3 關門中。這一步先寫 0 和 1 這兩段。",
+      "instruction_ld": "這一題的步驟說明是用 ST 寫的，建議切換到 ST 來做。",
+      "instruction_st": "要宣告的變數，寫在最後一個 `END_VAR` 的下面，另外開一段 `VAR … END_VAR`。\n宣告 `state : INT`。\n`CASE state OF`：\n0：`sensor` 成立就到 1，也就是 `state := 1;`。\n1：`open_lim` 成立就到 2。\n`CASE` 的結尾要寫 `END_CASE;`，後面再寫 `open_motor := state = 1 AND NOT open_lim;`，碰到極限的同一次掃描就會停。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "開關門不同時",
+            "expr": "NOT (open_motor AND close_motor)"
+          },
+          {
+            "name": "有人不得關門",
+            "expr": "NOT (close_motor AND sensor)"
+          },
+          {
+            "name": "全開不再開",
+            "expr": "NOT (open_motor AND open_lim)"
+          },
+          {
+            "name": "全關不再關",
+            "expr": "NOT (close_motor AND closed_lim)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電門關",
+            "set": {
+              "closed_lim": true
+            },
+            "cycles": 2,
+            "expect": {
+              "open_motor": false,
+              "close_motor": false
+            }
+          },
+          {
+            "name": "有人 → 開門",
+            "set": {
+              "sensor": true
+            },
+            "expect": {
+              "open_motor": true,
+              "close_motor": false
+            }
+          },
+          {
+            "name": "開門中",
+            "set": {
+              "closed_lim": false
+            },
+            "cycles": 5,
+            "expect": {
+              "open_motor": true
+            }
+          },
+          {
+            "name": "全開停止",
+            "set": {
+              "open_lim": true
+            },
+            "expect": {
+              "open_motor": false,
+              "close_motor": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：人離開 3 秒才關門",
+      "concept": "計時器的 `IN` 加上 `NOT sensor`，有人再出現它就歸零，下次離開又從頭算 3 秒。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `hold_t : TON`，寫在 `CASE` 前面，`IN` 是 `state = 2 AND NOT sensor`，`PT` 給 `T#3s`。\n2：`hold_t.Q` 成立就到 3。\n3：`closed_lim` 成立就到 0。\n0：原本的判斷再加一段 `ELSIF`，`closed_lim` 不成立就到 3，這樣上電時門沒關好會自己關。\n`CASE` 後面寫 `close_motor := state = 3 AND NOT closed_lim;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "開關門不同時",
+            "expr": "NOT (open_motor AND close_motor)"
+          },
+          {
+            "name": "有人不得關門",
+            "expr": "NOT (close_motor AND sensor)"
+          },
+          {
+            "name": "全開不再開",
+            "expr": "NOT (open_motor AND open_lim)"
+          },
+          {
+            "name": "全關不再關",
+            "expr": "NOT (close_motor AND closed_lim)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電時門沒關好 → 關門",
+            "set": {},
+            "cycles": 2,
+            "expect": {
+              "open_motor": false,
+              "close_motor": true
+            }
+          },
+          {
+            "name": "上電門關",
+            "set": {
+              "closed_lim": true
+            },
+            "cycles": 2,
+            "expect": {
+              "open_motor": false,
+              "close_motor": false
+            }
+          },
+          {
+            "name": "有人 → 開門",
+            "set": {
+              "sensor": true
+            },
+            "expect": {
+              "open_motor": true,
+              "close_motor": false
+            }
+          },
+          {
+            "name": "開門中",
+            "set": {
+              "closed_lim": false
+            },
+            "cycles": 5,
+            "expect": {
+              "open_motor": true
+            }
+          },
+          {
+            "name": "全開停止",
+            "set": {
+              "open_lim": true
+            },
+            "expect": {
+              "open_motor": false,
+              "close_motor": false
+            }
+          },
+          {
+            "name": "人離開 2 秒仍保持",
+            "set": {
+              "sensor": false
+            },
+            "ms": 2000,
+            "expect": {
+              "close_motor": false
+            }
+          },
+          {
+            "name": "人又出現",
+            "set": {
+              "sensor": true
+            },
+            "cycles": 2,
+            "expect": {
+              "close_motor": false
+            }
+          },
+          {
+            "name": "人離開重新計時 2.5 秒仍保持",
+            "set": {
+              "sensor": false
+            },
+            "ms": 2500,
+            "expect": {
+              "close_motor": false
+            }
+          },
+          {
+            "name": "滿 3 秒關門",
+            "ms": 1000,
+            "expect": {
+              "close_motor": true,
+              "open_motor": false
+            }
+          },
+          {
+            "name": "關門中",
+            "set": {
+              "open_lim": false
+            },
+            "cycles": 5,
+            "expect": {
+              "close_motor": true
+            }
+          },
+          {
+            "name": "全關停止",
+            "set": {
+              "closed_lim": true
+            },
+            "expect": {
+              "close_motor": false,
+              "open_motor": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：關門中有人，馬上反向開門",
+      "concept": "防夾要排在最前面。`close_motor` 也要自己看 `sensor`，這樣不管狀態換到哪裡，有人的時候關門馬達都不會轉。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "3：先看 `sensor`，成立就到 1，不成立才看 `closed_lim`。\n`close_motor` 那一行再加上 `AND NOT sensor`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "開關門不同時",
+            "expr": "NOT (open_motor AND close_motor)"
+          },
+          {
+            "name": "有人不得關門",
+            "expr": "NOT (close_motor AND sensor)"
+          },
+          {
+            "name": "全開不再開",
+            "expr": "NOT (open_motor AND open_lim)"
+          },
+          {
+            "name": "全關不再關",
+            "expr": "NOT (close_motor AND closed_lim)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電門關",
+            "set": {
+              "closed_lim": true
+            },
+            "cycles": 2,
+            "expect": {
+              "open_motor": false,
+              "close_motor": false
+            }
+          },
+          {
+            "name": "有人 → 開門",
+            "set": {
+              "sensor": true
+            },
+            "expect": {
+              "open_motor": true,
+              "close_motor": false
+            }
+          },
+          {
+            "name": "開門中",
+            "set": {
+              "closed_lim": false
+            },
+            "cycles": 5,
+            "expect": {
+              "open_motor": true
+            }
+          },
+          {
+            "name": "全開停止",
+            "set": {
+              "open_lim": true
+            },
+            "expect": {
+              "open_motor": false,
+              "close_motor": false
+            }
+          },
+          {
+            "name": "人離開 2 秒仍保持",
+            "set": {
+              "sensor": false
+            },
+            "ms": 2000,
+            "expect": {
+              "close_motor": false
+            }
+          },
+          {
+            "name": "人又出現",
+            "set": {
+              "sensor": true
+            },
+            "cycles": 2,
+            "expect": {
+              "close_motor": false
+            }
+          },
+          {
+            "name": "人離開重新計時 2.5 秒仍保持",
+            "set": {
+              "sensor": false
+            },
+            "ms": 2500,
+            "expect": {
+              "close_motor": false
+            }
+          },
+          {
+            "name": "滿 3 秒關門",
+            "ms": 1000,
+            "expect": {
+              "close_motor": true,
+              "open_motor": false
+            }
+          },
+          {
+            "name": "關門中",
+            "set": {
+              "open_lim": false
+            },
+            "cycles": 5,
+            "expect": {
+              "close_motor": true
+            }
+          },
+          {
+            "name": "關門中有人 → 反向開門",
+            "set": {
+              "sensor": true
+            },
+            "expect": {
+              "close_motor": false,
+              "open_motor": true
+            }
+          },
+          {
+            "name": "再度全開",
+            "set": {
+              "open_lim": true
+            },
+            "expect": {
+              "open_motor": false
+            }
+          },
+          {
+            "name": "人離開 3 秒後關門",
+            "set": {
+              "sensor": false
+            },
+            "ms": 3500,
+            "expect": {
+              "close_motor": true
+            }
+          },
+          {
+            "name": "關門中",
+            "set": {
+              "open_lim": false
+            },
+            "cycles": 3,
+            "expect": {
+              "close_motor": true
+            }
+          },
+          {
+            "name": "全關停止",
+            "set": {
+              "closed_lim": true
+            },
+            "expect": {
+              "close_motor": false,
+              "open_motor": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：夜間上鎖，只改兩個地方",
+      "concept": "上鎖之後，關著的門不再為人打開，開著的門等人離開就馬上關。防夾不能因為上鎖就取消，所以 3 不用改。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "0：到 1 的條件改成 `sensor AND NOT lock`。\n2：到 3 的條件改成 `hold_t.Q OR (lock AND NOT sensor)`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "開關門不同時",
+            "expr": "NOT (open_motor AND close_motor)"
+          },
+          {
+            "name": "有人不得關門",
+            "expr": "NOT (close_motor AND sensor)"
+          },
+          {
+            "name": "全開不再開",
+            "expr": "NOT (open_motor AND open_lim)"
+          },
+          {
+            "name": "全關不再關",
+            "expr": "NOT (close_motor AND closed_lim)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電門關",
+            "set": {
+              "closed_lim": true
+            },
+            "cycles": 2,
+            "expect": {
+              "open_motor": false,
+              "close_motor": false
+            }
+          },
+          {
+            "name": "有人 → 開門",
+            "set": {
+              "sensor": true
+            },
+            "expect": {
+              "open_motor": true,
+              "close_motor": false
+            }
+          },
+          {
+            "name": "開門中",
+            "set": {
+              "closed_lim": false
+            },
+            "cycles": 5,
+            "expect": {
+              "open_motor": true
+            }
+          },
+          {
+            "name": "全開停止",
+            "set": {
+              "open_lim": true
+            },
+            "expect": {
+              "open_motor": false,
+              "close_motor": false
+            }
+          },
+          {
+            "name": "人離開 2 秒仍保持",
+            "set": {
+              "sensor": false
+            },
+            "ms": 2000,
+            "expect": {
+              "close_motor": false
+            }
+          },
+          {
+            "name": "人又出現",
+            "set": {
+              "sensor": true
+            },
+            "cycles": 2,
+            "expect": {
+              "close_motor": false
+            }
+          },
+          {
+            "name": "人離開重新計時 2.5 秒仍保持",
+            "set": {
+              "sensor": false
+            },
+            "ms": 2500,
+            "expect": {
+              "close_motor": false
+            }
+          },
+          {
+            "name": "滿 3 秒關門",
+            "ms": 1000,
+            "expect": {
+              "close_motor": true,
+              "open_motor": false
+            }
+          },
+          {
+            "name": "關門中",
+            "set": {
+              "open_lim": false
+            },
+            "cycles": 5,
+            "expect": {
+              "close_motor": true
+            }
+          },
+          {
+            "name": "關門中有人 → 反向開門",
+            "set": {
+              "sensor": true
+            },
+            "expect": {
+              "close_motor": false,
+              "open_motor": true
+            }
+          },
+          {
+            "name": "再度全開",
+            "set": {
+              "open_lim": true
+            },
+            "expect": {
+              "open_motor": false
+            }
+          },
+          {
+            "name": "人離開 3 秒後關門",
+            "set": {
+              "sensor": false
+            },
+            "ms": 3500,
+            "expect": {
+              "close_motor": true
+            }
+          },
+          {
+            "name": "關門中",
+            "set": {
+              "open_lim": false
+            },
+            "cycles": 3,
+            "expect": {
+              "close_motor": true
+            }
+          },
+          {
+            "name": "全關停止",
+            "set": {
+              "closed_lim": true
+            },
+            "expect": {
+              "close_motor": false,
+              "open_motor": false
+            }
+          },
+          {
+            "name": "上鎖時有人不開門",
+            "set": {
+              "lock": true,
+              "sensor": true
+            },
+            "cycles": 3,
+            "expect": {
+              "open_motor": false,
+              "close_motor": false
+            }
+          },
+          {
+            "name": "上鎖中門被推開 → 自動關門",
+            "set": {
+              "sensor": false,
+              "closed_lim": false
+            },
+            "cycles": 2,
+            "expect": {
+              "close_motor": true
+            }
+          },
+          {
+            "name": "上鎖關門中有人 → 仍須反向開門",
+            "set": {
+              "sensor": true
+            },
+            "expect": {
+              "close_motor": false,
+              "open_motor": true
+            }
+          },
+          {
+            "name": "全開",
+            "set": {
+              "open_lim": true
+            },
+            "expect": {
+              "open_motor": false
+            }
+          },
+          {
+            "name": "上鎖時人離開立即關門",
+            "set": {
+              "sensor": false
+            },
+            "cycles": 2,
+            "expect": {
+              "close_motor": true
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

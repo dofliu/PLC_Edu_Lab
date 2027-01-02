@@ -88,7 +88,447 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_04\nVAR_INPUT\n  run : BOOL;  (* TRUE=正常循環,FALSE=夜間閃黃 *)\nEND_VAR\nVAR_OUTPUT\n  ns_red : BOOL;  (* 南北紅燈 *)\n  ns_yellow : BOOL;  (* 南北黃燈 *)\n  ns_green : BOOL;  (* 南北綠燈 *)\n  ew_red : BOOL;  (* 東西紅燈 *)\n  ew_yellow : BOOL;  (* 東西黃燈 *)\n  ew_green : BOOL;  (* 東西綠燈 *)\n  phase : INT;  (* 目前步驟 1-6,夜間 0 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM TrafficLight\nVAR_INPUT\n  run : BOOL;\nEND_VAR\nVAR_OUTPUT\n  ns_red : BOOL;\n  ns_yellow : BOOL;\n  ns_green : BOOL;\n  ew_red : BOOL;\n  ew_yellow : BOOL;\n  ew_green : BOOL;\n  phase : INT;\nEND_VAR\nVAR\n  step_t : TON;      (* 每個步驟的計時 *)\n  blink_t : TON;     (* 夜間閃爍半週期 *)\n  blink : BOOL;\n  dur : TIME;\nEND_VAR\n\nIF NOT run THEN\n  phase := 0;\n  step_t(IN := FALSE);\n  blink_t(IN := NOT blink_t.Q, PT := T#500ms);\n  IF blink_t.Q THEN\n    blink := NOT blink;\n    blink_t(IN := FALSE);\n  END_IF;\nELSE\n  IF phase = 0 THEN\n    phase := 1;\n    blink := FALSE;\n  END_IF;\n  CASE phase OF\n    1, 4: dur := T#5s;\n    2, 5: dur := T#2s;\n  ELSE\n    dur := T#1s;\n  END_CASE;\n  step_t(IN := TRUE, PT := dur);\n  IF step_t.Q THEN\n    phase := phase + 1;\n    IF phase > 6 THEN\n      phase := 1;\n    END_IF;\n    step_t(IN := FALSE);\n  END_IF;\nEND_IF;\n\nns_green := phase = 1;\nns_yellow := phase = 2 OR (phase = 0 AND blink);\nns_red := phase >= 3;\new_green := phase = 4;\new_yellow := phase = 5 OR (phase = 0 AND blink);\new_red := phase = 1 OR phase = 2 OR phase = 3 OR phase = 6;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：六個步驟照時間輪流走",
+      "concept": "紅綠燈的每個步驟只等一件事：時間到。先讓 `phase` 從 1 走到 6 再回到 1，燈下一步再接。",
+      "instruction_ld": "這一題的步驟說明是用 ST 寫的，建議切換到 ST 來做。",
+      "instruction_st": "要宣告的變數，寫在最後一個 `END_VAR` 的下面，另外開一段 `VAR … END_VAR`。\n宣告 `t1` 到 `t6`，都是 `TON`，每個步驟用一個。\n在 `CASE` 前面寫六行，例如 `t1(IN := phase = 1, PT := T#5s);`。\n時間照題目：1 和 4 是 5 秒，2 和 5 是 2 秒，3 和 6 是 1 秒。\n離開那一步，計時器就會自己歸零。\n`CASE phase OF`：\n0：直接到 1，也就是 `phase := 1;`。\n1：`t1.Q` 成立，代表時間到了，就到 2。\n2 到 6：照樣看自己的計時器，第 6 步做完回到 1。\n`CASE` 的結尾要寫 `END_CASE;`。\n最後把整個 `CASE` 包進 `IF NOT run THEN phase := 0; ELSE … END_IF;`，六個計時器留在 `IF` 的前面。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "兩向不得同時綠/黃(正常模式)",
+            "expr": "phase = 0 OR NOT ((ns_green OR ns_yellow) AND (ew_green OR ew_yellow))"
+          },
+          {
+            "name": "NS 綠或黃時 EW 必為紅",
+            "expr": "NOT (ns_green OR (ns_yellow AND phase <> 0)) OR ew_red"
+          },
+          {
+            "name": "EW 綠或黃時 NS 必為紅",
+            "expr": "NOT (ew_green OR (ew_yellow AND phase <> 0)) OR ns_red"
+          },
+          {
+            "name": "NS 只亮一盞",
+            "expr": "NOT (ns_red AND ns_green) AND NOT (ns_red AND ns_yellow) AND NOT (ns_green AND ns_yellow)"
+          },
+          {
+            "name": "EW 只亮一盞",
+            "expr": "NOT (ew_red AND ew_green) AND NOT (ew_red AND ew_yellow) AND NOT (ew_green AND ew_yellow)"
+          },
+          {
+            "name": "phase 範圍",
+            "expr": "phase >= 0 AND phase <= 6"
+          }
+        ],
+        "steps": [
+          {
+            "name": "啟動:NS 綠",
+            "set": {
+              "run": true
+            },
+            "ms": 2500,
+            "expect": {
+              "phase": 1
+            }
+          },
+          {
+            "name": "NS 黃",
+            "ms": 3500,
+            "expect": {
+              "phase": 2
+            }
+          },
+          {
+            "name": "全紅",
+            "ms": 1600,
+            "expect": {
+              "phase": 3
+            }
+          },
+          {
+            "name": "EW 綠",
+            "ms": 2900,
+            "expect": {
+              "phase": 4
+            }
+          },
+          {
+            "name": "EW 黃",
+            "ms": 3700,
+            "expect": {
+              "phase": 5
+            }
+          },
+          {
+            "name": "全紅",
+            "ms": 1600,
+            "expect": {
+              "phase": 6
+            }
+          },
+          {
+            "name": "回到 NS 綠(第二輪)",
+            "ms": 2700,
+            "expect": {
+              "phase": 1
+            }
+          },
+          {
+            "name": "第二輪 EW 綠",
+            "ms": 8500,
+            "expect": {
+              "phase": 4
+            }
+          },
+          {
+            "name": "夜間模式",
+            "set": {
+              "run": false
+            },
+            "cycles": 1,
+            "expect": {
+              "phase": 0
+            },
+            "invariants": [
+              {
+                "name": "夜間兩向黃燈同步",
+                "expr": "ns_yellow = ew_yellow"
+              },
+              {
+                "name": "夜間無紅綠",
+                "expr": "NOT (ns_red OR ns_green OR ew_red OR ew_green)"
+              }
+            ]
+          },
+          {
+            "name": "恢復正常從 NS 綠開始",
+            "set": {
+              "run": true
+            },
+            "ms": 1000,
+            "expect": {
+              "phase": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：每盞燈在哪幾步亮",
+      "concept": "先在紙上照題目列一張表，每盞燈寫出它在哪幾個步驟亮。一盞燈只寫一行，就不會有兩個地方互相蓋掉。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "寫在程式的最後面，例如 `ns_green := phase = 1;`。\n南北：`ns_green` 在 1 亮，`ns_yellow` 在 2 亮，`ns_red` 在 3 到 6 亮。\n東西：`ew_green` 在 4 亮，`ew_yellow` 在 5 亮，`ew_red` 在 1、2、3、6 亮。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "兩向不得同時綠/黃(正常模式)",
+            "expr": "phase = 0 OR NOT ((ns_green OR ns_yellow) AND (ew_green OR ew_yellow))"
+          },
+          {
+            "name": "NS 綠或黃時 EW 必為紅",
+            "expr": "NOT (ns_green OR (ns_yellow AND phase <> 0)) OR ew_red"
+          },
+          {
+            "name": "EW 綠或黃時 NS 必為紅",
+            "expr": "NOT (ew_green OR (ew_yellow AND phase <> 0)) OR ns_red"
+          },
+          {
+            "name": "NS 只亮一盞",
+            "expr": "NOT (ns_red AND ns_green) AND NOT (ns_red AND ns_yellow) AND NOT (ns_green AND ns_yellow)"
+          },
+          {
+            "name": "EW 只亮一盞",
+            "expr": "NOT (ew_red AND ew_green) AND NOT (ew_red AND ew_yellow) AND NOT (ew_green AND ew_yellow)"
+          },
+          {
+            "name": "phase 範圍",
+            "expr": "phase >= 0 AND phase <= 6"
+          }
+        ],
+        "steps": [
+          {
+            "name": "啟動:NS 綠",
+            "set": {
+              "run": true
+            },
+            "ms": 2500,
+            "expect": {
+              "phase": 1,
+              "ns_green": true,
+              "ew_red": true,
+              "ns_red": false
+            }
+          },
+          {
+            "name": "NS 黃",
+            "ms": 3500,
+            "expect": {
+              "phase": 2,
+              "ns_yellow": true,
+              "ew_red": true
+            }
+          },
+          {
+            "name": "全紅",
+            "ms": 1600,
+            "expect": {
+              "phase": 3,
+              "ns_red": true,
+              "ew_red": true
+            }
+          },
+          {
+            "name": "EW 綠",
+            "ms": 2900,
+            "expect": {
+              "phase": 4,
+              "ew_green": true,
+              "ns_red": true
+            }
+          },
+          {
+            "name": "EW 黃",
+            "ms": 3700,
+            "expect": {
+              "phase": 5,
+              "ew_yellow": true,
+              "ns_red": true
+            }
+          },
+          {
+            "name": "全紅",
+            "ms": 1600,
+            "expect": {
+              "phase": 6,
+              "ns_red": true,
+              "ew_red": true
+            }
+          },
+          {
+            "name": "回到 NS 綠(第二輪)",
+            "ms": 2700,
+            "expect": {
+              "phase": 1,
+              "ns_green": true
+            }
+          },
+          {
+            "name": "第二輪 EW 綠",
+            "ms": 8500,
+            "expect": {
+              "phase": 4,
+              "ew_green": true
+            }
+          },
+          {
+            "name": "夜間模式",
+            "set": {
+              "run": false
+            },
+            "cycles": 1,
+            "expect": {
+              "phase": 0,
+              "ns_red": false,
+              "ew_red": false,
+              "ns_green": false,
+              "ew_green": false
+            },
+            "invariants": [
+              {
+                "name": "夜間兩向黃燈同步",
+                "expr": "ns_yellow = ew_yellow"
+              },
+              {
+                "name": "夜間無紅綠",
+                "expr": "NOT (ns_red OR ns_green OR ew_red OR ew_green)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：夜間兩邊一起閃黃燈",
+      "concept": "閃爍就是一個一直重來的計時器：前半段亮，後半段滅。兩邊用同一個訊號，才會同時亮、同時滅。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `flash_t : TON` 和 `flash : BOOL`。\n在最前面寫 `flash_t(IN := NOT flash_t.Q, PT := T#1s);`，時間到它會自己歸零重來。\n下一行寫 `flash := flash_t.ET < T#500ms;`，前 0.5 秒是 TRUE。\n`ns_yellow` 和 `ew_yellow` 各加上 `OR (phase = 0 AND flash)`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "兩向不得同時綠/黃(正常模式)",
+            "expr": "phase = 0 OR NOT ((ns_green OR ns_yellow) AND (ew_green OR ew_yellow))"
+          },
+          {
+            "name": "NS 綠或黃時 EW 必為紅",
+            "expr": "NOT (ns_green OR (ns_yellow AND phase <> 0)) OR ew_red"
+          },
+          {
+            "name": "EW 綠或黃時 NS 必為紅",
+            "expr": "NOT (ew_green OR (ew_yellow AND phase <> 0)) OR ns_red"
+          },
+          {
+            "name": "NS 只亮一盞",
+            "expr": "NOT (ns_red AND ns_green) AND NOT (ns_red AND ns_yellow) AND NOT (ns_green AND ns_yellow)"
+          },
+          {
+            "name": "EW 只亮一盞",
+            "expr": "NOT (ew_red AND ew_green) AND NOT (ew_red AND ew_yellow) AND NOT (ew_green AND ew_yellow)"
+          },
+          {
+            "name": "phase 範圍",
+            "expr": "phase >= 0 AND phase <= 6"
+          }
+        ],
+        "steps": [
+          {
+            "name": "啟動:NS 綠",
+            "set": {
+              "run": true
+            },
+            "ms": 2500,
+            "expect": {
+              "phase": 1,
+              "ns_green": true,
+              "ew_red": true,
+              "ns_red": false
+            }
+          },
+          {
+            "name": "NS 黃",
+            "ms": 3500,
+            "expect": {
+              "phase": 2,
+              "ns_yellow": true,
+              "ew_red": true
+            }
+          },
+          {
+            "name": "全紅",
+            "ms": 1600,
+            "expect": {
+              "phase": 3,
+              "ns_red": true,
+              "ew_red": true
+            }
+          },
+          {
+            "name": "EW 綠",
+            "ms": 2900,
+            "expect": {
+              "phase": 4,
+              "ew_green": true,
+              "ns_red": true
+            }
+          },
+          {
+            "name": "EW 黃",
+            "ms": 3700,
+            "expect": {
+              "phase": 5,
+              "ew_yellow": true,
+              "ns_red": true
+            }
+          },
+          {
+            "name": "全紅",
+            "ms": 1600,
+            "expect": {
+              "phase": 6,
+              "ns_red": true,
+              "ew_red": true
+            }
+          },
+          {
+            "name": "回到 NS 綠(第二輪)",
+            "ms": 2700,
+            "expect": {
+              "phase": 1,
+              "ns_green": true
+            }
+          },
+          {
+            "name": "第二輪 EW 綠",
+            "ms": 8500,
+            "expect": {
+              "phase": 4,
+              "ew_green": true
+            }
+          },
+          {
+            "name": "夜間模式",
+            "set": {
+              "run": false
+            },
+            "cycles": 1,
+            "expect": {
+              "phase": 0,
+              "ns_red": false,
+              "ew_red": false,
+              "ns_green": false,
+              "ew_green": false
+            },
+            "invariants": [
+              {
+                "name": "夜間兩向黃燈同步",
+                "expr": "ns_yellow = ew_yellow"
+              },
+              {
+                "name": "夜間無紅綠",
+                "expr": "NOT (ns_red OR ns_green OR ew_red OR ew_green)"
+              }
+            ]
+          },
+          {
+            "name": "夜間持續閃黃",
+            "ms": 4000,
+            "expect": {
+              "phase": 0
+            },
+            "invariants": [
+              {
+                "name": "夜間兩向黃燈同步",
+                "expr": "ns_yellow = ew_yellow"
+              },
+              {
+                "name": "夜間無紅綠",
+                "expr": "NOT (ns_red OR ns_green OR ew_red OR ew_green)"
+              }
+            ],
+            "observe": {
+              "ns_yellow": [
+                true,
+                false
+              ],
+              "ew_yellow": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "恢復正常從 NS 綠開始",
+            "set": {
+              "run": true
+            },
+            "ms": 1000,
+            "expect": {
+              "phase": 1,
+              "ns_green": true,
+              "ew_red": true
+            }
+          }
+        ],
+        "_comment": "檢查點取在理想時序各步驟中段,並容許每個步驟最多多 1 個掃描週期(常見的計時器重新觸發寫法)"
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

@@ -755,7 +755,7 @@
       "Flashing"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 3,
     "widget": "traffic_light",
     "source_task": "BM-04"
   },
@@ -773,7 +773,7 @@
       "Fault protection"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "water_tank",
     "source_task": "BM-05"
   },
@@ -791,7 +791,7 @@
       "R_TRIG"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 3,
     "widget": "stack_light",
     "source_task": "BM-08"
   },
@@ -809,7 +809,7 @@
       "Frequent start/stop protection"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "water_tank",
     "source_task": "BM-09"
   },
@@ -828,7 +828,7 @@
       "Safety"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "furnace",
     "source_task": "BM-14"
   },
@@ -848,7 +848,7 @@
       "R_TRIG"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "pneumatic",
     "source_task": "BM-16"
   },
@@ -867,7 +867,7 @@
       "Limit switch"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "auto_door",
     "source_task": "BM-18"
   },
@@ -886,7 +886,7 @@
       "Alarm"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "stack_light",
     "source_task": "BM-23"
   },
@@ -905,7 +905,7 @@
       "Stop has priority"
     ],
     "default_mode": "ST",
-    "guided_count": 0,
+    "guided_count": 4,
     "widget": "conveyor",
     "source_task": "BM-24"
   },

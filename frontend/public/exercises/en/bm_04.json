@@ -88,7 +88,447 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_04\nVAR_INPUT\n  run : BOOL;  (* TRUE = normal cycle, FALSE = flashing yellow at night *)\nEND_VAR\nVAR_OUTPUT\n  ns_red : BOOL;  (* North-south red light *)\n  ns_yellow : BOOL;  (* North-south yellow light *)\n  ns_green : BOOL;  (* North-south green light *)\n  ew_red : BOOL;  (* East-west red light *)\n  ew_yellow : BOOL;  (* East-west yellow light *)\n  ew_green : BOOL;  (* East-west green light *)\n  phase : INT;  (* Current step 1-6, 0 at night *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM TrafficLight\nVAR_INPUT\n  run : BOOL;\nEND_VAR\nVAR_OUTPUT\n  ns_red : BOOL;\n  ns_yellow : BOOL;\n  ns_green : BOOL;\n  ew_red : BOOL;\n  ew_yellow : BOOL;\n  ew_green : BOOL;\n  phase : INT;\nEND_VAR\nVAR\n  step_t : TON;      (* Timing of each step *)\n  blink_t : TON;     (* Half period of the night flashing *)\n  blink : BOOL;\n  dur : TIME;\nEND_VAR\n\nIF NOT run THEN\n  phase := 0;\n  step_t(IN := FALSE);\n  blink_t(IN := NOT blink_t.Q, PT := T#500ms);\n  IF blink_t.Q THEN\n    blink := NOT blink;\n    blink_t(IN := FALSE);\n  END_IF;\nELSE\n  IF phase = 0 THEN\n    phase := 1;\n    blink := FALSE;\n  END_IF;\n  CASE phase OF\n    1, 4: dur := T#5s;\n    2, 5: dur := T#2s;\n  ELSE\n    dur := T#1s;\n  END_CASE;\n  step_t(IN := TRUE, PT := dur);\n  IF step_t.Q THEN\n    phase := phase + 1;\n    IF phase > 6 THEN\n      phase := 1;\n    END_IF;\n    step_t(IN := FALSE);\n  END_IF;\nEND_IF;\n\nns_green := phase = 1;\nns_yellow := phase = 2 OR (phase = 0 AND blink);\nns_red := phase >= 3;\new_green := phase = 4;\new_yellow := phase = 5 OR (phase = 0 AND blink);\new_red := phase = 1 OR phase = 2 OR phase = 3 OR phase = 6;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Run the six phases in turn, by time",
+      "concept": "Each phase (the steps 1 to 6 in the description) waits for one thing only: the time to be up. First make `phase` go from 1 to 6 and back to 1. The lights come in the next step.",
+      "instruction_ld": "The steps of this exercise are written for ST, so it is better to switch to ST to do it.",
+      "instruction_st": "Put your own variables in a new `VAR … END_VAR` block, below the last `END_VAR`.\nDeclare `t1` to `t6`, all `TON`, one for each phase.\nBefore the `CASE`, write six lines, for example `t1(IN := phase = 1, PT := T#5s);`.\nUse the times from the description: 5 seconds for 1 and 4, 2 seconds for 2 and 5, 1 second for 3 and 6.\nEach timer resets itself when you leave its phase.\n`CASE phase OF`:\n0: go straight to 1, that is, `phase := 1;`.\n1: when `t1.Q` is TRUE, the time is up, so go to 2.\n2 to 6: look at its own timer in the same way. After phase 6, go back to 1.\nEnd the `CASE` with `END_CASE;`.\nFinally, wrap the whole `CASE` in `IF NOT run THEN phase := 0; ELSE … END_IF;`, and leave the six timers before the `IF`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Both directions never green/yellow together (normal mode)",
+            "expr": "phase = 0 OR NOT ((ns_green OR ns_yellow) AND (ew_green OR ew_yellow))"
+          },
+          {
+            "name": "EW must be red when NS is green or yellow",
+            "expr": "NOT (ns_green OR (ns_yellow AND phase <> 0)) OR ew_red"
+          },
+          {
+            "name": "NS must be red when EW is green or yellow",
+            "expr": "NOT (ew_green OR (ew_yellow AND phase <> 0)) OR ns_red"
+          },
+          {
+            "name": "NS has only one light on",
+            "expr": "NOT (ns_red AND ns_green) AND NOT (ns_red AND ns_yellow) AND NOT (ns_green AND ns_yellow)"
+          },
+          {
+            "name": "EW has only one light on",
+            "expr": "NOT (ew_red AND ew_green) AND NOT (ew_red AND ew_yellow) AND NOT (ew_green AND ew_yellow)"
+          },
+          {
+            "name": "phase range",
+            "expr": "phase >= 0 AND phase <= 6"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Start: NS green",
+            "set": {
+              "run": true
+            },
+            "ms": 2500,
+            "expect": {
+              "phase": 1
+            }
+          },
+          {
+            "name": "NS yellow",
+            "ms": 3500,
+            "expect": {
+              "phase": 2
+            }
+          },
+          {
+            "name": "All red",
+            "ms": 1600,
+            "expect": {
+              "phase": 3
+            }
+          },
+          {
+            "name": "EW green",
+            "ms": 2900,
+            "expect": {
+              "phase": 4
+            }
+          },
+          {
+            "name": "EW yellow",
+            "ms": 3700,
+            "expect": {
+              "phase": 5
+            }
+          },
+          {
+            "name": "All red",
+            "ms": 1600,
+            "expect": {
+              "phase": 6
+            }
+          },
+          {
+            "name": "Back to NS green (second cycle)",
+            "ms": 2700,
+            "expect": {
+              "phase": 1
+            }
+          },
+          {
+            "name": "Second cycle: EW green",
+            "ms": 8500,
+            "expect": {
+              "phase": 4
+            }
+          },
+          {
+            "name": "Night mode",
+            "set": {
+              "run": false
+            },
+            "cycles": 1,
+            "expect": {
+              "phase": 0
+            },
+            "invariants": [
+              {
+                "name": "Yellow lights of both directions in sync at night",
+                "expr": "ns_yellow = ew_yellow"
+              },
+              {
+                "name": "No red or green at night",
+                "expr": "NOT (ns_red OR ns_green OR ew_red OR ew_green)"
+              }
+            ]
+          },
+          {
+            "name": "Back to normal, starting from NS green",
+            "set": {
+              "run": true
+            },
+            "ms": 1000,
+            "expect": {
+              "phase": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Which phases turn on each light",
+      "concept": "First make a table on paper from the description: for each light, list the phases in which it is on. Write only one line per light, so two places never overwrite each other.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Write these at the very end of the program, for example `ns_green := phase = 1;`.\nNorth-south: `ns_green` is on in 1, `ns_yellow` is on in 2, and `ns_red` is on in 3 to 6.\nEast-west: `ew_green` is on in 4, `ew_yellow` is on in 5, and `ew_red` is on in 1, 2, 3 and 6.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Both directions never green/yellow together (normal mode)",
+            "expr": "phase = 0 OR NOT ((ns_green OR ns_yellow) AND (ew_green OR ew_yellow))"
+          },
+          {
+            "name": "EW must be red when NS is green or yellow",
+            "expr": "NOT (ns_green OR (ns_yellow AND phase <> 0)) OR ew_red"
+          },
+          {
+            "name": "NS must be red when EW is green or yellow",
+            "expr": "NOT (ew_green OR (ew_yellow AND phase <> 0)) OR ns_red"
+          },
+          {
+            "name": "NS has only one light on",
+            "expr": "NOT (ns_red AND ns_green) AND NOT (ns_red AND ns_yellow) AND NOT (ns_green AND ns_yellow)"
+          },
+          {
+            "name": "EW has only one light on",
+            "expr": "NOT (ew_red AND ew_green) AND NOT (ew_red AND ew_yellow) AND NOT (ew_green AND ew_yellow)"
+          },
+          {
+            "name": "phase range",
+            "expr": "phase >= 0 AND phase <= 6"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Start: NS green",
+            "set": {
+              "run": true
+            },
+            "ms": 2500,
+            "expect": {
+              "phase": 1,
+              "ns_green": true,
+              "ew_red": true,
+              "ns_red": false
+            }
+          },
+          {
+            "name": "NS yellow",
+            "ms": 3500,
+            "expect": {
+              "phase": 2,
+              "ns_yellow": true,
+              "ew_red": true
+            }
+          },
+          {
+            "name": "All red",
+            "ms": 1600,
+            "expect": {
+              "phase": 3,
+              "ns_red": true,
+              "ew_red": true
+            }
+          },
+          {
+            "name": "EW green",
+            "ms": 2900,
+            "expect": {
+              "phase": 4,
+              "ew_green": true,
+              "ns_red": true
+            }
+          },
+          {
+            "name": "EW yellow",
+            "ms": 3700,
+            "expect": {
+              "phase": 5,
+              "ew_yellow": true,
+              "ns_red": true
+            }
+          },
+          {
+            "name": "All red",
+            "ms": 1600,
+            "expect": {
+              "phase": 6,
+              "ns_red": true,
+              "ew_red": true
+            }
+          },
+          {
+            "name": "Back to NS green (second cycle)",
+            "ms": 2700,
+            "expect": {
+              "phase": 1,
+              "ns_green": true
+            }
+          },
+          {
+            "name": "Second cycle: EW green",
+            "ms": 8500,
+            "expect": {
+              "phase": 4,
+              "ew_green": true
+            }
+          },
+          {
+            "name": "Night mode",
+            "set": {
+              "run": false
+            },
+            "cycles": 1,
+            "expect": {
+              "phase": 0,
+              "ns_red": false,
+              "ew_red": false,
+              "ns_green": false,
+              "ew_green": false
+            },
+            "invariants": [
+              {
+                "name": "Yellow lights of both directions in sync at night",
+                "expr": "ns_yellow = ew_yellow"
+              },
+              {
+                "name": "No red or green at night",
+                "expr": "NOT (ns_red OR ns_green OR ew_red OR ew_green)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: At night, both yellow lights flash together",
+      "concept": "Flashing is just a timer that keeps starting over: on for the first half, off for the second half. Both directions use the same signal, so they turn on and off together.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare `flash_t : TON` and `flash : BOOL`.\nAt the very top of the code, write `flash_t(IN := NOT flash_t.Q, PT := T#1s);`. When the time is up it resets itself and starts over.\nOn the next line write `flash := flash_t.ET < T#500ms;`. It is TRUE for the first 0.5 seconds.\nAdd `OR (phase = 0 AND flash)` to both `ns_yellow` and `ew_yellow`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Both directions never green/yellow together (normal mode)",
+            "expr": "phase = 0 OR NOT ((ns_green OR ns_yellow) AND (ew_green OR ew_yellow))"
+          },
+          {
+            "name": "EW must be red when NS is green or yellow",
+            "expr": "NOT (ns_green OR (ns_yellow AND phase <> 0)) OR ew_red"
+          },
+          {
+            "name": "NS must be red when EW is green or yellow",
+            "expr": "NOT (ew_green OR (ew_yellow AND phase <> 0)) OR ns_red"
+          },
+          {
+            "name": "NS has only one light on",
+            "expr": "NOT (ns_red AND ns_green) AND NOT (ns_red AND ns_yellow) AND NOT (ns_green AND ns_yellow)"
+          },
+          {
+            "name": "EW has only one light on",
+            "expr": "NOT (ew_red AND ew_green) AND NOT (ew_red AND ew_yellow) AND NOT (ew_green AND ew_yellow)"
+          },
+          {
+            "name": "phase range",
+            "expr": "phase >= 0 AND phase <= 6"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Start: NS green",
+            "set": {
+              "run": true
+            },
+            "ms": 2500,
+            "expect": {
+              "phase": 1,
+              "ns_green": true,
+              "ew_red": true,
+              "ns_red": false
+            }
+          },
+          {
+            "name": "NS yellow",
+            "ms": 3500,
+            "expect": {
+              "phase": 2,
+              "ns_yellow": true,
+              "ew_red": true
+            }
+          },
+          {
+            "name": "All red",
+            "ms": 1600,
+            "expect": {
+              "phase": 3,
+              "ns_red": true,
+              "ew_red": true
+            }
+          },
+          {
+            "name": "EW green",
+            "ms": 2900,
+            "expect": {
+              "phase": 4,
+              "ew_green": true,
+              "ns_red": true
+            }
+          },
+          {
+            "name": "EW yellow",
+            "ms": 3700,
+            "expect": {
+              "phase": 5,
+              "ew_yellow": true,
+              "ns_red": true
+            }
+          },
+          {
+            "name": "All red",
+            "ms": 1600,
+            "expect": {
+              "phase": 6,
+              "ns_red": true,
+              "ew_red": true
+            }
+          },
+          {
+            "name": "Back to NS green (second cycle)",
+            "ms": 2700,
+            "expect": {
+              "phase": 1,
+              "ns_green": true
+            }
+          },
+          {
+            "name": "Second cycle: EW green",
+            "ms": 8500,
+            "expect": {
+              "phase": 4,
+              "ew_green": true
+            }
+          },
+          {
+            "name": "Night mode",
+            "set": {
+              "run": false
+            },
+            "cycles": 1,
+            "expect": {
+              "phase": 0,
+              "ns_red": false,
+              "ew_red": false,
+              "ns_green": false,
+              "ew_green": false
+            },
+            "invariants": [
+              {
+                "name": "Yellow lights of both directions in sync at night",
+                "expr": "ns_yellow = ew_yellow"
+              },
+              {
+                "name": "No red or green at night",
+                "expr": "NOT (ns_red OR ns_green OR ew_red OR ew_green)"
+              }
+            ]
+          },
+          {
+            "name": "Yellow keeps flashing at night",
+            "ms": 4000,
+            "expect": {
+              "phase": 0
+            },
+            "invariants": [
+              {
+                "name": "Yellow lights of both directions in sync at night",
+                "expr": "ns_yellow = ew_yellow"
+              },
+              {
+                "name": "No red or green at night",
+                "expr": "NOT (ns_red OR ns_green OR ew_red OR ew_green)"
+              }
+            ],
+            "observe": {
+              "ns_yellow": [
+                true,
+                false
+              ],
+              "ew_yellow": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "Back to normal, starting from NS green",
+            "set": {
+              "run": true
+            },
+            "ms": 1000,
+            "expect": {
+              "phase": 1,
+              "ns_green": true,
+              "ew_red": true
+            }
+          }
+        ],
+        "_comment": "Check points are taken in the middle of each step of the ideal timing, and each step may be up to 1 scan cycle longer (a common way to write the timer restart)"
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

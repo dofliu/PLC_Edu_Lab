@@ -72,7 +72,631 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_05\nVAR_INPUT\n  level : INT;  (* 液位 0.1%(0-1000) *)\n  auto_on : BOOL;  (* 自動運轉 *)\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;  (* 供水泵浦 *)\n  alarm_high : BOOL;  (* 高液位警報 *)\n  alarm_low : BOOL;  (* 低液位警報 *)\n  sensor_fault : BOOL;  (* 液位計故障 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM WaterTank\nVAR_INPUT\n  level : INT;      (* 0.1 % *)\n  auto_on : BOOL;\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;\n  alarm_high : BOOL;\n  alarm_low : BOOL;\n  sensor_fault : BOOL;\nEND_VAR\n\nsensor_fault := level < 0 OR level > 1000;\n\nIF NOT sensor_fault THEN\n  IF level >= 950 THEN\n    alarm_high := TRUE;\n  ELSIF level < 900 THEN\n    alarm_high := FALSE;\n  END_IF;\n  IF level <= 100 THEN\n    alarm_low := TRUE;\n  ELSIF level > 150 THEN\n    alarm_low := FALSE;\n  END_IF;\nEND_IF;\n\nIF NOT auto_on OR sensor_fault OR alarm_high THEN\n  pump := FALSE;\nELSIF level < 300 THEN\n  pump := TRUE;\nELSIF level > 800 THEN\n  pump := FALSE;\nEND_IF;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：先判斷液位計有沒有壞",
+      "concept": "讀值小於 0 或大於 1000，代表液位計壞了或斷線。後面每一步都要先知道讀值能不能相信，所以這一行放最前面。",
+      "instruction_ld": "這一題的步驟說明是用 ST 寫的，建議切換到 ST 來做。",
+      "instruction_st": "寫一行 `sensor_fault := level < 0 OR level > 1000;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "液位 > 80% 不得抽水",
+            "expr": "NOT (pump AND level > 800)"
+          },
+          {
+            "name": "感測器故障時泵浦停止",
+            "expr": "NOT (pump AND sensor_fault)"
+          },
+          {
+            "name": "高液位警報時泵浦停止",
+            "expr": "NOT (pump AND alarm_high)"
+          },
+          {
+            "name": "非自動時泵浦停止",
+            "expr": "auto_on OR NOT pump"
+          },
+          {
+            "name": "故障旗標與讀值一致",
+            "expr": "sensor_fault = (level < 0 OR level > 1000)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "讀值正常",
+            "set": {
+              "level": 200
+            },
+            "cycles": 2,
+            "expect": {}
+          },
+          {
+            "name": "感測器故障(負值)",
+            "set": {
+              "level": -5
+            },
+            "expect": {
+              "sensor_fault": true
+            }
+          },
+          {
+            "name": "感測器故障(超量程)",
+            "set": {
+              "level": 1200
+            },
+            "cycles": 2,
+            "expect": {
+              "sensor_fault": true
+            }
+          },
+          {
+            "name": "讀值恢復正常",
+            "set": {
+              "level": 250
+            },
+            "expect": {
+              "sensor_fault": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：低了就抽水，高了就停，中間不動",
+      "concept": "液位在 300 到 800 之間時，泵浦維持原來的狀態，這叫回差。所以程式只在超過門檻時才改 `pump`，中間什麼都不寫，泵浦才不會一直開開關關。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "寫在第 1 步的後面，用一組 `IF … ELSIF … END_IF;` 照下面的順序判斷。\n`NOT auto_on OR sensor_fault` 成立：`pump` 設成 FALSE。\n`level < 300`：設成 TRUE。\n`level > 800`：設成 FALSE。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "液位 > 80% 不得抽水",
+            "expr": "NOT (pump AND level > 800)"
+          },
+          {
+            "name": "感測器故障時泵浦停止",
+            "expr": "NOT (pump AND sensor_fault)"
+          },
+          {
+            "name": "高液位警報時泵浦停止",
+            "expr": "NOT (pump AND alarm_high)"
+          },
+          {
+            "name": "非自動時泵浦停止",
+            "expr": "auto_on OR NOT pump"
+          },
+          {
+            "name": "故障旗標與讀值一致",
+            "expr": "sensor_fault = (level < 0 OR level > 1000)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "手動(auto 關)低液位不抽",
+            "set": {
+              "level": 200
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "自動開、低液位啟動",
+            "set": {
+              "auto_on": true
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "液位上升至 500 持續抽",
+            "set": {
+              "level": 500
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "800 仍抽(未超過)",
+            "set": {
+              "level": 800
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "801 停止",
+            "set": {
+              "level": 801
+            },
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "降到 500 不啟動(回差)",
+            "set": {
+              "level": 500
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "300 不啟動",
+            "set": {
+              "level": 300
+            },
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "299 啟動",
+            "set": {
+              "level": 299
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "低液位警報 100",
+            "set": {
+              "level": 100
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "感測器故障(負值)",
+            "set": {
+              "level": -5
+            },
+            "expect": {
+              "sensor_fault": true,
+              "pump": false
+            }
+          },
+          {
+            "name": "感測器故障(超量程)",
+            "set": {
+              "level": 1200
+            },
+            "cycles": 2,
+            "expect": {
+              "sensor_fault": true,
+              "pump": false
+            }
+          },
+          {
+            "name": "恢復 250 自動再啟動",
+            "set": {
+              "level": 250
+            },
+            "expect": {
+              "sensor_fault": false,
+              "pump": true
+            }
+          },
+          {
+            "name": "自動關閉",
+            "set": {
+              "auto_on": false,
+              "level": 100
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：低液位警報，也要有回差",
+      "concept": "水面會晃，讀值在 100 上下跳的時候，沒有回差的警報會一直響了又停。液位計壞掉時，警報要維持故障前的樣子。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "在第 1 步和泵浦那一段的中間，加一段 `IF NOT sensor_fault THEN … END_IF;`。\n裡面再寫一組 `IF … ELSIF … END_IF;`：`level <= 100` 就把 `alarm_low` 設成 TRUE，`level > 150` 才設成 FALSE。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "液位 > 80% 不得抽水",
+            "expr": "NOT (pump AND level > 800)"
+          },
+          {
+            "name": "感測器故障時泵浦停止",
+            "expr": "NOT (pump AND sensor_fault)"
+          },
+          {
+            "name": "高液位警報時泵浦停止",
+            "expr": "NOT (pump AND alarm_high)"
+          },
+          {
+            "name": "非自動時泵浦停止",
+            "expr": "auto_on OR NOT pump"
+          },
+          {
+            "name": "故障旗標與讀值一致",
+            "expr": "sensor_fault = (level < 0 OR level > 1000)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "手動(auto 關)低液位不抽",
+            "set": {
+              "level": 200
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false,
+              "alarm_low": false
+            }
+          },
+          {
+            "name": "自動開、低液位啟動",
+            "set": {
+              "auto_on": true
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "液位上升至 500 持續抽",
+            "set": {
+              "level": 500
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "800 仍抽(未超過)",
+            "set": {
+              "level": 800
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "801 停止",
+            "set": {
+              "level": 801
+            },
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "降到 500 不啟動(回差)",
+            "set": {
+              "level": 500
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "300 不啟動",
+            "set": {
+              "level": 300
+            },
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "299 啟動",
+            "set": {
+              "level": 299
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "低液位警報 100",
+            "set": {
+              "level": 100
+            },
+            "expect": {
+              "alarm_low": true,
+              "pump": true
+            }
+          },
+          {
+            "name": "回升到 150 警報保持",
+            "set": {
+              "level": 150
+            },
+            "expect": {
+              "alarm_low": true
+            }
+          },
+          {
+            "name": "151 解除",
+            "set": {
+              "level": 151
+            },
+            "expect": {
+              "alarm_low": false
+            }
+          },
+          {
+            "name": "感測器故障(負值)",
+            "set": {
+              "level": -5
+            },
+            "expect": {
+              "sensor_fault": true,
+              "pump": false,
+              "alarm_low": false
+            }
+          },
+          {
+            "name": "感測器故障(超量程)",
+            "set": {
+              "level": 1200
+            },
+            "cycles": 2,
+            "expect": {
+              "sensor_fault": true,
+              "pump": false
+            }
+          },
+          {
+            "name": "恢復 250 自動再啟動",
+            "set": {
+              "level": 250
+            },
+            "expect": {
+              "sensor_fault": false,
+              "pump": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：高液位警報，泵浦一定要停",
+      "concept": "水快滿出來了，警報自己就要能停泵浦，不能只靠 800 那條線。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "在同一個 `IF NOT sensor_fault THEN` 裡面，再寫一組 `IF … ELSIF … END_IF;` 給 `alarm_high`：`level >= 950` 設成 TRUE，`level < 900` 才設成 FALSE。\n最後把泵浦那一段的第一個條件改成 `NOT auto_on OR sensor_fault OR alarm_high`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "液位 > 80% 不得抽水",
+            "expr": "NOT (pump AND level > 800)"
+          },
+          {
+            "name": "感測器故障時泵浦停止",
+            "expr": "NOT (pump AND sensor_fault)"
+          },
+          {
+            "name": "高液位警報時泵浦停止",
+            "expr": "NOT (pump AND alarm_high)"
+          },
+          {
+            "name": "非自動時泵浦停止",
+            "expr": "auto_on OR NOT pump"
+          },
+          {
+            "name": "故障旗標與讀值一致",
+            "expr": "sensor_fault = (level < 0 OR level > 1000)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "手動(auto 關)低液位不抽",
+            "set": {
+              "level": 200
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false,
+              "alarm_low": false
+            }
+          },
+          {
+            "name": "自動開、低液位啟動",
+            "set": {
+              "auto_on": true
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "液位上升至 500 持續抽",
+            "set": {
+              "level": 500
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "800 仍抽(未超過)",
+            "set": {
+              "level": 800
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "801 停止",
+            "set": {
+              "level": 801
+            },
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "降到 500 不啟動(回差)",
+            "set": {
+              "level": 500
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "300 不啟動",
+            "set": {
+              "level": 300
+            },
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "299 啟動",
+            "set": {
+              "level": 299
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "低液位警報 100",
+            "set": {
+              "level": 100
+            },
+            "expect": {
+              "alarm_low": true,
+              "pump": true
+            }
+          },
+          {
+            "name": "回升到 150 警報保持",
+            "set": {
+              "level": 150
+            },
+            "expect": {
+              "alarm_low": true
+            }
+          },
+          {
+            "name": "151 解除",
+            "set": {
+              "level": 151
+            },
+            "expect": {
+              "alarm_low": false
+            }
+          },
+          {
+            "name": "感測器故障(負值)",
+            "set": {
+              "level": -5
+            },
+            "expect": {
+              "sensor_fault": true,
+              "pump": false,
+              "alarm_low": false,
+              "alarm_high": false
+            }
+          },
+          {
+            "name": "感測器故障(超量程)",
+            "set": {
+              "level": 1200
+            },
+            "cycles": 2,
+            "expect": {
+              "sensor_fault": true,
+              "alarm_high": false,
+              "pump": false
+            }
+          },
+          {
+            "name": "恢復 250 自動再啟動",
+            "set": {
+              "level": 250
+            },
+            "expect": {
+              "sensor_fault": false,
+              "pump": true
+            }
+          },
+          {
+            "name": "高液位 950 警報並停泵",
+            "set": {
+              "level": 950
+            },
+            "expect": {
+              "alarm_high": true,
+              "pump": false
+            }
+          },
+          {
+            "name": "故障期間警報保持",
+            "set": {
+              "level": 1500
+            },
+            "expect": {
+              "sensor_fault": true,
+              "alarm_high": true
+            }
+          },
+          {
+            "name": "降到 900 警報保持",
+            "set": {
+              "level": 900
+            },
+            "expect": {
+              "alarm_high": true,
+              "sensor_fault": false
+            }
+          },
+          {
+            "name": "899 解除",
+            "set": {
+              "level": 899
+            },
+            "expect": {
+              "alarm_high": false,
+              "pump": false
+            }
+          },
+          {
+            "name": "自動關閉",
+            "set": {
+              "auto_on": false,
+              "level": 100
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

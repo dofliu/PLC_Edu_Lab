@@ -89,7 +89,634 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_14\nVAR_INPUT\n  enable : BOOL;  (* Control enable *)\n  temp : INT;  (* Actual temperature, 0.1 °C *)\n  sp : INT;  (* Setpoint temperature, 0.1 °C *)\n  reset : BOOL;  (* Over-temperature reset *)\nEND_VAR\nVAR_OUTPUT\n  heater : BOOL;  (* Heater *)\n  over_temp : BOOL;  (* Over-temperature alarm (latched) *)\n  ready : BOOL;  (* Temperature reached *)\nEND_VAR\nVAR CONSTANT\n  max_temp : INT := 2000;  (* Absolute maximum 200.0 °C *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM FurnaceTemp\nVAR_INPUT\n  enable : BOOL;\n  temp : INT;\n  sp : INT;\n  reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  heater : BOOL;\n  over_temp : BOOL;\n  ready : BOOL;\nEND_VAR\nVAR CONSTANT\n  max_temp : INT := 2000;\nEND_VAR\n\nIF temp >= sp + 50 OR temp >= max_temp THEN\n  over_temp := TRUE;\nELSIF reset AND temp < sp THEN\n  over_temp := FALSE;\nEND_IF;\n\nIF NOT enable OR over_temp THEN\n  heater := FALSE;\nELSIF temp <= sp - 10 THEN\n  heater := TRUE;\nELSIF temp >= sp + 10 THEN\n  heater := FALSE;\nEND_IF;\n\nready := enable AND NOT over_temp AND ABS(temp - sp) <= 10;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Heat when too cold, stop when too hot, leave it alone in between",
+      "concept": "Leave 1.0 °C above and below the setpoint. While the temperature is in between, the heater keeps its present state. The unit is 0.1 °C, so the program uses 10.",
+      "instruction_ld": "This exercise needs arithmetic, and the ladder editor has no blocks for that. Switch to ST to write it.",
+      "instruction_st": "Use one `IF … ELSIF … END_IF;`, checking in the order below.\nIf `NOT enable` is TRUE: set `heater` to FALSE.\n`temp <= sp - 10`: set it to TRUE.\n`temp >= sp + 10`: set it to FALSE.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "No heating when not enabled",
+            "expr": "NOT (heater AND NOT enable)"
+          },
+          {
+            "name": "No heating on over-temperature",
+            "expr": "NOT (heater AND over_temp)"
+          },
+          {
+            "name": "Upper hysteresis limit",
+            "expr": "NOT (heater AND temp >= sp + 10)"
+          },
+          {
+            "name": "Absolute maximum",
+            "expr": "NOT (heater AND temp >= 2000)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-up, not enabled",
+            "set": {
+              "sp": 800,
+              "temp": 200
+            },
+            "cycles": 2,
+            "expect": {
+              "heater": false
+            }
+          },
+          {
+            "name": "Enable → heating",
+            "set": {
+              "enable": true
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Temperature rises into the hysteresis band, still heating",
+            "set": {
+              "temp": 795
+            },
+            "cycles": 2,
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Just below the upper limit",
+            "set": {
+              "temp": 809
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Upper limit reached → off",
+            "set": {
+              "temp": 810
+            },
+            "expect": {
+              "heater": false
+            }
+          },
+          {
+            "name": "Cooling inside the band, no start",
+            "set": {
+              "temp": 791
+            },
+            "cycles": 3,
+            "expect": {
+              "heater": false
+            }
+          },
+          {
+            "name": "Lower limit reached → on",
+            "set": {
+              "temp": 790
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Lower the setpoint",
+            "set": {
+              "sp": 700,
+              "temp": 715
+            },
+            "expect": {
+              "heater": false
+            }
+          },
+          {
+            "name": "Turn enable off",
+            "set": {
+              "enable": false,
+              "sp": 800,
+              "temp": 300,
+              "reset": true
+            },
+            "cycles": 2,
+            "expect": {
+              "heater": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: On over-temperature, latch it and turn the heater off at once",
+      "concept": "When the temperature goes far above the setpoint, the heater or the sensor may have a problem. The alarm must remember this by itself, and must not clear just because the temperature comes down.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Write this before the heater part: when `temp >= sp + 50` or `temp >= max_temp`, set `over_temp` to TRUE.\nWhen to set it back to FALSE comes in the next step.\nChange the first condition of the heater part to `NOT enable OR over_temp`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "No heating when not enabled",
+            "expr": "NOT (heater AND NOT enable)"
+          },
+          {
+            "name": "No heating on over-temperature",
+            "expr": "NOT (heater AND over_temp)"
+          },
+          {
+            "name": "Upper hysteresis limit",
+            "expr": "NOT (heater AND temp >= sp + 10)"
+          },
+          {
+            "name": "Absolute maximum",
+            "expr": "NOT (heater AND temp >= 2000)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-up, not enabled",
+            "set": {
+              "sp": 800,
+              "temp": 200
+            },
+            "cycles": 2,
+            "expect": {
+              "heater": false,
+              "over_temp": false
+            }
+          },
+          {
+            "name": "Enable → heating",
+            "set": {
+              "enable": true
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Temperature rises into the hysteresis band, still heating",
+            "set": {
+              "temp": 795
+            },
+            "cycles": 2,
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Just below the upper limit",
+            "set": {
+              "temp": 809
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Upper limit reached → off",
+            "set": {
+              "temp": 810
+            },
+            "expect": {
+              "heater": false
+            }
+          },
+          {
+            "name": "Cooling inside the band, no start",
+            "set": {
+              "temp": 791
+            },
+            "cycles": 3,
+            "expect": {
+              "heater": false
+            }
+          },
+          {
+            "name": "Lower limit reached → on",
+            "set": {
+              "temp": 790
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Lower the setpoint",
+            "set": {
+              "sp": 700,
+              "temp": 715
+            },
+            "expect": {
+              "heater": false
+            }
+          },
+          {
+            "name": "Over-temperature",
+            "set": {
+              "temp": 750
+            },
+            "expect": {
+              "over_temp": true,
+              "heater": false
+            }
+          },
+          {
+            "name": "Still latched after cooling",
+            "set": {
+              "temp": 600
+            },
+            "cycles": 3,
+            "expect": {
+              "over_temp": true,
+              "heater": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Reset only works below the setpoint",
+      "concept": "If it could be reset while the furnace is still hot, the protection would be pointless. So two things must be true together: the temperature is below the setpoint, and someone presses `reset`.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Inside the `IF` from step 2, add `ELSIF reset AND temp < sp THEN`, and set `over_temp` to FALSE there.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "No heating when not enabled",
+            "expr": "NOT (heater AND NOT enable)"
+          },
+          {
+            "name": "No heating on over-temperature",
+            "expr": "NOT (heater AND over_temp)"
+          },
+          {
+            "name": "Upper hysteresis limit",
+            "expr": "NOT (heater AND temp >= sp + 10)"
+          },
+          {
+            "name": "Absolute maximum",
+            "expr": "NOT (heater AND temp >= 2000)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-up, not enabled",
+            "set": {
+              "sp": 800,
+              "temp": 200
+            },
+            "cycles": 2,
+            "expect": {
+              "heater": false,
+              "over_temp": false
+            }
+          },
+          {
+            "name": "Enable → heating",
+            "set": {
+              "enable": true
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Temperature rises into the hysteresis band, still heating",
+            "set": {
+              "temp": 795
+            },
+            "cycles": 2,
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Just below the upper limit",
+            "set": {
+              "temp": 809
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Upper limit reached → off",
+            "set": {
+              "temp": 810
+            },
+            "expect": {
+              "heater": false
+            }
+          },
+          {
+            "name": "Cooling inside the band, no start",
+            "set": {
+              "temp": 791
+            },
+            "cycles": 3,
+            "expect": {
+              "heater": false
+            }
+          },
+          {
+            "name": "Lower limit reached → on",
+            "set": {
+              "temp": 790
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Lower the setpoint",
+            "set": {
+              "sp": 700,
+              "temp": 715
+            },
+            "expect": {
+              "heater": false
+            }
+          },
+          {
+            "name": "Over-temperature",
+            "set": {
+              "temp": 750
+            },
+            "expect": {
+              "over_temp": true,
+              "heater": false
+            }
+          },
+          {
+            "name": "Still latched after cooling",
+            "set": {
+              "temp": 600
+            },
+            "cycles": 3,
+            "expect": {
+              "over_temp": true,
+              "heater": false
+            }
+          },
+          {
+            "name": "Reset has no effect while temperature is not below setpoint",
+            "set": {
+              "temp": 720,
+              "reset": true
+            },
+            "cycles": 2,
+            "expect": {
+              "over_temp": true,
+              "heater": false
+            }
+          },
+          {
+            "name": "Reset while temperature is below setpoint",
+            "set": {
+              "temp": 650
+            },
+            "expect": {
+              "over_temp": false,
+              "heater": true
+            }
+          },
+          {
+            "name": "Heating with a high setpoint",
+            "set": {
+              "reset": false,
+              "sp": 1980,
+              "temp": 1900
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Absolute maximum reached",
+            "set": {
+              "temp": 2000
+            },
+            "expect": {
+              "over_temp": true,
+              "heater": false
+            }
+          },
+          {
+            "name": "Disable and reset",
+            "set": {
+              "enable": false,
+              "sp": 800,
+              "temp": 300,
+              "reset": true
+            },
+            "cycles": 2,
+            "expect": {
+              "over_temp": false,
+              "heater": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "Step 4: When the temperature is reached, turn on `ready`",
+      "concept": "`ABS` is the absolute value. Anything up to 10 above or 10 below the setpoint counts as reached, so you do not need two comparisons.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "As the last line, write `ready := enable AND NOT over_temp AND ABS(temp - sp) <= 10;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "No heating when not enabled",
+            "expr": "NOT (heater AND NOT enable)"
+          },
+          {
+            "name": "No heating on over-temperature",
+            "expr": "NOT (heater AND over_temp)"
+          },
+          {
+            "name": "Upper hysteresis limit",
+            "expr": "NOT (heater AND temp >= sp + 10)"
+          },
+          {
+            "name": "Absolute maximum",
+            "expr": "NOT (heater AND temp >= 2000)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-up, not enabled",
+            "set": {
+              "sp": 800,
+              "temp": 200
+            },
+            "cycles": 2,
+            "expect": {
+              "heater": false,
+              "ready": false,
+              "over_temp": false
+            }
+          },
+          {
+            "name": "Enable → heating",
+            "set": {
+              "enable": true
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Temperature rises into the hysteresis band, still heating",
+            "set": {
+              "temp": 795
+            },
+            "cycles": 2,
+            "expect": {
+              "heater": true,
+              "ready": true
+            }
+          },
+          {
+            "name": "Just below the upper limit",
+            "set": {
+              "temp": 809
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Upper limit reached → off",
+            "set": {
+              "temp": 810
+            },
+            "expect": {
+              "heater": false
+            }
+          },
+          {
+            "name": "Cooling inside the band, no start",
+            "set": {
+              "temp": 791
+            },
+            "cycles": 3,
+            "expect": {
+              "heater": false,
+              "ready": true
+            }
+          },
+          {
+            "name": "Lower limit reached → on",
+            "set": {
+              "temp": 790
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Lower the setpoint",
+            "set": {
+              "sp": 700,
+              "temp": 715
+            },
+            "expect": {
+              "heater": false,
+              "ready": false
+            }
+          },
+          {
+            "name": "Over-temperature",
+            "set": {
+              "temp": 750
+            },
+            "expect": {
+              "over_temp": true,
+              "heater": false
+            }
+          },
+          {
+            "name": "Still latched after cooling",
+            "set": {
+              "temp": 600
+            },
+            "cycles": 3,
+            "expect": {
+              "over_temp": true,
+              "heater": false
+            }
+          },
+          {
+            "name": "Reset has no effect while temperature is not below setpoint",
+            "set": {
+              "temp": 720,
+              "reset": true
+            },
+            "cycles": 2,
+            "expect": {
+              "over_temp": true,
+              "heater": false
+            }
+          },
+          {
+            "name": "Reset while temperature is below setpoint",
+            "set": {
+              "temp": 650
+            },
+            "expect": {
+              "over_temp": false,
+              "heater": true
+            }
+          },
+          {
+            "name": "Heating with a high setpoint",
+            "set": {
+              "reset": false,
+              "sp": 1980,
+              "temp": 1900
+            },
+            "expect": {
+              "heater": true
+            }
+          },
+          {
+            "name": "Absolute maximum reached",
+            "set": {
+              "temp": 2000
+            },
+            "expect": {
+              "over_temp": true,
+              "heater": false
+            }
+          },
+          {
+            "name": "Disable and reset",
+            "set": {
+              "enable": false,
+              "sp": 800,
+              "temp": 300,
+              "reset": true
+            },
+            "cycles": 2,
+            "expect": {
+              "over_temp": false,
+              "heater": false,
+              "ready": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [
