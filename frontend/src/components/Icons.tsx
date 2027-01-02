@@ -52,6 +52,8 @@ export const TutorIcon = make(
 );
 export const UndoIcon = make(<path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 5 5v1" />);
 export const RedoIcon = make(<path d="M15 7l5 5-5 5M20 12H10a5 5 0 0 0-5 5v1" />);
+export const FoldIcon = make(<path d="M6 15l6-6 6 6" />, 2.6);
+export const UnfoldIcon = make(<path d="M6 9l6 6 6-6" />, 2.6);
 export const CheckIcon = make(<path d="M5 12.5l4.5 4.5L19 7.5" />, 3);
 export const LockIcon = make(
   <>

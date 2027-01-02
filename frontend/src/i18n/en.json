@@ -2466,5 +2466,8 @@
  "選到的接點：常開和常閉互換": "Switch the selected contact between normally open and normally closed",
  "門關著的時候 `door_closed` 是 TRUE，燈卻要熄，所以接點要改成常閉。點選接點，再按 [[SWAP]]。": "When the door is closed, `door_closed` is TRUE but the lamp must be off, so the contact has to be normally closed. Click the contact, then press [[SWAP]].",
  "階梯圖快捷元件": "Ladder quick keys",
- "階梯圖快捷元件，會加在 {0} 的「{1}」": "Ladder quick keys, added to {0}, \"{1}\""
+ "階梯圖快捷元件，會加在 {0} 的「{1}」": "Ladder quick keys, added to {0}, \"{1}\"",
+ "展開機台": "Show the machine",
+ "收起機台，程式看得比較多": "Hide the machine to see more of the program",
+ "機台": "Machine"
 }

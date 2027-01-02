@@ -686,7 +686,14 @@ select.ld-name:hover {
     padding: 0;
     font-size: 13px;
   }
-  /* 手機排成一列，左右滑；右邊淡出表示後面還有 */
+  .ld-add button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 719px), (max-height: 519px) {
+  /* 手機（直拿、橫拿都算）排成一列，左右滑；右邊淡出表示後面還有 */
   .ld-tools,
   .st-tools {
     flex-wrap: nowrap;
@@ -700,10 +707,6 @@ select.ld-name:hover {
   .pk {
     min-width: 44px;
     height: 44px;
-  }
-  .ld-add button {
-    flex: 1 1 0;
-    min-width: 0;
   }
 }
 

@@ -70,14 +70,14 @@ def press_start(page) -> None:
     page.click(".cs-btn:has-text('start')", delay=250)
 
 
-def assert_layout(page, label: str, safety: str = "非安全等級", dock_min: int = 90) -> None:
-    """頂列、機台、分頁列與操作盒都要完整落在畫面內，而且不能左右捲動。dock_min：操作盒至少多高（沒有按鈕、只有感測器的題目比較矮）。"""
+def assert_layout(page, label: str, safety: str = "非安全等級") -> None:
+    """頂列、機台、分頁列與操作盒都要完整落在畫面內，而且不能左右捲動；手機上操作盒只占一排，程式要留得下來。"""
     m = page.evaluate("""() => {
       const box = (s) => {
         const r = document.querySelector(s)?.getBoundingClientRect();
         return r ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null;
       };
-      const small = [...document.querySelectorAll('.ws-top a, .ws-top button, .ws-tabs button, .cs-btn, .cs-sensors button')]
+      const small = [...document.querySelectorAll('.ws-top a, .ws-top button, .ws-tabs button, .cs-btn, .cs-sensors button, .ws-fold')]
         .map((e) => [e.textContent.trim() || e.getAttribute('aria-label'), e.getBoundingClientRect()])
         .filter(([, r]) => r.height < 43.5)
         .map(([n]) => n);
@@ -86,6 +86,7 @@ def assert_layout(page, label: str, safety: str = "非安全等級", dock_min: i
         overflow: document.documentElement.scrollWidth - innerWidth,
         boxes: { top: box('.ws-top'), stage: box('.ws-stage'), bar: box('.ws-bar'), dock: box('.ws-dock'), safety: box('.ws-safety'), more: box('.more-trigger') },
         small,
+        room: [...document.querySelectorAll('.ld-scroll, .cm-scroller')].map((e) => Math.round(e.getBoundingClientRect().height)),
       };
     }""")
     assert m["overflow"] <= 0, f"{label}: page scrolls sideways {m}"
@@ -95,7 +96,9 @@ def assert_layout(page, label: str, safety: str = "非安全等級", dock_min: i
         assert b[3] > b[1], f"{label}: {name} has no height {m}"
     dock = m["boxes"]["dock"]
     assert safety in page.inner_text(".ws-safety"), f"{label}: safety notice missing"
-    assert dock[3] - dock[1] > dock_min, f"{label}: control station lost its buttons {m}"
+    tall = dock[3] - dock[1]
+    assert (50 <= tall <= 60) if m["w"] < 720 else tall > 90, f"{label}: control station is {tall}px high {m}"
+    assert min(m["room"], default=999) >= 150, f"{label}: no room left to read the program {m}"
     assert not m["small"], f"{label}: touch targets under 44px {m['small']}"
     print(f"[{label}] {m['w']}x{m['h']} OK: {m['boxes']}")
 
@@ -1009,6 +1012,82 @@ def run_palette(page, url: str) -> None:
     print("Timers, compares, delete, undo and the ST quick keys work from the palette!")
 
 
+def run_room(page, url: str) -> None:
+    """手機上程式看得到多少：操作盒只占一排，機台收得起來，打字時讓開。中英文都用同一套檢查。"""
+    tab = lambda n: page.click(f".ws-tabs button >> nth={n}")  # 0 階梯圖、2 ST
+    high = lambda s: page.evaluate("s => Math.round(document.querySelector(s).getBoundingClientRect().height)", s)
+    shown = lambda s: page.locator(s).is_visible()
+
+    def edit_st() -> None:
+        tab(2)
+        if page.locator(".st-tools").count() == 0:
+            page.click(".ws-pane.st .ws-strip button")
+        page.wait_for_selector(".st-tools", timeout=5000)
+
+    def fresh() -> None:
+        """前面的段落會留下故意打錯的草稿，這一段也會記住收起機台；前後都清掉。"""
+        page.goto(url)
+        page.evaluate("localStorage.clear()")
+        page.reload()
+
+    fresh()
+    page.set_viewport_size({"width": 360, "height": 640})
+    for eid in ("B-01", "BM-05", "L-13"):  # 按鈕少、有感測器、按鈕和感測器都多
+        open_exercise(page, url, eid)
+        edit_st()
+        before = high(".cm-scroller")
+        page.click(".ws-fold")
+        after = high(".cm-scroller")
+        assert before >= 170 and after >= 300, f"{eid}: code is only {before}px, {after}px with the machine folded"
+        assert shown(".ws-stage.slim .ws-status") and shown(".outs"), f"{eid}: status and output lamps stay when folded"
+        tab(0)
+        assert high(".ld-scroll") >= 300, f"{eid}: ladder is only {high('.ld-scroll')}px with the machine folded"
+        page.click(".ws-fold")
+        assert page.locator(".ws-stage canvas").count() == 1, "the machine comes back"
+    shot(page, "360_room")
+
+    # 收起來的選擇會記住；操作盒滑得到最後一顆
+    page.click(".ws-fold")
+    page.reload()
+    page.wait_for_selector(DOCK_READY, timeout=60000)
+    page.wait_for_selector(".ws-stage.slim", timeout=10000)
+    end = page.evaluate("""() => {
+      const dock = document.querySelector('.ws-dock');
+      dock.scrollLeft = dock.scrollWidth;
+      const last = [...dock.querySelectorAll('button, .cs-num')].map((e) => e.getBoundingClientRect().right);
+      return [Math.round(Math.max(...last)), innerWidth];
+    }""")
+    assert end[0] <= end[1], f"the last control cannot be reached {end}"
+
+    # 鍵盤打開後高度剩一半：操作盒讓開，按快捷鍵不會跳回來，離開輸入才回來
+    edit_st()
+    page.click(".cm-line >> nth=1")
+    page.set_viewport_size({"width": 360, "height": 370})
+    page.wait_for_function("!document.querySelector('.ws-dock').checkVisibility()", timeout=5000)
+    assert high(".cm-scroller") >= 150, f"code is only {high('.cm-scroller')}px while typing"
+    assert shown(".ws-safety"), "the safety notice must stay visible while typing"
+    page.click(".st-tools [data-key='AND']")
+    assert not shown(".ws-dock"), "pressing a quick key must not move the layout"
+    tab(0)
+    page.wait_for_selector(".ld-scroll", timeout=5000)
+    page.wait_for_function("document.querySelector('.ws-dock').checkVisibility()", timeout=5000)
+
+    # 橫拿：按鈕和感測器都要在警語上面
+    page.set_viewport_size({"width": 844, "height": 390})
+    for eid in ("B-01", "BM-05"):
+        open_exercise(page, url, eid)
+        y = page.evaluate("[document.querySelector('.ws-dock').getBoundingClientRect().bottom, document.querySelector('.ws-safety').getBoundingClientRect().top]")
+        assert y[0] <= y[1], f"{eid}: landscape control station runs under the safety notice {y}"
+
+    # 雙視圖：正在編輯的那一邊比較高
+    page.set_viewport_size({"width": 1440, "height": 900})
+    open_exercise(page, url, "B-01")
+    assert page.locator(".st-tools").count() == 1, "B-01 is still edited in ST"
+    assert high(".ws-pane.st") > high(".ws-pane.ld") and high(".cm-scroller") >= 300, "the edited side gets more height"
+    fresh()
+    print("The program keeps its room on phones, while typing, in landscape and in the split view!")
+
+
 def run_repairs(page, url: str) -> None:
     """除錯練習：先照報修單重現問題，再照步驟說明改一個地方。類比題：寫錯時機台要說出兩邊的數字。"""
     status = lambda text, ms=10000: wait_status(page, text, ms)
@@ -1133,7 +1212,7 @@ def run_repairs(page, url: str) -> None:
     page.set_viewport_size({"width": 360, "height": 640})
     for eid in ("D-02", "D-03", "D-04", "A-02", "A-03"):
         open_exercise(page, url, eid)
-        assert_layout(page, f"360x640-{eid}", dock_min=60 if eid == "A-03" else 90)
+        assert_layout(page, f"360x640-{eid}")
         shot(page, f"360_{eid.lower().replace('-', '')}")
     # A-03 沒有操作員按鈕，感測器那一列還是要看得到、改得了
     page.click(".cs-sensors button:has-text('改成手動')")
@@ -1646,10 +1725,10 @@ PARTS = {
     "machines": (run_machines,),
     "sandbox": (run_sandbox,),
     "drills": (run_drills, run_guides),
-    "palette": (run_palette,),
+    "palette": (run_palette, run_room),
     "repairs": (run_repairs, run_captions),
     "teacher": (run_teacher,),
-    "english": (run_english, run_captions),
+    "english": (run_english, run_room, run_captions),
 }
 # 沒選過語言的人看瀏覽器的語言：中文的段落用中文瀏覽器跑，english 段用英文瀏覽器
 LOCALE = {"english": "en-US"}
