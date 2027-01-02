@@ -1,4 +1,4 @@
-"""實戰挑戰的分步引導：照著做到哪一步，就剛好通過到哪一步。
+"""進階控制與實戰挑戰的分步引導：照著做到哪一步，就剛好通過到哪一步。
 
 build_exercises.py --verify 直接用引擎檢查同一件事；這裡走瀏覽器用的那條路（plc_edu.bridge），
 檢查的是真正會上線的題目檔，順便確認壞掉的引導真的會被抓到。
@@ -33,10 +33,10 @@ def passes(code: str, scenario: dict) -> bool:
     return bool(json.loads(dispatch_json(json.dumps({"type": "test.run", "params": {"source": code, "scenario": scenario}})))["passed"])
 
 
-class AdvancedGuides(unittest.TestCase):
-    def test_every_advanced_exercise_has_steps(self) -> None:
+class BenchmarkGuides(unittest.TestCase):
+    def test_every_intermediate_and_advanced_exercise_has_steps(self) -> None:
         catalog = json.loads((PACKS / "catalog.json").read_text(encoding="utf-8"))
-        bare = [x["exercise_id"] for x in catalog if x["tier"] == "advanced" and not x["guided_count"]]
+        bare = [x["exercise_id"] for x in catalog if x["tier"] in ("intermediate", "advanced") and not x["guided_count"]]
         self.assertEqual(bare, [])
 
     def test_each_step_passes_exactly_when_it_is_written(self) -> None:
@@ -44,6 +44,20 @@ class AdvancedGuides(unittest.TestCase):
             for eid in GUIDES:
                 with self.subTest(eid, lang=lang or "zh"):
                     self.assertEqual(check_guide(published(eid, lang), passes, code_diagnostics), [])
+
+    def test_bm09_pump_really_stops_when_the_mode_changes(self) -> None:
+        """題目要求切換模式時泵浦先停。壓力剛好不足時最容易漏掉，完整情境也沒有測到這個情況。"""
+        ex = published("BM-09")
+        switch = {
+            "scan_ms": 100,
+            "steps": [
+                {"name": "手動運轉中，壓力不足", "set": {"man_start": True, "press_low": True}, "cycles": 1, "expect": {"pump": True}},
+                {"name": "切到自動的那次掃描", "set": {"auto_mode": True, "man_start": False}, "cycles": 1, "expect": {"pump": False}},
+                {"name": "下一次掃描，依壓力再啟動", "cycles": 1, "expect": {"pump": True}},
+            ],
+        }
+        self.assertFalse(passes(GUIDES["BM-09"].stage(ex["starter_st"], 2), switch))
+        self.assertTrue(passes(GUIDES["BM-09"].stage(ex["starter_st"], 3), switch))
 
     def test_a_broken_guide_is_reported(self) -> None:
         ex = published("BM-11")

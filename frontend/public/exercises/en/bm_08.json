@@ -88,7 +88,482 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_08\nVAR_INPUT\n  alm1 : BOOL;  (* Alarm 1 (TRUE when abnormal) *)\n  alm2 : BOOL;  (* Alarm 2 (TRUE when abnormal) *)\n  ack : BOOL;  (* Acknowledge button *)\n  lamp_test : BOOL;  (* Lamp test *)\nEND_VAR\nVAR_OUTPUT\n  horn : BOOL;  (* Buzzer *)\n  lamp : BOOL;  (* Alarm lamp *)\n  unacked1 : BOOL;  (* Alarm 1 waiting for acknowledge *)\n  unacked2 : BOOL;  (* Alarm 2 waiting for acknowledge *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM AlarmAck\nVAR_INPUT\n  alm1 : BOOL;\n  alm2 : BOOL;\n  ack : BOOL;\n  lamp_test : BOOL;\nEND_VAR\nVAR_OUTPUT\n  horn : BOOL;\n  lamp : BOOL;\n  unacked1 : BOOL;\n  unacked2 : BOOL;\nEND_VAR\nVAR\n  e1 : R_TRIG;\n  e2 : R_TRIG;\n  half : TON;       (* Flashing half period 0.5 s *)\n  flash : BOOL;\nEND_VAR\n\ne1(CLK := alm1);\ne2(CLK := alm2);\nIF e1.Q THEN unacked1 := TRUE; END_IF;\nIF e2.Q THEN unacked2 := TRUE; END_IF;\nIF ack THEN\n  unacked1 := FALSE;\n  unacked2 := FALSE;\nEND_IF;\n\nhorn := unacked1 OR unacked2;\n\nhalf(IN := NOT half.Q, PT := T#500ms);\nIF half.Q THEN\n  flash := NOT flash;\n  half(IN := FALSE);\nEND_IF;\n\nIF lamp_test THEN\n  lamp := TRUE;\nELSIF unacked1 OR unacked2 THEN\n  lamp := flash;\nELSE\n  lamp := alm1 OR alm2;\nEND_IF;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: A new alarm starts as unacknowledged",
+      "concept": "An abnormal condition may be gone in a moment, but if nobody has seen it yet, it must not be dropped. So catch the moment it happens and remember it.",
+      "instruction_ld": "The steps of this exercise are written for ST, so it is better to switch to ST to do it.",
+      "instruction_st": "Put your own variables in a new `VAR … END_VAR` block, below the last `END_VAR`.\nDeclare `edge1` and `edge2`, both `R_TRIG`.\nAt the very top of the code, write `edge1(CLK := alm1);` and `edge2(CLK := alm2);`.\n`edge1.Q` is TRUE only in the scan where `alm1` has just turned on. When it is, set `unacked1` to TRUE.\nWhen `edge2.Q` is TRUE, set `unacked2` to TRUE.\nBelow that, write: when `ack` is TRUE, set both to FALSE.\nAs the last line, write `horn := unacked1 OR unacked2;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Buzzer = an unacknowledged alarm exists",
+            "expr": "horn = (unacked1 OR unacked2)"
+          },
+          {
+            "name": "Lamp steady on when acknowledged and still abnormal",
+            "expr": "unacked1 OR unacked2 OR lamp_test OR lamp = (alm1 OR alm2)"
+          },
+          {
+            "name": "Test the lamp",
+            "expr": "NOT lamp_test OR lamp"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Normal",
+            "cycles": 3,
+            "expect": {
+              "horn": false
+            }
+          },
+          {
+            "name": "Alarm 1 occurs",
+            "set": {
+              "alm1": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true,
+              "unacked2": false
+            }
+          },
+          {
+            "name": "Alarm 1 goes away first, still unacknowledged",
+            "set": {
+              "alm1": false
+            },
+            "cycles": 5,
+            "expect": {
+              "horn": true,
+              "unacked1": true,
+              "unacked2": false
+            }
+          },
+          {
+            "name": "Alarm 2 occurs too",
+            "set": {
+              "alm2": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true,
+              "unacked2": true
+            }
+          },
+          {
+            "name": "Alarm 2 goes away, both unacknowledged",
+            "set": {
+              "alm2": false
+            },
+            "cycles": 2,
+            "expect": {
+              "horn": true,
+              "unacked1": true,
+              "unacked2": true
+            }
+          },
+          {
+            "name": "Press acknowledge, both are cleared",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "horn": false,
+              "unacked1": false,
+              "unacked2": false
+            }
+          },
+          {
+            "name": "Release acknowledge",
+            "set": {
+              "ack": false
+            },
+            "expect": {
+              "horn": false
+            }
+          },
+          {
+            "name": "Alarm 1 occurs again and becomes unacknowledged again",
+            "set": {
+              "alm1": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Flash until acknowledged, then stay on while the alarm is still there",
+      "concept": "Flashing is just a timer that keeps starting over: on for the first half, off for the second half. Whether there is an unacknowledged alarm decides if the lamp flashes, or only shows that something is still abnormal.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare `flash_t : TON` and `flash : BOOL`.\nAt the very top of the code, write `flash_t(IN := NOT flash_t.Q, PT := T#1s);`. When the time is up it resets itself and starts over.\nOn the next line write `flash := flash_t.ET < T#500ms;`. It is TRUE for the first 0.5 seconds.\nAfter the `horn` line, use `IF … ELSE … END_IF;` to decide `lamp`.\nWhen `horn` is TRUE, write `lamp := flash;`.\nWhen it is not, write `lamp := alm1 OR alm2;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Buzzer = an unacknowledged alarm exists",
+            "expr": "horn = (unacked1 OR unacked2)"
+          },
+          {
+            "name": "Lamp steady on when acknowledged and still abnormal",
+            "expr": "unacked1 OR unacked2 OR lamp_test OR lamp = (alm1 OR alm2)"
+          },
+          {
+            "name": "Test the lamp",
+            "expr": "NOT lamp_test OR lamp"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Normal",
+            "cycles": 3,
+            "expect": {
+              "horn": false,
+              "lamp": false
+            }
+          },
+          {
+            "name": "Alarm 1 occurs",
+            "set": {
+              "alm1": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true,
+              "unacked2": false
+            }
+          },
+          {
+            "name": "Flashes for 3 seconds while unacknowledged",
+            "ms": 3000,
+            "expect": {
+              "horn": true,
+              "unacked1": true
+            },
+            "observe": {
+              "lamp": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "Acknowledge",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "horn": false,
+              "unacked1": false,
+              "lamp": true
+            }
+          },
+          {
+            "name": "Release acknowledge, still abnormal → steady on",
+            "set": {
+              "ack": false
+            },
+            "ms": 2000,
+            "expect": {
+              "lamp": true,
+              "horn": false
+            },
+            "invariants": [
+              {
+                "name": "Steady on",
+                "expr": "lamp"
+              }
+            ]
+          },
+          {
+            "name": "Alarm 2 occurs",
+            "set": {
+              "alm2": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked2": true,
+              "unacked1": false
+            }
+          },
+          {
+            "name": "Alarm 2 goes away before acknowledge, stays unacknowledged",
+            "set": {
+              "alm2": false
+            },
+            "ms": 1500,
+            "expect": {
+              "horn": true,
+              "unacked2": true
+            },
+            "observe": {
+              "lamp": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "Acknowledge",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "horn": false,
+              "unacked2": false,
+              "lamp": true
+            }
+          },
+          {
+            "name": "Release acknowledge",
+            "set": {
+              "ack": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "Alarm 1 back to normal → off",
+            "set": {
+              "alm1": false
+            },
+            "ms": 1000,
+            "expect": {
+              "lamp": false,
+              "horn": false
+            },
+            "invariants": [
+              {
+                "name": "Off",
+                "expr": "NOT lamp"
+              }
+            ]
+          },
+          {
+            "name": "Alarm 1 occurs again, must be acknowledged again",
+            "set": {
+              "alm1": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Acknowledge, and everything is back to normal",
+            "set": {
+              "lamp_test": false,
+              "ack": true,
+              "alm1": false
+            },
+            "cycles": 2,
+            "expect": {
+              "lamp": false,
+              "horn": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: While the test button is held, the lamp must be on",
+      "concept": "The test button shows whether the lamp itself works, so it must be checked first, whether or not there is an alarm.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Add one condition at the front of the `lamp` decision: when `lamp_test` is TRUE, write `lamp := TRUE;`.\nChange the original `IF` to `ELSIF`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Buzzer = an unacknowledged alarm exists",
+            "expr": "horn = (unacked1 OR unacked2)"
+          },
+          {
+            "name": "Lamp steady on when acknowledged and still abnormal",
+            "expr": "unacked1 OR unacked2 OR lamp_test OR lamp = (alm1 OR alm2)"
+          },
+          {
+            "name": "Test the lamp",
+            "expr": "NOT lamp_test OR lamp"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Normal",
+            "cycles": 3,
+            "expect": {
+              "horn": false,
+              "lamp": false
+            }
+          },
+          {
+            "name": "Alarm 1 occurs",
+            "set": {
+              "alm1": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true,
+              "unacked2": false
+            }
+          },
+          {
+            "name": "Flashes for 3 seconds while unacknowledged",
+            "ms": 3000,
+            "expect": {
+              "horn": true,
+              "unacked1": true
+            },
+            "observe": {
+              "lamp": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "Acknowledge",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "horn": false,
+              "unacked1": false,
+              "lamp": true
+            }
+          },
+          {
+            "name": "Release acknowledge, still abnormal → steady on",
+            "set": {
+              "ack": false
+            },
+            "ms": 2000,
+            "expect": {
+              "lamp": true,
+              "horn": false
+            },
+            "invariants": [
+              {
+                "name": "Steady on",
+                "expr": "lamp"
+              }
+            ]
+          },
+          {
+            "name": "Alarm 2 occurs",
+            "set": {
+              "alm2": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked2": true,
+              "unacked1": false
+            }
+          },
+          {
+            "name": "Alarm 2 goes away before acknowledge, stays unacknowledged",
+            "set": {
+              "alm2": false
+            },
+            "ms": 1500,
+            "expect": {
+              "horn": true,
+              "unacked2": true
+            },
+            "observe": {
+              "lamp": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "Acknowledge",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "horn": false,
+              "unacked2": false,
+              "lamp": true
+            }
+          },
+          {
+            "name": "Release acknowledge",
+            "set": {
+              "ack": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Alarm 1 back to normal → off",
+            "set": {
+              "alm1": false
+            },
+            "ms": 1000,
+            "expect": {
+              "lamp": false,
+              "horn": false
+            },
+            "invariants": [
+              {
+                "name": "Off",
+                "expr": "NOT lamp"
+              }
+            ]
+          },
+          {
+            "name": "Alarm 1 occurs again, must be acknowledged again",
+            "set": {
+              "alm1": true
+            },
+            "expect": {
+              "horn": true,
+              "unacked1": true
+            },
+            "cycles": 1
+          },
+          {
+            "name": "Lamp test",
+            "set": {
+              "lamp_test": true
+            },
+            "ms": 1500,
+            "expect": {
+              "lamp": true
+            },
+            "invariants": [
+              {
+                "name": "Steady on during the test",
+                "expr": "lamp"
+              }
+            ]
+          },
+          {
+            "name": "Release lamp test, acknowledge, all back to normal",
+            "set": {
+              "lamp_test": false,
+              "ack": true,
+              "alm1": false
+            },
+            "cycles": 2,
+            "expect": {
+              "lamp": false,
+              "horn": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

@@ -88,7 +88,851 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_09\nVAR_INPUT\n  auto_mode : BOOL;  (* 模式選擇(TRUE=自動) *)\n  man_start : BOOL;  (* 手動啟動 *)\n  man_stop : BOOL;  (* 手動停止 *)\n  press_low : BOOL;  (* 壓力不足開關 *)\n  motor_fault : BOOL;  (* 馬達故障 *)\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;  (* 泵浦接觸器 *)\n  auto_lamp : BOOL;  (* 自動模式燈 *)\n  man_lamp : BOOL;  (* 手動模式燈 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM ManualAuto\nVAR_INPUT\n  auto_mode : BOOL;\n  man_start : BOOL;\n  man_stop : BOOL;\n  press_low : BOOL;\n  motor_fault : BOOL;\nEND_VAR\nVAR_OUTPUT\n  pump : BOOL;\n  auto_lamp : BOOL;\n  man_lamp : BOOL;\nEND_VAR\nVAR\n  man_run : BOOL;        (* 手動自保持 *)\n  auto_run : BOOL;       (* 自動運轉 *)\n  min_run : TON;         (* 自動本次運轉時間 *)\n  mode_edge : R_TRIG;\n  mode_fall : F_TRIG;\nEND_VAR\n\nauto_lamp := auto_mode;\nman_lamp := NOT auto_mode;\nmode_edge(CLK := auto_mode);\nmode_fall(CLK := auto_mode);\n\nIF mode_edge.Q OR mode_fall.Q OR motor_fault THEN\n  man_run := FALSE;\n  auto_run := FALSE;\nEND_IF;\n\nIF NOT auto_mode AND NOT motor_fault THEN\n  IF man_stop THEN\n    man_run := FALSE;\n  ELSIF man_start THEN\n    man_run := TRUE;\n  END_IF;\nEND_IF;\n\nmin_run(IN := auto_run, PT := T#3s);\nIF auto_mode AND NOT motor_fault THEN\n  IF press_low THEN\n    auto_run := TRUE;\n  ELSIF min_run.Q THEN\n    auto_run := FALSE;\n  END_IF;\nELSE\n  auto_run := FALSE;\nEND_IF;\n\npump := NOT motor_fault AND ((auto_mode AND auto_run) OR (NOT auto_mode AND man_run));\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：模式燈，還有手動啟停",
+      "concept": "手動就是最基本的自保持：按一下啟動，放開還在轉，兩顆一起按就停。這兩顆按鈕只有在手動模式才有用。",
+      "instruction_ld": "這一題的步驟說明是用 ST 寫的，建議切換到 ST 來做。",
+      "instruction_st": "要宣告的變數，寫在最後一個 `END_VAR` 的下面，另外開一段 `VAR … END_VAR`。\n寫 `auto_lamp := auto_mode;` 和 `man_lamp := NOT auto_mode;`。\n宣告 `man_run : BOOL`，用它記住手動有沒有啟動。\n接著寫 `IF NOT auto_mode THEN … END_IF;`，裡面放手動的判斷：`man_stop` 成立就把 `man_run` 設成 FALSE，不成立才看 `man_start`，成立就把 `man_run` 設成 TRUE。\n最後一行寫 `pump := NOT auto_mode AND man_run;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "模式燈恰好一個亮",
+            "expr": "auto_lamp XOR man_lamp"
+          },
+          {
+            "name": "模式燈與選擇一致",
+            "expr": "auto_lamp = auto_mode"
+          },
+          {
+            "name": "故障時泵浦停止",
+            "expr": "NOT (pump AND motor_fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "手動待機",
+            "cycles": 2,
+            "expect": {
+              "pump": false,
+              "man_lamp": true,
+              "auto_lamp": false
+            }
+          },
+          {
+            "name": "手動啟動",
+            "set": {
+              "man_start": true
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "放開自保持",
+            "set": {
+              "man_start": false
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "手動停止優先",
+            "set": {
+              "man_stop": true,
+              "man_start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "man_stop": false,
+              "man_start": false
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "手動模式壓力開關無作用",
+            "set": {
+              "press_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "手動再啟動",
+            "set": {
+              "press_low": false,
+              "man_start": true
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "man_start": false
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "切到自動:泵浦先停",
+            "set": {
+              "auto_mode": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false,
+              "auto_lamp": true
+            }
+          },
+          {
+            "name": "自動模式手動按鈕無效",
+            "set": {
+              "man_start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：自動：壓力不足就啟動，至少轉 3 秒",
+      "concept": "壓力一恢復就停，過沒多久又要啟動，馬達很快就壞了。所以每次啟動，至少要轉滿 3 秒才能停。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `auto_run : BOOL` 和 `min_run : TON`。\n在 `IF NOT auto_mode THEN` 的前面寫 `min_run(IN := auto_run, PT := T#3s);`。\n那個 `IF` 加上 `ELSE`，裡面放自動的判斷：`press_low` 成立就把 `auto_run` 設成 TRUE，不成立才看 `min_run.Q`，成立就把 `auto_run` 設成 FALSE。\n最後一行改成 `pump := (NOT auto_mode AND man_run) OR (auto_mode AND auto_run);`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "模式燈恰好一個亮",
+            "expr": "auto_lamp XOR man_lamp"
+          },
+          {
+            "name": "模式燈與選擇一致",
+            "expr": "auto_lamp = auto_mode"
+          },
+          {
+            "name": "故障時泵浦停止",
+            "expr": "NOT (pump AND motor_fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "手動待機",
+            "cycles": 2,
+            "expect": {
+              "pump": false,
+              "man_lamp": true,
+              "auto_lamp": false
+            }
+          },
+          {
+            "name": "手動啟動",
+            "set": {
+              "man_start": true
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "放開自保持",
+            "set": {
+              "man_start": false
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "手動停止優先",
+            "set": {
+              "man_stop": true,
+              "man_start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "man_stop": false,
+              "man_start": false
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "手動模式壓力開關無作用",
+            "set": {
+              "press_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "手動再啟動",
+            "set": {
+              "press_low": false,
+              "man_start": true
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "man_start": false
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "切到自動:泵浦先停",
+            "set": {
+              "auto_mode": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false,
+              "auto_lamp": true
+            }
+          },
+          {
+            "name": "自動模式手動按鈕無效",
+            "set": {
+              "man_start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "man_start": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "壓力不足啟動",
+            "set": {
+              "press_low": true
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "壓力不足持續 0.5 秒",
+            "ms": 500,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "壓力恢復但未滿 3 秒",
+            "set": {
+              "press_low": false
+            },
+            "ms": 1500,
+            "expect": {
+              "pump": true
+            },
+            "invariants": [
+              {
+                "name": "最短運轉時間內不得停機",
+                "expr": "pump"
+              }
+            ]
+          },
+          {
+            "name": "滿 3 秒後停止",
+            "ms": 1500,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "壓力不足長時間持續運轉",
+            "set": {
+              "press_low": true
+            },
+            "ms": 5000,
+            "expect": {
+              "pump": true
+            },
+            "invariants": [
+              {
+                "name": "持續運轉",
+                "expr": "pump"
+              }
+            ]
+          },
+          {
+            "name": "壓力恢復(已超過 3 秒)立即停止",
+            "set": {
+              "press_low": false
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "壓力不足再啟動",
+            "set": {
+              "press_low": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：切換模式，泵浦先停",
+      "concept": "手動啟動過，切到自動，再切回手動，泵浦不能自己又轉起來。所以切換的那次掃描，把兩個模式記住的狀態都清掉，下一次掃描再照新的模式判斷。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `last_mode : BOOL`，用它記住上一次掃描是哪個模式。\n在原本那組 `IF` 的最前面加一段，變成 `IF auto_mode <> last_mode THEN … ELSIF NOT auto_mode THEN … ELSE … END_IF;`。\n新加的那一段，把 `man_run` 和 `auto_run` 都設成 FALSE。\n在 `pump` 那一行的前面寫 `last_mode := auto_mode;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "模式燈恰好一個亮",
+            "expr": "auto_lamp XOR man_lamp"
+          },
+          {
+            "name": "模式燈與選擇一致",
+            "expr": "auto_lamp = auto_mode"
+          },
+          {
+            "name": "故障時泵浦停止",
+            "expr": "NOT (pump AND motor_fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "手動待機",
+            "cycles": 2,
+            "expect": {
+              "pump": false,
+              "man_lamp": true,
+              "auto_lamp": false
+            }
+          },
+          {
+            "name": "手動啟動",
+            "set": {
+              "man_start": true
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "放開自保持",
+            "set": {
+              "man_start": false
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "手動停止優先",
+            "set": {
+              "man_stop": true,
+              "man_start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "man_stop": false,
+              "man_start": false
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "手動模式壓力開關無作用",
+            "set": {
+              "press_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "手動再啟動",
+            "set": {
+              "press_low": false,
+              "man_start": true
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "man_start": false
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "切到自動:泵浦先停",
+            "set": {
+              "auto_mode": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false,
+              "auto_lamp": true
+            }
+          },
+          {
+            "name": "自動模式手動按鈕無效",
+            "set": {
+              "man_start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "man_start": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "壓力不足啟動",
+            "set": {
+              "press_low": true
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "壓力不足持續 0.5 秒",
+            "ms": 500,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "壓力恢復但未滿 3 秒",
+            "set": {
+              "press_low": false
+            },
+            "ms": 1500,
+            "expect": {
+              "pump": true
+            },
+            "invariants": [
+              {
+                "name": "最短運轉時間內不得停機",
+                "expr": "pump"
+              }
+            ]
+          },
+          {
+            "name": "滿 3 秒後停止",
+            "ms": 1500,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "壓力不足長時間持續運轉",
+            "set": {
+              "press_low": true
+            },
+            "ms": 5000,
+            "expect": {
+              "pump": true
+            },
+            "invariants": [
+              {
+                "name": "持續運轉",
+                "expr": "pump"
+              }
+            ]
+          },
+          {
+            "name": "壓力恢復(已超過 3 秒)立即停止",
+            "set": {
+              "press_low": false
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "壓力不足再啟動",
+            "set": {
+              "press_low": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "自動運轉中切手動:停止",
+            "set": {
+              "auto_mode": false
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false,
+              "man_lamp": true
+            }
+          },
+          {
+            "name": "手動啟動",
+            "set": {
+              "man_start": true
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：馬達故障，馬上停",
+      "concept": "故障時把兩個狀態都清掉，泵浦在同一次掃描就會停。故障排除之後，手動要有人按啟動才會再轉，自動會依壓力重新判斷，兩件事都不用另外寫。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "在 `pump` 那一行的前面加：`motor_fault` 成立，就把 `man_run` 和 `auto_run` 都設成 FALSE。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "模式燈恰好一個亮",
+            "expr": "auto_lamp XOR man_lamp"
+          },
+          {
+            "name": "模式燈與選擇一致",
+            "expr": "auto_lamp = auto_mode"
+          },
+          {
+            "name": "故障時泵浦停止",
+            "expr": "NOT (pump AND motor_fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "手動待機",
+            "cycles": 2,
+            "expect": {
+              "pump": false,
+              "man_lamp": true,
+              "auto_lamp": false
+            }
+          },
+          {
+            "name": "手動啟動",
+            "set": {
+              "man_start": true
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "放開自保持",
+            "set": {
+              "man_start": false
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "手動停止優先",
+            "set": {
+              "man_stop": true,
+              "man_start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "man_stop": false,
+              "man_start": false
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "手動模式壓力開關無作用",
+            "set": {
+              "press_low": true
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "手動再啟動",
+            "set": {
+              "press_low": false,
+              "man_start": true
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "man_start": false
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "切到自動:泵浦先停",
+            "set": {
+              "auto_mode": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false,
+              "auto_lamp": true
+            }
+          },
+          {
+            "name": "自動模式手動按鈕無效",
+            "set": {
+              "man_start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "放開",
+            "set": {
+              "man_start": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "壓力不足啟動",
+            "set": {
+              "press_low": true
+            },
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "壓力不足持續 0.5 秒",
+            "ms": 500,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "壓力恢復但未滿 3 秒",
+            "set": {
+              "press_low": false
+            },
+            "ms": 1500,
+            "expect": {
+              "pump": true
+            },
+            "invariants": [
+              {
+                "name": "最短運轉時間內不得停機",
+                "expr": "pump"
+              }
+            ]
+          },
+          {
+            "name": "滿 3 秒後停止",
+            "ms": 1500,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "壓力不足長時間持續運轉",
+            "set": {
+              "press_low": true
+            },
+            "ms": 5000,
+            "expect": {
+              "pump": true
+            },
+            "invariants": [
+              {
+                "name": "持續運轉",
+                "expr": "pump"
+              }
+            ]
+          },
+          {
+            "name": "壓力恢復(已超過 3 秒)立即停止",
+            "set": {
+              "press_low": false
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "壓力不足再啟動",
+            "set": {
+              "press_low": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "馬達故障立即停止",
+            "set": {
+              "motor_fault": true
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "故障解除,自動依壓力恢復",
+            "set": {
+              "motor_fault": false
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "自動運轉中切手動:停止",
+            "set": {
+              "auto_mode": false
+            },
+            "cycles": 2,
+            "expect": {
+              "pump": false,
+              "man_lamp": true
+            }
+          },
+          {
+            "name": "手動啟動",
+            "set": {
+              "man_start": true
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": true
+            }
+          },
+          {
+            "name": "放開後故障",
+            "set": {
+              "man_start": false,
+              "motor_fault": true
+            },
+            "cycles": 1,
+            "expect": {
+              "pump": false
+            }
+          },
+          {
+            "name": "故障解除手動不自動重啟",
+            "set": {
+              "motor_fault": false
+            },
+            "cycles": 3,
+            "expect": {
+              "pump": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

@@ -1617,7 +1617,7 @@ def main() -> None:
                     raise RuntimeError(f"{ex['exercise_id']}{label} 一載入診斷列就有訊息，參考解和起始程式都不能有：{'；'.join(noisy)}")
         print(f"Verified all {len(exercises)} reference solutions PASS 100%!")
         print("參考解和起始程式載入時都沒有診斷訊息。")
-        print(f"{len(GUIDES)} 題實戰挑戰的分步引導：照著做到哪一步，就剛好通過到哪一步。")
+        print(f"{len(GUIDES)} 題 BM 題的分步引導：照著做到哪一步，就剛好通過到哪一步。")
     elif missing:
         print(f"注意：{len(missing)} 句題庫文字還沒有英文，英文版會顯示中文。")
 

@@ -89,7 +89,772 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_23\nVAR_INPUT\n  running : BOOL;  (* 設備運轉中 *)\n  warning : BOOL;  (* 警告(例如缺料) *)\n  fault : BOOL;  (* 故障 *)\n  ack : BOOL;  (* 確認/消音按鈕 *)\nEND_VAR\nVAR_OUTPUT\n  green : BOOL;  (* 綠燈 *)\n  yellow : BOOL;  (* 黃燈 *)\n  red : BOOL;  (* 紅燈 *)\n  buzzer : BOOL;  (* 蜂鳴器 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM StackLight\nVAR_INPUT\n  running : BOOL;\n  warning : BOOL;\n  fault : BOOL;\n  ack : BOOL;\nEND_VAR\nVAR_OUTPUT\n  green : BOOL;\n  yellow : BOOL;\n  red : BOOL;\n  buzzer : BOOL;\nEND_VAR\nVAR\n  fault_trig : R_TRIG;\n  unacked : BOOL;\n  buzz : BOOL;\n  silence_t : TON;   (* 10 秒自動靜音 *)\n  half : TON;        (* 閃爍半週期 0.5 s *)\n  flash : BOOL;\nEND_VAR\n\nfault_trig(CLK := fault);\nIF fault_trig.Q THEN\n  unacked := TRUE;\n  buzz := TRUE;\nEND_IF;\nIF ack OR NOT fault THEN\n  unacked := FALSE;\n  buzz := FALSE;\nEND_IF;\nsilence_t(IN := buzz, PT := T#10s);\nIF silence_t.Q THEN\n  buzz := FALSE;\nEND_IF;\n\nhalf(IN := NOT half.Q, PT := T#500ms);\nIF half.Q THEN\n  flash := NOT flash;\n  half(IN := FALSE);\nEND_IF;\n\ngreen := FALSE;\nyellow := FALSE;\nred := FALSE;\nIF fault THEN\n  red := flash OR NOT unacked;\nELSIF warning THEN\n  yellow := flash;\nELSIF running THEN\n  green := TRUE;\nELSE\n  yellow := TRUE;\nEND_IF;\nbuzzer := buzz;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：四種狀態，只顯示最重要的",
+      "concept": "`IF … ELSIF` 從上往下看，做第一個成立的，後面的就不看了。把最重要的寫在最前面，優先順序就對了，兩個燈也不會一起亮。",
+      "instruction_ld": "這一題的步驟說明是用 ST 寫的，建議切換到 ST 來做。",
+      "instruction_st": "先寫三行，把 `green`、`yellow`、`red` 都設成 FALSE。\n下面用一組 `IF … ELSIF … ELSE … END_IF;` 照順序判斷。\n`fault`：`red` 設成 TRUE。\n`warning`：`yellow` 設成 TRUE。\n`running`：`green` 設成 TRUE。\n`ELSE`：閒置，`yellow` 設成 TRUE。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "燈號互斥",
+            "expr": "NOT (green AND yellow) AND NOT (green AND red) AND NOT (yellow AND red)"
+          },
+          {
+            "name": "故障時無綠黃燈",
+            "expr": "NOT (fault AND (green OR yellow))"
+          },
+          {
+            "name": "無故障不響",
+            "expr": "NOT (buzzer AND NOT fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "閒置 → 黃燈恆亮",
+            "ms": 1500,
+            "expect": {
+              "yellow": true,
+              "green": false,
+              "red": false
+            },
+            "invariants": [
+              {
+                "name": "閒置黃燈恆亮",
+                "expr": "yellow"
+              }
+            ]
+          },
+          {
+            "name": "運轉 → 綠燈",
+            "set": {
+              "running": true
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "警告 → 黃燈",
+            "set": {
+              "warning": true
+            },
+            "ms": 2000,
+            "observe": {
+              "yellow": [
+                true
+              ]
+            },
+            "expect": {
+              "green": false,
+              "red": false
+            }
+          },
+          {
+            "name": "警告解除 → 綠燈",
+            "set": {
+              "warning": false
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "故障 → 紅燈",
+            "set": {
+              "fault": true
+            },
+            "ms": 2000,
+            "observe": {
+              "red": [
+                true
+              ]
+            },
+            "expect": {
+              "green": false,
+              "yellow": false
+            }
+          },
+          {
+            "name": "故障消失 → 回到綠燈",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "red": false,
+              "green": true
+            }
+          },
+          {
+            "name": "全部清除、停機 → 黃燈恆亮",
+            "set": {
+              "warning": false,
+              "running": false
+            },
+            "expect": {
+              "yellow": true,
+              "green": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：新的故障要響，按確認就停",
+      "concept": "蜂鳴器是要叫人過來看。人來了按下確認，聲音就要停，所以要記住「這次故障還沒有人確認」。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "要宣告的變數，寫在最後一個 `END_VAR` 的下面，另外開一段 `VAR … END_VAR`。\n宣告 `unacked : BOOL` 和 `fault_edge : R_TRIG`。\n在 `green := FALSE;` 那一行的前面寫 `fault_edge(CLK := fault);`。\n下面寫：`fault_edge.Q` 成立，就把 `unacked` 設成 TRUE。\n再下面寫：`ack` 成立，或是 `fault` 不成立，就把 `unacked` 設成 FALSE。\n整個程式的最後一行寫 `buzzer := unacked;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "燈號互斥",
+            "expr": "NOT (green AND yellow) AND NOT (green AND red) AND NOT (yellow AND red)"
+          },
+          {
+            "name": "故障時無綠黃燈",
+            "expr": "NOT (fault AND (green OR yellow))"
+          },
+          {
+            "name": "無故障不響",
+            "expr": "NOT (buzzer AND NOT fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "閒置 → 黃燈恆亮",
+            "ms": 1500,
+            "expect": {
+              "yellow": true,
+              "green": false,
+              "red": false,
+              "buzzer": false
+            },
+            "invariants": [
+              {
+                "name": "閒置黃燈恆亮",
+                "expr": "yellow"
+              }
+            ]
+          },
+          {
+            "name": "運轉 → 綠燈",
+            "set": {
+              "running": true
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "警告 → 不響",
+            "set": {
+              "warning": true
+            },
+            "ms": 2000,
+            "expect": {
+              "green": false,
+              "buzzer": false
+            }
+          },
+          {
+            "name": "警告解除 → 綠燈",
+            "set": {
+              "warning": false
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "故障 → 紅燈 + 蜂鳴",
+            "set": {
+              "fault": true
+            },
+            "ms": 2000,
+            "expect": {
+              "buzzer": true,
+              "green": false
+            }
+          },
+          {
+            "name": "確認 → 消音",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "buzzer": false,
+              "red": true
+            }
+          },
+          {
+            "name": "放開確認:紅燈恆亮",
+            "set": {
+              "ack": false
+            },
+            "ms": 2000,
+            "expect": {
+              "red": true,
+              "buzzer": false
+            },
+            "invariants": [
+              {
+                "name": "確認後恆亮",
+                "expr": "red"
+              }
+            ]
+          },
+          {
+            "name": "故障消失 → 回到綠燈",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "red": false,
+              "green": true
+            }
+          },
+          {
+            "name": "全部清除、停機 → 黃燈恆亮",
+            "set": {
+              "warning": false,
+              "running": false
+            },
+            "expect": {
+              "yellow": true,
+              "green": false
+            }
+          },
+          {
+            "name": "閒置中故障也要警報",
+            "set": {
+              "fault": true
+            },
+            "ms": 1000,
+            "expect": {
+              "buzzer": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "未確認就故障消失 → 停響",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "buzzer": false,
+              "red": false,
+              "yellow": true
+            }
+          },
+          {
+            "name": "故障再發生 → 重新響",
+            "set": {
+              "fault": true
+            },
+            "expect": {
+              "buzzer": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：警告和沒確認的故障，燈要閃",
+      "concept": "閃爍就是一個一直重來的計時器：前半段亮，後半段滅。黃燈和紅燈用同一個訊號就好。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `flash_t : TON` 和 `flash : BOOL`。\n在最前面寫 `flash_t(IN := NOT flash_t.Q, PT := T#1s);`，時間到它會自己歸零重來。\n下一行寫 `flash := flash_t.ET < T#500ms;`，前 0.5 秒是 TRUE。\n`warning` 那一段改成 `yellow := flash;`。\n`fault` 那一段改成 `red := flash OR NOT unacked;`，確認之後 `NOT unacked` 是 TRUE，燈就一直亮。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "燈號互斥",
+            "expr": "NOT (green AND yellow) AND NOT (green AND red) AND NOT (yellow AND red)"
+          },
+          {
+            "name": "故障時無綠黃燈",
+            "expr": "NOT (fault AND (green OR yellow))"
+          },
+          {
+            "name": "無故障不響",
+            "expr": "NOT (buzzer AND NOT fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "閒置 → 黃燈恆亮",
+            "ms": 1500,
+            "expect": {
+              "yellow": true,
+              "green": false,
+              "red": false,
+              "buzzer": false
+            },
+            "invariants": [
+              {
+                "name": "閒置黃燈恆亮",
+                "expr": "yellow"
+              }
+            ]
+          },
+          {
+            "name": "運轉 → 綠燈",
+            "set": {
+              "running": true
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "警告 → 黃燈閃爍、不響",
+            "set": {
+              "warning": true
+            },
+            "ms": 2000,
+            "expect": {
+              "green": false,
+              "buzzer": false
+            },
+            "observe": {
+              "yellow": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "警告解除 → 綠燈",
+            "set": {
+              "warning": false
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "故障 → 紅燈閃爍 + 蜂鳴",
+            "set": {
+              "fault": true
+            },
+            "ms": 2000,
+            "expect": {
+              "buzzer": true,
+              "green": false
+            },
+            "observe": {
+              "red": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "確認 → 消音",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "buzzer": false,
+              "red": true
+            }
+          },
+          {
+            "name": "放開確認:紅燈恆亮",
+            "set": {
+              "ack": false
+            },
+            "ms": 2000,
+            "expect": {
+              "red": true,
+              "buzzer": false
+            },
+            "invariants": [
+              {
+                "name": "確認後恆亮",
+                "expr": "red"
+              }
+            ]
+          },
+          {
+            "name": "故障消失 → 回到綠燈",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "red": false,
+              "green": true
+            }
+          },
+          {
+            "name": "再次故障,未確認 9 秒仍響",
+            "set": {
+              "fault": true
+            },
+            "ms": 9000,
+            "expect": {
+              "buzzer": true
+            }
+          },
+          {
+            "name": "確認 → 恆亮",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "red": true
+            }
+          },
+          {
+            "name": "故障中又有警告:故障優先",
+            "set": {
+              "ack": false,
+              "warning": true
+            },
+            "ms": 2000,
+            "expect": {
+              "red": true
+            },
+            "invariants": [
+              {
+                "name": "故障優先",
+                "expr": "red AND NOT yellow"
+              }
+            ]
+          },
+          {
+            "name": "故障消失、警告仍在 → 黃燈閃爍",
+            "set": {
+              "fault": false
+            },
+            "ms": 2000,
+            "observe": {
+              "yellow": [
+                true,
+                false
+              ]
+            },
+            "expect": {}
+          },
+          {
+            "name": "全部清除、停機 → 黃燈恆亮",
+            "set": {
+              "warning": false,
+              "running": false
+            },
+            "expect": {
+              "yellow": true,
+              "green": false
+            }
+          },
+          {
+            "name": "閒置中故障也要警報",
+            "set": {
+              "fault": true
+            },
+            "ms": 1000,
+            "expect": {
+              "buzzer": true,
+              "yellow": false
+            },
+            "observe": {
+              "red": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "未確認就故障消失 → 停響",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "buzzer": false,
+              "red": false,
+              "yellow": true
+            }
+          },
+          {
+            "name": "故障再發生 → 重新響",
+            "set": {
+              "fault": true
+            },
+            "expect": {
+              "buzzer": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：響滿 10 秒，自動靜音",
+      "concept": "沒有人來，蜂鳴器也不能一直吵。但是故障還沒確認，紅燈要繼續閃，所以只停聲音，不要動 `unacked`。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "宣告 `silence_t : TON`，寫在 `buzzer` 那一行的前面，`IN` 接 `unacked`，`PT` 給 `T#10s`。\n最後一行改成 `buzzer := unacked AND NOT silence_t.Q;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "燈號互斥",
+            "expr": "NOT (green AND yellow) AND NOT (green AND red) AND NOT (yellow AND red)"
+          },
+          {
+            "name": "故障時無綠黃燈",
+            "expr": "NOT (fault AND (green OR yellow))"
+          },
+          {
+            "name": "無故障不響",
+            "expr": "NOT (buzzer AND NOT fault)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "閒置 → 黃燈恆亮",
+            "ms": 1500,
+            "expect": {
+              "yellow": true,
+              "green": false,
+              "red": false,
+              "buzzer": false
+            },
+            "invariants": [
+              {
+                "name": "閒置黃燈恆亮",
+                "expr": "yellow"
+              }
+            ]
+          },
+          {
+            "name": "運轉 → 綠燈",
+            "set": {
+              "running": true
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "警告 → 黃燈閃爍、不響",
+            "set": {
+              "warning": true
+            },
+            "ms": 2000,
+            "expect": {
+              "green": false,
+              "buzzer": false
+            },
+            "observe": {
+              "yellow": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "警告解除 → 綠燈",
+            "set": {
+              "warning": false
+            },
+            "expect": {
+              "green": true,
+              "yellow": false
+            }
+          },
+          {
+            "name": "故障 → 紅燈閃爍 + 蜂鳴",
+            "set": {
+              "fault": true
+            },
+            "ms": 2000,
+            "expect": {
+              "buzzer": true,
+              "green": false
+            },
+            "observe": {
+              "red": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "確認 → 消音",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "buzzer": false,
+              "red": true
+            }
+          },
+          {
+            "name": "放開確認:紅燈恆亮",
+            "set": {
+              "ack": false
+            },
+            "ms": 2000,
+            "expect": {
+              "red": true,
+              "buzzer": false
+            },
+            "invariants": [
+              {
+                "name": "確認後恆亮",
+                "expr": "red"
+              }
+            ]
+          },
+          {
+            "name": "故障消失 → 回到綠燈",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "red": false,
+              "green": true
+            }
+          },
+          {
+            "name": "再次故障,未確認 9 秒仍響",
+            "set": {
+              "fault": true
+            },
+            "ms": 9000,
+            "expect": {
+              "buzzer": true
+            }
+          },
+          {
+            "name": "滿 10 秒自動靜音",
+            "ms": 1500,
+            "expect": {
+              "buzzer": false
+            }
+          },
+          {
+            "name": "靜音後紅燈仍閃爍",
+            "ms": 2000,
+            "expect": {
+              "buzzer": false
+            },
+            "observe": {
+              "red": [
+                true,
+                false
+              ]
+            },
+            "invariants": [
+              {
+                "name": "靜音後不再響",
+                "expr": "NOT buzzer"
+              }
+            ]
+          },
+          {
+            "name": "靜音後仍可確認 → 恆亮",
+            "set": {
+              "ack": true
+            },
+            "expect": {
+              "red": true
+            }
+          },
+          {
+            "name": "故障中又有警告:故障優先",
+            "set": {
+              "ack": false,
+              "warning": true
+            },
+            "ms": 2000,
+            "expect": {
+              "red": true
+            },
+            "invariants": [
+              {
+                "name": "故障優先",
+                "expr": "red AND NOT yellow"
+              }
+            ]
+          },
+          {
+            "name": "故障消失、警告仍在 → 黃燈閃爍",
+            "set": {
+              "fault": false
+            },
+            "ms": 2000,
+            "observe": {
+              "yellow": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "全部清除、停機 → 黃燈恆亮",
+            "set": {
+              "warning": false,
+              "running": false
+            },
+            "expect": {
+              "yellow": true,
+              "green": false
+            }
+          },
+          {
+            "name": "閒置中故障也要警報",
+            "set": {
+              "fault": true
+            },
+            "ms": 1000,
+            "expect": {
+              "buzzer": true,
+              "yellow": false
+            },
+            "observe": {
+              "red": [
+                true,
+                false
+              ]
+            }
+          },
+          {
+            "name": "未確認就故障消失 → 停響",
+            "set": {
+              "fault": false
+            },
+            "expect": {
+              "buzzer": false,
+              "red": false,
+              "yellow": true
+            }
+          },
+          {
+            "name": "故障再發生 → 重新響",
+            "set": {
+              "fault": true
+            },
+            "expect": {
+              "buzzer": true
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

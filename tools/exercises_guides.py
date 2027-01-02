@@ -1,4 +1,4 @@
-"""實戰挑戰（引擎 benchmark 的 BM-xx）的分步引導。
+"""進階控制與實戰挑戰（引擎 benchmark 的 BM-xx）的分步引導。
 
 每一題有兩份東西：
 - 步驟：標題、為什麼、怎麼寫、這一步要檢查什麼。檢查大多從完整情境切一段出來，所以不會和最後的測試互相矛盾。
@@ -20,9 +20,13 @@ from exercises_extra import F, T, guide, rule, st
 Check = Callable[[dict[str, Any]], dict[str, Any]]
 
 LD_MANY = "這一題的步驟很多，建議切換到 ST 來寫。"
+LD_ST = "這一題的步驟說明是用 ST 寫的，建議切換到 ST 來做。"
 LD_MATH = "這一題要做加減乘除，階梯圖編輯器沒有這些方塊，請切換到 ST 來寫。"
 LD_ARRAY = "這一題要用陣列記住每一件工件，階梯圖編輯器沒有這種方塊，請切換到 ST 來寫。"
 LD_SAME = "同上，建議用 ST。"
+
+#: 起始程式只有點位，第一次要自己宣告變數的那一步，先說明寫在哪裡
+DECLARE = "要宣告的變數，寫在最後一個 `END_VAR` 的下面，另外開一段 `VAR … END_VAR`。"
 
 
 @dataclass
@@ -84,7 +88,7 @@ def seq(a: int, b: int) -> list[int]:
 def part(*picks: Any, only: Iterable[str] | None = None, drop: Iterable[str] = ()) -> Check:
     """從完整情境切一段。
 
-    picks：編號、編號的 list、(編號, {要改的欄位})，或用 st() 另外寫的步驟。
+    picks：編號、編號的 list、(編號, {要改的欄位})，或用 st() 另外寫的步驟。欄位給 None 就是拿掉。
     only／drop：這一步只檢查哪些輸出、不檢查哪些輸出。安全規則（invariants）全部保留。
     """
     keep, skip = (None if only is None else set(only)), set(drop)
@@ -101,7 +105,9 @@ def part(*picks: Any, only: Iterable[str] | None = None, drop: Iterable[str] = (
             index, change = p if isinstance(p, tuple) else (p, {})
             s = copy.deepcopy(scenario["steps"][index])
             for key, value in change.items():
-                if isinstance(value, dict):
+                if value is None:
+                    s.pop(key, None)
+                elif isinstance(value, dict):
                     s[key] = {**s.get(key, {}), **value}
                 else:
                     s[key] = value
@@ -121,6 +127,125 @@ def part(*picks: Any, only: Iterable[str] | None = None, drop: Iterable[str] = (
 
 
 GUIDES: dict[str, Guide] = {}
+
+# ----- BM-04 十字路口交通號誌 -----
+GUIDES["BM-04"] = Guide(
+    ld=LD_ST,
+    steps=[
+        Step(
+            "六個步驟照時間輪流走",
+            "紅綠燈的每個步驟只等一件事：時間到。先讓 `phase` 從 1 走到 6 再回到 1，燈下一步再接。",
+            DECLARE + "宣告 `t1` 到 `t6`，都是 `TON`，每個步驟用一個。在 `CASE` 前面寫六行，例如 `t1(IN := phase = 1, PT := T#5s);`。時間照題目：1 和 4 是 5 秒，2 和 5 是 2 秒，3 和 6 是 1 秒。離開那一步，計時器就會自己歸零。`CASE phase OF`：0：直接到 1，也就是 `phase := 1;`。1：`t1.Q` 成立，代表時間到了，就到 2。2 到 6：照樣看自己的計時器，第 6 步做完回到 1。`CASE` 的結尾要寫 `END_CASE;`。最後把整個 `CASE` 包進 `IF NOT run THEN phase := 0; ELSE … END_IF;`，六個計時器留在 `IF` 的前面。",
+            part(seq(0, 7), 8, 10, only=["phase"]),
+        ),
+        Step(
+            "每盞燈在哪幾步亮",
+            "先在紙上照題目列一張表，每盞燈寫出它在哪幾個步驟亮。一盞燈只寫一行，就不會有兩個地方互相蓋掉。",
+            "寫在程式的最後面，例如 `ns_green := phase = 1;`。南北：`ns_green` 在 1 亮，`ns_yellow` 在 2 亮，`ns_red` 在 3 到 6 亮。東西：`ew_green` 在 4 亮，`ew_yellow` 在 5 亮，`ew_red` 在 1、2、3、6 亮。",
+            part(seq(0, 8)),
+        ),
+        Step(
+            "夜間兩邊一起閃黃燈",
+            "閃爍就是一個一直重來的計時器：前半段亮，後半段滅。兩邊用同一個訊號，才會同時亮、同時滅。",
+            "宣告 `flash_t : TON` 和 `flash : BOOL`。在最前面寫 `flash_t(IN := NOT flash_t.Q, PT := T#1s);`，時間到它會自己歸零重來。下一行寫 `flash := flash_t.ET < T#500ms;`，前 0.5 秒是 TRUE。`ns_yellow` 和 `ew_yellow` 各加上 `OR (phase = 0 AND flash)`。",
+        ),
+    ],
+    variables="""
+        1|  t1 : TON;
+        1|  t2 : TON;
+        1|  t3 : TON;
+        1|  t4 : TON;
+        1|  t5 : TON;
+        1|  t6 : TON;
+        3|  flash_t : TON;
+        3|  flash : BOOL;
+    """,
+    body="""
+        3|flash_t(IN := NOT flash_t.Q, PT := T#1s);
+        3|flash := flash_t.ET < T#500ms;
+        1|t1(IN := phase = 1, PT := T#5s);
+        1|t2(IN := phase = 2, PT := T#2s);
+        1|t3(IN := phase = 3, PT := T#1s);
+        1|t4(IN := phase = 4, PT := T#5s);
+        1|t5(IN := phase = 5, PT := T#2s);
+        1|t6(IN := phase = 6, PT := T#1s);
+        1|IF NOT run THEN
+        1|  phase := 0;
+        1|ELSE
+        1|  CASE phase OF
+        1|    0: phase := 1;
+        1|    1: IF t1.Q THEN phase := 2; END_IF;
+        1|    2: IF t2.Q THEN phase := 3; END_IF;
+        1|    3: IF t3.Q THEN phase := 4; END_IF;
+        1|    4: IF t4.Q THEN phase := 5; END_IF;
+        1|    5: IF t5.Q THEN phase := 6; END_IF;
+        1|    6: IF t6.Q THEN phase := 1; END_IF;
+        1|  END_CASE;
+        1|END_IF;
+        2|ns_green := phase = 1;
+        2-2|ns_yellow := phase = 2;
+        3|ns_yellow := phase = 2 OR (phase = 0 AND flash);
+        2|ns_red := phase >= 3;
+        2|ew_green := phase = 4;
+        2-2|ew_yellow := phase = 5;
+        3|ew_yellow := phase = 5 OR (phase = 0 AND flash);
+        2|ew_red := phase = 1 OR phase = 2 OR phase = 3 OR phase = 6;
+    """,
+)
+
+# ----- BM-05 水塔液位回差控制 -----
+GUIDES["BM-05"] = Guide(
+    ld=LD_ST,
+    steps=[
+        Step(
+            "先判斷液位計有沒有壞",
+            "讀值小於 0 或大於 1000，代表液位計壞了或斷線。後面每一步都要先知道讀值能不能相信，所以這一行放最前面。",
+            "寫一行 `sensor_fault := level < 0 OR level > 1000;`。",
+            part((0, {"name": "讀值正常"}), 11, 12, (13, {"name": "讀值恢復正常"}), only=["sensor_fault"]),
+        ),
+        Step(
+            "低了就抽水，高了就停，中間不動",
+            "液位在 300 到 800 之間時，泵浦維持原來的狀態，這叫回差。所以程式只在超過門檻時才改 `pump`，中間什麼都不寫，泵浦才不會一直開開關關。",
+            "寫在第 1 步的後面，用一組 `IF … ELSIF … END_IF;` 照下面的順序判斷。`NOT auto_on OR sensor_fault` 成立：`pump` 設成 FALSE。`level < 300`：設成 TRUE。`level > 800`：設成 FALSE。",
+            part(seq(0, 8), 11, 12, 13, 18, only=["pump", "sensor_fault"]),
+        ),
+        Step(
+            "低液位警報，也要有回差",
+            "水面會晃，讀值在 100 上下跳的時候，沒有回差的警報會一直響了又停。液位計壞掉時，警報要維持故障前的樣子。",
+            "在第 1 步和泵浦那一段的中間，加一段 `IF NOT sensor_fault THEN … END_IF;`。裡面再寫一組 `IF … ELSIF … END_IF;`：`level <= 100` 就把 `alarm_low` 設成 TRUE，`level > 150` 才設成 FALSE。",
+            part(seq(0, 13), drop=["alarm_high"]),
+        ),
+        Step(
+            "高液位警報，泵浦一定要停",
+            "水快滿出來了，警報自己就要能停泵浦，不能只靠 800 那條線。",
+            "在同一個 `IF NOT sensor_fault THEN` 裡面，再寫一組 `IF … ELSIF … END_IF;` 給 `alarm_high`：`level >= 950` 設成 TRUE，`level < 900` 才設成 FALSE。最後把泵浦那一段的第一個條件改成 `NOT auto_on OR sensor_fault OR alarm_high`。",
+        ),
+    ],
+    variables="",
+    body="""
+        1|sensor_fault := level < 0 OR level > 1000;
+        3|IF NOT sensor_fault THEN
+        4|  IF level >= 950 THEN
+        4|    alarm_high := TRUE;
+        4|  ELSIF level < 900 THEN
+        4|    alarm_high := FALSE;
+        4|  END_IF;
+        3|  IF level <= 100 THEN
+        3|    alarm_low := TRUE;
+        3|  ELSIF level > 150 THEN
+        3|    alarm_low := FALSE;
+        3|  END_IF;
+        3|END_IF;
+        2-3|IF NOT auto_on OR sensor_fault THEN
+        4|IF NOT auto_on OR sensor_fault OR alarm_high THEN
+        2|  pump := FALSE;
+        2|ELSIF level < 300 THEN
+        2|  pump := TRUE;
+        2|ELSIF level > 800 THEN
+        2|  pump := FALSE;
+        2|END_IF;
+    """,
+)
 
 # ----- BM-06 輸送帶金屬件分揀 -----
 GUIDES["BM-06"] = Guide(
@@ -190,6 +315,136 @@ GUIDES["BM-06"] = Guide(
         1|END_IF;
         3|push_pulse(IN := push_req, PT := T#500ms);
         3|pusher := push_pulse.Q AND run;
+    """,
+)
+
+# ----- BM-08 警報確認與閃爍 -----
+GUIDES["BM-08"] = Guide(
+    ld=LD_ST,
+    steps=[
+        Step(
+            "新的警報，先記成未確認",
+            "異常可能一下子就消失，但是還沒有人看過，不能就這樣算了。所以抓住它剛發生的那一次，自己記住。",
+            DECLARE + "宣告 `edge1`、`edge2`，都是 `R_TRIG`。最前面寫 `edge1(CLK := alm1);` 和 `edge2(CLK := alm2);`。`edge1.Q` 只有在 `alm1` 剛接通的那次掃描是 TRUE，這時候把 `unacked1` 設成 TRUE。`edge2.Q` 是 TRUE 時，把 `unacked2` 設成 TRUE。下面再寫：`ack` 成立時，兩個都設成 FALSE。最後一行寫 `horn := unacked1 OR unacked2;`。",
+            part(
+                0,
+                1,
+                st("異常先消失，還是未確認", {"alm1": F}, {"horn": T, "unacked1": T, "unacked2": F}, 5),
+                st("警報 2 也發生", {"alm2": T}, {"horn": T, "unacked1": T, "unacked2": T}),
+                st("警報 2 消失，兩個都未確認", {"alm2": F}, {"horn": T, "unacked1": T, "unacked2": T}, 2),
+                st("按確認，兩個一起清掉", {"ack": T}, {"horn": F, "unacked1": F, "unacked2": F}),
+                st("放開確認", {"ack": F}, {"horn": F}),
+                st("警報 1 再次發生，重新變成未確認", {"alm1": T}, {"horn": T, "unacked1": T}),
+                only=["horn", "unacked1", "unacked2"],
+            ),
+        ),
+        Step(
+            "沒確認就閃燈，確認後異常還在就一直亮",
+            "閃爍就是一個一直重來的計時器：前半段亮，後半段滅。有沒有未確認的警報，決定燈要閃，還是只看異常還在不在。",
+            "宣告 `flash_t : TON` 和 `flash : BOOL`。在最前面寫 `flash_t(IN := NOT flash_t.Q, PT := T#1s);`，時間到它會自己歸零重來。下一行寫 `flash := flash_t.ET < T#500ms;`，前 0.5 秒是 TRUE。在 `horn` 那一行的後面，用 `IF … ELSE … END_IF;` 決定 `lamp`。`horn` 成立時寫 `lamp := flash;`。不成立時寫 `lamp := alm1 OR alm2;`。",
+            part(seq(0, 10), (12, {"name": "確認，而且全部恢復"})),
+        ),
+        Step(
+            "按住測試鈕，燈一定要亮",
+            "測試鈕是要看燈泡有沒有壞，所以不管現在有沒有警報，都要排在最前面判斷。",
+            "在 `lamp` 的那一組判斷最前面加一個條件：`lamp_test` 成立就寫 `lamp := TRUE;`。原本的 `IF` 改成 `ELSIF`。",
+        ),
+    ],
+    variables="""
+        1|  edge1 : R_TRIG;
+        1|  edge2 : R_TRIG;
+        2|  flash_t : TON;
+        2|  flash : BOOL;
+    """,
+    body="""
+        1|edge1(CLK := alm1);
+        1|edge2(CLK := alm2);
+        1|IF edge1.Q THEN
+        1|  unacked1 := TRUE;
+        1|END_IF;
+        1|IF edge2.Q THEN
+        1|  unacked2 := TRUE;
+        1|END_IF;
+        1|IF ack THEN
+        1|  unacked1 := FALSE;
+        1|  unacked2 := FALSE;
+        1|END_IF;
+        2|flash_t(IN := NOT flash_t.Q, PT := T#1s);
+        2|flash := flash_t.ET < T#500ms;
+        1|horn := unacked1 OR unacked2;
+        3|IF lamp_test THEN
+        3|  lamp := TRUE;
+        2-2|IF horn THEN
+        3|ELSIF horn THEN
+        2|  lamp := flash;
+        2|ELSE
+        2|  lamp := alm1 OR alm2;
+        2|END_IF;
+    """,
+)
+
+# ----- BM-09 手動/自動模式切換 -----
+GUIDES["BM-09"] = Guide(
+    ld=LD_ST,
+    steps=[
+        Step(
+            "模式燈，還有手動啟停",
+            "手動就是最基本的自保持：按一下啟動，放開還在轉，兩顆一起按就停。這兩顆按鈕只有在手動模式才有用。",
+            DECLARE + "寫 `auto_lamp := auto_mode;` 和 `man_lamp := NOT auto_mode;`。宣告 `man_run : BOOL`，用它記住手動有沒有啟動。接著寫 `IF NOT auto_mode THEN … END_IF;`，裡面放手動的判斷：`man_stop` 成立就把 `man_run` 設成 FALSE，不成立才看 `man_start`，成立就把 `man_run` 設成 TRUE。最後一行寫 `pump := NOT auto_mode AND man_run;`。",
+            part(seq(0, 9)),
+        ),
+        Step(
+            "自動：壓力不足就啟動，至少轉 3 秒",
+            "壓力一恢復就停，過沒多久又要啟動，馬達很快就壞了。所以每次啟動，至少要轉滿 3 秒才能停。",
+            "宣告 `auto_run : BOOL` 和 `min_run : TON`。在 `IF NOT auto_mode THEN` 的前面寫 `min_run(IN := auto_run, PT := T#3s);`。那個 `IF` 加上 `ELSE`，裡面放自動的判斷：`press_low` 成立就把 `auto_run` 設成 TRUE，不成立才看 `min_run.Q`，成立就把 `auto_run` 設成 FALSE。最後一行改成 `pump := (NOT auto_mode AND man_run) OR (auto_mode AND auto_run);`。",
+            part(seq(0, 17)),
+        ),
+        Step(
+            "切換模式，泵浦先停",
+            "手動啟動過，切到自動，再切回手動，泵浦不能自己又轉起來。所以切換的那次掃描，把兩個模式記住的狀態都清掉，下一次掃描再照新的模式判斷。",
+            "宣告 `last_mode : BOOL`，用它記住上一次掃描是哪個模式。在原本那組 `IF` 的最前面加一段，變成 `IF auto_mode <> last_mode THEN … ELSIF NOT auto_mode THEN … ELSE … END_IF;`。新加的那一段，把 `man_run` 和 `auto_run` 都設成 FALSE。在 `pump` 那一行的前面寫 `last_mode := auto_mode;`。",
+            part(seq(0, 17), 20, 21),
+        ),
+        Step(
+            "馬達故障，馬上停",
+            "故障時把兩個狀態都清掉，泵浦在同一次掃描就會停。故障排除之後，手動要有人按啟動才會再轉，自動會依壓力重新判斷，兩件事都不用另外寫。",
+            "在 `pump` 那一行的前面加：`motor_fault` 成立，就把 `man_run` 和 `auto_run` 都設成 FALSE。",
+        ),
+    ],
+    variables="""
+        1|  man_run : BOOL;
+        2|  auto_run : BOOL;
+        2|  min_run : TON;
+        3|  last_mode : BOOL;
+    """,
+    body="""
+        1|auto_lamp := auto_mode;
+        1|man_lamp := NOT auto_mode;
+        2|min_run(IN := auto_run, PT := T#3s);
+        1-2|IF NOT auto_mode THEN
+        3|IF auto_mode <> last_mode THEN
+        3|  man_run := FALSE;
+        3|  auto_run := FALSE;
+        3|ELSIF NOT auto_mode THEN
+        1|  IF man_stop THEN
+        1|    man_run := FALSE;
+        1|  ELSIF man_start THEN
+        1|    man_run := TRUE;
+        1|  END_IF;
+        2|ELSE
+        2|  IF press_low THEN
+        2|    auto_run := TRUE;
+        2|  ELSIF min_run.Q THEN
+        2|    auto_run := FALSE;
+        2|  END_IF;
+        1|END_IF;
+        3|last_mode := auto_mode;
+        4|IF motor_fault THEN
+        4|  man_run := FALSE;
+        4|  auto_run := FALSE;
+        4|END_IF;
+        1-1|pump := NOT auto_mode AND man_run;
+        2|pump := (NOT auto_mode AND man_run) OR (auto_mode AND auto_run);
     """,
 )
 
@@ -401,6 +656,53 @@ GUIDES["BM-13"] = Guide(
     """,
 )
 
+# ----- BM-14 加熱爐溫控 -----
+GUIDES["BM-14"] = Guide(
+    ld=LD_MATH,
+    steps=[
+        Step(
+            "太冷就加熱，太熱就關，中間不動",
+            "設定溫度上下各留 1.0 °C，溫度在中間時，加熱器維持原來的狀態。單位是 0.1 °C，所以程式裡寫 10。",
+            "用一組 `IF … ELSIF … END_IF;` 照下面的順序判斷。`NOT enable` 成立：`heater` 設成 FALSE。`temp <= sp - 10`：設成 TRUE。`temp >= sp + 10`：設成 FALSE。",
+            part(seq(0, 7), (14, {"name": "關閉致能"}), only=["heater"]),
+        ),
+        Step(
+            "超溫就鎖住，加熱器馬上關",
+            "溫度衝過頭，代表加熱器或溫度計可能有問題。警報要自己記住，溫度降下來也不能自動解除。",
+            "寫在加熱器那一段的前面：`temp >= sp + 50` 或 `temp >= max_temp`，就把 `over_temp` 設成 TRUE。什麼時候設回 FALSE，下一步再寫。加熱器那一段的第一個條件改成 `NOT enable OR over_temp`。",
+            part(seq(0, 9), drop=["ready"]),
+        ),
+        Step(
+            "溫度低於設定，才能復歸",
+            "爐子還熱的時候就能復歸，保護就沒有意義。所以要同時滿足兩件事：溫度低於設定值，而且有人按 `reset`。",
+            "在第 2 步那個 `IF` 裡面加一段 `ELSIF reset AND temp < sp THEN`，把 `over_temp` 設成 FALSE。",
+            part(seq(0, 14), drop=["ready"]),
+        ),
+        Step(
+            "溫度到了，讓 `ready` 接通",
+            "`ABS` 是絕對值，比設定高 10 或低 10 都算到了，不用寫兩個比較。",
+            "最後一行寫 `ready := enable AND NOT over_temp AND ABS(temp - sp) <= 10;`。",
+        ),
+    ],
+    variables="",
+    body="""
+        2|IF temp >= sp + 50 OR temp >= max_temp THEN
+        2|  over_temp := TRUE;
+        3|ELSIF reset AND temp < sp THEN
+        3|  over_temp := FALSE;
+        2|END_IF;
+        1-1|IF NOT enable THEN
+        2|IF NOT enable OR over_temp THEN
+        1|  heater := FALSE;
+        1|ELSIF temp <= sp - 10 THEN
+        1|  heater := TRUE;
+        1|ELSIF temp >= sp + 10 THEN
+        1|  heater := FALSE;
+        1|END_IF;
+        4|ready := enable AND NOT over_temp AND ABS(temp - sp) <= 10;
+    """,
+)
+
 # ----- BM-15 流量 PI 控制 -----
 GUIDES["BM-15"] = Guide(
     ld=LD_MATH,
@@ -454,6 +756,75 @@ GUIDES["BM-15"] = Guide(
         3|  i_term := out - kp * err;
         2|END_IF;
         1|at_limit := out <= 0.0 OR out >= 100.0;
+    """,
+)
+
+# ----- BM-16 氣壓缸 A+ B+ B- A- -----
+GUIDES["BM-16"] = Guide(
+    ld=LD_ST,
+    steps=[
+        Step(
+            "兩支缸走完一個循環",
+            "每一步只等一個到位開關。用 `seq_step` 記住做到第幾步，電磁閥只看 `seq_step` 決定，B 缸就不會在 A 缸還沒動作時伸出來。",
+            DECLARE + "宣告 `start_edge : R_TRIG`，在 `CASE` 前面寫 `start_edge(CLK := start);`。`CASE seq_step OF`：0：`start_edge.Q`、`a0`、`b0` 三個都成立，就到 1，也就是 `seq_step := 1;`。1：`a1` 成立就到 2。2：`b1` 成立就到 3。3：`b0` 成立就到 4。4：`a0` 成立就回到 0。`CASE` 的結尾要寫 `END_CASE;`，後面再寫 `ya := seq_step = 1 OR seq_step = 2 OR seq_step = 3;` 和 `yb := seq_step = 2;`。",
+            part(
+                0,
+                1,
+                (2, {"name": "啟動一直按著，A 伸出到位 → B 伸出", "set": {"start": T}}),
+                3,
+                4,
+                (5, {"name": "A 縮回到位 → 結束，按著啟動也不會再來一次"}),
+            ),
+        ),
+        Step(
+            "選了連續，就再做一次",
+            "要不要再來一次，只有在最後一步做完時才決定。中途把 `cont` 關掉，這一次還是會先做完。",
+            "4：`a0` 成立時再看 `cont`，TRUE 就回到 1，FALSE 才回到 0。其他步驟都不用改。",
+            part(seq(0, 10)),
+        ),
+        Step(
+            "有一步超過 3 秒，就停在那裡",
+            "到位開關一直沒動作，可能是缸卡住，也可能是開關壞了。停在原地、輸出也不變，維修的人才看得出卡在哪一步。每一步都要從 0 開始計時，所以換步的時候要讓計時器歸零。",
+            "宣告 `step_t : TON` 和 `last_step : INT`。在 `CASE` 前面寫 `step_t(IN := seq_step <> 0 AND seq_step = last_step, PT := T#3s);`。下一行寫 `last_step := seq_step;`。剛換步的時候兩個數字不一樣，計時器就會歸零。再下面寫：`step_t.Q` 成立就把 `fault` 設成 TRUE。最後把 `CASE` 包進 `IF NOT fault THEN … END_IF;`，兩個電磁閥留在外面。",
+            part(seq(0, 12)),
+        ),
+        Step(
+            "按復歸，回到步驟 0",
+            "復歸之後缸不能自己動，要回到原點再按一次啟動。這些條件，`CASE` 的 0 那一段已經有了，這裡只要清掉故障、回到 0。",
+            "把 `IF NOT fault THEN` 改成 `IF reset THEN … ELSIF NOT fault THEN`。`reset` 那一段寫 `fault := FALSE;` 和 `seq_step := 0;`。",
+        ),
+    ],
+    variables="""
+        1|  start_edge : R_TRIG;
+        3|  step_t : TON;
+        3|  last_step : INT;
+    """,
+    body="""
+        1|start_edge(CLK := start);
+        3|step_t(IN := seq_step <> 0 AND seq_step = last_step, PT := T#3s);
+        3|last_step := seq_step;
+        3|IF step_t.Q THEN
+        3|  fault := TRUE;
+        3|END_IF;
+        3-3|IF NOT fault THEN
+        4|IF reset THEN
+        4|  fault := FALSE;
+        4|  seq_step := 0;
+        4|ELSIF NOT fault THEN
+        1|  CASE seq_step OF
+        1|    0: IF start_edge.Q AND a0 AND b0 THEN seq_step := 1; END_IF;
+        1|    1: IF a1 THEN seq_step := 2; END_IF;
+        1|    2: IF b1 THEN seq_step := 3; END_IF;
+        1|    3: IF b0 THEN seq_step := 4; END_IF;
+        1|    4:
+        1|      IF a0 THEN
+        1-1|        seq_step := 0;
+        2|        IF cont THEN seq_step := 1; ELSE seq_step := 0; END_IF;
+        1|      END_IF;
+        1|  END_CASE;
+        3|END_IF;
+        1|ya := seq_step = 1 OR seq_step = 2 OR seq_step = 3;
+        1|yb := seq_step = 2;
     """,
 )
 
@@ -515,6 +886,65 @@ GUIDES["BM-17"] = Guide(
         2|soap := stage = 2;
         2|brush := stage = 3;
         2|dryer := stage = 5;
+    """,
+)
+
+# ----- BM-18 自動門 -----
+GUIDES["BM-18"] = Guide(
+    ld=LD_ST,
+    steps=[
+        Step(
+            "有人來就開門",
+            "用 `state` 記住門在做什麼：0 關著、1 開門中、2 全開、3 關門中。這一步先寫 0 和 1 這兩段。",
+            DECLARE + "宣告 `state : INT`。`CASE state OF`：0：`sensor` 成立就到 1，也就是 `state := 1;`。1：`open_lim` 成立就到 2。`CASE` 的結尾要寫 `END_CASE;`，後面再寫 `open_motor := state = 1 AND NOT open_lim;`，碰到極限的同一次掃描就會停。",
+            part(seq(0, 3)),
+        ),
+        Step(
+            "人離開 3 秒才關門",
+            "計時器的 `IN` 加上 `NOT sensor`，有人再出現它就歸零，下次離開又從頭算 3 秒。",
+            "宣告 `hold_t : TON`，寫在 `CASE` 前面，`IN` 是 `state = 2 AND NOT sensor`，`PT` 給 `T#3s`。2：`hold_t.Q` 成立就到 3。3：`closed_lim` 成立就到 0。0：原本的判斷再加一段 `ELSIF`，`closed_lim` 不成立就到 3，這樣上電時門沒關好會自己關。`CASE` 後面寫 `close_motor := state = 3 AND NOT closed_lim;`。",
+            part(st("上電時門沒關好 → 關門", {}, {"open_motor": F, "close_motor": T}, 2), seq(0, 8), 13),
+        ),
+        Step(
+            "關門中有人，馬上反向開門",
+            "防夾要排在最前面。`close_motor` 也要自己看 `sensor`，這樣不管狀態換到哪裡，有人的時候關門馬達都不會轉。",
+            "3：先看 `sensor`，成立就到 1，不成立才看 `closed_lim`。`close_motor` 那一行再加上 `AND NOT sensor`。",
+            part(seq(0, 13)),
+        ),
+        Step(
+            "夜間上鎖，只改兩個地方",
+            "上鎖之後，關著的門不再為人打開，開著的門等人離開就馬上關。防夾不能因為上鎖就取消，所以 3 不用改。",
+            "0：到 1 的條件改成 `sensor AND NOT lock`。2：到 3 的條件改成 `hold_t.Q OR (lock AND NOT sensor)`。",
+        ),
+    ],
+    variables="""
+        1|  state : INT;
+        2|  hold_t : TON;
+    """,
+    body="""
+        2|hold_t(IN := state = 2 AND NOT sensor, PT := T#3s);
+        1|CASE state OF
+        1|  0:
+        1-3|    IF sensor THEN
+        4|    IF sensor AND NOT lock THEN
+        1|      state := 1;
+        2|    ELSIF NOT closed_lim THEN
+        2|      state := 3;
+        1|    END_IF;
+        1|  1: IF open_lim THEN state := 2; END_IF;
+        2-3|  2: IF hold_t.Q THEN state := 3; END_IF;
+        4|  2: IF hold_t.Q OR (lock AND NOT sensor) THEN state := 3; END_IF;
+        2|  3:
+        3|    IF sensor THEN
+        3|      state := 1;
+        2-2|    IF closed_lim THEN
+        3|    ELSIF closed_lim THEN
+        2|      state := 0;
+        2|    END_IF;
+        1|END_CASE;
+        1|open_motor := state = 1 AND NOT open_lim;
+        2-2|close_motor := state = 3 AND NOT closed_lim;
+        3|close_motor := state = 3 AND NOT closed_lim AND NOT sensor;
     """,
 )
 
@@ -704,6 +1134,150 @@ GUIDES["BM-22"] = Guide(
         3|rej_pulse(IN := rej_trig, PT := T#500ms);
         3|gate_ok := ok_pulse.Q AND last_class = 1;
         3|gate_reject := rej_pulse.Q AND last_class >= 2;
+    """,
+)
+
+# ----- BM-23 三色塔燈與蜂鳴器 -----
+GUIDES["BM-23"] = Guide(
+    ld=LD_ST,
+    steps=[
+        Step(
+            "四種狀態，只顯示最重要的",
+            "`IF … ELSIF` 從上往下看，做第一個成立的，後面的就不看了。把最重要的寫在最前面，優先順序就對了，兩個燈也不會一起亮。",
+            "先寫三行，把 `green`、`yellow`、`red` 都設成 FALSE。下面用一組 `IF … ELSIF … ELSE … END_IF;` 照順序判斷。`fault`：`red` 設成 TRUE。`warning`：`yellow` 設成 TRUE。`running`：`green` 設成 TRUE。`ELSE`：閒置，`yellow` 設成 TRUE。",
+            part(
+                0,
+                1,
+                st("警告 → 黃燈", {"warning": T}, {"green": F, "red": F}, ms=2000, observe={"yellow": [T]}),
+                3,
+                st("故障 → 紅燈", {"fault": T}, {"green": F, "yellow": F}, ms=2000, observe={"red": [T]}),
+                7,
+                14,
+                drop=["buzzer"],
+            ),
+        ),
+        Step(
+            "新的故障要響，按確認就停",
+            "蜂鳴器是要叫人過來看。人來了按下確認，聲音就要停，所以要記住「這次故障還沒有人確認」。",
+            DECLARE + "宣告 `unacked : BOOL` 和 `fault_edge : R_TRIG`。在 `green := FALSE;` 那一行的前面寫 `fault_edge(CLK := fault);`。下面寫：`fault_edge.Q` 成立，就把 `unacked` 設成 TRUE。再下面寫：`ack` 成立，或是 `fault` 不成立，就把 `unacked` 設成 FALSE。整個程式的最後一行寫 `buzzer := unacked;`。",
+            part(0, 1, (2, {"name": "警告 → 不響", "observe": None}), 3, (4, {"name": "故障 → 紅燈 + 蜂鳴", "observe": None}), seq(5, 7), 14, (15, {"observe": None}), 16, 17),
+        ),
+        Step(
+            "警告和沒確認的故障，燈要閃",
+            "閃爍就是一個一直重來的計時器：前半段亮，後半段滅。黃燈和紅燈用同一個訊號就好。",
+            "宣告 `flash_t : TON` 和 `flash : BOOL`。在最前面寫 `flash_t(IN := NOT flash_t.Q, PT := T#1s);`，時間到它會自己歸零重來。下一行寫 `flash := flash_t.ET < T#500ms;`，前 0.5 秒是 TRUE。`warning` 那一段改成 `yellow := flash;`。`fault` 那一段改成 `red := flash OR NOT unacked;`，確認之後 `NOT unacked` 是 TRUE，燈就一直亮。",
+            part(seq(0, 8), (11, {"name": "確認 → 恆亮"}), seq(12, 17)),
+        ),
+        Step(
+            "響滿 10 秒，自動靜音",
+            "沒有人來，蜂鳴器也不能一直吵。但是故障還沒確認，紅燈要繼續閃，所以只停聲音，不要動 `unacked`。",
+            "宣告 `silence_t : TON`，寫在 `buzzer` 那一行的前面，`IN` 接 `unacked`，`PT` 給 `T#10s`。最後一行改成 `buzzer := unacked AND NOT silence_t.Q;`。",
+        ),
+    ],
+    variables="""
+        2|  fault_edge : R_TRIG;
+        2|  unacked : BOOL;
+        3|  flash_t : TON;
+        3|  flash : BOOL;
+        4|  silence_t : TON;
+    """,
+    body="""
+        3|flash_t(IN := NOT flash_t.Q, PT := T#1s);
+        3|flash := flash_t.ET < T#500ms;
+        2|fault_edge(CLK := fault);
+        2|IF fault_edge.Q THEN
+        2|  unacked := TRUE;
+        2|END_IF;
+        2|IF ack OR NOT fault THEN
+        2|  unacked := FALSE;
+        2|END_IF;
+        1|green := FALSE;
+        1|yellow := FALSE;
+        1|red := FALSE;
+        1|IF fault THEN
+        1-2|  red := TRUE;
+        3|  red := flash OR NOT unacked;
+        1|ELSIF warning THEN
+        1-2|  yellow := TRUE;
+        3|  yellow := flash;
+        1|ELSIF running THEN
+        1|  green := TRUE;
+        1|ELSE
+        1|  yellow := TRUE;
+        1|END_IF;
+        4|silence_t(IN := unacked, PT := T#10s);
+        2-3|buzzer := unacked;
+        4|buzzer := unacked AND NOT silence_t.Q;
+    """,
+)
+
+# ----- BM-24 二段速輸送帶 -----
+GUIDES["BM-24"] = Guide(
+    ld=LD_ST,
+    steps=[
+        Step(
+            "先用低速起動，停止優先",
+            "停止最先判斷，任何狀態都能馬上停。`R_TRIG` 放在停止的判斷外面，這樣放開停止的時候，一直按著的 `start` 就不會被當成剛按下。",
+            DECLARE + "宣告 `state : INT`，0 是停止，1 是低速。宣告 `start_edge : R_TRIG`，在最前面寫 `start_edge(CLK := start);`。接著寫 `IF stop OR ol THEN state := 0; ELSE … END_IF;`。`ELSE` 裡面放 `CASE state OF`：0：`start_edge.Q` 成立就到 1，也就是 `state := 1;`。`CASE` 的結尾要寫 `END_CASE;`。程式的最後面寫 `k_low := state = 1;` 和 `running := state <> 0;`。",
+            part(
+                seq(0, 2),
+                11,
+                12,
+                13,
+                (15, {"name": "按停止 → 全停"}),
+                16,
+                (17, {"name": "放開停止，起動還按著 → 不自行起動", "set": {"start": T}}),
+                st("放開起動", {"start": F}, {"running": F}),
+                18,
+            ),
+        ),
+        Step(
+            "低速滿 2 秒，兩個接觸器都斷開，再換高速",
+            "兩個接觸器同時接通會短路。把中間的空檔也當成一個狀態，這時候兩個都不接，就不會重疊。",
+            "`state` 再加兩個：2 是換高速的空檔，3 是高速。宣告兩個 `TON`，寫在 `IF` 的前面。`low_t` 的 `IN` 是 `state = 1`，`PT` 給 `T#2s`。`gap_t` 的 `IN` 是 `state = 2`，`PT` 給 `T#300ms`。1：`high_sel` 和 `low_t.Q` 都成立，就到 2。2：`gap_t.Q` 成立就到 3。程式的最後面再寫 `k_high := state = 3;`。",
+            part(seq(0, 5)),
+        ),
+        Step(
+            "放開高速選擇，也要經過空檔",
+            "換回低速一樣不能重疊。回到低速時 `low_t` 會從頭計時，所以想再換高速，自然又要等滿 2 秒。",
+            "`state` 再加一個：4 是換低速的空檔。`gap_t` 的 `IN` 改成 `state = 2 OR state = 4`。3：`high_sel` 不成立就到 4。4：`gap_t.Q` 成立就到 1。",
+            part(seq(0, 8)),
+        ),
+        Step(
+            "空檔中途放開高速選擇，就改回低速",
+            "進入空檔到真正接通有 0.3 秒，這段時間選擇開關可能已經放開了。所以空檔結束的那一刻，要再看一次。",
+            "2：`gap_t.Q` 成立時再看 `high_sel`，TRUE 才到 3，FALSE 就回到 1。",
+        ),
+    ],
+    variables="""
+        1|  state : INT;
+        1|  start_edge : R_TRIG;
+        2|  low_t : TON;
+        2|  gap_t : TON;
+    """,
+    body="""
+        1|start_edge(CLK := start);
+        2|low_t(IN := state = 1, PT := T#2s);
+        2-2|gap_t(IN := state = 2, PT := T#300ms);
+        3|gap_t(IN := state = 2 OR state = 4, PT := T#300ms);
+        1|IF stop OR ol THEN
+        1|  state := 0;
+        1|ELSE
+        1|  CASE state OF
+        1|    0: IF start_edge.Q THEN state := 1; END_IF;
+        2|    1: IF high_sel AND low_t.Q THEN state := 2; END_IF;
+        2|    2:
+        2|      IF gap_t.Q THEN
+        2-3|        state := 3;
+        4|        IF high_sel THEN state := 3; ELSE state := 1; END_IF;
+        2|      END_IF;
+        3|    3: IF NOT high_sel THEN state := 4; END_IF;
+        3|    4: IF gap_t.Q THEN state := 1; END_IF;
+        1|  END_CASE;
+        1|END_IF;
+        1|k_low := state = 1;
+        2|k_high := state = 3;
+        1|running := state <> 0;
     """,
 )
 

@@ -114,7 +114,645 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_16\nVAR_INPUT\n  start : BOOL;  (* Start *)\n  cont : BOOL;  (* Continuous run selector *)\n  reset : BOOL;  (* Fault reset *)\n  a0 : BOOL;  (* A retracted in position *)\n  a1 : BOOL;  (* A extended in position *)\n  b0 : BOOL;  (* B retracted in position *)\n  b1 : BOOL;  (* B extended in position *)\nEND_VAR\nVAR_OUTPUT\n  ya : BOOL;  (* Solenoid valve A *)\n  yb : BOOL;  (* Solenoid valve B *)\n  seq_step : INT;  (* Current step *)\n  fault : BOOL;  (* Step timeout fault *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM CylinderSequence\nVAR_INPUT\n  start : BOOL;\n  cont : BOOL;\n  reset : BOOL;\n  a0 : BOOL;\n  a1 : BOOL;\n  b0 : BOOL;\n  b1 : BOOL;\nEND_VAR\nVAR_OUTPUT\n  ya : BOOL;\n  yb : BOOL;\n  seq_step : INT;\n  fault : BOOL;\nEND_VAR\nVAR\n  start_edge : R_TRIG;\n  step_t : TON;\n  last_step : INT;\nEND_VAR\n\nstart_edge(CLK := start);\n\n(* Restart the timing at every step change *)\nIF seq_step <> last_step THEN\n  step_t(IN := FALSE);\n  last_step := seq_step;\nEND_IF;\nstep_t(IN := seq_step <> 0 AND NOT fault, PT := T#3s);\nIF step_t.Q THEN\n  fault := TRUE;\nEND_IF;\n\nIF reset THEN\n  fault := FALSE;\n  seq_step := 0;\nELSIF NOT fault THEN\n  CASE seq_step OF\n    0:\n      IF start_edge.Q AND a0 AND b0 THEN\n        seq_step := 1;\n      END_IF;\n    1:\n      IF a1 THEN\n        seq_step := 2;\n      END_IF;\n    2:\n      IF b1 THEN\n        seq_step := 3;\n      END_IF;\n    3:\n      IF b0 THEN\n        seq_step := 4;\n      END_IF;\n    4:\n      IF a0 THEN\n        IF cont THEN\n          seq_step := 1;\n        ELSE\n          seq_step := 0;\n        END_IF;\n      END_IF;\n  END_CASE;\nEND_IF;\n\nya := seq_step = 1 OR seq_step = 2 OR seq_step = 3;\nyb := seq_step = 2;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Move both cylinders through one cycle",
+      "concept": "Each step waits for only one end position switch. `seq_step` remembers which step you are in, and the valves depend only on `seq_step`, so cylinder B never extends before cylinder A has been activated.",
+      "instruction_ld": "The steps of this exercise are written for ST, so it is better to switch to ST to do it.",
+      "instruction_st": "Put your own variables in a new `VAR … END_VAR` block, below the last `END_VAR`.\nDeclare `start_edge : R_TRIG`, and write `start_edge(CLK := start);` before the `CASE`.\n`CASE seq_step OF`:\n0: if `start_edge.Q`, `a0` and `b0` are all TRUE, go to 1, that is, `seq_step := 1;`.\n1: if `a1` is TRUE, go to 2.\n2: if `b1` is TRUE, go to 3.\n3: if `b0` is TRUE, go to 4.\n4: if `a0` is TRUE, go back to 0.\nEnd the `CASE` with `END_CASE;`, and after it write `ya := seq_step = 1 OR seq_step = 2 OR seq_step = 3;` and `yb := seq_step = 2;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "A must be on when B extends",
+            "expr": "NOT (yb AND NOT ya)"
+          },
+          {
+            "name": "Step range",
+            "expr": "seq_step >= 0 AND seq_step <= 4"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-up at home position",
+            "set": {
+              "a0": true,
+              "b0": true
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "ya": false,
+              "yb": false,
+              "fault": false
+            }
+          },
+          {
+            "name": "Start → A extends",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "ya": true,
+              "yb": false
+            }
+          },
+          {
+            "name": "Start still held, A fully extended → B extends",
+            "set": {
+              "start": true,
+              "a0": false,
+              "a1": true
+            },
+            "expect": {
+              "seq_step": 2,
+              "ya": true,
+              "yb": true
+            }
+          },
+          {
+            "name": "B extended in position → B retracts",
+            "set": {
+              "b0": false,
+              "b1": true
+            },
+            "expect": {
+              "seq_step": 3,
+              "ya": true,
+              "yb": false
+            }
+          },
+          {
+            "name": "B retracted in position → A retracts",
+            "set": {
+              "b1": false,
+              "b0": true
+            },
+            "expect": {
+              "seq_step": 4,
+              "ya": false,
+              "yb": false
+            }
+          },
+          {
+            "name": "A fully retracted → done, holding start does not repeat it",
+            "set": {
+              "a1": false,
+              "a0": true
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "ya": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: With continuous selected, do it again",
+      "concept": "Whether to do it again is decided only when the last step is done. If `cont` is turned off partway, this cycle still finishes first.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "4: when `a0` is TRUE, also look at `cont`. If it is TRUE, go back to 1. If it is FALSE, go back to 0.\nNo other step needs to change.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "A must be on when B extends",
+            "expr": "NOT (yb AND NOT ya)"
+          },
+          {
+            "name": "Step range",
+            "expr": "seq_step >= 0 AND seq_step <= 4"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-up at home position",
+            "set": {
+              "a0": true,
+              "b0": true
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "ya": false,
+              "yb": false,
+              "fault": false
+            }
+          },
+          {
+            "name": "Start → A extends",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "ya": true,
+              "yb": false
+            }
+          },
+          {
+            "name": "A extended in position → B extends",
+            "set": {
+              "start": false,
+              "a0": false,
+              "a1": true
+            },
+            "expect": {
+              "seq_step": 2,
+              "ya": true,
+              "yb": true
+            }
+          },
+          {
+            "name": "B extended in position → B retracts",
+            "set": {
+              "b0": false,
+              "b1": true
+            },
+            "expect": {
+              "seq_step": 3,
+              "ya": true,
+              "yb": false
+            }
+          },
+          {
+            "name": "B retracted in position → A retracts",
+            "set": {
+              "b1": false,
+              "b0": true
+            },
+            "expect": {
+              "seq_step": 4,
+              "ya": false,
+              "yb": false
+            }
+          },
+          {
+            "name": "A retracted in position → single cycle ends",
+            "set": {
+              "a1": false,
+              "a0": true
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "ya": false
+            }
+          },
+          {
+            "name": "Start in continuous mode",
+            "set": {
+              "cont": true,
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "ya": true
+            }
+          },
+          {
+            "name": "Continuous: A extended in position",
+            "set": {
+              "start": false,
+              "a0": false,
+              "a1": true
+            },
+            "expect": {
+              "seq_step": 2
+            }
+          },
+          {
+            "name": "Continuous: B extended in position",
+            "set": {
+              "b0": false,
+              "b1": true
+            },
+            "expect": {
+              "seq_step": 3
+            }
+          },
+          {
+            "name": "Continuous: B retracted in position",
+            "set": {
+              "b1": false,
+              "b0": true
+            },
+            "expect": {
+              "seq_step": 4
+            }
+          },
+          {
+            "name": "Continuous: A retracted in position → next cycle starts automatically",
+            "set": {
+              "a1": false,
+              "a0": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "ya": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: If a step takes more than 3 seconds, stop there",
+      "concept": "If an end position switch never turns on, the cylinder may be stuck or the switch may be broken. Stop in place with the outputs unchanged, so the repair person can see which step it is stuck in. Every step must count from 0, so the timer has to be reset when the step changes.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Declare `step_t : TON` and `last_step : INT`.\nBefore the `CASE`, write `step_t(IN := seq_step <> 0 AND seq_step = last_step, PT := T#3s);`.\nOn the next line write `last_step := seq_step;`.\nJust after the step changes, the two numbers differ, so the timer resets.\nBelow that, write: when `step_t.Q` is TRUE, set `fault` to TRUE.\nFinally, wrap the `CASE` in `IF NOT fault THEN … END_IF;`, and leave the two valves outside.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "A must be on when B extends",
+            "expr": "NOT (yb AND NOT ya)"
+          },
+          {
+            "name": "Step range",
+            "expr": "seq_step >= 0 AND seq_step <= 4"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-up at home position",
+            "set": {
+              "a0": true,
+              "b0": true
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "ya": false,
+              "yb": false,
+              "fault": false
+            }
+          },
+          {
+            "name": "Start → A extends",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "ya": true,
+              "yb": false
+            }
+          },
+          {
+            "name": "A extended in position → B extends",
+            "set": {
+              "start": false,
+              "a0": false,
+              "a1": true
+            },
+            "expect": {
+              "seq_step": 2,
+              "ya": true,
+              "yb": true
+            }
+          },
+          {
+            "name": "B extended in position → B retracts",
+            "set": {
+              "b0": false,
+              "b1": true
+            },
+            "expect": {
+              "seq_step": 3,
+              "ya": true,
+              "yb": false
+            }
+          },
+          {
+            "name": "B retracted in position → A retracts",
+            "set": {
+              "b1": false,
+              "b0": true
+            },
+            "expect": {
+              "seq_step": 4,
+              "ya": false,
+              "yb": false
+            }
+          },
+          {
+            "name": "A retracted in position → single cycle ends",
+            "set": {
+              "a1": false,
+              "a0": true
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "ya": false
+            }
+          },
+          {
+            "name": "Start in continuous mode",
+            "set": {
+              "cont": true,
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "ya": true
+            }
+          },
+          {
+            "name": "Continuous: A extended in position",
+            "set": {
+              "start": false,
+              "a0": false,
+              "a1": true
+            },
+            "expect": {
+              "seq_step": 2
+            }
+          },
+          {
+            "name": "Continuous: B extended in position",
+            "set": {
+              "b0": false,
+              "b1": true
+            },
+            "expect": {
+              "seq_step": 3
+            }
+          },
+          {
+            "name": "Continuous: B retracted in position",
+            "set": {
+              "b1": false,
+              "b0": true
+            },
+            "expect": {
+              "seq_step": 4
+            }
+          },
+          {
+            "name": "Continuous: A retracted in position → next cycle starts automatically",
+            "set": {
+              "a1": false,
+              "a0": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "ya": true
+            }
+          },
+          {
+            "name": "Continuous off, cylinder A stuck, timeout",
+            "set": {
+              "cont": false,
+              "a0": false
+            },
+            "ms": 3500,
+            "expect": {
+              "fault": true,
+              "seq_step": 1,
+              "ya": true
+            }
+          },
+          {
+            "name": "Start has no effect during a fault",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "fault": true,
+              "seq_step": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "Step 4: Reset goes back to step 0",
+      "concept": "After a reset the cylinders must not move by themselves. They must be back at the home position, and start must be pressed again. Branch 0 of the `CASE` already checks this, so here you only clear the fault and go back to 0.",
+      "instruction_ld": "Same as above: ST is recommended.",
+      "instruction_st": "Change `IF NOT fault THEN` to `IF reset THEN … ELSIF NOT fault THEN`.\nIn the `reset` part, write `fault := FALSE;` and `seq_step := 0;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "A must be on when B extends",
+            "expr": "NOT (yb AND NOT ya)"
+          },
+          {
+            "name": "Step range",
+            "expr": "seq_step >= 0 AND seq_step <= 4"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-up at home position",
+            "set": {
+              "a0": true,
+              "b0": true
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "ya": false,
+              "yb": false,
+              "fault": false
+            }
+          },
+          {
+            "name": "Start → A extends",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "ya": true,
+              "yb": false
+            }
+          },
+          {
+            "name": "A extended in position → B extends",
+            "set": {
+              "start": false,
+              "a0": false,
+              "a1": true
+            },
+            "expect": {
+              "seq_step": 2,
+              "ya": true,
+              "yb": true
+            }
+          },
+          {
+            "name": "B extended in position → B retracts",
+            "set": {
+              "b0": false,
+              "b1": true
+            },
+            "expect": {
+              "seq_step": 3,
+              "ya": true,
+              "yb": false
+            }
+          },
+          {
+            "name": "B retracted in position → A retracts",
+            "set": {
+              "b1": false,
+              "b0": true
+            },
+            "expect": {
+              "seq_step": 4,
+              "ya": false,
+              "yb": false
+            }
+          },
+          {
+            "name": "A retracted in position → single cycle ends",
+            "set": {
+              "a1": false,
+              "a0": true
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "ya": false
+            }
+          },
+          {
+            "name": "Start in continuous mode",
+            "set": {
+              "cont": true,
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "ya": true
+            }
+          },
+          {
+            "name": "Continuous: A extended in position",
+            "set": {
+              "start": false,
+              "a0": false,
+              "a1": true
+            },
+            "expect": {
+              "seq_step": 2
+            }
+          },
+          {
+            "name": "Continuous: B extended in position",
+            "set": {
+              "b0": false,
+              "b1": true
+            },
+            "expect": {
+              "seq_step": 3
+            }
+          },
+          {
+            "name": "Continuous: B retracted in position",
+            "set": {
+              "b1": false,
+              "b0": true
+            },
+            "expect": {
+              "seq_step": 4
+            }
+          },
+          {
+            "name": "Continuous: A retracted in position → next cycle starts automatically",
+            "set": {
+              "a1": false,
+              "a0": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "ya": true
+            }
+          },
+          {
+            "name": "Continuous off, cylinder A stuck, timeout",
+            "set": {
+              "cont": false,
+              "a0": false
+            },
+            "ms": 3500,
+            "expect": {
+              "fault": true,
+              "seq_step": 1,
+              "ya": true
+            }
+          },
+          {
+            "name": "Start has no effect during a fault",
+            "set": {
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "fault": true,
+              "seq_step": 1
+            }
+          },
+          {
+            "name": "Reset",
+            "set": {
+              "start": false,
+              "reset": true
+            },
+            "expect": {
+              "fault": false,
+              "seq_step": 0,
+              "ya": false,
+              "yb": false
+            }
+          },
+          {
+            "name": "Release reset; start has no effect when not at home",
+            "set": {
+              "reset": false,
+              "start": true
+            },
+            "cycles": 2,
+            "expect": {
+              "seq_step": 0,
+              "ya": false
+            }
+          },
+          {
+            "name": "Back at home, then press start again",
+            "set": {
+              "start": false,
+              "a0": true
+            },
+            "cycles": 1,
+            "expect": {
+              "seq_step": 0
+            }
+          },
+          {
+            "name": "Start again",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "seq_step": 1,
+              "fault": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [
