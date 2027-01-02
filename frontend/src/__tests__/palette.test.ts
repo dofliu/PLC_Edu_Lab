@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { LdIr, OutputNode, PlcVariable } from '../types/plc';
-import { addCoil, addFb, contactOperands, duplicateRungAt, newCompare, numericOperands, outputLabel, removeOutput } from '../utils/ladderEdit';
+import { addCoil, addFb, contactOperands, duplicateRungAt, freeCoilVar, newCompare, numericOperands, outputLabel, removeOutput } from '../utils/ladderEdit';
 import { insertName, insertSt, type StEdit, type StKey } from '../utils/stSnippets';
 
 const v = (name: string, type = 'BOOL', dir: PlcVariable['dir'] = 'VAR_INPUT'): PlcVariable => ({ name, type, dir });
@@ -24,6 +24,12 @@ describe('階梯圖快捷元件', () => {
   it('線圈先挑還沒有人用的輸出', () => {
     const next = addCoil(ir([coil('c1', 'motor')]), 'r1', 'SET');
     expect(next.rungs[0].outputs.map((o) => o.kind === 'coil' && [o.op, o.var])).toEqual([['NORMAL', 'motor'], ['SET', 'lamp']]);
+  });
+
+  it('新迴路的線圈也先拿沒有人用的輸出，接在計時器後面的線圈也算用過', () => {
+    expect(freeCoilVar(ir([coil('c1', 'motor')]))).toBe('lamp');
+    expect(freeCoilVar(addFb(ir([coil('c1', 'motor')]), 'r1', 'TON'))).toBe('lamp');
+    expect(freeCoilVar(ir([coil('c1', 'motor'), coil('c2', 'lamp')]))).toBe('motor');
   });
 
   it('計時器放在線圈前面；先放計時器再放線圈，結果一樣', () => {

@@ -77,7 +77,7 @@
  "輸送帶有三個條件：有空箱、還沒滿、推桿沒在動。": "The conveyor has three conditions: an empty box is there, the box is not full yet, and the pusher is not moving.",
  "三個條件都要串聯。它要用這次掃描的推桿狀態，所以寫在推桿後面。": "All three conditions must be in series. It needs the pusher state from this scan, so write it after the pusher.",
  "總箱數要在推完的那一刻加一，也就是推桿脈波結束的瞬間，用 `F_TRIG` 抓。": "The total box count must go up by one at the moment the push is finished, which is the moment the pusher pulse ends. Catch it with `F_TRIG`.",
- "是推完才加，不是滿箱就加。推箱途中如果按過歸零，這一箱就不能再算進去，要用一個旗標記住。": "Add when the push is finished, not when the box is full. If reset to zero was pressed during the push, this box must not be counted any more. Use a flag to remember that.",
+ "是推完才加，不是滿箱就加。推箱途中如果按過歸零，這一箱就不能再算進去：推完的那一刻 `count` 還是滿的，才算一箱。": "Add when the push is finished, not when the box is full. If reset to zero was pressed during the push, this box must not be counted any more: it counts only if `count` is still full at the moment the push ends.",
  "`TOF` 是斷電延時：有人時馬上亮，人離開之後再撐一段時間才熄。用 `TON` 會變成等 3 秒才亮。": "`TOF` is an off-delay timer: the lamp turns on at once when someone is there and stays on for a while after they leave. With `TON`, it would wait 3 seconds before turning on.",
  "`TOF` 的輸入接 `pir`，時間 3 秒，燈看它的 `Q`。手動開關和計時無關，最後再用「或者」加進來。": "Connect `pir` to the input of `TOF`, set the time to 3 seconds, and let the lamp follow its `Q`. The manual switch has nothing to do with the timing. Add it at the end with \"or\".",
  "投一枚硬幣，感測器會連續接通好幾次掃描。用 `R_TRIG` 才不會把一枚算成好幾枚。": "When one coin is inserted, the sensor stays on for several scans in a row. Use `R_TRIG` so that one coin is not counted as several.",

@@ -1,9 +1,10 @@
-"""進階控制與實戰挑戰（引擎 benchmark 的 BM-xx）的分步引導。
+"""引擎 benchmark 題目的分步引導：基礎核心的 B-02～B-05、BM-20，加上進階控制與實戰挑戰的 BM-xx。
 
 每一題有兩份東西：
 - 步驟：標題、為什麼、怎麼寫、這一步要檢查什麼。檢查大多從完整情境切一段出來，所以不會和最後的測試互相矛盾。
 - 逐步長大的程式：每一行前面標著「第幾步才加進來」。它不會放進題庫，只給 build_exercises.py --verify 用來證明：
   只做到第 k 步的程式過得了第 1 到第 k 步的檢查，過不了第 k+1 步；做完最後一步就通過完整情境。
+  能用階梯圖做的題目再附一份逐步長大的階梯圖（ladder），第 0 步就是起始階梯圖，用同樣的方法檢查。
 
 改題目、改步驟時兩份要一起改，--verify 會擋住對不起來的。
 """
@@ -15,7 +16,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable
 
-from exercises_extra import F, T, guide, rule, st
+from exercises_extra import F, T, coil, compare, contact, fb, guide, parallel, rule, rung, series, st
 
 Check = Callable[[dict[str, Any]], dict[str, Any]]
 
@@ -35,6 +36,8 @@ class Step:
     why: str
     how: str
     check: Check | str = "full"
+    #: 階梯圖的做法；沒有寫就用整題共用的那一句
+    ld: str = ""
 
 
 @dataclass
@@ -44,12 +47,14 @@ class Guide:
     variables: str
     body: str
     ld: str = LD_MANY
+    #: 做到第 n 步的階梯圖；第 0 步是起始階梯圖。沒有的題目只能用 ST 做
+    ladder: Callable[[int], list[dict[str, Any]]] | None = None
     #: 展開後的步驟，build() 時填入
     guided: list[dict[str, Any]] = field(default_factory=list)
 
     def build(self, scenario: dict[str, Any]) -> list[dict[str, Any]]:
         self.guided = [
-            guide(i, s.title, s.why, self.ld if i == 1 else LD_SAME, by_line(s.how), s.check if isinstance(s.check, str) else s.check(scenario))
+            guide(i, s.title, s.why, by_line(s.ld) or (self.ld if i == 1 else LD_SAME), by_line(s.how), s.check if isinstance(s.check, str) else s.check(scenario))
             for i, s in enumerate(self.steps, 1)
         ]
         return self.guided
@@ -61,6 +66,14 @@ class Guide:
         inner = _pick(self.variables, n)
         block = f"VAR\n{inner}\nEND_VAR\n" if inner else ""
         return f"{head}{block}\n{_pick(self.body, n)}\nEND_PROGRAM\n"
+
+    def ladder_ir(self, eid: str, variables: list[dict[str, Any]], n: int) -> dict[str, Any]:
+        """做到第 n 步的階梯圖。計時器照快捷列的做法，用到才宣告。"""
+        assert self.ladder
+        rungs = self.ladder(n)
+        timers = [{"name": o["instance"], "type": o["fb_type"], "dir": "VAR", "comment": ""} for r in rungs for o in r["outputs"] if o["kind"] == "fb"]
+        points = [{k: v[k] for k in ("name", "type", "dir", "comment")} for v in variables]
+        return {"schema_version": 1, "program": f"P_{eid.replace('-', '_')}", "variables": points + timers, "rungs": rungs}
 
 
 def by_line(how: str) -> str:
@@ -127,6 +140,317 @@ def part(*picks: Any, only: Iterable[str] | None = None, drop: Iterable[str] = (
 
 
 GUIDES: dict[str, Guide] = {}
+
+NO_COIL = "這一條用不到線圈：點一下線圈，按 [[DEL]] 刪掉。"
+
+
+# ----- B-02 馬達正逆轉 -----
+def _fwd_rev(n: int) -> list[dict[str, Any]]:
+    def one(i: int, button: str, out: str, other: str) -> dict[str, Any]:
+        press = contact(i * 10, button)
+        if n == 0:
+            return rung(i, "正轉接觸器" if i == 1 else "逆轉接觸器", press, coil(i, out))
+        blocks = [contact(i * 10 + 1, f"{other}_btn", "NC")] * (n >= 3) + [contact(i * 10 + 2, "wait_lamp", "NC")] * (n >= 5)
+        start = series(i * 10 + 3, press, *blocks) if blocks else press
+        outside = [contact(i * 10 + 5, "stop", "NC")] + [contact(i * 10 + 6, other, "NC")] * (n >= 2)
+        return rung(i, "", series(i * 10 + 7, parallel(i, start, contact(i * 10 + 4, out)), *outside), coil(i, out))
+
+    rungs = [one(1, "fwd_btn", "fwd", "rev"), one(2, "rev_btn", "rev", "fwd")]
+    if n >= 4:
+        rungs.append(rung(3, "", parallel(3, contact(30, "fwd"), contact(31, "rev")), fb(3, "TOF", "t1", {"PT": "T#2s"})))
+        rungs.append(rung(4, "", series(4, contact(40, "t1.Q"), contact(41, "fwd", "NC"), contact(42, "rev", "NC")), coil(4, "wait_lamp")))
+    return rungs
+
+
+REV_TOO = (st("按逆轉", {"rev_btn": T}, {"rev": T, "fwd": F}), 9)
+
+GUIDES["B-02"] = Guide(
+    ladder=_fwd_rev,
+    steps=[
+        Step(
+            "正轉、逆轉各自保持",
+            "先把兩個方向當成兩顆獨立的馬達，各做一條自保持：按一下就轉，放開還在轉，按停止就停。",
+            "寫 `fwd := (fwd_btn OR fwd) AND NOT stop;`。下一行寫 `rev := (rev_btn OR rev) AND NOT stop;`。",
+            part(seq(0, 2), 5, 11, *REV_TOO, 10, drop=["wait_lamp"]),
+            ld="點 R01 的 `fwd_btn` 接點，按 [[OR]]，新接點選成 `fwd`。點 R01 的空白處，按 [[NC]]，新接點選成 `stop`。R02 也一樣：點 `rev_btn` 接點，按 [[OR]]，新接點選成 `rev`。再點 R02 的空白處，按 [[NC]]，新接點選成 `stop`。",
+        ),
+        Step(
+            "互鎖：一邊在轉，另一邊就接不通",
+            "正轉和逆轉的接觸器同時吸合會短路。把對方的常閉接點串進來，對方吸合的時候，自己這條就斷開。",
+            "在 `fwd` 那一行的最後、分號的前面，加上 `AND NOT rev`。`rev` 那一行也一樣，加上 `AND NOT fwd`。",
+            part(seq(0, 5), 11, *REV_TOO, st("逆轉中按正轉無效", {"fwd_btn": T}, {"rev": T, "fwd": F}, 3), drop=["wait_lamp"]),
+            ld="點 R01 的空白處，按 [[NC]]，新接點選成 `rev`。點 R02 的空白處，按 [[NC]]，新接點選成 `fwd`。",
+        ),
+        Step(
+            "兩個按鈕同時按，都不啟動",
+            "對方的按鈕只用來擋住「啟動」，不要擋住「保持」，所以緊跟在自己的按鈕後面。如果放到自保持的外面，正轉中碰到逆轉按鈕，馬達就停了。",
+            "把 `fwd` 那一行的 `fwd_btn` 改成 `(fwd_btn AND NOT rev_btn)`。把 `rev` 那一行的 `rev_btn` 改成 `(rev_btn AND NOT fwd_btn)`。",
+            part(0, 12, 13, drop=["wait_lamp"]),
+            ld="點 R01 的 `fwd_btn` 接點，按 [[NC]]，新接點選成 `rev_btn`。它會排在 `fwd_btn` 的右邊，和 `fwd_btn` 同一條分支。R02 也一樣：點 `rev_btn`，按 [[NC]]，新接點選成 `fwd_btn`。",
+        ),
+        Step(
+            "停下來之後，等待燈亮 2 秒",
+            "`TOF` 是斷電延時：輸入斷開之後，`Q` 還會再撐一段時間才變 FALSE。馬達已經停了，`Q` 卻還是 TRUE，就是正在等待。",
+            DECLARE + "宣告 `t1 : TOF;`。在 `rev` 那一行的下面寫 `t1(IN := fwd OR rev, PT := T#2s);`。再寫 `wait_lamp := t1.Q AND NOT fwd AND NOT rev;`。",
+            part(seq(0, 2), 5, 6, 11),
+            ld="按 [[RUNG]]，接點選成 `fwd`。按 [[ORALL]]，新接點選成 `rev`。按 [[TOF]]，會多一個叫 `t1` 的計時器，時間 `T#2s` 不用改。" + NO_COIL + "再按 [[RUNG]]，接點選成 `t1.Q`。按兩次 [[NC]]，新接點分別選成 `fwd` 和 `rev`。線圈選成 `wait_lamp`。",
+        ),
+        Step(
+            "等待中不能啟動",
+            "等待燈也是擋住「啟動」的條件，所以和對方的按鈕放在同一個地方。",
+            "在 `fwd` 那一行的 `NOT rev_btn` 後面加上 `AND NOT wait_lamp`，和它放在同一個括號裡。`rev` 那一行也一樣，加在 `NOT fwd_btn` 的後面。",
+            ld="點 R01 的 `rev_btn` 接點，按 [[NC]]，新接點選成 `wait_lamp`。點 R02 的 `fwd_btn` 接點，按 [[NC]]，新接點選成 `wait_lamp`。",
+        ),
+    ],
+    variables="""
+        4|  t1 : TOF;
+    """,
+    body="""
+        1-1|fwd := (fwd_btn OR fwd) AND NOT stop;
+        2-2|fwd := (fwd_btn OR fwd) AND NOT stop AND NOT rev;
+        3-4|fwd := ((fwd_btn AND NOT rev_btn) OR fwd) AND NOT stop AND NOT rev;
+        5|fwd := ((fwd_btn AND NOT rev_btn AND NOT wait_lamp) OR fwd) AND NOT stop AND NOT rev;
+        1-1|rev := (rev_btn OR rev) AND NOT stop;
+        2-2|rev := (rev_btn OR rev) AND NOT stop AND NOT fwd;
+        3-4|rev := ((rev_btn AND NOT fwd_btn) OR rev) AND NOT stop AND NOT fwd;
+        5|rev := ((rev_btn AND NOT fwd_btn AND NOT wait_lamp) OR rev) AND NOT stop AND NOT fwd;
+        4|t1(IN := fwd OR rev, PT := T#2s);
+        4|wait_lamp := t1.Q AND NOT fwd AND NOT rev;
+    """,
+)
+
+
+# ----- B-03 緊急停止與復歸 -----
+def _estop(n: int) -> list[dict[str, Any]]:
+    unsafe = contact(20, "safety_ok", "NC")
+    if n == 0:
+        return [
+            rung(1, "安全迴路正常", contact(10, "reset"), coil(1, "safety_ok")),
+            rung(2, "緊急停止指示燈", unsafe, coil(2, "estop_lamp")),
+        ]
+    rungs = [rung(1, "", series(1, parallel(1, contact(10, "reset", "P"), contact(11, "safety_ok")), contact(12, "estop_ok")), coil(1, "safety_ok"))]
+    if n < 3:
+        rungs.append(rung(2, "", unsafe, coil(2, "estop_lamp")))
+    else:
+        flash = series(3, contact(22, "estop_ok"), compare(23, "t1.ET", "LT", "T#500ms"))
+        rungs.append(rung(2, "", series(2, unsafe, parallel(2, contact(21, "estop_ok", "NC"), flash)), coil(2, "estop_lamp")))
+    if n >= 2:
+        run = [contact(32, "stop", "NC"), contact(33, "safety_ok"), contact(34, "door_closed")]
+        rungs.append(rung(3, "", series(4, parallel(3, contact(30, "start"), contact(31, "motor")), *run), coil(3, "motor")))
+    if n >= 3:
+        rungs.append(rung(4, "", contact(40, "t1.Q", "NC"), fb(4, "TON", "t1", {"PT": "T#1s"})))
+    return rungs
+
+
+GUIDES["B-03"] = Guide(
+    ladder=_estop,
+    steps=[
+        Step(
+            "急停一按，安全狀態就斷開",
+            "這也是一條自保持：復歸負責接通，急停負責切斷。急停按鈕接的是常閉接點，平常 `estop_ok` 就是 TRUE，所以程式裡用常開接點。復歸只認剛按下的那一瞬間（正緣），急停中一直按著復歸，放開急停也不會自己恢復。",
+            DECLARE + "宣告 `reset_edge : R_TRIG;`。寫 `reset_edge(CLK := reset);`，`reset_edge.Q` 只在剛按下的那一次掃描是 TRUE。下一行寫 `safety_ok := (reset_edge.Q OR safety_ok) AND estop_ok;`。再寫 `estop_lamp := NOT safety_ok;`，還沒復歸燈就亮。",
+            part(0, 3, (4, {"name": "放開復歸，安全狀態要保持", "expect": {"safety_ok": T}}), 7, 8, (9, {"observe": None}), 10, 11, drop=["motor"]),
+            ld="點 R01 的 `reset` 接點，點到中間出現 P（正緣）。按 [[OR]]，新接點選成 `safety_ok`。點 R01 的空白處，按 [[NO]]，新接點選成 `estop_ok`。R02 已經畫好了：還沒復歸，燈就亮。",
+        ),
+        Step(
+            "馬達：安全條件串在自保持的外面",
+            "任何一個安全條件斷開，馬達就停，自保持也跟著斷掉。所以復歸或關門之後馬達不會自己轉起來，要再按一次 `start`。",
+            "在最後寫 `motor := (start OR motor) AND NOT stop AND safety_ok AND door_closed;`。",
+            part(seq(0, 21), only=["safety_ok", "motor"]),
+            ld="按 [[RUNG]]，接點選成 `start`，線圈選成 `motor`。按 [[ORALL]]，新接點選成 `motor`。點這一條的空白處，按 [[NC]]，新接點選成 `stop`。再按兩次 [[NO]]，新接點分別選成 `safety_ok` 和 `door_closed`。",
+        ),
+        Step(
+            "急停放開了還沒復歸，燈改成閃爍",
+            "`TON` 是通電延時：輸入持續 TRUE，滿了 `PT` 的時間，`Q` 才變 TRUE；`ET` 是已經算了多久。讓它時間一到就自己歸零重來，前半段亮、後半段滅，就是閃爍。",
+            "在同一段 `VAR` 裡再宣告 `t1 : TON;`。在 `estop_lamp` 那一行的前面寫 `t1(IN := NOT t1.Q, PT := T#1s);`，時間到它會自己歸零重來。把 `estop_lamp` 那一行改成 `estop_lamp := NOT safety_ok AND (NOT estop_ok OR t1.ET < T#500ms);`。`NOT estop_ok` 是急停中恆亮，`t1.ET < T#500ms` 是計時的前半段才亮。",
+            ld="按 [[RUNG]]，再按 [[TON]]，會多一個叫 `t1` 的計時器，時間改成 `T#1s`。接點選成 `t1.Q`。點一下這個接點選取它，再按 [[SWAP]]，中間要有一條斜線（常閉），時間到它就會自己歸零重來。" + NO_COIL + "點 R02 的空白處，按 [[NC]]，新接點選成 `estop_ok`，這是急停中恆亮。按 [[OR]]，新接點也選成 `estop_ok`，但是保持常開，這一支給急停放開之後用。再按 [[LT]]，它會接在這個接點的右邊：左邊選成 `t1.ET`，右邊改成 `T#500ms`，計時的前半段才亮。",
+        ),
+    ],
+    variables="""
+        1|  reset_edge : R_TRIG;
+        3|  t1 : TON;
+    """,
+    body="""
+        1|reset_edge(CLK := reset);
+        1|safety_ok := (reset_edge.Q OR safety_ok) AND estop_ok;
+        1-2|estop_lamp := NOT safety_ok;
+        3|t1(IN := NOT t1.Q, PT := T#1s);
+        3|estop_lamp := NOT safety_ok AND (NOT estop_ok OR t1.ET < T#500ms);
+        2|motor := (start OR motor) AND NOT stop AND safety_ok AND door_closed;
+    """,
+)
+
+
+# ----- B-04 星-三角降壓啟動 -----
+def _star_delta(n: int) -> list[dict[str, Any]]:
+    if n == 0:
+        return [rung(1, "主接觸器", contact(10, "start"), coil(1, "km_main"))]
+    hold = parallel(1, contact(10, "start"), contact(11, "km_main"))
+    rungs = [rung(1, "", series(1, hold, contact(12, "stop", "NC"), contact(13, "overload", "NC")), coil(1, "km_main"))]
+    if n >= 2:
+        rungs.append(rung(2, "", contact(20, "km_main"), fb(2, "TON", "t1", {"PT": "T#5s"})))
+        rungs.append(rung(3, "", series(3, contact(30, "km_main"), contact(31, "t1.Q", "NC")), coil(3, "km_star")))
+    if n >= 3:
+        gap = fb(4, "TON", "t2", {"PT": "T#300ms"}, coil(4, "km_delta"), coil(5, "running"))
+        rungs.append(rung(4, "", series(4, contact(40, "t1.Q"), contact(41, "km_star", "NC")), gap))
+    return rungs
+
+
+GUIDES["B-04"] = Guide(
+    ladder=_star_delta,
+    steps=[
+        Step(
+            "主接觸器：啟動後保持，停止或過載就斷",
+            "主接觸器從啟動一直吸合到停止，星形和三角形只是在它後面換接，所以先把它做好。停止和過載都要串在自保持的外面，就算還按著啟動，也會馬上斷開。",
+            "寫 `km_main := (start OR km_main) AND NOT stop AND NOT overload;`。",
+            part(seq(0, 12), only=["km_main"]),
+            ld="點 `start` 接點，按 [[OR]]，新接點選成 `km_main`。點 R01 的空白處，按兩次 [[NC]]，新接點分別選成 `stop` 和 `overload`。",
+        ),
+        Step(
+            "星形先接 5 秒",
+            "星形讓馬達的每一組繞組分到的電壓變低，啟動電流就小。`TON` 是通電延時：主接觸器吸合滿 5 秒，`Q` 才變 TRUE。還沒滿就接星形，滿了就斷開。",
+            DECLARE + "宣告 `t1 : TON;`。在 `km_main` 那一行的下面寫 `t1(IN := km_main, PT := T#5s);`。再寫 `km_star := km_main AND NOT t1.Q;`。",
+            part(seq(0, 12), only=["km_main", "km_star"]),
+            ld="按 [[RUNG]]，接點選成 `km_main`。按 [[TON]]，會多一個叫 `t1` 的計時器，時間改成 `T#5s`。" + NO_COIL + "再按 [[RUNG]]，接點選成 `km_main`。按 [[NC]]，新接點選成 `t1.Q`，時間一到星形就斷開。線圈選成 `km_star`。",
+        ),
+        Step(
+            "空 0.3 秒，再接三角形",
+            "星形剛斷開時電弧還沒熄，馬上接三角形可能會短路，所以中間要空一小段時間。第二個計時器等星形的輸出斷開了，才開始算這段空檔。",
+            "在同一段 `VAR` 裡再宣告 `t2 : TON;`。在最後寫 `t2(IN := t1.Q AND NOT km_star, PT := T#300ms);`。再寫 `km_delta := t2.Q;` 和 `running := km_delta;`。",
+            ld="按 [[RUNG]]，接點選成 `t1.Q`。按 [[NC]]，新接點選成 `km_star`。按 [[TON]]，會多一個叫 `t2` 的計時器，時間改成 `T#300ms`，後面的線圈選成 `km_delta`。按 [[COIL]]，會再多一個線圈，選成 `running`。",
+        ),
+    ],
+    variables="""
+        2|  t1 : TON;
+        3|  t2 : TON;
+    """,
+    body="""
+        1|km_main := (start OR km_main) AND NOT stop AND NOT overload;
+        2|t1(IN := km_main, PT := T#5s);
+        2|km_star := km_main AND NOT t1.Q;
+        3|t2(IN := t1.Q AND NOT km_star, PT := T#300ms);
+        3|km_delta := t2.Q;
+        3|running := km_delta;
+    """,
+)
+
+# ----- B-05 停車場車位計數 -----
+GUIDES["B-05"] = Guide(
+    ld=LD_MATH,
+    steps=[
+        Step(
+            "剩餘車位和滿位燈，都從在場車數算出來",
+            "在場車數只記在 `occupied` 一個地方，其他的都用算的，就不會對不起來。起始程式已經把 `occupied` 放在 `VAR RETAIN`，斷電之後數字還在。",
+            "寫 `free_spaces := capacity - occupied;`。下一行寫 `full_lamp := occupied >= capacity;`。",
+            part(0),
+        ),
+        Step(
+            "進來一台，只加一次",
+            "車子壓著感測器會持續好幾次掃描，所以只認剛壓到的那一瞬間。還沒滿才加，感測器誤觸發也不會超過 8。",
+            DECLARE + "宣告 `in_edge : R_TRIG;`。在第 1 步那兩行的上面寫 `in_edge(CLK := car_in);`，`in_edge.Q` 只在剛壓到的那一次掃描是 TRUE。下一行寫 `IF in_edge.Q AND occupied < capacity THEN … END_IF;`，裡面寫 `occupied := occupied + 1;`。先算車數，再算剩餘車位和滿位燈，數字才會是最新的。",
+            part(seq(0, 10), seq(19, 28), seq(30, 36)),
+        ),
+        Step(
+            "出去一台減一，同時進出不變",
+            "一進一出剛好抵消，所以兩邊都要確認另一邊沒有同時發生。大於 0 才減，車數就不會變成負的。",
+            "在同一段 `VAR` 裡再宣告 `out_edge : R_TRIG;`。在 `in_edge` 那一行的下面寫 `out_edge(CLK := car_out);`。在 `IF` 的條件裡，`in_edge.Q` 的後面加上 `AND NOT out_edge.Q`。在 `END_IF;` 的前面加一段 `ELSIF out_edge.Q AND NOT in_edge.Q AND occupied > 0 THEN`，裡面寫 `occupied := occupied - 1;`。",
+            part(seq(0, 16), seq(41, 58)),
+        ),
+        Step(
+            "有空位才開柵欄",
+            "滿位時柵欄絕對不能開，而且要看這一次掃描剛算好的 `full_lamp`，所以寫在最後面。",
+            "在最後寫 `gate_open := entry_request AND NOT full_lamp;`。",
+            part(seq(0, 40)),
+        ),
+        Step(
+            "盤點歸零要最先判斷",
+            "按著 `reset_count` 的時候，就算剛好有車經過，車數也要是 0。",
+            "在 `IF in_edge.Q …` 那一行的上面，寫 `IF reset_count THEN` 和 `occupied := 0;`。再把 `IF in_edge.Q …` 改成 `ELSIF in_edge.Q …`。原本的 `END_IF;` 就夠了，不用再加一個。",
+        ),
+    ],
+    variables="""
+        2|  in_edge : R_TRIG;
+        3|  out_edge : R_TRIG;
+    """,
+    body="""
+        2|in_edge(CLK := car_in);
+        3|out_edge(CLK := car_out);
+        5|IF reset_count THEN
+        5|  occupied := 0;
+        2-2|IF in_edge.Q AND occupied < capacity THEN
+        3-4|IF in_edge.Q AND NOT out_edge.Q AND occupied < capacity THEN
+        5|ELSIF in_edge.Q AND NOT out_edge.Q AND occupied < capacity THEN
+        2|  occupied := occupied + 1;
+        3|ELSIF out_edge.Q AND NOT in_edge.Q AND occupied > 0 THEN
+        3|  occupied := occupied - 1;
+        2|END_IF;
+        1|free_spaces := capacity - occupied;
+        1|full_lamp := occupied >= capacity;
+        4|gate_open := entry_request AND NOT full_lamp;
+    """,
+)
+
+# ----- BM-20 包裝裝箱計數 -----
+GUIDES["BM-20"] = Guide(
+    ld=LD_MATH,
+    steps=[
+        Step(
+            "一件產品只數一次，還沒滿才送",
+            "產品會擋住光電好幾次掃描，所以只認剛擋到的那一瞬間。數滿 6 件就不再加，輸送帶也跟著停。",
+            DECLARE + "宣告 `p_edge : R_TRIG;`。寫 `p_edge(CLK := product);`，`p_edge.Q` 只在剛擋到的那一次掃描是 TRUE。下一行寫 `IF p_edge.Q AND count < per_box THEN … END_IF;`，裡面寫 `count := count + 1;`。最後一行寫 `conveyor := box_ready AND count < per_box;`。",
+            part(seq(0, 11)),
+        ),
+        Step(
+            "滿箱就推 1 秒",
+            "`TP` 一觸發就輸出固定長度的脈波，之後輸入怎麼變都不影響，很適合推桿這種固定行程的動作。推桿還在動，輸送帶就不能送。",
+            "在同一段 `VAR` 裡再宣告 `push_t : TP;`。在 `conveyor` 那一行的前面寫 `push_t(IN := count >= per_box, PT := T#1s);`。再寫 `pusher := push_t.Q;`。在 `conveyor` 那一行的最後、分號的前面，加上 `AND NOT pusher`。",
+            part(seq(0, 14)),
+        ),
+        Step(
+            "推完才算一箱",
+            "滿箱的時候箱子還在原地，推桿動作結束才算真的完成。`F_TRIG` 抓的就是由 TRUE 變 FALSE 的那一瞬間。起始程式已經把 `boxes` 放在 `VAR RETAIN`，斷電之後數字還在。",
+            "在同一段 `VAR` 裡再宣告 `push_end : F_TRIG;`。在 `push_t(…)` 那一行的下面、`pusher` 那一行的上面，寫 `push_end(CLK := push_t.Q);`。再寫 `IF push_end.Q THEN … END_IF;`，裡面寫 `boxes := boxes + 1;` 和 `count := 0;`。",
+            part(seq(0, 20)),
+        ),
+        Step(
+            "歸零按鈕",
+            "`reset` 要最先判斷，按著的時候有產品經過也不算。",
+            "在 `IF p_edge.Q …` 那一行的上面，寫 `IF reset THEN`、`count := 0;` 和 `boxes := 0;`。再把 `IF p_edge.Q …` 改成 `ELSIF p_edge.Q …`。原本的 `END_IF;` 就夠了，不用再加一個。",
+            part(seq(0, 34)),
+        ),
+        Step(
+            "推到一半按歸零，這一箱不能算",
+            "推桿一動就要做完，所以 `pusher` 不用管 `reset`。但是 `count` 已經歸零了，推完時就不能再算成一箱。推桿還在動的時候經過的產品，也不能算進下一箱。",
+            "在 `ELSIF p_edge.Q …` 那一行的 `THEN` 前面，加上 `AND NOT pusher`。在 `IF push_end.Q THEN` 裡面，把 `boxes := boxes + 1;` 改成 `IF count >= per_box THEN boxes := boxes + 1; END_IF;`，推完時還是滿的才算一箱。",
+        ),
+    ],
+    variables="""
+        1|  p_edge : R_TRIG;
+        2|  push_t : TP;
+        3|  push_end : F_TRIG;
+    """,
+    body="""
+        1|p_edge(CLK := product);
+        4|IF reset THEN
+        4|  count := 0;
+        4|  boxes := 0;
+        1-3|IF p_edge.Q AND count < per_box THEN
+        4-4|ELSIF p_edge.Q AND count < per_box THEN
+        5|ELSIF p_edge.Q AND count < per_box AND NOT pusher THEN
+        1|  count := count + 1;
+        1|END_IF;
+        2|push_t(IN := count >= per_box, PT := T#1s);
+        3|push_end(CLK := push_t.Q);
+        3|IF push_end.Q THEN
+        3-4|  boxes := boxes + 1;
+        5|  IF count >= per_box THEN boxes := boxes + 1; END_IF;
+        3|  count := 0;
+        3|END_IF;
+        2|pusher := push_t.Q;
+        1-1|conveyor := box_ready AND count < per_box;
+        2|conveyor := box_ready AND count < per_box AND NOT pusher;
+    """,
+)
 
 # ----- BM-04 十字路口交通號誌 -----
 GUIDES["BM-04"] = Guide(
@@ -1702,7 +2026,12 @@ GUIDES["BM-30"] = Guide(
 
 def check_guide(ex: dict[str, Any], run: Callable[[str, dict[str, Any]], bool], diagnose: Callable[[str], list[str]]) -> list[str]:
     """用逐步長大的程式檢查一題的引導。run(程式, 情境) 回傳有沒有全部通過；回傳找到的問題，沒有就是空的。"""
+    from plc_edu.ld_to_st import compile_ld_to_st
+
     g = GUIDES[ex["exercise_id"]]
+    written = {"程式": lambda k: g.stage(ex["starter_st"], k) if k else ex["starter_st"]}
+    if g.ladder:
+        written["階梯圖"] = lambda k: compile_ld_to_st(g.ladder_ir(ex["exercise_id"], ex["variables"], k) if k else ex["starter_ld"])["displaySt"]
     checks = [ex["scenario"] if s["check_scenario"] == "full" else s["check_scenario"] for s in ex["guided_steps"]]
     problems: list[str] = []
     if checks[-1] != ex["scenario"]:
@@ -1710,13 +2039,10 @@ def check_guide(ex: dict[str, Any], run: Callable[[str, dict[str, Any]], bool], 
     for k, check in enumerate(checks, 1):
         if not run(ex["reference_st"], check):
             problems.append(f"參考解過不了第 {k} 步的檢查")
-        before = ex["starter_st"] if k == 1 else g.stage(ex["starter_st"], k - 1)
-        if run(before, check):
-            problems.append(f"還沒做第 {k} 步就通過第 {k} 步的檢查了")
-    for k in range(1, len(checks) + 1):
-        code = g.stage(ex["starter_st"], k)
-        problems += [f"只做到第 {k} 步的程式有診斷訊息：{m}" for m in diagnose(code)]
-        for j, check in enumerate(checks[:k], 1):
-            if not run(code, check):
-                problems.append(f"照著做到第 {k} 步，過不了第 {j} 步的檢查")
+        problems += [f"{kind}還沒做第 {k} 步就通過第 {k} 步的檢查了" for kind, upto in written.items() if run(upto(k - 1), check)]
+    for kind, upto in written.items():
+        for k in range(1, len(checks) + 1):
+            code = upto(k)
+            problems += [f"只做到第 {k} 步的{kind}有診斷訊息：{m}" for m in diagnose(code)]
+            problems += [f"{kind}照著做到第 {k} 步，過不了第 {j} 步的檢查" for j, check in enumerate(checks[:k], 1) if not run(code, check)]
     return problems

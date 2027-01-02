@@ -759,29 +759,36 @@ GUIDE_TEXT = """() => {
 
 
 def assert_guide_text(page, url: str, tab: str, also=None) -> None:
-    """實戰挑戰的步驟說明比較長，還有整句的程式碼：每一題的每一步在手機上都要完整，不能左右捲。"""
+    """步驟說明比較長，還有整句的程式碼：每一題的每一步在手機上都要完整，不能左右捲。階梯圖和 ST 兩種說明都看。"""
     page.set_viewport_size({"width": 360, "height": 640})
     for eid, guide in GUIDES.items():
         open_exercise(page, url, eid)
-        page.click(f".ws-tabs button:has-text('{tab}')")
-        page.wait_for_selector(".st-step", timeout=5000)
-        assert page.locator(".st-step").count() == len(guide.steps), f"{eid}: every step must be listed"
-        for i in range(len(guide.steps)):
-            title = page.locator(".st-step .st-title").nth(i)
-            if title.get_attribute("aria-expanded") != "true":
-                title.click()
-            page.wait_for_selector(f".st-step:nth-of-type({i + 1}) .st-how", timeout=5000)
-            seen = page.evaluate(GUIDE_TEXT)
-            assert seen["side"] <= 0 and seen["page"] <= 0 and not seen["wide"], f"{eid} step {i + 1} is cut off at 360: {seen}"
-            if also:
-                also(page, f"{eid} step {i + 1}")
+        for lang in ("LD", "ST") if guide.ladder else ("ST",):
+            if guide.ladder and lang == "ST":
+                page.click(".ws-tabs button:text-is('ST')")
+                page.click(".ws-pane.st .ws-strip button")
+                page.wait_for_selector(".st-tools", timeout=5000)
+            page.click(f".ws-tabs button:has-text('{tab}')")
+            page.wait_for_selector(".st-step", timeout=5000)
+            assert page.locator(".st-step").count() == len(guide.steps), f"{eid}: every step must be listed"
+            for i in range(len(guide.steps)):
+                title = page.locator(".st-step .st-title").nth(i)
+                if title.get_attribute("aria-expanded") != "true":
+                    title.click()
+                how = f".st-step:nth-of-type({i + 1}) .st-how"
+                page.wait_for_selector(how, timeout=5000)
+                assert (page.locator(f"{how} .pk-chip").count() > 0) == (lang == "LD"), f"{eid} step {i + 1}: the {lang} instructions must be shown"
+                seen = page.evaluate(GUIDE_TEXT)
+                assert seen["side"] <= 0 and seen["page"] <= 0 and not seen["wide"], f"{eid} {lang} step {i + 1} is cut off at 360: {seen}"
+                if also:
+                    also(page, f"{eid} {lang} step {i + 1}")
     page.set_viewport_size({"width": 1440, "height": 900})
 
 
 def run_guides(page, url: str) -> None:
-    """進階控制與實戰挑戰的分步導引：還沒寫這一步時會說卡在哪裡，寫了就過；最後一步過了，完整測試也過。"""
+    """benchmark 題目的分步導引：還沒寫這一步時會說卡在哪裡，寫了就過；最後一步過了，完整測試也過。"""
     page.set_viewport_size({"width": 1440, "height": 900})
-    for eid in ("BM-06", "BM-15", "BM-16", "BM-23", "BM-30"):  # 陣列、實數、步進逾時、閃爍、斷電保持
+    for eid in ("B-05", "BM-20", "BM-06", "BM-15", "BM-16", "BM-23", "BM-30"):  # 計數、脈波、陣列、實數、步進逾時、閃爍、斷電保持
         starter = json.loads((DIST_DIR / "exercises" / f"{eid.lower().replace('-', '_')}.json").read_text(encoding="utf-8"))["starter_st"]
         open_exercise(page, url, eid)
         last = len(GUIDES[eid].steps)
@@ -810,7 +817,7 @@ def run_guides(page, url: str) -> None:
     page.wait_for_selector(".st-fail", state="detached", timeout=5000)
     assert_guide_text(page, url, "步驟")
     shot(page, "guide_end")
-    print(f"Guided steps of {len(GUIDES)} BM exercises unlock one by one and fit a phone!")
+    print(f"Guided steps of {len(GUIDES)} benchmark exercises unlock one by one and fit a phone!")
 
 
 def assert_palette(page, bar: str, label: str) -> None:
@@ -964,6 +971,130 @@ def run_palette(page, url: str) -> None:
     blank(1)
     add("NC", "done")
     check_step(page, 3)
+    def not_yet() -> None:
+        """還沒照這一步做之前，驗證不能過。"""
+        page.click(".st-step.now button:has-text('驗證此步驟')")
+        page.wait_for_selector(".st-step.now .st-fail:has-text('第一個卡住的情境是')", timeout=15000)
+
+    def new_rung(n: int, name: str) -> None:
+        key("RUNG")
+        names(n).first.select_option(name)
+
+    def use_coil(n: int, name: str) -> None:
+        """還有輸出沒用到時，新迴路就拿那一個，不會先跳出雙線圈的提醒。"""
+        assert names(n).last.input_value() == name, f"R{n}: the new coil should take the free output {name}"
+        names(n).last.select_option(name)
+
+    def no_coil(n: int) -> None:
+        coil(n).click()
+        key("DEL")
+        assert coil(n).count() == 0, "the rung keeps its timer and loses only the coil"
+
+    def finish(steps: int, name: str) -> None:
+        check_step(page, steps)
+        page.click(".st-finish button:has-text('執行完整測試')")
+        page.wait_for_selector(".sh-head:has-text('測試通過')", timeout=15000)
+        page.click(".ws-sheet .sh-close")
+        shot(page, name)
+
+    time_of = lambda inst, t: page.fill(f"input[aria-label='{inst} 的 PT']", t)
+
+    open_exercise(page, url, "B-02")
+    not_yet()
+    for n, (press, out) in enumerate((("fwd_btn", "fwd"), ("rev_btn", "rev")), 1):
+        contact(n, press)
+        add("OR", out)
+        blank(n)
+        add("NC", "stop")
+    check_step(page, 1)
+    not_yet()
+    for n, other in ((1, "rev"), (2, "fwd")):
+        blank(n)
+        add("NC", other)
+    check_step(page, 2)
+    not_yet()
+    for n, press, other in ((1, "fwd_btn", "rev_btn"), (2, "rev_btn", "fwd_btn")):
+        contact(n, press)
+        add("NC", other)
+    check_step(page, 3)
+    not_yet()
+    new_rung(3, "fwd")
+    add("ORALL", "rev")
+    key("TOF")
+    wait_st(page, "t1(IN := fwd OR rev, PT := T#2s);")
+    no_coil(3)
+    new_rung(4, "t1.Q")
+    add("NC", "fwd")
+    add("NC", "rev")
+    use_coil(4, "wait_lamp")
+    check_step(page, 4)
+    not_yet()
+    for n, other in ((1, "rev_btn"), (2, "fwd_btn")):
+        contact(n, other)
+        add("NC", "wait_lamp")
+    finish(5, "palette_b02")
+
+    open_exercise(page, url, "B-03")
+    not_yet()
+    for _ in range(3):  # 第一下選取，再點兩下：常開 → 常閉 → 正緣
+        contact(1, "reset")
+    add("OR", "safety_ok")
+    blank(1)
+    add("NO", "estop_ok")
+    check_step(page, 1)
+    not_yet()
+    new_rung(3, "start")
+    use_coil(3, "motor")
+    add("ORALL", "motor")
+    blank(3)
+    add("NC", "stop")
+    add("NO", "safety_ok")
+    add("NO", "door_closed")
+    check_step(page, 2)
+    not_yet()
+    key("RUNG")
+    key("TON")
+    time_of("t1", "T#1s")
+    names(4).first.select_option("t1.Q")
+    contact(4, "t1.Q")
+    key("SWAP")
+    wait_st(page, "t1(IN := NOT t1.Q, PT := T#1s);")
+    no_coil(4)
+    blank(2)
+    add("NC", "estop_ok")
+    add("OR", "estop_ok")
+    key("LT")
+    page.select_option(".ld-cell.selected select.ld-name", "t1.ET")
+    page.fill(".ld-cell.selected .ld-cmp input", "T#500ms")
+    wait_st(page, "estop_lamp := NOT safety_ok AND (NOT estop_ok OR (estop_ok AND (t1.ET < T#500ms)));")
+    finish(3, "palette_b03")
+
+    open_exercise(page, url, "B-04")
+    not_yet()
+    contact(1, "start")
+    add("OR", "km_main")
+    blank(1)
+    add("NC", "stop")
+    add("NC", "overload")
+    check_step(page, 1)
+    not_yet()
+    new_rung(2, "km_main")
+    key("TON")
+    time_of("t1", "T#5s")
+    no_coil(2)
+    new_rung(3, "km_main")
+    add("NC", "t1.Q")
+    use_coil(3, "km_star")
+    check_step(page, 2)
+    not_yet()
+    new_rung(4, "t1.Q")
+    add("NC", "km_star")
+    key("TON")
+    time_of("t2", "T#300ms")
+    use_coil(4, "km_delta")
+    key("COIL")
+    names(4).last.select_option("running")
+    finish(3, "palette_b04")
     print("Every rewritten ladder instruction passes when followed button by button!")
 
     # 計時器放在線圈前面；線圈點選後可以刪；計時器刪掉線圈還在；復原

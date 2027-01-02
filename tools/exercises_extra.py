@@ -24,6 +24,10 @@ def coil(i: int, name: str, op: str = "NORMAL") -> dict[str, Any]:
     return {"kind": "coil", "id": f"c{i}", "op": op, "var": name}
 
 
+def compare(i: int, left: str, op: str, right: str) -> dict[str, Any]:
+    return {"kind": "compare", "id": f"cmp{i}", "op": op, "left": left, "right": right}
+
+
 def series(i: int, *items: dict[str, Any]) -> dict[str, Any]:
     return {"kind": "series", "id": f"s{i}", "items": list(items)}
 

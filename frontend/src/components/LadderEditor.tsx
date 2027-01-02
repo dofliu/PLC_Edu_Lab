@@ -9,6 +9,7 @@ import {
   contactOperands,
   duplicateRungAt,
   fbParams,
+  freeCoilVar,
   insertParallelAt,
   insertSeriesAfter,
   mapFbs,
@@ -253,7 +254,7 @@ export const LadderEditor: React.FC<Props> = ({
   const addRung = () => {
     if (!onChange || readOnly) return;
     const inVar = boolVars[0]?.name || 'start';
-    const outVar = writableBoolVars[0]?.name || 'motor';
+    const outVar = freeCoilVar(ldIr);
     const rid = uid('r');
     onChange({
       ...ldIr,
