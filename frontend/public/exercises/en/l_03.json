@@ -13,7 +13,7 @@
     "LD",
     "ST"
   ],
-  "default_mode": "LD",
+  "default_mode": "ST",
   "scan_ms": 100,
   "widget": "conveyor",
   "description": "A vision/sensor inspection station, common in factories. When a part passes the inspection point (rising edge of `part_present`):\n- If the height is over spec (`ng_height`) **or** the weight is abnormal (`ng_weight`), turn on the reject cylinder `pusher` and the warning lamp `ng_lamp`, and add 1 to the reject count `ng_count`.\n- Otherwise the part is good: add 1 to the good-part count `ok_count`, and the reject pusher must not turn on.\n- Press `reset` to clear the good-part and reject counts.",

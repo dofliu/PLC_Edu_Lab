@@ -17,7 +17,7 @@
   "default_mode": "LD",
   "scan_ms": 100,
   "widget": "motor_panel",
-  "description": "Forward and reverse control of a conveyor hoist motor (PROGRAM).\n\n- Press `fwd_btn` to run forward (output `fwd`). Press `rev_btn` to run in reverse (output `rev`). The motor seals in after you release the button.\n- The forward and reverse contactors **must never be closed at the same time** (electrical interlock).\n- While the motor runs, the button for the other direction has no effect. You must press `stop` first.\n- After the motor stops, it must wait 2 seconds (coasting down) before either direction may start again. During the wait, output `wait_lamp` is TRUE. No wait is needed at power-up.\n- If both direction buttons are pressed at the same time, neither direction starts.\n- `stop` has priority over any start command.",
+  "description": "Forward and reverse control of a hoist motor. Write it as a PROGRAM.\n\n- Press `fwd_btn` to run forward (output `fwd`). Press `rev_btn` to run in reverse (output `rev`). The motor keeps running after you release the button (seal-in).\n- The forward and reverse contactors **must never be closed at the same time** (electrical interlock).\n- While the motor runs, the button for the other direction has no effect. You must press `stop` first.\n- After the motor stops, it must wait 2 seconds (coasting down) before either direction may start again. During the wait, output `wait_lamp` is TRUE. No wait is needed at power-up.\n- If both direction buttons are pressed at the same time, neither direction starts.\n- `stop` has priority over any start command.",
   "variables": [
     {
       "name": "fwd_btn",
@@ -68,10 +68,614 @@
       "comment": "Direction-change wait indicator"
     }
   ],
-  "starter_ld": null,
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_B_02",
+    "variables": [
+      {
+        "name": "fwd_btn",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Forward button"
+      },
+      {
+        "name": "rev_btn",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Reverse button"
+      },
+      {
+        "name": "stop",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Stop button"
+      },
+      {
+        "name": "fwd",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Forward contactor"
+      },
+      {
+        "name": "rev",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Reverse contactor"
+      },
+      {
+        "name": "wait_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Direction-change wait indicator"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Forward contactor",
+        "logic": {
+          "kind": "contact",
+          "id": "n10",
+          "op": "NO",
+          "var": "fwd_btn"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "fwd"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "Reverse contactor",
+        "logic": {
+          "kind": "contact",
+          "id": "n20",
+          "op": "NO",
+          "var": "rev_btn"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c2",
+            "op": "NORMAL",
+            "var": "rev"
+          }
+        ]
+      }
+    ]
+  },
   "starter_st": "PROGRAM P_B_02\nVAR_INPUT\n  fwd_btn : BOOL;  (* Forward button *)\n  rev_btn : BOOL;  (* Reverse button *)\n  stop : BOOL;  (* Stop button *)\nEND_VAR\nVAR_OUTPUT\n  fwd : BOOL;  (* Forward contactor *)\n  rev : BOOL;  (* Reverse contactor *)\n  wait_lamp : BOOL;  (* Direction-change wait indicator *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM FwdRevInterlock\nVAR_INPUT\n  fwd_btn : BOOL;\n  rev_btn : BOOL;\n  stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fwd : BOOL;\n  rev : BOOL;\n  wait_lamp : BOOL;\nEND_VAR\nVAR\n  coast : TOF;   (* 2 s coast-down wait after stop *)\nEND_VAR\n\ncoast(IN := fwd OR rev, PT := T#2s);\nwait_lamp := coast.Q AND NOT fwd AND NOT rev;\n\nIF stop THEN\n  fwd := FALSE;\n  rev := FALSE;\nELSIF NOT fwd AND NOT rev AND NOT wait_lamp THEN\n  (* Stopped and wait time is over: accept a command for one direction only *)\n  IF fwd_btn AND NOT rev_btn THEN\n    fwd := TRUE;\n  ELSIF rev_btn AND NOT fwd_btn THEN\n    rev := TRUE;\n  END_IF;\nEND_IF;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Give each direction its own seal-in",
+      "concept": "First treat the two directions as two separate motors and give each one its own seal-in: press once and it runs, let go and it keeps running, press stop and it stops.",
+      "instruction_ld": "Click the `fwd_btn` contact in R01, press [[OR]], and set the new contact to `fwd`.\nClick an empty area of R01, press [[NC]], and set the new contact to `stop`.\nDo the same in R02: click the `rev_btn` contact, press [[OR]], and set the new contact to `rev`.\nThen click an empty area of R02, press [[NC]], and set the new contact to `stop`.",
+      "instruction_st": "Write `fwd := (fwd_btn OR fwd) AND NOT stop;`.\nOn the next line write `rev := (rev_btn OR rev) AND NOT stop;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Forward/reverse interlock",
+            "expr": "NOT (fwd AND rev)"
+          },
+          {
+            "name": "Stop has priority",
+            "expr": "NOT (stop AND (fwd OR rev))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-on standby",
+            "cycles": 2,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "Forward can start right at power-up",
+            "set": {
+              "fwd_btn": true
+            },
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          },
+          {
+            "name": "Release, seal-in holds",
+            "set": {
+              "fwd_btn": false
+            },
+            "cycles": 5,
+            "expect": {
+              "fwd": true
+            }
+          },
+          {
+            "name": "Stop",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "Release all, wait 2.5 seconds",
+            "set": {
+              "stop": false,
+              "fwd_btn": false
+            },
+            "ms": 2500,
+            "expect": {}
+          },
+          {
+            "name": "Press reverse",
+            "set": {
+              "rev_btn": true
+            },
+            "expect": {
+              "rev": true,
+              "fwd": false
+            }
+          },
+          {
+            "name": "Release reverse, seal-in holds",
+            "set": {
+              "rev_btn": false
+            },
+            "cycles": 3,
+            "expect": {
+              "rev": true
+            }
+          },
+          {
+            "name": "Stop and forward pressed together",
+            "set": {
+              "stop": true,
+              "fwd_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Interlock: while one side runs, the other cannot switch on",
+      "concept": "If the forward and reverse contactors close at the same time, there is a short circuit. Put the other side's normally closed contact in series, so that this rung is open while the other contactor is closed.",
+      "instruction_ld": "Click an empty area of R01, press [[NC]], and set the new contact to `rev`.\nClick an empty area of R02, press [[NC]], and set the new contact to `fwd`.",
+      "instruction_st": "At the end of the `fwd` line, before the semicolon, add `AND NOT rev`.\nDo the same in the `rev` line: add `AND NOT fwd`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Forward/reverse interlock",
+            "expr": "NOT (fwd AND rev)"
+          },
+          {
+            "name": "Stop has priority",
+            "expr": "NOT (stop AND (fwd OR rev))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-on standby",
+            "cycles": 2,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "Forward can start right at power-up",
+            "set": {
+              "fwd_btn": true
+            },
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          },
+          {
+            "name": "Release, seal-in holds",
+            "set": {
+              "fwd_btn": false
+            },
+            "cycles": 5,
+            "expect": {
+              "fwd": true
+            }
+          },
+          {
+            "name": "Reverse has no effect while running forward",
+            "set": {
+              "rev_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          },
+          {
+            "name": "Release reverse",
+            "set": {
+              "rev_btn": false
+            },
+            "cycles": 1,
+            "expect": {
+              "fwd": true
+            }
+          },
+          {
+            "name": "Stop",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "Release all, wait 2.5 seconds",
+            "set": {
+              "stop": false,
+              "fwd_btn": false
+            },
+            "ms": 2500,
+            "expect": {}
+          },
+          {
+            "name": "Press reverse",
+            "set": {
+              "rev_btn": true
+            },
+            "expect": {
+              "rev": true,
+              "fwd": false
+            }
+          },
+          {
+            "name": "Release reverse, seal-in holds",
+            "set": {
+              "rev_btn": false
+            },
+            "cycles": 3,
+            "expect": {
+              "rev": true
+            }
+          },
+          {
+            "name": "Pressing forward while in reverse does nothing",
+            "set": {
+              "fwd_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "rev": true,
+              "fwd": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Pressing both buttons together starts neither direction",
+      "concept": "The other direction's button should only block starting, not holding, so it goes right next to this direction's own button. If it were outside the seal-in, touching the reverse button while running forward would stop the motor.",
+      "instruction_ld": "Click the `fwd_btn` contact in R01, press [[NC]], and set the new contact to `rev_btn`.\nIt sits to the right of `fwd_btn`, in the same branch as `fwd_btn`.\nDo the same in R02: click `rev_btn`, press [[NC]], and set the new contact to `fwd_btn`.",
+      "instruction_st": "In the `fwd` line, change `fwd_btn` to `(fwd_btn AND NOT rev_btn)`.\nIn the `rev` line, change `rev_btn` to `(rev_btn AND NOT fwd_btn)`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Forward/reverse interlock",
+            "expr": "NOT (fwd AND rev)"
+          },
+          {
+            "name": "Stop has priority",
+            "expr": "NOT (stop AND (fwd OR rev))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-on standby",
+            "cycles": 2,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "Both directions pressed together, neither starts",
+            "set": {
+              "fwd_btn": true,
+              "rev_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "Only the forward button is still pressed",
+            "set": {
+              "rev_btn": false
+            },
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "Step 4: After stopping, the wait lamp is on for 2 seconds",
+      "concept": "`TOF` is an off-delay: after its input turns off, `Q` stays TRUE for a while longer. When the motor has stopped but `Q` is still TRUE, you are in the waiting time.",
+      "instruction_ld": "Press [[RUNG]] and set the contact to `fwd`.\nPress [[ORALL]] and set the new contact to `rev`.\nPress [[TOF]]. A timer called `t1` appears. Leave its time at `T#2s`.\nThis rung needs no coil: click its coil and press [[DEL]] to delete it.\nPress [[RUNG]] again and set the contact to `t1.Q`.\nPress [[NC]] twice and set the new contacts to `fwd` and `rev`.\nSet the coil to `wait_lamp`.",
+      "instruction_st": "Put your own variables in a new `VAR … END_VAR` block, below the last `END_VAR`.\nDeclare `t1 : TOF;`.\nBelow the `rev` line, write `t1(IN := fwd OR rev, PT := T#2s);`.\nThen write `wait_lamp := t1.Q AND NOT fwd AND NOT rev;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Forward/reverse interlock",
+            "expr": "NOT (fwd AND rev)"
+          },
+          {
+            "name": "Stop has priority",
+            "expr": "NOT (stop AND (fwd OR rev))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-on standby",
+            "cycles": 2,
+            "expect": {
+              "fwd": false,
+              "rev": false,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "Forward can start right at power-up",
+            "set": {
+              "fwd_btn": true
+            },
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          },
+          {
+            "name": "Release, seal-in holds",
+            "set": {
+              "fwd_btn": false
+            },
+            "cycles": 5,
+            "expect": {
+              "fwd": true
+            }
+          },
+          {
+            "name": "Stop",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "Release stop, waiting",
+            "set": {
+              "stop": false
+            },
+            "cycles": 2,
+            "expect": {
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "Release all, wait 2.5 seconds",
+            "set": {
+              "stop": false,
+              "fwd_btn": false
+            },
+            "ms": 2500,
+            "expect": {
+              "wait_lamp": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s5",
+      "title": "Step 5: No starting during the waiting time",
+      "concept": "The wait lamp is one more condition that blocks starting, so it goes next to the other direction's button.",
+      "instruction_ld": "Click the `rev_btn` contact in R01, press [[NC]], and set the new contact to `wait_lamp`.\nClick the `fwd_btn` contact in R02, press [[NC]], and set the new contact to `wait_lamp`.",
+      "instruction_st": "In the `fwd` line, add `AND NOT wait_lamp` after `NOT rev_btn`, inside the same parentheses.\nDo the same in the `rev` line, after `NOT fwd_btn`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Forward/reverse interlock",
+            "expr": "NOT (fwd AND rev)"
+          },
+          {
+            "name": "Stop has priority",
+            "expr": "NOT (stop AND (fwd OR rev))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Power-on standby",
+            "cycles": 2,
+            "expect": {
+              "fwd": false,
+              "rev": false,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "Forward can start right at power-up",
+            "set": {
+              "fwd_btn": true
+            },
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          },
+          {
+            "name": "Release, seal-in holds",
+            "set": {
+              "fwd_btn": false
+            },
+            "cycles": 5,
+            "expect": {
+              "fwd": true
+            }
+          },
+          {
+            "name": "Reverse has no effect while running forward",
+            "set": {
+              "rev_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          },
+          {
+            "name": "Release reverse",
+            "set": {
+              "rev_btn": false
+            },
+            "cycles": 1,
+            "expect": {
+              "fwd": true
+            }
+          },
+          {
+            "name": "Stop",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "Release stop, waiting",
+            "set": {
+              "stop": false
+            },
+            "cycles": 2,
+            "expect": {
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "Reverse has no effect during the wait",
+            "set": {
+              "rev_btn": true
+            },
+            "ms": 1000,
+            "expect": {
+              "rev": false,
+              "fwd": false,
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "Keep holding, reverse starts only after 2 seconds",
+            "ms": 1500,
+            "expect": {
+              "rev": true,
+              "fwd": false,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "Release reverse, seal-in holds",
+            "set": {
+              "rev_btn": false
+            },
+            "cycles": 3,
+            "expect": {
+              "rev": true
+            }
+          },
+          {
+            "name": "Stop and forward pressed together",
+            "set": {
+              "stop": true,
+              "fwd_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "Release all, wait 2.5 seconds",
+            "set": {
+              "stop": false,
+              "fwd_btn": false
+            },
+            "ms": 2500,
+            "expect": {
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "Both directions pressed together, neither starts",
+            "set": {
+              "fwd_btn": true,
+              "rev_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "Only the forward button is still pressed",
+            "set": {
+              "rev_btn": false
+            },
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

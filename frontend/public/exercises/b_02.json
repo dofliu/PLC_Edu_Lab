@@ -68,10 +68,614 @@
       "comment": "換向等待指示"
     }
   ],
-  "starter_ld": null,
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_B_02",
+    "variables": [
+      {
+        "name": "fwd_btn",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "正轉按鈕"
+      },
+      {
+        "name": "rev_btn",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "逆轉按鈕"
+      },
+      {
+        "name": "stop",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "停止按鈕"
+      },
+      {
+        "name": "fwd",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "正轉接觸器"
+      },
+      {
+        "name": "rev",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "逆轉接觸器"
+      },
+      {
+        "name": "wait_lamp",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "換向等待指示"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "正轉接觸器",
+        "logic": {
+          "kind": "contact",
+          "id": "n10",
+          "op": "NO",
+          "var": "fwd_btn"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "fwd"
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "comment": "逆轉接觸器",
+        "logic": {
+          "kind": "contact",
+          "id": "n20",
+          "op": "NO",
+          "var": "rev_btn"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c2",
+            "op": "NORMAL",
+            "var": "rev"
+          }
+        ]
+      }
+    ]
+  },
   "starter_st": "PROGRAM P_B_02\nVAR_INPUT\n  fwd_btn : BOOL;  (* 正轉按鈕 *)\n  rev_btn : BOOL;  (* 逆轉按鈕 *)\n  stop : BOOL;  (* 停止按鈕 *)\nEND_VAR\nVAR_OUTPUT\n  fwd : BOOL;  (* 正轉接觸器 *)\n  rev : BOOL;  (* 逆轉接觸器 *)\n  wait_lamp : BOOL;  (* 換向等待指示 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM FwdRevInterlock\nVAR_INPUT\n  fwd_btn : BOOL;\n  rev_btn : BOOL;\n  stop : BOOL;\nEND_VAR\nVAR_OUTPUT\n  fwd : BOOL;\n  rev : BOOL;\n  wait_lamp : BOOL;\nEND_VAR\nVAR\n  coast : TOF;   (* 停止後 2 s 減速等待 *)\nEND_VAR\n\ncoast(IN := fwd OR rev, PT := T#2s);\nwait_lamp := coast.Q AND NOT fwd AND NOT rev;\n\nIF stop THEN\n  fwd := FALSE;\n  rev := FALSE;\nELSIF NOT fwd AND NOT rev AND NOT wait_lamp THEN\n  (* 靜止且已過等待時間:只接受單一方向指令 *)\n  IF fwd_btn AND NOT rev_btn THEN\n    fwd := TRUE;\n  ELSIF rev_btn AND NOT fwd_btn THEN\n    rev := TRUE;\n  END_IF;\nEND_IF;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：正轉、逆轉各自保持",
+      "concept": "先把兩個方向當成兩顆獨立的馬達，各做一條自保持：按一下就轉，放開還在轉，按停止就停。",
+      "instruction_ld": "點 R01 的 `fwd_btn` 接點，按 [[OR]]，新接點選成 `fwd`。\n點 R01 的空白處，按 [[NC]]，新接點選成 `stop`。\nR02 也一樣：點 `rev_btn` 接點，按 [[OR]]，新接點選成 `rev`。\n再點 R02 的空白處，按 [[NC]]，新接點選成 `stop`。",
+      "instruction_st": "寫 `fwd := (fwd_btn OR fwd) AND NOT stop;`。\n下一行寫 `rev := (rev_btn OR rev) AND NOT stop;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "正逆轉互鎖",
+            "expr": "NOT (fwd AND rev)"
+          },
+          {
+            "name": "停止優先",
+            "expr": "NOT (stop AND (fwd OR rev))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "上電即可正轉",
+            "set": {
+              "fwd_btn": true
+            },
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          },
+          {
+            "name": "放開自保持",
+            "set": {
+              "fwd_btn": false
+            },
+            "cycles": 5,
+            "expect": {
+              "fwd": true
+            }
+          },
+          {
+            "name": "停止",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "放開全部,等 2.5 秒",
+            "set": {
+              "stop": false,
+              "fwd_btn": false
+            },
+            "ms": 2500,
+            "expect": {}
+          },
+          {
+            "name": "按逆轉",
+            "set": {
+              "rev_btn": true
+            },
+            "expect": {
+              "rev": true,
+              "fwd": false
+            }
+          },
+          {
+            "name": "放開逆轉自保持",
+            "set": {
+              "rev_btn": false
+            },
+            "cycles": 3,
+            "expect": {
+              "rev": true
+            }
+          },
+          {
+            "name": "停止與正轉同時按",
+            "set": {
+              "stop": true,
+              "fwd_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：互鎖：一邊在轉，另一邊就接不通",
+      "concept": "正轉和逆轉的接觸器同時吸合會短路。把對方的常閉接點串進來，對方吸合的時候，自己這條就斷開。",
+      "instruction_ld": "點 R01 的空白處，按 [[NC]]，新接點選成 `rev`。\n點 R02 的空白處，按 [[NC]]，新接點選成 `fwd`。",
+      "instruction_st": "在 `fwd` 那一行的最後、分號的前面，加上 `AND NOT rev`。\n`rev` 那一行也一樣，加上 `AND NOT fwd`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "正逆轉互鎖",
+            "expr": "NOT (fwd AND rev)"
+          },
+          {
+            "name": "停止優先",
+            "expr": "NOT (stop AND (fwd OR rev))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "上電即可正轉",
+            "set": {
+              "fwd_btn": true
+            },
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          },
+          {
+            "name": "放開自保持",
+            "set": {
+              "fwd_btn": false
+            },
+            "cycles": 5,
+            "expect": {
+              "fwd": true
+            }
+          },
+          {
+            "name": "正轉中按逆轉無效",
+            "set": {
+              "rev_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          },
+          {
+            "name": "放開逆轉",
+            "set": {
+              "rev_btn": false
+            },
+            "cycles": 1,
+            "expect": {
+              "fwd": true
+            }
+          },
+          {
+            "name": "停止",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "放開全部,等 2.5 秒",
+            "set": {
+              "stop": false,
+              "fwd_btn": false
+            },
+            "ms": 2500,
+            "expect": {}
+          },
+          {
+            "name": "按逆轉",
+            "set": {
+              "rev_btn": true
+            },
+            "expect": {
+              "rev": true,
+              "fwd": false
+            }
+          },
+          {
+            "name": "放開逆轉自保持",
+            "set": {
+              "rev_btn": false
+            },
+            "cycles": 3,
+            "expect": {
+              "rev": true
+            }
+          },
+          {
+            "name": "逆轉中按正轉無效",
+            "set": {
+              "fwd_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "rev": true,
+              "fwd": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：兩個按鈕同時按，都不啟動",
+      "concept": "對方的按鈕只用來擋住「啟動」，不要擋住「保持」，所以緊跟在自己的按鈕後面。如果放到自保持的外面，正轉中碰到逆轉按鈕，馬達就停了。",
+      "instruction_ld": "點 R01 的 `fwd_btn` 接點，按 [[NC]]，新接點選成 `rev_btn`。\n它會排在 `fwd_btn` 的右邊，和 `fwd_btn` 同一條分支。\nR02 也一樣：點 `rev_btn`，按 [[NC]]，新接點選成 `fwd_btn`。",
+      "instruction_st": "把 `fwd` 那一行的 `fwd_btn` 改成 `(fwd_btn AND NOT rev_btn)`。\n把 `rev` 那一行的 `rev_btn` 改成 `(rev_btn AND NOT fwd_btn)`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "正逆轉互鎖",
+            "expr": "NOT (fwd AND rev)"
+          },
+          {
+            "name": "停止優先",
+            "expr": "NOT (stop AND (fwd OR rev))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "兩方向同時按都不啟動",
+            "set": {
+              "fwd_btn": true,
+              "rev_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "只剩正轉按鈕",
+            "set": {
+              "rev_btn": false
+            },
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：停下來之後，等待燈亮 2 秒",
+      "concept": "`TOF` 是斷電延時：輸入斷開之後，`Q` 還會再撐一段時間才變 FALSE。馬達已經停了，`Q` 卻還是 TRUE，就是正在等待。",
+      "instruction_ld": "按 [[RUNG]]，接點選成 `fwd`。\n按 [[ORALL]]，新接點選成 `rev`。\n按 [[TOF]]，會多一個叫 `t1` 的計時器，時間 `T#2s` 不用改。\n這一條用不到線圈：點一下線圈，按 [[DEL]] 刪掉。\n再按 [[RUNG]]，接點選成 `t1.Q`。\n按兩次 [[NC]]，新接點分別選成 `fwd` 和 `rev`。\n線圈選成 `wait_lamp`。",
+      "instruction_st": "要宣告的變數，寫在最後一個 `END_VAR` 的下面，另外開一段 `VAR … END_VAR`。\n宣告 `t1 : TOF;`。\n在 `rev` 那一行的下面寫 `t1(IN := fwd OR rev, PT := T#2s);`。\n再寫 `wait_lamp := t1.Q AND NOT fwd AND NOT rev;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "正逆轉互鎖",
+            "expr": "NOT (fwd AND rev)"
+          },
+          {
+            "name": "停止優先",
+            "expr": "NOT (stop AND (fwd OR rev))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "fwd": false,
+              "rev": false,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "上電即可正轉",
+            "set": {
+              "fwd_btn": true
+            },
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          },
+          {
+            "name": "放開自保持",
+            "set": {
+              "fwd_btn": false
+            },
+            "cycles": 5,
+            "expect": {
+              "fwd": true
+            }
+          },
+          {
+            "name": "停止",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "放開停止,等待中",
+            "set": {
+              "stop": false
+            },
+            "cycles": 2,
+            "expect": {
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "放開全部,等 2.5 秒",
+            "set": {
+              "stop": false,
+              "fwd_btn": false
+            },
+            "ms": 2500,
+            "expect": {
+              "wait_lamp": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s5",
+      "title": "第 5 步：等待中不能啟動",
+      "concept": "等待燈也是擋住「啟動」的條件，所以和對方的按鈕放在同一個地方。",
+      "instruction_ld": "點 R01 的 `rev_btn` 接點，按 [[NC]]，新接點選成 `wait_lamp`。\n點 R02 的 `fwd_btn` 接點，按 [[NC]]，新接點選成 `wait_lamp`。",
+      "instruction_st": "在 `fwd` 那一行的 `NOT rev_btn` 後面加上 `AND NOT wait_lamp`，和它放在同一個括號裡。\n`rev` 那一行也一樣，加在 `NOT fwd_btn` 的後面。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "正逆轉互鎖",
+            "expr": "NOT (fwd AND rev)"
+          },
+          {
+            "name": "停止優先",
+            "expr": "NOT (stop AND (fwd OR rev))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電待機",
+            "cycles": 2,
+            "expect": {
+              "fwd": false,
+              "rev": false,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "上電即可正轉",
+            "set": {
+              "fwd_btn": true
+            },
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          },
+          {
+            "name": "放開自保持",
+            "set": {
+              "fwd_btn": false
+            },
+            "cycles": 5,
+            "expect": {
+              "fwd": true
+            }
+          },
+          {
+            "name": "正轉中按逆轉無效",
+            "set": {
+              "rev_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          },
+          {
+            "name": "放開逆轉",
+            "set": {
+              "rev_btn": false
+            },
+            "cycles": 1,
+            "expect": {
+              "fwd": true
+            }
+          },
+          {
+            "name": "停止",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "放開停止,等待中",
+            "set": {
+              "stop": false
+            },
+            "cycles": 2,
+            "expect": {
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "等待中按逆轉無效",
+            "set": {
+              "rev_btn": true
+            },
+            "ms": 1000,
+            "expect": {
+              "rev": false,
+              "fwd": false,
+              "wait_lamp": true
+            }
+          },
+          {
+            "name": "持續按住,2 秒後才啟動逆轉",
+            "ms": 1500,
+            "expect": {
+              "rev": true,
+              "fwd": false,
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "放開逆轉自保持",
+            "set": {
+              "rev_btn": false
+            },
+            "cycles": 3,
+            "expect": {
+              "rev": true
+            }
+          },
+          {
+            "name": "停止與正轉同時按",
+            "set": {
+              "stop": true,
+              "fwd_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "放開全部,等 2.5 秒",
+            "set": {
+              "stop": false,
+              "fwd_btn": false
+            },
+            "ms": 2500,
+            "expect": {
+              "wait_lamp": false
+            }
+          },
+          {
+            "name": "兩方向同時按都不啟動",
+            "set": {
+              "fwd_btn": true,
+              "rev_btn": true
+            },
+            "cycles": 3,
+            "expect": {
+              "fwd": false,
+              "rev": false
+            }
+          },
+          {
+            "name": "只剩正轉按鈕",
+            "set": {
+              "rev_btn": false
+            },
+            "expect": {
+              "fwd": true,
+              "rev": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

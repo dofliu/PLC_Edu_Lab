@@ -13,7 +13,7 @@
     "LD",
     "ST"
   ],
-  "default_mode": "LD",
+  "default_mode": "ST",
   "scan_ms": 100,
   "widget": "conveyor",
   "description": "工廠常見的視覺/感測檢料站：當工件通過檢料口（`part_present` 上緣）時：\n- 若高度超標（`ng_height`）**或**重量異常（`ng_weight`），啟動剔除氣缸 `pusher` 並亮警示燈 `ng_lamp`，不良品數 `ng_count` 加 1。\n- 否則視為良品，良品數 `ok_count` 加 1，且不得啟動剔除推桿。\n- 按 `reset` 清空良品與不良品計數。",

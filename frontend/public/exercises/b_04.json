@@ -76,10 +76,536 @@
       "comment": "三角形運轉中"
     }
   ],
-  "starter_ld": null,
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_B_04",
+    "variables": [
+      {
+        "name": "start",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "啟動按鈕"
+      },
+      {
+        "name": "stop",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "停止按鈕"
+      },
+      {
+        "name": "overload",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "過載熱繼電器(跳脫 TRUE)"
+      },
+      {
+        "name": "km_main",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "主接觸器"
+      },
+      {
+        "name": "km_star",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "星形接觸器"
+      },
+      {
+        "name": "km_delta",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "三角形接觸器"
+      },
+      {
+        "name": "running",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "三角形運轉中"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "主接觸器",
+        "logic": {
+          "kind": "contact",
+          "id": "n10",
+          "op": "NO",
+          "var": "start"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "km_main"
+          }
+        ]
+      }
+    ]
+  },
   "starter_st": "PROGRAM P_B_04\nVAR_INPUT\n  start : BOOL;  (* 啟動按鈕 *)\n  stop : BOOL;  (* 停止按鈕 *)\n  overload : BOOL;  (* 過載熱繼電器(跳脫 TRUE) *)\nEND_VAR\nVAR_OUTPUT\n  km_main : BOOL;  (* 主接觸器 *)\n  km_star : BOOL;  (* 星形接觸器 *)\n  km_delta : BOOL;  (* 三角形接觸器 *)\n  running : BOOL;  (* 三角形運轉中 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM StarDelta\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\n  overload : BOOL;\nEND_VAR\nVAR_OUTPUT\n  km_main : BOOL;\n  km_star : BOOL;\n  km_delta : BOOL;\n  running : BOOL;\nEND_VAR\nVAR\n  t_star : TON;   (* 星形運轉時間 *)\n  t_gap : TON;    (* Y→Δ 切換空檔 *)\nEND_VAR\n\nIF stop OR overload THEN\n  km_main := FALSE;\nELSIF start THEN\n  km_main := TRUE;\nEND_IF;\n\nt_star(IN := km_main, PT := T#5s);\nt_gap(IN := t_star.Q, PT := T#300ms);\n\nkm_star := km_main AND NOT t_star.Q;\nkm_delta := km_main AND t_gap.Q AND NOT km_star;\nrunning := km_delta;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：主接觸器：啟動後保持，停止或過載就斷",
+      "concept": "主接觸器從啟動一直吸合到停止，星形和三角形只是在它後面換接，所以先把它做好。停止和過載都要串在自保持的外面，就算還按著啟動，也會馬上斷開。",
+      "instruction_ld": "點 `start` 接點，按 [[OR]]，新接點選成 `km_main`。\n點 R01 的空白處，按兩次 [[NC]]，新接點分別選成 `stop` 和 `overload`。",
+      "instruction_st": "寫 `km_main := (start OR km_main) AND NOT stop AND NOT overload;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "星形三角形互鎖",
+            "expr": "NOT (km_star AND km_delta)"
+          },
+          {
+            "name": "三角形需主接觸器",
+            "expr": "NOT km_delta OR km_main"
+          },
+          {
+            "name": "星形需主接觸器",
+            "expr": "NOT km_star OR km_main"
+          },
+          {
+            "name": "停止/過載時全部斷開",
+            "expr": "NOT ((stop OR overload) AND (km_main OR km_star OR km_delta))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "待機",
+            "cycles": 2,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "按啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "km_main": true
+            }
+          },
+          {
+            "name": "放開,星形運轉中",
+            "set": {
+              "start": false
+            },
+            "ms": 4000,
+            "expect": {
+              "km_main": true
+            }
+          },
+          {
+            "name": "5 秒後星形斷開(切換空檔)",
+            "ms": 1100,
+            "expect": {
+              "km_main": true
+            }
+          },
+          {
+            "name": "空檔後三角形",
+            "ms": 500,
+            "expect": {
+              "km_main": true
+            }
+          },
+          {
+            "name": "三角形持續",
+            "ms": 3000,
+            "expect": {}
+          },
+          {
+            "name": "停止",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "停止中按啟動無效",
+            "set": {
+              "start": true
+            },
+            "cycles": 3,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "放開停止後重新從星形開始",
+            "set": {
+              "stop": false
+            },
+            "expect": {
+              "km_main": true
+            }
+          },
+          {
+            "name": "星形中",
+            "set": {
+              "start": false
+            },
+            "ms": 2000,
+            "expect": {}
+          },
+          {
+            "name": "星形中過載",
+            "set": {
+              "overload": true
+            },
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "過載中按啟動無效",
+            "set": {
+              "start": true
+            },
+            "cycles": 3,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "解除過載與啟動",
+            "set": {
+              "overload": false,
+              "start": false
+            },
+            "ms": 6000,
+            "expect": {
+              "km_main": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：星形先接 5 秒",
+      "concept": "星形讓馬達的每一組繞組分到的電壓變低，啟動電流就小。`TON` 是通電延時：主接觸器吸合滿 5 秒，`Q` 才變 TRUE。還沒滿就接星形，滿了就斷開。",
+      "instruction_ld": "按 [[RUNG]]，接點選成 `km_main`。\n按 [[TON]]，會多一個叫 `t1` 的計時器，時間改成 `T#5s`。\n這一條用不到線圈：點一下線圈，按 [[DEL]] 刪掉。\n再按 [[RUNG]]，接點選成 `km_main`。\n按 [[NC]]，新接點選成 `t1.Q`，時間一到星形就斷開。\n線圈選成 `km_star`。",
+      "instruction_st": "要宣告的變數，寫在最後一個 `END_VAR` 的下面，另外開一段 `VAR … END_VAR`。\n宣告 `t1 : TON;`。\n在 `km_main` 那一行的下面寫 `t1(IN := km_main, PT := T#5s);`。\n再寫 `km_star := km_main AND NOT t1.Q;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "星形三角形互鎖",
+            "expr": "NOT (km_star AND km_delta)"
+          },
+          {
+            "name": "三角形需主接觸器",
+            "expr": "NOT km_delta OR km_main"
+          },
+          {
+            "name": "星形需主接觸器",
+            "expr": "NOT km_star OR km_main"
+          },
+          {
+            "name": "停止/過載時全部斷開",
+            "expr": "NOT ((stop OR overload) AND (km_main OR km_star OR km_delta))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "待機",
+            "cycles": 2,
+            "expect": {
+              "km_main": false,
+              "km_star": false
+            }
+          },
+          {
+            "name": "按啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "km_main": true,
+              "km_star": true
+            }
+          },
+          {
+            "name": "放開,星形運轉中",
+            "set": {
+              "start": false
+            },
+            "ms": 4000,
+            "expect": {
+              "km_main": true,
+              "km_star": true
+            }
+          },
+          {
+            "name": "5 秒後星形斷開(切換空檔)",
+            "ms": 1100,
+            "expect": {
+              "km_main": true,
+              "km_star": false
+            }
+          },
+          {
+            "name": "空檔後三角形",
+            "ms": 500,
+            "expect": {
+              "km_main": true,
+              "km_star": false
+            }
+          },
+          {
+            "name": "三角形持續",
+            "ms": 3000,
+            "expect": {}
+          },
+          {
+            "name": "停止",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "km_main": false,
+              "km_star": false
+            }
+          },
+          {
+            "name": "停止中按啟動無效",
+            "set": {
+              "start": true
+            },
+            "cycles": 3,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "放開停止後重新從星形開始",
+            "set": {
+              "stop": false
+            },
+            "expect": {
+              "km_main": true,
+              "km_star": true
+            }
+          },
+          {
+            "name": "星形中",
+            "set": {
+              "start": false
+            },
+            "ms": 2000,
+            "expect": {
+              "km_star": true
+            }
+          },
+          {
+            "name": "星形中過載",
+            "set": {
+              "overload": true
+            },
+            "expect": {
+              "km_main": false,
+              "km_star": false
+            }
+          },
+          {
+            "name": "過載中按啟動無效",
+            "set": {
+              "start": true
+            },
+            "cycles": 3,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "解除過載與啟動",
+            "set": {
+              "overload": false,
+              "start": false
+            },
+            "ms": 6000,
+            "expect": {
+              "km_main": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：空 0.3 秒，再接三角形",
+      "concept": "星形剛斷開時電弧還沒熄，馬上接三角形可能會短路，所以中間要空一小段時間。第二個計時器等星形的輸出斷開了，才開始算這段空檔。",
+      "instruction_ld": "按 [[RUNG]]，接點選成 `t1.Q`。\n按 [[NC]]，新接點選成 `km_star`。\n按 [[TON]]，會多一個叫 `t2` 的計時器，時間改成 `T#300ms`，後面的線圈選成 `km_delta`。\n按 [[COIL]]，會再多一個線圈，選成 `running`。",
+      "instruction_st": "在同一段 `VAR` 裡再宣告 `t2 : TON;`。\n在最後寫 `t2(IN := t1.Q AND NOT km_star, PT := T#300ms);`。\n再寫 `km_delta := t2.Q;` 和 `running := km_delta;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "星形三角形互鎖",
+            "expr": "NOT (km_star AND km_delta)"
+          },
+          {
+            "name": "三角形需主接觸器",
+            "expr": "NOT km_delta OR km_main"
+          },
+          {
+            "name": "星形需主接觸器",
+            "expr": "NOT km_star OR km_main"
+          },
+          {
+            "name": "停止/過載時全部斷開",
+            "expr": "NOT ((stop OR overload) AND (km_main OR km_star OR km_delta))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "待機",
+            "cycles": 2,
+            "expect": {
+              "km_main": false,
+              "km_star": false,
+              "km_delta": false
+            }
+          },
+          {
+            "name": "按啟動",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "km_main": true,
+              "km_star": true,
+              "km_delta": false
+            }
+          },
+          {
+            "name": "放開,星形運轉中",
+            "set": {
+              "start": false
+            },
+            "ms": 4000,
+            "expect": {
+              "km_main": true,
+              "km_star": true,
+              "km_delta": false,
+              "running": false
+            }
+          },
+          {
+            "name": "5 秒後星形斷開(切換空檔)",
+            "ms": 1100,
+            "expect": {
+              "km_main": true,
+              "km_star": false,
+              "km_delta": false
+            }
+          },
+          {
+            "name": "空檔後三角形",
+            "ms": 500,
+            "expect": {
+              "km_main": true,
+              "km_star": false,
+              "km_delta": true,
+              "running": true
+            }
+          },
+          {
+            "name": "三角形持續",
+            "ms": 3000,
+            "expect": {
+              "km_delta": true,
+              "running": true
+            }
+          },
+          {
+            "name": "停止",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "km_main": false,
+              "km_star": false,
+              "km_delta": false,
+              "running": false
+            }
+          },
+          {
+            "name": "停止中按啟動無效",
+            "set": {
+              "start": true
+            },
+            "cycles": 3,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "放開停止後重新從星形開始",
+            "set": {
+              "stop": false
+            },
+            "expect": {
+              "km_main": true,
+              "km_star": true,
+              "km_delta": false
+            }
+          },
+          {
+            "name": "星形中",
+            "set": {
+              "start": false
+            },
+            "ms": 2000,
+            "expect": {
+              "km_star": true
+            }
+          },
+          {
+            "name": "星形中過載",
+            "set": {
+              "overload": true
+            },
+            "expect": {
+              "km_main": false,
+              "km_star": false,
+              "km_delta": false
+            }
+          },
+          {
+            "name": "過載中按啟動無效",
+            "set": {
+              "start": true
+            },
+            "cycles": 3,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "解除過載與啟動",
+            "set": {
+              "overload": false,
+              "start": false
+            },
+            "ms": 6000,
+            "expect": {
+              "km_main": false,
+              "km_delta": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

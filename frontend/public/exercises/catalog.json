@@ -368,7 +368,7 @@
       "停止優先"
     ],
     "default_mode": "LD",
-    "guided_count": 0,
+    "guided_count": 5,
     "widget": "motor_panel",
     "source_task": "BM-02"
   },
@@ -386,7 +386,7 @@
       "常閉接點"
     ],
     "default_mode": "LD",
-    "guided_count": 0,
+    "guided_count": 3,
     "widget": "motor_panel",
     "source_task": "BM-10"
   },
@@ -403,7 +403,7 @@
       "互鎖"
     ],
     "default_mode": "LD",
-    "guided_count": 0,
+    "guided_count": 3,
     "widget": "motor_panel",
     "source_task": "BM-03"
   },
@@ -420,8 +420,8 @@
       "CONSTANT",
       "上下限"
     ],
-    "default_mode": "LD",
-    "guided_count": 0,
+    "default_mode": "ST",
+    "guided_count": 5,
     "widget": "parking_gate",
     "source_task": "BM-07"
   },
@@ -457,8 +457,8 @@
       "CONSTANT",
       "計數"
     ],
-    "default_mode": "LD",
-    "guided_count": 0,
+    "default_mode": "ST",
+    "guided_count": 5,
     "widget": "conveyor",
     "source_task": "BM-20"
   },
@@ -508,7 +508,7 @@
       "輸送帶",
       "不良剔除"
     ],
-    "default_mode": "LD",
+    "default_mode": "ST",
     "guided_count": 2,
     "widget": "conveyor",
     "source_task": null

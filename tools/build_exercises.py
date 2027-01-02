@@ -13,6 +13,7 @@ from typing import Any
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(REPO_ROOT / "py_runtime"))
 
 from exercises_extra import build_extra  # noqa: E402
 from exercises_guides import GUIDES, check_guide  # noqa: E402
@@ -777,7 +778,7 @@ def _build_g0_exercises() -> list[dict[str, Any]]:
             "title": "產線不良品檢料剔除（高度／重量異常分流）",
             "tags": ["檢料應用", "輸送帶", "不良剔除"],
             "allowed_modes": ["LD", "ST"],
-            "default_mode": "LD",
+            "default_mode": "ST",
             "scan_ms": 100,
             "widget": "conveyor",
             "description": "工廠常見的視覺/感測檢料站：當工件通過檢料口（`part_present` 上緣）時：\n- 若高度超標（`ng_height`）**或**重量異常（`ng_weight`），啟動剔除氣缸 `pusher` 並亮警示燈 `ng_lamp`，不良品數 `ng_count` 加 1。\n- 否則視為良品，良品數 `ok_count` 加 1，且不得啟動剔除推桿。\n- 按 `reset` 清空良品與不良品計數。",
@@ -1398,7 +1399,7 @@ def _bm_overrides() -> dict[str, dict[str, Any]]:
             "tier": "basic",
             "tier_label": "基礎核心",
             "difficulty": 2,
-            "default_mode": "LD",
+            "default_mode": "ST",
             "widget": "parking_gate",
         },
     }
@@ -1527,12 +1528,12 @@ def main() -> None:
             "title": meta["title"],
             "tags": meta.get("tags", []),
             "allowed_modes": ["LD", "ST"],
-            "default_mode": ov.get("default_mode", "ST" if bm_num >= 4 and bm_num not in {7, 10, 20} else "LD"),
+            "default_mode": ov.get("default_mode", "ST" if bm_num >= 4 and bm_num not in {7, 10} else "LD"),
             "scan_ms": int(scen.get("scan_ms") or 100),
             "widget": ov.get("widget", _pick_widget(d.name)),
             "description": req,
             "variables": variables,
-            "starter_ld": ov.get("starter_ld"),
+            "starter_ld": GUIDES[ex_id].ladder_ir(ex_id, variables, 0) if ex_id in GUIDES and GUIDES[ex_id].ladder else ov.get("starter_ld"),
             "starter_st": starter_st,
             "reference_st": ref_st,
             "guided_steps": GUIDES[ex_id].build(scen) if ex_id in GUIDES else ov.get("guided_steps", []),
@@ -1617,7 +1618,7 @@ def main() -> None:
                     raise RuntimeError(f"{ex['exercise_id']}{label} 一載入診斷列就有訊息，參考解和起始程式都不能有：{'；'.join(noisy)}")
         print(f"Verified all {len(exercises)} reference solutions PASS 100%!")
         print("參考解和起始程式載入時都沒有診斷訊息。")
-        print(f"{len(GUIDES)} 題 BM 題的分步引導：照著做到哪一步，就剛好通過到哪一步。")
+        print(f"{len(GUIDES)} 題 benchmark 題目的分步引導：照著做到哪一步，就剛好通過到哪一步。")
     elif missing:
         print(f"注意：{len(missing)} 句題庫文字還沒有英文，英文版會顯示中文。")
 

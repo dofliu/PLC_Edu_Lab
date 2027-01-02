@@ -90,12 +90,16 @@ const drivenCoils = (outputs: OutputNode[], out = new Set<string>()): Set<string
   return out;
 };
 
-/** 加線圈：迴路最後是計時器或計數器就接在它後面，不然直接接在迴路上。優先挑還沒有線圈的輸出 */
-export function addCoil(ir: LdIr, rungId: string, op: CoilOp): LdIr {
+/** 新線圈預設的點位：優先挑還沒有線圈的輸出，免得一放上去就變成雙線圈 */
+export function freeCoilVar(ir: LdIr): string {
   const writable = ir.variables.filter((v) => v.type.toUpperCase() === 'BOOL' && v.dir !== 'VAR_INPUT' && v.dir !== 'VAR_CONSTANT');
   const used = new Set(ir.rungs.flatMap((r) => [...drivenCoils(r.outputs)]));
-  const name = (writable.find((v) => v.dir === 'VAR_OUTPUT' && !used.has(v.name)) ?? writable.find((v) => !used.has(v.name)) ?? writable[0])?.name ?? 'motor';
-  const coil: OutputNode = { kind: 'coil', id: uid('c'), op, var: name };
+  return (writable.find((v) => v.dir === 'VAR_OUTPUT' && !used.has(v.name)) ?? writable.find((v) => !used.has(v.name)) ?? writable[0])?.name ?? 'motor';
+}
+
+/** 加線圈：迴路最後是計時器或計數器就接在它後面，不然直接接在迴路上 */
+export function addCoil(ir: LdIr, rungId: string, op: CoilOp): LdIr {
+  const coil: OutputNode = { kind: 'coil', id: uid('c'), op, var: freeCoilVar(ir) };
   return {
     ...ir,
     rungs: ir.rungs.map((r) => {

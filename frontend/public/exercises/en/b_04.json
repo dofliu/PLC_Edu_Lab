@@ -17,7 +17,7 @@
   "default_mode": "LD",
   "scan_ms": 100,
   "widget": "motor_panel",
-  "description": "Star-delta (Y-Δ) reduced-voltage start for a large motor (PROGRAM).\n\n- Press `start` to begin: the main contactor `km_main` and the star contactor `km_star` close together.\n- After 5 seconds in star, `km_star` opens. After a 0.3-second changeover gap, `km_delta` closes and the motor runs in delta (`km_main` stays closed).\n- The star and delta contactors **must never be closed at the same time**. `km_delta` may close only while `km_main` is closed.\n- On `stop` or overload `overload` (TRUE = tripped), all three contactors open at once. The next start must begin from star again.\n- Pressing `start` has no effect while `stop` or `overload` is present.\n- Output `running` means the motor is running in delta (start complete).",
+  "description": "Star-delta (Y-Δ) reduced-voltage start for a large motor. Write it as a PROGRAM.\n\n- Press `start` to begin: the main contactor `km_main` and the star contactor `km_star` close together.\n- After 5 seconds in star, `km_star` opens. After a 0.3-second changeover gap, `km_delta` closes and the motor runs in delta (`km_main` stays closed).\n- The star and delta contactors **must never be closed at the same time**. `km_delta` may close only while `km_main` is closed.\n- On `stop` or `overload` (TRUE = tripped), all three contactors open at once. The next start must begin from star again.\n- Pressing `start` has no effect while `stop` or `overload` is present.\n- Output `running` means the motor is running in delta (start complete).",
   "variables": [
     {
       "name": "start",
@@ -76,10 +76,536 @@
       "comment": "Running in delta"
     }
   ],
-  "starter_ld": null,
+  "starter_ld": {
+    "schema_version": 1,
+    "program": "P_B_04",
+    "variables": [
+      {
+        "name": "start",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Start button"
+      },
+      {
+        "name": "stop",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Stop button"
+      },
+      {
+        "name": "overload",
+        "type": "BOOL",
+        "dir": "VAR_INPUT",
+        "comment": "Thermal overload relay (TRUE when tripped)"
+      },
+      {
+        "name": "km_main",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Main contactor"
+      },
+      {
+        "name": "km_star",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Star contactor"
+      },
+      {
+        "name": "km_delta",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Delta contactor"
+      },
+      {
+        "name": "running",
+        "type": "BOOL",
+        "dir": "VAR_OUTPUT",
+        "comment": "Running in delta"
+      }
+    ],
+    "rungs": [
+      {
+        "id": "r1",
+        "comment": "Main contactor",
+        "logic": {
+          "kind": "contact",
+          "id": "n10",
+          "op": "NO",
+          "var": "start"
+        },
+        "outputs": [
+          {
+            "kind": "coil",
+            "id": "c1",
+            "op": "NORMAL",
+            "var": "km_main"
+          }
+        ]
+      }
+    ]
+  },
   "starter_st": "PROGRAM P_B_04\nVAR_INPUT\n  start : BOOL;  (* Start button *)\n  stop : BOOL;  (* Stop button *)\n  overload : BOOL;  (* Thermal overload relay (TRUE when tripped) *)\nEND_VAR\nVAR_OUTPUT\n  km_main : BOOL;  (* Main contactor *)\n  km_star : BOOL;  (* Star contactor *)\n  km_delta : BOOL;  (* Delta contactor *)\n  running : BOOL;  (* Running in delta *)\nEND_VAR\n\n(* Write your control logic here *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM StarDelta\nVAR_INPUT\n  start : BOOL;\n  stop : BOOL;\n  overload : BOOL;\nEND_VAR\nVAR_OUTPUT\n  km_main : BOOL;\n  km_star : BOOL;\n  km_delta : BOOL;\n  running : BOOL;\nEND_VAR\nVAR\n  t_star : TON;   (* Star running time *)\n  t_gap : TON;    (* Y→Δ changeover gap *)\nEND_VAR\n\nIF stop OR overload THEN\n  km_main := FALSE;\nELSIF start THEN\n  km_main := TRUE;\nEND_IF;\n\nt_star(IN := km_main, PT := T#5s);\nt_gap(IN := t_star.Q, PT := T#300ms);\n\nkm_star := km_main AND NOT t_star.Q;\nkm_delta := km_main AND t_gap.Q AND NOT km_star;\nrunning := km_delta;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "Step 1: Main contactor: hold after start, open on stop or overload",
+      "concept": "The main contactor stays closed from start to stop, and star and delta are only switched behind it, so build it first. Stop and overload both go outside the seal-in, so they open the contactor at once even while start is held.",
+      "instruction_ld": "Click the `start` contact, press [[OR]], and set the new contact to `km_main`.\nClick an empty area of R01, press [[NC]] twice, and set the new contacts to `stop` and `overload`.",
+      "instruction_st": "Write `km_main := (start OR km_main) AND NOT stop AND NOT overload;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Star/delta interlock",
+            "expr": "NOT (km_star AND km_delta)"
+          },
+          {
+            "name": "Delta needs the main contactor",
+            "expr": "NOT km_delta OR km_main"
+          },
+          {
+            "name": "Star needs the main contactor",
+            "expr": "NOT km_star OR km_main"
+          },
+          {
+            "name": "All open on stop/overload",
+            "expr": "NOT ((stop OR overload) AND (km_main OR km_star OR km_delta))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Standby",
+            "cycles": 2,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "Press start",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "km_main": true
+            }
+          },
+          {
+            "name": "Release, running in star",
+            "set": {
+              "start": false
+            },
+            "ms": 4000,
+            "expect": {
+              "km_main": true
+            }
+          },
+          {
+            "name": "Star opens after 5 seconds (changeover gap)",
+            "ms": 1100,
+            "expect": {
+              "km_main": true
+            }
+          },
+          {
+            "name": "Delta after the gap",
+            "ms": 500,
+            "expect": {
+              "km_main": true
+            }
+          },
+          {
+            "name": "Delta keeps running",
+            "ms": 3000,
+            "expect": {}
+          },
+          {
+            "name": "Stop",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "Start has no effect while stop is held",
+            "set": {
+              "start": true
+            },
+            "cycles": 3,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "After stop is released, starts again from star",
+            "set": {
+              "stop": false
+            },
+            "expect": {
+              "km_main": true
+            }
+          },
+          {
+            "name": "In star",
+            "set": {
+              "start": false
+            },
+            "ms": 2000,
+            "expect": {}
+          },
+          {
+            "name": "Overload in star",
+            "set": {
+              "overload": true
+            },
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "Start has no effect during overload",
+            "set": {
+              "start": true
+            },
+            "cycles": 3,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "Clear overload and release start",
+            "set": {
+              "overload": false,
+              "start": false
+            },
+            "ms": 6000,
+            "expect": {
+              "km_main": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Step 2: Star first, for 5 seconds",
+      "concept": "In star, each motor winding gets a lower voltage, so the starting current is small. `TON` is an on-delay: `Q` turns TRUE only after the main contactor has been closed for 5 seconds. Star is connected until then, and after that it opens.",
+      "instruction_ld": "Press [[RUNG]] and set the contact to `km_main`.\nPress [[TON]]. A timer called `t1` appears. Change its time to `T#5s`.\nThis rung needs no coil: click its coil and press [[DEL]] to delete it.\nPress [[RUNG]] again and set the contact to `km_main`.\nPress [[NC]] and set the new contact to `t1.Q`. When the time is up, star opens.\nSet the coil to `km_star`.",
+      "instruction_st": "Put your own variables in a new `VAR … END_VAR` block, below the last `END_VAR`.\nDeclare `t1 : TON;`.\nBelow the `km_main` line, write `t1(IN := km_main, PT := T#5s);`.\nThen write `km_star := km_main AND NOT t1.Q;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Star/delta interlock",
+            "expr": "NOT (km_star AND km_delta)"
+          },
+          {
+            "name": "Delta needs the main contactor",
+            "expr": "NOT km_delta OR km_main"
+          },
+          {
+            "name": "Star needs the main contactor",
+            "expr": "NOT km_star OR km_main"
+          },
+          {
+            "name": "All open on stop/overload",
+            "expr": "NOT ((stop OR overload) AND (km_main OR km_star OR km_delta))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Standby",
+            "cycles": 2,
+            "expect": {
+              "km_main": false,
+              "km_star": false
+            }
+          },
+          {
+            "name": "Press start",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "km_main": true,
+              "km_star": true
+            }
+          },
+          {
+            "name": "Release, running in star",
+            "set": {
+              "start": false
+            },
+            "ms": 4000,
+            "expect": {
+              "km_main": true,
+              "km_star": true
+            }
+          },
+          {
+            "name": "Star opens after 5 seconds (changeover gap)",
+            "ms": 1100,
+            "expect": {
+              "km_main": true,
+              "km_star": false
+            }
+          },
+          {
+            "name": "Delta after the gap",
+            "ms": 500,
+            "expect": {
+              "km_main": true,
+              "km_star": false
+            }
+          },
+          {
+            "name": "Delta keeps running",
+            "ms": 3000,
+            "expect": {}
+          },
+          {
+            "name": "Stop",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "km_main": false,
+              "km_star": false
+            }
+          },
+          {
+            "name": "Start has no effect while stop is held",
+            "set": {
+              "start": true
+            },
+            "cycles": 3,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "After stop is released, starts again from star",
+            "set": {
+              "stop": false
+            },
+            "expect": {
+              "km_main": true,
+              "km_star": true
+            }
+          },
+          {
+            "name": "In star",
+            "set": {
+              "start": false
+            },
+            "ms": 2000,
+            "expect": {
+              "km_star": true
+            }
+          },
+          {
+            "name": "Overload in star",
+            "set": {
+              "overload": true
+            },
+            "expect": {
+              "km_main": false,
+              "km_star": false
+            }
+          },
+          {
+            "name": "Start has no effect during overload",
+            "set": {
+              "start": true
+            },
+            "cycles": 3,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "Clear overload and release start",
+            "set": {
+              "overload": false,
+              "start": false
+            },
+            "ms": 6000,
+            "expect": {
+              "km_main": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Step 3: Wait 0.3 seconds, then delta",
+      "concept": "Right after star opens, the arc has not gone out yet, and connecting delta at once could cause a short circuit. So there must be a short gap in between. The second timer starts to time the gap only when the star output is off.",
+      "instruction_ld": "Press [[RUNG]] and set the contact to `t1.Q`.\nPress [[NC]] and set the new contact to `km_star`.\nPress [[TON]]. A timer called `t2` appears. Change its time to `T#300ms`, and set the coil after it to `km_delta`.\nPress [[COIL]]. One more coil appears. Set it to `running`.",
+      "instruction_st": "In the same `VAR` block, also declare `t2 : TON;`.\nAt the end, write `t2(IN := t1.Q AND NOT km_star, PT := T#300ms);`.\nThen write `km_delta := t2.Q;` and `running := km_delta;`.",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "Star/delta interlock",
+            "expr": "NOT (km_star AND km_delta)"
+          },
+          {
+            "name": "Delta needs the main contactor",
+            "expr": "NOT km_delta OR km_main"
+          },
+          {
+            "name": "Star needs the main contactor",
+            "expr": "NOT km_star OR km_main"
+          },
+          {
+            "name": "All open on stop/overload",
+            "expr": "NOT ((stop OR overload) AND (km_main OR km_star OR km_delta))"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Standby",
+            "cycles": 2,
+            "expect": {
+              "km_main": false,
+              "km_star": false,
+              "km_delta": false
+            }
+          },
+          {
+            "name": "Press start",
+            "set": {
+              "start": true
+            },
+            "expect": {
+              "km_main": true,
+              "km_star": true,
+              "km_delta": false
+            }
+          },
+          {
+            "name": "Release, running in star",
+            "set": {
+              "start": false
+            },
+            "ms": 4000,
+            "expect": {
+              "km_main": true,
+              "km_star": true,
+              "km_delta": false,
+              "running": false
+            }
+          },
+          {
+            "name": "Star opens after 5 seconds (changeover gap)",
+            "ms": 1100,
+            "expect": {
+              "km_main": true,
+              "km_star": false,
+              "km_delta": false
+            }
+          },
+          {
+            "name": "Delta after the gap",
+            "ms": 500,
+            "expect": {
+              "km_main": true,
+              "km_star": false,
+              "km_delta": true,
+              "running": true
+            }
+          },
+          {
+            "name": "Delta keeps running",
+            "ms": 3000,
+            "expect": {
+              "km_delta": true,
+              "running": true
+            }
+          },
+          {
+            "name": "Stop",
+            "set": {
+              "stop": true
+            },
+            "expect": {
+              "km_main": false,
+              "km_star": false,
+              "km_delta": false,
+              "running": false
+            }
+          },
+          {
+            "name": "Start has no effect while stop is held",
+            "set": {
+              "start": true
+            },
+            "cycles": 3,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "After stop is released, starts again from star",
+            "set": {
+              "stop": false
+            },
+            "expect": {
+              "km_main": true,
+              "km_star": true,
+              "km_delta": false
+            }
+          },
+          {
+            "name": "In star",
+            "set": {
+              "start": false
+            },
+            "ms": 2000,
+            "expect": {
+              "km_star": true
+            }
+          },
+          {
+            "name": "Overload in star",
+            "set": {
+              "overload": true
+            },
+            "expect": {
+              "km_main": false,
+              "km_star": false,
+              "km_delta": false
+            }
+          },
+          {
+            "name": "Start has no effect during overload",
+            "set": {
+              "start": true
+            },
+            "cycles": 3,
+            "expect": {
+              "km_main": false
+            }
+          },
+          {
+            "name": "Clear overload and release start",
+            "set": {
+              "overload": false,
+              "start": false
+            },
+            "ms": 6000,
+            "expect": {
+              "km_main": false,
+              "km_delta": false
+            }
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [

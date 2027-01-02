@@ -17,7 +17,7 @@
     "LD",
     "ST"
   ],
-  "default_mode": "LD",
+  "default_mode": "ST",
   "scan_ms": 100,
   "widget": "conveyor",
   "description": "產品裝箱計數(PROGRAM),每 100 ms 掃描一次。\n\n- 光電 `product` 每偵測到一件產品(**上升緣**,長時間遮光只算一件)`count` 加 1。每箱 `per_box`(6)件。\n- 輸送帶 `conveyor`:空箱到位(`box_ready`)、未滿箱且未在推箱時運轉。\n- 第 6 件進箱的**同一掃描週期**輸送帶停止,推桿 `pusher` 動作 1 秒把箱子推出;推箱期間的產品不計數。\n- 推桿動作結束時 `count` 歸零、總箱數 `boxes` 加 1;下一個空箱到位後輸送帶才恢復運轉。\n- `boxes` 斷電保持(RETAIN);`reset` 時 `count` 與 `boxes` 都歸零。推箱途中按 `reset`:推桿照常完成這次動作,但這一箱**不得**在脈衝結束時再計入 `boxes`(不論 `reset` 是否已放開);推箱期間的產品同樣不計數。\n- 安全:輸送帶與推桿不得同時動作;無空箱時輸送帶不得運轉;`count` 不得超過 6。",
@@ -90,7 +90,1352 @@
   "starter_ld": null,
   "starter_st": "PROGRAM P_BM_20\nVAR_INPUT\n  product : BOOL;  (* 產品光電 *)\n  box_ready : BOOL;  (* 空箱到位 *)\n  reset : BOOL;  (* 計數歸零 *)\nEND_VAR\nVAR_OUTPUT\n  conveyor : BOOL;  (* 輸送帶 *)\n  pusher : BOOL;  (* 推箱推桿 *)\n  count : INT;  (* 本箱件數 *)\nEND_VAR\nVAR RETAIN\n  boxes : INT := 0;  (* 總箱數(斷電保持) *)\nEND_VAR\nVAR CONSTANT\n  per_box : INT := 6;  (* 每箱件數 *)\nEND_VAR\n\n(* 在此撰寫控制邏輯 *)\nEND_PROGRAM\n",
   "reference_st": "PROGRAM PackingCounter\nVAR_INPUT\n  product : BOOL;\n  box_ready : BOOL;\n  reset : BOOL;\nEND_VAR\nVAR_OUTPUT\n  conveyor : BOOL;\n  pusher : BOOL;\n  count : INT;\nEND_VAR\nVAR CONSTANT\n  per_box : INT := 6;\nEND_VAR\nVAR RETAIN\n  boxes : INT := 0;\nEND_VAR\nVAR\n  p_edge : R_TRIG;\n  push_t : TP;\n  push_end : F_TRIG;\n  box_pending : BOOL;   (* 本次推箱尚未計入總箱數;reset 會取消 *)\nEND_VAR\n\np_edge(CLK := product);\nIF reset THEN\n  count := 0;\n  boxes := 0;\n  box_pending := FALSE;\nELSIF p_edge.Q AND count < per_box AND NOT pusher THEN\n  count := count + 1;\n  IF count >= per_box THEN\n    box_pending := TRUE;\n  END_IF;\nEND_IF;\n\npush_t(IN := count >= per_box, PT := T#1s);\npush_end(CLK := push_t.Q);\nIF push_end.Q THEN\n  (* 推箱途中按過 reset:推桿照常完成動作,但這一箱不再計入已清除的總箱數 *)\n  IF box_pending THEN\n    boxes := boxes + 1;\n  END_IF;\n  box_pending := FALSE;\n  count := 0;\nEND_IF;\n\npusher := push_t.Q;\nconveyor := box_ready AND count < per_box AND NOT pusher;\nEND_PROGRAM\n",
-  "guided_steps": [],
+  "guided_steps": [
+    {
+      "id": "s1",
+      "title": "第 1 步：一件產品只數一次，還沒滿才送",
+      "concept": "產品會擋住光電好幾次掃描，所以只認剛擋到的那一瞬間。數滿 6 件就不再加，輸送帶也跟著停。",
+      "instruction_ld": "這一題要做加減乘除，階梯圖編輯器沒有這些方塊，請切換到 ST 來寫。",
+      "instruction_st": "要宣告的變數，寫在最後一個 `END_VAR` 的下面，另外開一段 `VAR … END_VAR`。\n宣告 `p_edge : R_TRIG;`。\n寫 `p_edge(CLK := product);`，`p_edge.Q` 只在剛擋到的那一次掃描是 TRUE。\n下一行寫 `IF p_edge.Q AND count < per_box THEN … END_IF;`，裡面寫 `count := count + 1;`。\n最後一行寫 `conveyor := box_ready AND count < per_box;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "輸送帶與推桿不同時",
+            "expr": "NOT (conveyor AND pusher)"
+          },
+          {
+            "name": "件數範圍",
+            "expr": "count >= 0 AND count <= 6"
+          },
+          {
+            "name": "滿箱不輸送",
+            "expr": "NOT (conveyor AND count >= 6)"
+          },
+          {
+            "name": "無空箱不輸送",
+            "expr": "NOT (conveyor AND NOT box_ready)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電無空箱",
+            "cycles": 2,
+            "expect": {
+              "conveyor": false,
+              "count": 0,
+              "boxes": 0
+            }
+          },
+          {
+            "name": "空箱到位 → 輸送",
+            "set": {
+              "box_ready": true
+            },
+            "expect": {
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 1 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 1,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 1 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "第 2 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 2,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 2 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "第 3 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 3,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 3 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 3
+            }
+          },
+          {
+            "name": "第 4 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 4,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 4 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 4
+            }
+          },
+          {
+            "name": "第 5 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 5,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 5 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "title": "第 2 步：滿箱就推 1 秒",
+      "concept": "`TP` 一觸發就輸出固定長度的脈波，之後輸入怎麼變都不影響，很適合推桿這種固定行程的動作。推桿還在動，輸送帶就不能送。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "在同一段 `VAR` 裡再宣告 `push_t : TP;`。\n在 `conveyor` 那一行的前面寫 `push_t(IN := count >= per_box, PT := T#1s);`。\n再寫 `pusher := push_t.Q;`。\n在 `conveyor` 那一行的最後、分號的前面，加上 `AND NOT pusher`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "輸送帶與推桿不同時",
+            "expr": "NOT (conveyor AND pusher)"
+          },
+          {
+            "name": "件數範圍",
+            "expr": "count >= 0 AND count <= 6"
+          },
+          {
+            "name": "滿箱不輸送",
+            "expr": "NOT (conveyor AND count >= 6)"
+          },
+          {
+            "name": "無空箱不輸送",
+            "expr": "NOT (conveyor AND NOT box_ready)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電無空箱",
+            "cycles": 2,
+            "expect": {
+              "conveyor": false,
+              "count": 0,
+              "boxes": 0
+            }
+          },
+          {
+            "name": "空箱到位 → 輸送",
+            "set": {
+              "box_ready": true
+            },
+            "expect": {
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 1 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 1,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 1 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "第 2 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 2,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 2 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "第 3 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 3,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 3 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 3
+            }
+          },
+          {
+            "name": "第 4 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 4,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 4 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 4
+            }
+          },
+          {
+            "name": "第 5 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 5,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 5 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 5
+            }
+          },
+          {
+            "name": "第 6 件 → 滿箱停輸送、推箱",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 6,
+              "conveyor": false,
+              "pusher": true
+            }
+          },
+          {
+            "name": "推箱中",
+            "set": {
+              "product": false
+            },
+            "ms": 500,
+            "expect": {
+              "pusher": true,
+              "conveyor": false,
+              "count": 6
+            }
+          },
+          {
+            "name": "推箱中多一件不計",
+            "set": {
+              "product": true
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 6
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "title": "第 3 步：推完才算一箱",
+      "concept": "滿箱的時候箱子還在原地，推桿動作結束才算真的完成。`F_TRIG` 抓的就是由 TRUE 變 FALSE 的那一瞬間。起始程式已經把 `boxes` 放在 `VAR RETAIN`，斷電之後數字還在。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "在同一段 `VAR` 裡再宣告 `push_end : F_TRIG;`。\n在 `push_t(…)` 那一行的下面、`pusher` 那一行的上面，寫 `push_end(CLK := push_t.Q);`。\n再寫 `IF push_end.Q THEN … END_IF;`，裡面寫 `boxes := boxes + 1;` 和 `count := 0;`。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "輸送帶與推桿不同時",
+            "expr": "NOT (conveyor AND pusher)"
+          },
+          {
+            "name": "件數範圍",
+            "expr": "count >= 0 AND count <= 6"
+          },
+          {
+            "name": "滿箱不輸送",
+            "expr": "NOT (conveyor AND count >= 6)"
+          },
+          {
+            "name": "無空箱不輸送",
+            "expr": "NOT (conveyor AND NOT box_ready)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電無空箱",
+            "cycles": 2,
+            "expect": {
+              "conveyor": false,
+              "count": 0,
+              "boxes": 0
+            }
+          },
+          {
+            "name": "空箱到位 → 輸送",
+            "set": {
+              "box_ready": true
+            },
+            "expect": {
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 1 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 1,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 1 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "第 2 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 2,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 2 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "第 3 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 3,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 3 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 3
+            }
+          },
+          {
+            "name": "第 4 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 4,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 4 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 4
+            }
+          },
+          {
+            "name": "第 5 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 5,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 5 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 5
+            }
+          },
+          {
+            "name": "第 6 件 → 滿箱停輸送、推箱",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 6,
+              "conveyor": false,
+              "pusher": true
+            }
+          },
+          {
+            "name": "推箱中",
+            "set": {
+              "product": false
+            },
+            "ms": 500,
+            "expect": {
+              "pusher": true,
+              "conveyor": false,
+              "count": 6
+            }
+          },
+          {
+            "name": "推箱中多一件不計",
+            "set": {
+              "product": true
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 6
+            }
+          },
+          {
+            "name": "推箱完成、箱子離開",
+            "set": {
+              "product": false,
+              "box_ready": false
+            },
+            "ms": 700,
+            "expect": {
+              "pusher": false,
+              "count": 0,
+              "boxes": 1,
+              "conveyor": false
+            }
+          },
+          {
+            "name": "新空箱到位",
+            "set": {
+              "box_ready": true
+            },
+            "expect": {
+              "conveyor": true
+            }
+          },
+          {
+            "name": "產品停在光電前 1 秒只算 1 件",
+            "set": {
+              "product": true
+            },
+            "ms": 1000,
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "第 2 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "斷電再上電(暖)總箱數保持",
+            "restart": "warm",
+            "set": {
+              "product": false,
+              "box_ready": true
+            },
+            "cycles": 2,
+            "expect": {
+              "boxes": 1,
+              "conveyor": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "title": "第 4 步：歸零按鈕",
+      "concept": "`reset` 要最先判斷，按著的時候有產品經過也不算。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "在 `IF p_edge.Q …` 那一行的上面，寫 `IF reset THEN`、`count := 0;` 和 `boxes := 0;`。\n再把 `IF p_edge.Q …` 改成 `ELSIF p_edge.Q …`。\n原本的 `END_IF;` 就夠了，不用再加一個。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "輸送帶與推桿不同時",
+            "expr": "NOT (conveyor AND pusher)"
+          },
+          {
+            "name": "件數範圍",
+            "expr": "count >= 0 AND count <= 6"
+          },
+          {
+            "name": "滿箱不輸送",
+            "expr": "NOT (conveyor AND count >= 6)"
+          },
+          {
+            "name": "無空箱不輸送",
+            "expr": "NOT (conveyor AND NOT box_ready)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電無空箱",
+            "cycles": 2,
+            "expect": {
+              "conveyor": false,
+              "count": 0,
+              "boxes": 0
+            }
+          },
+          {
+            "name": "空箱到位 → 輸送",
+            "set": {
+              "box_ready": true
+            },
+            "expect": {
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 1 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 1,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 1 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "第 2 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 2,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 2 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "第 3 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 3,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 3 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 3
+            }
+          },
+          {
+            "name": "第 4 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 4,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 4 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 4
+            }
+          },
+          {
+            "name": "第 5 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 5,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 5 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 5
+            }
+          },
+          {
+            "name": "第 6 件 → 滿箱停輸送、推箱",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 6,
+              "conveyor": false,
+              "pusher": true
+            }
+          },
+          {
+            "name": "推箱中",
+            "set": {
+              "product": false
+            },
+            "ms": 500,
+            "expect": {
+              "pusher": true,
+              "conveyor": false,
+              "count": 6
+            }
+          },
+          {
+            "name": "推箱中多一件不計",
+            "set": {
+              "product": true
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 6
+            }
+          },
+          {
+            "name": "推箱完成、箱子離開",
+            "set": {
+              "product": false,
+              "box_ready": false
+            },
+            "ms": 700,
+            "expect": {
+              "pusher": false,
+              "count": 0,
+              "boxes": 1,
+              "conveyor": false
+            }
+          },
+          {
+            "name": "新空箱到位",
+            "set": {
+              "box_ready": true
+            },
+            "expect": {
+              "conveyor": true
+            }
+          },
+          {
+            "name": "產品停在光電前 1 秒只算 1 件",
+            "set": {
+              "product": true
+            },
+            "ms": 1000,
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "第 2 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "斷電再上電(暖)總箱數保持",
+            "restart": "warm",
+            "set": {
+              "product": false,
+              "box_ready": true
+            },
+            "cycles": 2,
+            "expect": {
+              "boxes": 1,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "歸零",
+            "set": {
+              "reset": true
+            },
+            "expect": {
+              "count": 0,
+              "boxes": 0
+            }
+          },
+          {
+            "name": "放開歸零",
+            "set": {
+              "reset": false
+            },
+            "cycles": 1,
+            "expect": {
+              "conveyor": true
+            }
+          },
+          {
+            "name": "再裝一箱:第 1 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "再裝一箱:第 1 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "再裝一箱:第 2 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "再裝一箱:第 2 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "再裝一箱:第 3 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 3
+            }
+          },
+          {
+            "name": "再裝一箱:第 3 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "再裝一箱:第 4 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 4
+            }
+          },
+          {
+            "name": "再裝一箱:第 4 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "再裝一箱:第 5 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 5
+            }
+          },
+          {
+            "name": "再裝一箱:第 5 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {}
+          },
+          {
+            "name": "再裝一箱:第 6 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 6,
+              "pusher": true,
+              "conveyor": false
+            }
+          },
+          {
+            "name": "再裝一箱:第 6 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "s5",
+      "title": "第 5 步：推到一半按歸零，這一箱不能算",
+      "concept": "推桿一動就要做完，所以 `pusher` 不用管 `reset`。但是 `count` 已經歸零了，推完時就不能再算成一箱。推桿還在動的時候經過的產品，也不能算進下一箱。",
+      "instruction_ld": "同上，建議用 ST。",
+      "instruction_st": "在 `ELSIF p_edge.Q …` 那一行的 `THEN` 前面，加上 `AND NOT pusher`。\n在 `IF push_end.Q THEN` 裡面，把 `boxes := boxes + 1;` 改成 `IF count >= per_box THEN boxes := boxes + 1; END_IF;`，推完時還是滿的才算一箱。",
+      "check_scenario": {
+        "scan_ms": 100,
+        "invariants": [
+          {
+            "name": "輸送帶與推桿不同時",
+            "expr": "NOT (conveyor AND pusher)"
+          },
+          {
+            "name": "件數範圍",
+            "expr": "count >= 0 AND count <= 6"
+          },
+          {
+            "name": "滿箱不輸送",
+            "expr": "NOT (conveyor AND count >= 6)"
+          },
+          {
+            "name": "無空箱不輸送",
+            "expr": "NOT (conveyor AND NOT box_ready)"
+          }
+        ],
+        "steps": [
+          {
+            "name": "上電無空箱",
+            "cycles": 2,
+            "expect": {
+              "conveyor": false,
+              "count": 0,
+              "boxes": 0
+            }
+          },
+          {
+            "name": "空箱到位 → 輸送",
+            "set": {
+              "box_ready": true
+            },
+            "expect": {
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 1 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 1,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 1 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "第 2 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 2,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 2 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "第 3 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 3,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 3 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 3
+            }
+          },
+          {
+            "name": "第 4 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 4,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 4 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 4
+            }
+          },
+          {
+            "name": "第 5 件通過",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 5,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "第 5 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 5
+            }
+          },
+          {
+            "name": "第 6 件 → 滿箱停輸送、推箱",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 6,
+              "conveyor": false,
+              "pusher": true
+            }
+          },
+          {
+            "name": "推箱中",
+            "set": {
+              "product": false
+            },
+            "ms": 500,
+            "expect": {
+              "pusher": true,
+              "conveyor": false,
+              "count": 6
+            }
+          },
+          {
+            "name": "推箱中多一件不計",
+            "set": {
+              "product": true
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 6
+            }
+          },
+          {
+            "name": "推箱完成、箱子離開",
+            "set": {
+              "product": false,
+              "box_ready": false
+            },
+            "ms": 700,
+            "expect": {
+              "pusher": false,
+              "count": 0,
+              "boxes": 1,
+              "conveyor": false
+            }
+          },
+          {
+            "name": "新空箱到位",
+            "set": {
+              "box_ready": true
+            },
+            "expect": {
+              "conveyor": true
+            }
+          },
+          {
+            "name": "產品停在光電前 1 秒只算 1 件",
+            "set": {
+              "product": true
+            },
+            "ms": 1000,
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "第 2 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "斷電再上電(暖)總箱數保持",
+            "restart": "warm",
+            "set": {
+              "product": false,
+              "box_ready": true
+            },
+            "cycles": 2,
+            "expect": {
+              "boxes": 1,
+              "conveyor": true
+            }
+          },
+          {
+            "name": "歸零",
+            "set": {
+              "reset": true
+            },
+            "expect": {
+              "count": 0,
+              "boxes": 0
+            }
+          },
+          {
+            "name": "放開歸零",
+            "set": {
+              "reset": false
+            },
+            "cycles": 1,
+            "expect": {
+              "conveyor": true
+            }
+          },
+          {
+            "name": "再裝一箱:第 1 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 1
+            }
+          },
+          {
+            "name": "再裝一箱:第 1 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "再裝一箱:第 2 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 2
+            }
+          },
+          {
+            "name": "再裝一箱:第 2 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "再裝一箱:第 3 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 3
+            }
+          },
+          {
+            "name": "再裝一箱:第 3 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "再裝一箱:第 4 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 4
+            }
+          },
+          {
+            "name": "再裝一箱:第 4 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "再裝一箱:第 5 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 5
+            }
+          },
+          {
+            "name": "再裝一箱:第 5 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "再裝一箱:第 6 件",
+            "set": {
+              "product": true
+            },
+            "expect": {
+              "count": 6,
+              "pusher": true,
+              "conveyor": false
+            }
+          },
+          {
+            "name": "再裝一箱:第 6 件離開",
+            "set": {
+              "product": false
+            },
+            "cycles": 1
+          },
+          {
+            "name": "推箱中按重置(短按 1 週期)",
+            "set": {
+              "reset": true
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 0,
+              "boxes": 0,
+              "pusher": true
+            }
+          },
+          {
+            "name": "放開重置,推箱中有產品通過不計",
+            "set": {
+              "reset": false,
+              "product": true
+            },
+            "cycles": 1,
+            "expect": {
+              "count": 0,
+              "pusher": true
+            }
+          },
+          {
+            "name": "推桿脈衝結束後總箱數仍為 0",
+            "set": {
+              "product": false
+            },
+            "ms": 1500,
+            "expect": {
+              "boxes": 0,
+              "count": 0,
+              "pusher": false
+            },
+            "invariants": [
+              {
+                "name": "重置後不再計入",
+                "expr": "boxes = 0"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
   "scenario": {
     "scan_ms": 100,
     "invariants": [
